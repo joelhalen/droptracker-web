@@ -11,6 +11,7 @@
  * not fill the page with empty boxes). In the builder preview it renders a
  * dashed placeholder instead, so the editor can still see and select it.
  */
+import { BossShowcase, TrophyShelf } from "@/app/(site)/fable5/profile-3d";
 import type { ReactNode } from "react";
 import type { Route } from "next";
 import Link from "next/link";
@@ -27,7 +28,7 @@ import { BLOCK_DEF, boardPeriods } from "@/lib/page-layout/catalog";
 import { GroupBankPanel } from "@/components/group-bank-panel";
 import { GroupSupportCard } from "@/components/group-support-card";
 import { LiveDropTicker } from "@/components/live-drop-ticker";
-import { BossActivityList, RecordsShowcase, TopPlayersList } from "@/components/profile-stats";
+import { RecordsShowcase, TopPlayersList } from "@/components/profile-stats";
 import { SubmissionList } from "@/components/submission-list";
 import { NameTile, TierBadge } from "@/components/ui";
 import {
@@ -196,11 +197,14 @@ function renderGroupBlock(block: PageBlock, ctx: GroupPageContext, light: boolea
       ) : null;
     case "boss_activity":
       return (group.top_bosses?.length ?? 0) > 0 ? (
-        <BossActivityList bosses={group.top_bosses!.slice(0, block.limit)} />
+        <BossShowcase bosses={group.top_bosses!.slice(0, block.limit)} />
       ) : null;
     case "recent_drops":
       return group.recent_submissions.length > 0 ? (
-        <SubmissionList submissions={group.recent_submissions.slice(0, block.limit)} showPlayer />
+        <>
+          <TrophyShelf submissions={group.recent_submissions} showPlayer />
+          <SubmissionList submissions={group.recent_submissions.slice(0, block.limit)} showPlayer />
+        </>
       ) : null;
     case "lootboard":
       return <LootboardBlock groupId={group.id} period={block.period} />;

@@ -4,6 +4,7 @@ import { api } from "@/lib/api";
 import { resolveRef } from "@/lib/entity-ref";
 import { entityCanonical, entitySocialMetadata } from "@/lib/seo";
 import { ItemProfile } from "@/components/item-profile";
+import { ItemHero } from "../../../fable5/entity-hero";
 
 export const revalidate = 60;
 
@@ -35,5 +36,11 @@ export default async function ItemPage({ params }: { params: Params }) {
   const item = await api.itemDetail(itemId);
   if (!item) notFound();
 
-  return <ItemProfile item={item} />;
+  return (
+    <>
+      {/* The item itself, in 3D, when we have its model. */}
+      <ItemHero itemId={item.item_id} name={item.name} />
+      <ItemProfile item={item} />
+    </>
+  );
 }

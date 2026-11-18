@@ -6,6 +6,7 @@
  * group page, the header (avatar, name, account type, supporter badge) is
  * fixed and always first.
  */
+import { BossShowcase, TrophyShelf } from "@/app/(site)/fable5/profile-3d";
 import type { ReactNode } from "react";
 import type { Route } from "next";
 import { PageBlockSchema, type PageBlock, type PageLayout, type PageTheme } from "@droptracker/api-types";
@@ -23,7 +24,6 @@ import { SitePlayerClanPoints } from "@/components/player-clan-points";
 import { ProfileBadgeIcons } from "@/components/player-badges";
 import { PlayerPvpCard, hasPvpHistory } from "@/components/player-pvp-card";
 import { ProfileShowcase } from "@/components/profile-showcase";
-import { BossActivityList } from "@/components/profile-stats";
 import { CollectionLogBrowser } from "@/components/collection-log-browser";
 import { CombatAchievementsBrowser } from "@/components/combat-achievements-browser";
 import { SubmissionList } from "@/components/submission-list";
@@ -420,7 +420,7 @@ function renderPlayerBlock(block: PageBlock, ctx: PlayerPageContext, light: bool
       ) : null;
     case "top_bosses":
       return (player.top_bosses?.length ?? 0) > 0 ? (
-        <BossActivityList bosses={player.top_bosses!.slice(0, block.limit)} />
+        <BossShowcase bosses={player.top_bosses!.slice(0, block.limit)} />
       ) : null;
     case "player_groups":
       return player.groups.length > 0 ? (
@@ -444,7 +444,10 @@ function renderPlayerBlock(block: PageBlock, ctx: PlayerPageContext, light: bool
       return hasPvpHistory(ctx.pvp) ? <PlayerPvpCard pvp={ctx.pvp!} /> : null;
     case "player_recent_drops":
       return player.recent_submissions.length > 0 ? (
-        <SubmissionList submissions={player.recent_submissions.slice(0, block.limit)} />
+        <>
+          <TrophyShelf submissions={player.recent_submissions} />
+          <SubmissionList submissions={player.recent_submissions.slice(0, block.limit)} />
+        </>
       ) : null;
     case "player_badges":
       return player.badges && player.badges.length > 0 ? <ProfileBadgeIcons badges={player.badges} /> : null;

@@ -5,6 +5,7 @@ import { api } from "@/lib/api";
 import { resolveRef } from "@/lib/entity-ref";
 import { entityCanonical, entitySocialMetadata } from "@/lib/seo";
 import { NpcProfile } from "@/components/npc-profile";
+import { NpcHero } from "../../../fable5/entity-hero";
 
 export const revalidate = 60;
 
@@ -39,7 +40,10 @@ export default async function NpcPage({ params }: { params: Params }) {
   ]);
 
   return (
-    <NpcProfile
+    <>
+      {/* The creature itself, in 3D, when we have its model. */}
+      <NpcHero npcId={npc.npc_id} name={npc.name} />
+      <NpcProfile
       npc={npc}
       dropTable={dropTable}
       pbBoard={pbBoard}
@@ -52,5 +56,6 @@ export default async function NpcPage({ params }: { params: Params }) {
         </Link>
       }
     />
+    </>
   );
 }
