@@ -1,0 +1,1162 @@
+{
+ "bosses": {
+  "ocellus": {
+   "cacheName": "Ocellus",
+   "combat": 1197,
+   "clips": [
+    "idle"
+   ]
+  },
+  "great-olm": {
+   "cacheName": "Great Olm",
+   "combat": 1043,
+   "clips": [
+    "idle"
+   ]
+  },
+  "maggot-king": {
+   "cacheName": "Maggot King",
+   "combat": 741,
+   "clips": [
+    "idle"
+   ]
+  },
+  "doom-of-mokhaiotl": {
+   "cacheName": "Doom of Mokhaiotl",
+   "combat": 508,
+   "clips": [
+    "idle"
+   ]
+  },
+  "the-nightmare": {
+   "cacheName": "The Nightmare",
+   "combat": 814,
+   "clips": [
+    "idle"
+   ]
+  },
+  "phosani-s-nightmare": {
+   "cacheName": "Phosani's Nightmare",
+   "combat": 1024,
+   "clips": [
+    "idle"
+   ]
+  },
+  "verzik-vitur": {
+   "cacheName": "Verzik Vitur",
+   "combat": 1520,
+   "clips": [
+    "idle"
+   ]
+  },
+  "tumeken-s-warden": {
+   "cacheName": "Tumeken's Warden",
+   "combat": 544,
+   "clips": [
+    "idle"
+   ]
+  },
+  "nex": {
+   "cacheName": "Nex",
+   "combat": 1001,
+   "clips": [
+    "idle"
+   ]
+  },
+  "yama": {
+   "cacheName": "Yama",
+   "combat": 1238,
+   "clips": [
+    "idle"
+   ]
+  },
+  "zulrah": {
+   "cacheName": "Zulrah",
+   "combat": 725,
+   "clips": [
+    "idle",
+    "act"
+   ]
+  },
+  "vorkath": {
+   "cacheName": "Vorkath",
+   "combat": 732,
+   "clips": [
+    "idle",
+    "act"
+   ]
+  },
+  "tzkal-zuk": {
+   "cacheName": "TzKal-Zuk",
+   "combat": 1400,
+   "clips": [
+    "idle",
+    "act"
+   ]
+  },
+  "sol-heredit": {
+   "cacheName": "Sol Heredit",
+   "combat": 1563,
+   "clips": [
+    "idle"
+   ]
+  },
+  "araxxor": {
+   "cacheName": "Araxxor",
+   "combat": 890,
+   "clips": [
+    "idle"
+   ]
+  },
+  "vardorvis": {
+   "cacheName": "Vardorvis",
+   "combat": 784,
+   "clips": [
+    "idle"
+   ]
+  },
+  "duke-sucellus": {
+   "cacheName": "Duke Sucellus",
+   "combat": 758,
+   "clips": [
+    "idle"
+   ]
+  },
+  "the-whisperer": {
+   "cacheName": "The Whisperer",
+   "combat": 791,
+   "clips": [
+    "idle"
+   ]
+  },
+  "the-leviathan": {
+   "cacheName": "The Leviathan",
+   "combat": 798,
+   "clips": [
+    "idle"
+   ]
+  },
+  "phantom-muspah": {
+   "cacheName": "Phantom Muspah",
+   "combat": 741,
+   "clips": [
+    "idle"
+   ]
+  },
+  "general-graardor": {
+   "cacheName": "General Graardor",
+   "combat": 624,
+   "clips": [
+    "idle",
+    "act"
+   ]
+  },
+  "kree-arra": {
+   "cacheName": "Kree'arra",
+   "combat": 580,
+   "clips": [
+    "idle",
+    "act"
+   ]
+  },
+  "commander-zilyana": {
+   "cacheName": "Commander Zilyana",
+   "combat": 596,
+   "clips": [
+    "idle",
+    "act"
+   ]
+  },
+  "k-ril-tsutsaroth": {
+   "cacheName": "K'ril Tsutsaroth",
+   "combat": 650,
+   "clips": [
+    "idle",
+    "act"
+   ]
+  },
+  "corporeal-beast": {
+   "cacheName": "Corporeal Beast",
+   "combat": 785,
+   "clips": [
+    "idle",
+    "act"
+   ]
+  },
+  "cerberus": {
+   "cacheName": "Cerberus",
+   "combat": 318,
+   "clips": [
+    "idle",
+    "act"
+   ]
+  },
+  "alchemical-hydra": {
+   "cacheName": "Alchemical Hydra",
+   "combat": 426,
+   "clips": [
+    "idle"
+   ]
+  },
+  "tztok-jad": {
+   "cacheName": "TzTok-Jad",
+   "combat": 702,
+   "clips": [
+    "idle",
+    "act"
+   ]
+  },
+  "callisto": {
+   "cacheName": "Callisto",
+   "combat": 470,
+   "clips": [
+    "idle"
+   ]
+  },
+  "artio": {
+   "cacheName": "Artio",
+   "combat": 320,
+   "clips": [
+    "idle"
+   ]
+  },
+  "vet-ion": {
+   "cacheName": "Vet'ion",
+   "combat": 454,
+   "clips": [
+    "idle"
+   ]
+  },
+  "calvar-ion": {
+   "cacheName": "Calvar'ion",
+   "combat": 264,
+   "clips": [
+    "idle"
+   ]
+  },
+  "venenatis": {
+   "cacheName": "Venenatis",
+   "combat": 464,
+   "clips": [
+    "idle"
+   ]
+  },
+  "spindel": {
+   "cacheName": "Spindel",
+   "combat": 302,
+   "clips": [
+    "idle"
+   ]
+  },
+  "king-black-dragon": {
+   "cacheName": "King Black Dragon",
+   "combat": 276,
+   "clips": [
+    "idle",
+    "act"
+   ]
+  },
+  "kalphite-queen": {
+   "cacheName": "Kalphite Queen",
+   "combat": 333,
+   "clips": [
+    "idle"
+   ]
+  },
+  "abyssal-sire": {
+   "cacheName": "Abyssal Sire",
+   "combat": 350,
+   "clips": [
+    "idle"
+   ]
+  },
+  "kraken": {
+   "cacheName": "Kraken",
+   "combat": 291,
+   "clips": [
+    "idle"
+   ]
+  },
+  "thermonuclear-smoke-devil": {
+   "cacheName": "Thermonuclear smoke devil",
+   "combat": 301,
+   "clips": [
+    "idle"
+   ]
+  },
+  "scurrius": {
+   "cacheName": "Scurrius",
+   "combat": 250,
+   "clips": [
+    "idle"
+   ]
+  },
+  "giant-mole": {
+   "cacheName": "Giant Mole",
+   "combat": 230,
+   "clips": [
+    "idle"
+   ]
+  }
+ },
+ "items": {
+  "Obligator (uncharged)": {
+   "id": 34717,
+   "slug": "obligator-uncharged"
+  },
+  "Ascension crossbows": {
+   "id": 34681,
+   "slug": "ascension-crossbows"
+  },
+  "Rondache": {
+   "id": 34719,
+   "slug": "rondache"
+  },
+  "Archivist's folio": {
+   "id": 34723,
+   "slug": "archivist-s-folio"
+  },
+  "Horn of bran": {
+   "id": 34679,
+   "slug": "horn-of-bran"
+  },
+  "Zorya's tome": {
+   "id": 34725,
+   "slug": "zorya-s-tome"
+  },
+  "Orion": {
+   "id": 34646,
+   "slug": "orion",
+   "pet": "pets/orion"
+  },
+  "Twisted bow": {
+   "id": 20997,
+   "slug": "twisted-bow"
+  },
+  "Kodai insignia": {
+   "id": 21043,
+   "slug": "kodai-insignia"
+  },
+  "Elder maul": {
+   "id": 21003,
+   "slug": "elder-maul"
+  },
+  "Dragon claws": {
+   "id": 13652,
+   "slug": "dragon-claws"
+  },
+  "Ancestral hat": {
+   "id": 21018,
+   "slug": "ancestral-hat"
+  },
+  "Ancestral robe top": {
+   "id": 21021,
+   "slug": "ancestral-robe-top"
+  },
+  "Ancestral robe bottom": {
+   "id": 21024,
+   "slug": "ancestral-robe-bottom"
+  },
+  "Dinh's bulwark": {
+   "id": 21015,
+   "slug": "dinh-s-bulwark"
+  },
+  "Dragon hunter crossbow": {
+   "id": 21012,
+   "slug": "dragon-hunter-crossbow"
+  },
+  "Twisted buckler": {
+   "id": 21000,
+   "slug": "twisted-buckler"
+  },
+  "Dexterous prayer scroll": {
+   "id": 21034,
+   "slug": "dexterous-prayer-scroll"
+  },
+  "Arcane prayer scroll": {
+   "id": 21079,
+   "slug": "arcane-prayer-scroll"
+  },
+  "Olmlet": {
+   "id": 20851,
+   "slug": "olmlet",
+   "pet": "pets/olmlet"
+  },
+  "Elder venator fang": {
+   "id": 33634,
+   "slug": "elder-venator-fang"
+  },
+  "Crimson kisten": {
+   "id": 33631,
+   "slug": "crimson-kisten"
+  },
+  "Maggot marquess": {
+   "id": 33642,
+   "slug": "maggot-marquess",
+   "pet": "pets/maggot-marquess"
+  },
+  "Avernic treads": {
+   "id": 31088,
+   "slug": "avernic-treads"
+  },
+  "Eye of ayak (uncharged)": {
+   "id": 31115,
+   "slug": "eye-of-ayak-uncharged"
+  },
+  "Mokhaiotl cloth": {
+   "id": 31109,
+   "slug": "mokhaiotl-cloth"
+  },
+  "Dom": {
+   "id": 31130,
+   "slug": "dom",
+   "pet": "pets/dom"
+  },
+  "Inquisitor's mace": {
+   "id": 24417,
+   "slug": "inquisitor-s-mace"
+  },
+  "Nightmare staff": {
+   "id": 24422,
+   "slug": "nightmare-staff"
+  },
+  "Harmonised orb": {
+   "id": 24511,
+   "slug": "harmonised-orb"
+  },
+  "Volatile orb": {
+   "id": 24514,
+   "slug": "volatile-orb"
+  },
+  "Eldritch orb": {
+   "id": 24517,
+   "slug": "eldritch-orb"
+  },
+  "Inquisitor's great helm": {
+   "id": 24419,
+   "slug": "inquisitor-s-great-helm"
+  },
+  "Inquisitor's hauberk": {
+   "id": 24420,
+   "slug": "inquisitor-s-hauberk"
+  },
+  "Inquisitor's plateskirt": {
+   "id": 24421,
+   "slug": "inquisitor-s-plateskirt"
+  },
+  "Jar of dreams": {
+   "id": 24495,
+   "slug": "jar-of-dreams"
+  },
+  "Parasitic egg": {
+   "id": 25838,
+   "slug": "parasitic-egg"
+  },
+  "Little nightmare": {
+   "id": 24491,
+   "slug": "little-nightmare",
+   "pet": "pets/little-nightmare"
+  },
+  "Scythe of vitur (uncharged)": {
+   "id": 22486,
+   "slug": "scythe-of-vitur-uncharged"
+  },
+  "Ghrazi rapier": {
+   "id": 22324,
+   "slug": "ghrazi-rapier"
+  },
+  "Sanguinesti staff (uncharged)": {
+   "id": 22481,
+   "slug": "sanguinesti-staff-uncharged"
+  },
+  "Justiciar faceguard": {
+   "id": 22326,
+   "slug": "justiciar-faceguard"
+  },
+  "Justiciar chestguard": {
+   "id": 22327,
+   "slug": "justiciar-chestguard"
+  },
+  "Justiciar legguards": {
+   "id": 22328,
+   "slug": "justiciar-legguards"
+  },
+  "Avernic defender hilt": {
+   "id": 22477,
+   "slug": "avernic-defender-hilt"
+  },
+  "Lil' zik": {
+   "id": 22473,
+   "slug": "lil-zik",
+   "pet": "pets/lil-zik"
+  },
+  "Tumeken's shadow (uncharged)": {
+   "id": 27277,
+   "slug": "tumeken-s-shadow-uncharged"
+  },
+  "Osmumten's fang": {
+   "id": 26219,
+   "slug": "osmumten-s-fang"
+  },
+  "Lightbearer": {
+   "id": 25975,
+   "slug": "lightbearer"
+  },
+  "Elidinis' ward": {
+   "id": 25985,
+   "slug": "elidinis-ward"
+  },
+  "Masori mask": {
+   "id": 27226,
+   "slug": "masori-mask"
+  },
+  "Masori body": {
+   "id": 27229,
+   "slug": "masori-body"
+  },
+  "Masori chaps": {
+   "id": 27232,
+   "slug": "masori-chaps"
+  },
+  "Tumeken's guardian": {
+   "id": 27352,
+   "slug": "tumeken-s-guardian",
+   "pet": "pets/tumeken-s-guardian"
+  },
+  "Torva full helm": {
+   "id": 26382,
+   "slug": "torva-full-helm"
+  },
+  "Torva platebody": {
+   "id": 26384,
+   "slug": "torva-platebody"
+  },
+  "Torva platelegs": {
+   "id": 26386,
+   "slug": "torva-platelegs"
+  },
+  "Zaryte vambraces": {
+   "id": 26235,
+   "slug": "zaryte-vambraces"
+  },
+  "Nihil horn": {
+   "id": 26372,
+   "slug": "nihil-horn"
+  },
+  "Ancient hilt": {
+   "id": 26370,
+   "slug": "ancient-hilt"
+  },
+  "Nexling": {
+   "id": 26348,
+   "slug": "nexling",
+   "pet": "pets/nexling"
+  },
+  "Oathplate helm": {
+   "id": 30750,
+   "slug": "oathplate-helm"
+  },
+  "Oathplate chest": {
+   "id": 30753,
+   "slug": "oathplate-chest"
+  },
+  "Oathplate legs": {
+   "id": 30756,
+   "slug": "oathplate-legs"
+  },
+  "Soulflame horn": {
+   "id": 30759,
+   "slug": "soulflame-horn"
+  },
+  "Yami": {
+   "id": 30888,
+   "slug": "yami",
+   "pet": "pets/yami"
+  },
+  "Tanzanite fang": {
+   "id": 12922,
+   "slug": "tanzanite-fang"
+  },
+  "Magic fang": {
+   "id": 12932,
+   "slug": "magic-fang"
+  },
+  "Serpentine visage": {
+   "id": 12927,
+   "slug": "serpentine-visage"
+  },
+  "Uncut onyx": {
+   "id": 6571,
+   "slug": "uncut-onyx"
+  },
+  "Tanzanite mutagen": {
+   "id": 13200,
+   "slug": "tanzanite-mutagen"
+  },
+  "Magma mutagen": {
+   "id": 13201,
+   "slug": "magma-mutagen"
+  },
+  "Jar of swamp": {
+   "id": 12936,
+   "slug": "jar-of-swamp"
+  },
+  "Pet snakeling": {
+   "id": 12921,
+   "slug": "pet-snakeling",
+   "pet": "pets/pet-snakeling"
+  },
+  "Dragonbone necklace": {
+   "id": 22111,
+   "slug": "dragonbone-necklace"
+  },
+  "Skeletal visage": {
+   "id": 22006,
+   "slug": "skeletal-visage"
+  },
+  "Draconic visage": {
+   "id": 11286,
+   "slug": "draconic-visage"
+  },
+  "Jar of decay": {
+   "id": 22106,
+   "slug": "jar-of-decay"
+  },
+  "Vorki": {
+   "id": 21992,
+   "slug": "vorki",
+   "pet": "pets/vorki"
+  },
+  "Infernal cape": {
+   "id": 21295,
+   "slug": "infernal-cape"
+  },
+  "Jal-nib-rek": {
+   "id": 21291,
+   "slug": "jal-nib-rek",
+   "pet": "pets/jal-nib-rek"
+  },
+  "Dizana's quiver (uncharged)": {
+   "id": 28947,
+   "slug": "dizana-s-quiver-uncharged"
+  },
+  "Tonalztics of ralos (uncharged)": {
+   "id": 28919,
+   "slug": "tonalztics-of-ralos-uncharged"
+  },
+  "Sunfire fanatic helm": {
+   "id": 28933,
+   "slug": "sunfire-fanatic-helm"
+  },
+  "Sunfire fanatic cuirass": {
+   "id": 28936,
+   "slug": "sunfire-fanatic-cuirass"
+  },
+  "Sunfire fanatic chausses": {
+   "id": 28939,
+   "slug": "sunfire-fanatic-chausses"
+  },
+  "Echo crystal": {
+   "id": 28942,
+   "slug": "echo-crystal"
+  },
+  "Smol heredit": {
+   "id": 28960,
+   "slug": "smol-heredit",
+   "pet": "pets/smol-heredit"
+  },
+  "Noxious point": {
+   "id": 29790,
+   "slug": "noxious-point"
+  },
+  "Noxious blade": {
+   "id": 29792,
+   "slug": "noxious-blade"
+  },
+  "Noxious pommel": {
+   "id": 29794,
+   "slug": "noxious-pommel"
+  },
+  "Araxyte fang": {
+   "id": 29799,
+   "slug": "araxyte-fang"
+  },
+  "Jar of venom": {
+   "id": 29786,
+   "slug": "jar-of-venom"
+  },
+  "Nid": {
+   "id": 29836,
+   "slug": "nid",
+   "pet": "pets/nid"
+  },
+  "Executioner's axe head": {
+   "id": 28319,
+   "slug": "executioner-s-axe-head"
+  },
+  "Ultor vestige": {
+   "id": 28285,
+   "slug": "ultor-vestige"
+  },
+  "Chromium ingot": {
+   "id": 28276,
+   "slug": "chromium-ingot"
+  },
+  "Virtus mask": {
+   "id": 26241,
+   "slug": "virtus-mask"
+  },
+  "Virtus robe top": {
+   "id": 26243,
+   "slug": "virtus-robe-top"
+  },
+  "Virtus robe bottom": {
+   "id": 26245,
+   "slug": "virtus-robe-bottom"
+  },
+  "Butch": {
+   "id": 28248,
+   "slug": "butch",
+   "pet": "pets/butch"
+  },
+  "Eye of the duke": {
+   "id": 28321,
+   "slug": "eye-of-the-duke"
+  },
+  "Magus vestige": {
+   "id": 28281,
+   "slug": "magus-vestige"
+  },
+  "Baron": {
+   "id": 28250,
+   "slug": "baron",
+   "pet": "pets/baron"
+  },
+  "Siren's staff": {
+   "id": 28323,
+   "slug": "siren-s-staff"
+  },
+  "Bellator vestige": {
+   "id": 28279,
+   "slug": "bellator-vestige"
+  },
+  "Wisp": {
+   "id": 28246,
+   "slug": "wisp",
+   "pet": "pets/wisp"
+  },
+  "Leviathan's lure": {
+   "id": 28325,
+   "slug": "leviathan-s-lure"
+  },
+  "Venator vestige": {
+   "id": 28283,
+   "slug": "venator-vestige"
+  },
+  "Lil'viathan": {
+   "id": 28252,
+   "slug": "lil-viathan",
+   "pet": "pets/lil-viathan"
+  },
+  "Venator shard": {
+   "id": 27614,
+   "slug": "venator-shard"
+  },
+  "Ancient icon": {
+   "id": 27627,
+   "slug": "ancient-icon"
+  },
+  "Muphin": {
+   "id": 27590,
+   "slug": "muphin",
+   "pet": "pets/muphin"
+  },
+  "Bandos chestplate": {
+   "id": 11832,
+   "slug": "bandos-chestplate"
+  },
+  "Bandos tassets": {
+   "id": 11834,
+   "slug": "bandos-tassets"
+  },
+  "Bandos boots": {
+   "id": 11836,
+   "slug": "bandos-boots"
+  },
+  "Bandos hilt": {
+   "id": 11812,
+   "slug": "bandos-hilt"
+  },
+  "Pet general graardor": {
+   "id": 12650,
+   "slug": "pet-general-graardor",
+   "pet": "pets/pet-general-graardor"
+  },
+  "Armadyl helmet": {
+   "id": 11826,
+   "slug": "armadyl-helmet"
+  },
+  "Armadyl chestplate": {
+   "id": 11828,
+   "slug": "armadyl-chestplate"
+  },
+  "Armadyl chainskirt": {
+   "id": 11830,
+   "slug": "armadyl-chainskirt"
+  },
+  "Armadyl hilt": {
+   "id": 11810,
+   "slug": "armadyl-hilt"
+  },
+  "Pet kree'arra": {
+   "id": 12649,
+   "slug": "pet-kree-arra",
+   "pet": "pets/pet-kree-arra"
+  },
+  "Armadyl crossbow": {
+   "id": 11785,
+   "slug": "armadyl-crossbow"
+  },
+  "Saradomin sword": {
+   "id": 11838,
+   "slug": "saradomin-sword"
+  },
+  "Saradomin's light": {
+   "id": 13256,
+   "slug": "saradomin-s-light"
+  },
+  "Saradomin hilt": {
+   "id": 11814,
+   "slug": "saradomin-hilt"
+  },
+  "Pet zilyana": {
+   "id": 12651,
+   "slug": "pet-zilyana",
+   "pet": "pets/pet-zilyana"
+  },
+  "Staff of the dead": {
+   "id": 11791,
+   "slug": "staff-of-the-dead"
+  },
+  "Zamorakian spear": {
+   "id": 11824,
+   "slug": "zamorakian-spear"
+  },
+  "Steam battlestaff": {
+   "id": 11787,
+   "slug": "steam-battlestaff"
+  },
+  "Zamorak hilt": {
+   "id": 11816,
+   "slug": "zamorak-hilt"
+  },
+  "Pet k'ril tsutsaroth": {
+   "id": 12652,
+   "slug": "pet-k-ril-tsutsaroth",
+   "pet": "pets/pet-k-ril-tsutsaroth"
+  },
+  "Elysian sigil": {
+   "id": 12819,
+   "slug": "elysian-sigil"
+  },
+  "Arcane sigil": {
+   "id": 12827,
+   "slug": "arcane-sigil"
+  },
+  "Spectral sigil": {
+   "id": 12823,
+   "slug": "spectral-sigil"
+  },
+  "Holy elixir": {
+   "id": 12833,
+   "slug": "holy-elixir"
+  },
+  "Spirit shield": {
+   "id": 12829,
+   "slug": "spirit-shield"
+  },
+  "Pet dark core": {
+   "id": 12816,
+   "slug": "pet-dark-core",
+   "pet": "pets/pet-dark-core"
+  },
+  "Primordial crystal": {
+   "id": 13231,
+   "slug": "primordial-crystal"
+  },
+  "Pegasian crystal": {
+   "id": 13229,
+   "slug": "pegasian-crystal"
+  },
+  "Eternal crystal": {
+   "id": 13227,
+   "slug": "eternal-crystal"
+  },
+  "Smouldering stone": {
+   "id": 13233,
+   "slug": "smouldering-stone"
+  },
+  "Jar of souls": {
+   "id": 13245,
+   "slug": "jar-of-souls"
+  },
+  "Hellpuppy": {
+   "id": 13247,
+   "slug": "hellpuppy",
+   "pet": "pets/hellpuppy"
+  },
+  "Hydra's claw": {
+   "id": 22966,
+   "slug": "hydra-s-claw"
+  },
+  "Hydra leather": {
+   "id": 22983,
+   "slug": "hydra-leather"
+  },
+  "Hydra tail": {
+   "id": 22988,
+   "slug": "hydra-tail"
+  },
+  "Hydra's eye": {
+   "id": 22973,
+   "slug": "hydra-s-eye"
+  },
+  "Hydra's fang": {
+   "id": 22971,
+   "slug": "hydra-s-fang"
+  },
+  "Hydra's heart": {
+   "id": 22969,
+   "slug": "hydra-s-heart"
+  },
+  "Jar of chemicals": {
+   "id": 23064,
+   "slug": "jar-of-chemicals"
+  },
+  "Ikkle hydra": {
+   "id": 22746,
+   "slug": "ikkle-hydra",
+   "pet": "pets/ikkle-hydra"
+  },
+  "Fire cape": {
+   "id": 6570,
+   "slug": "fire-cape"
+  },
+  "Tzrek-jad": {
+   "id": 13225,
+   "slug": "tzrek-jad",
+   "pet": "pets/tzrek-jad"
+  },
+  "Voidwaker hilt": {
+   "id": 27681,
+   "slug": "voidwaker-hilt"
+  },
+  "Tyrannical ring": {
+   "id": 12603,
+   "slug": "tyrannical-ring"
+  },
+  "Claws of callisto": {
+   "id": 27667,
+   "slug": "claws-of-callisto"
+  },
+  "Dragon pickaxe": {
+   "id": 11920,
+   "slug": "dragon-pickaxe"
+  },
+  "Dragon 2h sword": {
+   "id": 7158,
+   "slug": "dragon-2h-sword"
+  },
+  "Callisto cub": {
+   "id": 13178,
+   "slug": "callisto-cub",
+   "pet": "pets/callisto-cub"
+  },
+  "Voidwaker blade": {
+   "id": 27684,
+   "slug": "voidwaker-blade"
+  },
+  "Ring of the gods": {
+   "id": 12601,
+   "slug": "ring-of-the-gods"
+  },
+  "Skull of vet'ion": {
+   "id": 27673,
+   "slug": "skull-of-vet-ion"
+  },
+  "Vet'ion jr.": {
+   "id": 13179,
+   "slug": "vet-ion-jr",
+   "pet": "pets/vet-ion-jr"
+  },
+  "Voidwaker gem": {
+   "id": 27687,
+   "slug": "voidwaker-gem"
+  },
+  "Treasonous ring": {
+   "id": 12605,
+   "slug": "treasonous-ring"
+  },
+  "Fangs of venenatis": {
+   "id": 27670,
+   "slug": "fangs-of-venenatis"
+  },
+  "Venenatis spiderling": {
+   "id": 13177,
+   "slug": "venenatis-spiderling",
+   "pet": "pets/venenatis-spiderling"
+  },
+  "Prince black dragon": {
+   "id": 12653,
+   "slug": "prince-black-dragon",
+   "pet": "pets/prince-black-dragon"
+  },
+  "Dragon chainbody": {
+   "id": 2513,
+   "slug": "dragon-chainbody"
+  },
+  "Jar of sand": {
+   "id": 12885,
+   "slug": "jar-of-sand"
+  },
+  "Kalphite princess": {
+   "id": 12647,
+   "slug": "kalphite-princess",
+   "pet": "pets/kalphite-princess"
+  },
+  "Unsired": {
+   "id": 13273,
+   "slug": "unsired"
+  },
+  "Bludgeon claw": {
+   "id": 13275,
+   "slug": "bludgeon-claw"
+  },
+  "Abyssal dagger": {
+   "id": 13265,
+   "slug": "abyssal-dagger"
+  },
+  "Jar of miasma": {
+   "id": 13277,
+   "slug": "jar-of-miasma"
+  },
+  "Abyssal orphan": {
+   "id": 13262,
+   "slug": "abyssal-orphan",
+   "pet": "pets/abyssal-orphan"
+  },
+  "Kraken tentacle": {
+   "id": 12004,
+   "slug": "kraken-tentacle"
+  },
+  "Trident of the seas (full)": {
+   "id": 11905,
+   "slug": "trident-of-the-seas-full"
+  },
+  "Jar of dirt": {
+   "id": 12007,
+   "slug": "jar-of-dirt"
+  },
+  "Pet kraken": {
+   "id": 12655,
+   "slug": "pet-kraken",
+   "pet": "pets/pet-kraken"
+  },
+  "Occult necklace": {
+   "id": 12002,
+   "slug": "occult-necklace"
+  },
+  "Smoke battlestaff": {
+   "id": 11998,
+   "slug": "smoke-battlestaff"
+  },
+  "Jar of smoke": {
+   "id": 25524,
+   "slug": "jar-of-smoke"
+  },
+  "Pet smoke devil": {
+   "id": 12648,
+   "slug": "pet-smoke-devil",
+   "pet": "pets/pet-smoke-devil"
+  },
+  "Scurrius' spine": {
+   "id": 28798,
+   "slug": "scurrius-spine"
+  },
+  "Scurry": {
+   "id": 28801,
+   "slug": "scurry",
+   "pet": "pets/scurry"
+  },
+  "Mole claw": {
+   "id": 7416,
+   "slug": "mole-claw"
+  },
+  "Mole skin": {
+   "id": 7418,
+   "slug": "mole-skin"
+  },
+  "Baby mole": {
+   "id": 12646,
+   "slug": "baby-mole",
+   "pet": "pets/baby-mole"
+  },
+  "Soulreaper axe": {
+   "id": 28338,
+   "slug": "soulreaper-axe"
+  },
+  "Dragon warhammer": {
+   "id": 13576,
+   "slug": "dragon-warhammer"
+  },
+  "Abyssal whip": {
+   "id": 4151,
+   "slug": "abyssal-whip"
+  },
+  "Collection log": {
+   "id": 22711,
+   "slug": "collection-log"
+  },
+  "Ghommal's hilt 6": {
+   "id": 25936,
+   "slug": "ghommal-s-hilt-6"
+  },
+  "Quest point cape": {
+   "id": 9813,
+   "slug": "quest-point-cape"
+  },
+  "Achievement diary cape": {
+   "id": 19476,
+   "slug": "achievement-diary-cape"
+  },
+  "Max cape": {
+   "id": 13280,
+   "slug": "max-cape"
+  },
+  "Bones": {
+   "id": 526,
+   "slug": "bones"
+  },
+  "Giant stopwatch": {
+   "id": 27414,
+   "slug": "giant-stopwatch"
+  },
+  "Hourglass": {
+   "id": 5610,
+   "slug": "hourglass"
+  },
+  "Skull": {
+   "id": 964,
+   "slug": "skull"
+  },
+  "Clue scroll (master)": {
+   "id": 19835,
+   "slug": "clue-scroll-master"
+  },
+  "Reward casket (master)": {
+   "id": 19836,
+   "slug": "reward-casket-master"
+  }
+ },
+ "unresolved": []
+}

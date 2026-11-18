@@ -1,0 +1,778 @@
+{
+ "_comment": "Source of truth for /fable5: every boss on the stage, the forms it is shown in, and everything it is hunted for (uniques in order of fame, then the pet). Names are the game's own; the exporter (dtdev ~/fable5-assets/export.mjs) resolves them against the cache and writes catalog.generated.json with ids. `site` is the id/name the site tracks the loot under (raids are tracked as the raid).",
+ "itemIds": {
+  "Soulreaper axe": 28338,
+  "Coins": 995
+ },
+ "bosses": [
+  {
+   "slug": "ocellus",
+   "name": "Ocellus",
+   "npc": 16677,
+   "site": {
+    "id": 900006,
+    "name": "Fractured Archive"
+   },
+   "title": "The Fractured Archive",
+   "lair": "Chasm of Tears",
+   "accent": "#7fd6ff",
+   "drops": [
+    "Obligator (uncharged)",
+    "Ascension crossbows",
+    "Rondache",
+    "Archivist's folio",
+    "Horn of bran",
+    "Zorya's tome"
+   ],
+   "pet": "Orion"
+  },
+  {
+   "slug": "great-olm",
+   "name": "Great Olm",
+   "combat": 1043,
+   "parts": [
+    {
+     "models": [
+      32523,
+      32522
+     ],
+     "idle": 7336
+    },
+    {
+     "models": [
+      32526,
+      32525
+     ],
+     "idle": 7355,
+     "offset": [
+      -640,
+      0,
+      0
+     ]
+    },
+    {
+     "models": [
+      32516,
+      32517
+     ],
+     "idle": 7351,
+     "offset": [
+      640,
+      0,
+      0
+     ]
+    }
+   ],
+   "site": {
+    "id": 13696,
+    "name": "Chambers of Xeric"
+   },
+   "title": "Chambers of Xeric",
+   "lair": "Mount Quidamortem",
+   "accent": "#6fe0a0",
+   "drops": [
+    "Twisted bow",
+    "Kodai insignia",
+    "Elder maul",
+    "Dragon claws",
+    "Ancestral hat",
+    "Ancestral robe top",
+    "Ancestral robe bottom",
+    "Dinh's bulwark",
+    "Dragon hunter crossbow",
+    "Twisted buckler",
+    "Dexterous prayer scroll",
+    "Arcane prayer scroll"
+   ],
+   "pet": "Olmlet"
+  },
+  {
+   "slug": "maggot-king",
+   "name": "Maggot King",
+   "npc": 15742,
+   "lair": "Vampyrium",
+   "accent": "#c7d96a",
+   "drops": [
+    "Elder venator fang",
+    "Crimson kisten"
+   ],
+   "pet": "Maggot marquess"
+  },
+  {
+   "slug": "doom-of-mokhaiotl",
+   "name": "Doom of Mokhaiotl",
+   "npc": 14707,
+   "lair": "The Tonali Cavern",
+   "accent": "#ff9248",
+   "drops": [
+    "Avernic treads",
+    "Eye of ayak (uncharged)",
+    "Mokhaiotl cloth"
+   ],
+   "pet": "Dom"
+  },
+  {
+   "slug": "the-nightmare",
+   "name": "The Nightmare",
+   "npc": 9425,
+   "lair": "Sisterhood Sanctuary",
+   "accent": "#c66bff",
+   "forms": [
+    {
+     "slug": "phosani-s-nightmare",
+     "name": "Phosani's Nightmare",
+     "npc": 9416,
+     "site": {
+      "id": 9416,
+      "name": "Phosani's Nightmare"
+     }
+    }
+   ],
+   "drops": [
+    "Inquisitor's mace",
+    "Nightmare staff",
+    "Harmonised orb",
+    "Volatile orb",
+    "Eldritch orb",
+    "Inquisitor's great helm",
+    "Inquisitor's hauberk",
+    "Inquisitor's plateskirt",
+    "Jar of dreams",
+    "Parasitic egg"
+   ],
+   "pet": "Little nightmare"
+  },
+  {
+   "slug": "verzik-vitur",
+   "name": "Verzik Vitur",
+   "npc": 8374,
+   "site": {
+    "id": 13699,
+    "name": "Theatre of Blood"
+   },
+   "title": "Theatre of Blood",
+   "lair": "Ver Sinhaza",
+   "accent": "#e0364a",
+   "drops": [
+    "Scythe of vitur (uncharged)",
+    "Ghrazi rapier",
+    "Sanguinesti staff (uncharged)",
+    "Justiciar faceguard",
+    "Justiciar chestguard",
+    "Justiciar legguards",
+    "Avernic defender hilt"
+   ],
+   "pet": "Lil' zik"
+  },
+  {
+   "slug": "tumeken-s-warden",
+   "name": "Tumeken's Warden",
+   "npc": 11762,
+   "site": {
+    "id": 13695,
+    "name": "Tombs of Amascut"
+   },
+   "title": "Tombs of Amascut",
+   "lair": "Jaltevas Pyramid",
+   "accent": "#ffd166",
+   "drops": [
+    "Tumeken's shadow (uncharged)",
+    "Osmumten's fang",
+    "Lightbearer",
+    "Elidinis' ward",
+    "Masori mask",
+    "Masori body",
+    "Masori chaps"
+   ],
+   "pet": "Tumeken's guardian"
+  },
+  {
+   "slug": "nex",
+   "name": "Nex",
+   "npc": 11278,
+   "lair": "The Ancient Prison",
+   "accent": "#b06bff",
+   "drops": [
+    "Torva full helm",
+    "Torva platebody",
+    "Torva platelegs",
+    "Zaryte vambraces",
+    "Nihil horn",
+    "Ancient hilt"
+   ],
+   "pet": "Nexling"
+  },
+  {
+   "slug": "yama",
+   "name": "Yama",
+   "npc": 14176,
+   "lair": "The Chasm of Fire",
+   "accent": "#ff5533",
+   "drops": [
+    "Oathplate helm",
+    "Oathplate chest",
+    "Oathplate legs",
+    "Soulflame horn"
+   ],
+   "pet": "Yami"
+  },
+  {
+   "slug": "zulrah",
+   "name": "Zulrah",
+   "npc": 2042,
+   "lair": "Zul-Andra",
+   "accent": "#59d977",
+   "clips": {
+    "act": 5069
+   },
+   "drops": [
+    "Tanzanite fang",
+    "Magic fang",
+    "Serpentine visage",
+    "Uncut onyx",
+    "Tanzanite mutagen",
+    "Magma mutagen",
+    "Jar of swamp"
+   ],
+   "pet": "Pet snakeling"
+  },
+  {
+   "slug": "vorkath",
+   "name": "Vorkath",
+   "npc": 8061,
+   "lair": "Ungael",
+   "accent": "#5cb8ff",
+   "clips": {
+    "act": 7952
+   },
+   "drops": [
+    "Dragonbone necklace",
+    "Skeletal visage",
+    "Draconic visage",
+    "Jar of decay"
+   ],
+   "pet": "Vorki"
+  },
+  {
+   "slug": "tzkal-zuk",
+   "name": "TzKal-Zuk",
+   "npc": 7706,
+   "lair": "The Inferno",
+   "accent": "#ff7a2e",
+   "clips": {
+    "act": 7566
+   },
+   "drops": [
+    "Infernal cape"
+   ],
+   "pet": "Jal-nib-rek"
+  },
+  {
+   "slug": "sol-heredit",
+   "name": "Sol Heredit",
+   "npc": 12821,
+   "lair": "Fortis Colosseum",
+   "accent": "#ffc04a",
+   "drops": [
+    "Dizana's quiver (uncharged)",
+    "Tonalztics of ralos (uncharged)",
+    "Sunfire fanatic helm",
+    "Sunfire fanatic cuirass",
+    "Sunfire fanatic chausses",
+    "Echo crystal"
+   ],
+   "pet": "Smol heredit"
+  },
+  {
+   "slug": "araxxor",
+   "name": "Araxxor",
+   "npc": 13668,
+   "lair": "Morytania Spider Cave",
+   "accent": "#b6e04a",
+   "drops": [
+    "Noxious point",
+    "Noxious blade",
+    "Noxious pommel",
+    "Araxyte fang",
+    "Jar of venom"
+   ],
+   "pet": "Nid"
+  },
+  {
+   "slug": "vardorvis",
+   "name": "Vardorvis",
+   "npc": 12223,
+   "lair": "The Stranglewood",
+   "accent": "#e04a4a",
+   "drops": [
+    "Executioner's axe head",
+    "Ultor vestige",
+    "Chromium ingot",
+    "Virtus mask",
+    "Virtus robe top",
+    "Virtus robe bottom"
+   ],
+   "pet": "Butch"
+  },
+  {
+   "slug": "duke-sucellus",
+   "name": "Duke Sucellus",
+   "npc": 12191,
+   "lair": "Ghorrock Prison",
+   "accent": "#7fd4ff",
+   "drops": [
+    "Eye of the duke",
+    "Magus vestige",
+    "Chromium ingot",
+    "Virtus mask",
+    "Virtus robe top",
+    "Virtus robe bottom"
+   ],
+   "pet": "Baron"
+  },
+  {
+   "slug": "the-whisperer",
+   "name": "The Whisperer",
+   "npc": 12204,
+   "lair": "Lassar Undercity",
+   "accent": "#6f8cff",
+   "drops": [
+    "Siren's staff",
+    "Bellator vestige",
+    "Chromium ingot",
+    "Virtus mask",
+    "Virtus robe top",
+    "Virtus robe bottom"
+   ],
+   "pet": "Wisp"
+  },
+  {
+   "slug": "the-leviathan",
+   "name": "The Leviathan",
+   "npc": 12214,
+   "lair": "The Scar",
+   "accent": "#58d6c3",
+   "drops": [
+    "Leviathan's lure",
+    "Venator vestige",
+    "Chromium ingot",
+    "Virtus mask",
+    "Virtus robe top",
+    "Virtus robe bottom"
+   ],
+   "pet": "Lil'viathan"
+  },
+  {
+   "slug": "phantom-muspah",
+   "name": "Phantom Muspah",
+   "npc": 12077,
+   "lair": "Ghorrock Dungeon",
+   "accent": "#a58cff",
+   "drops": [
+    "Venator shard",
+    "Ancient icon"
+   ],
+   "pet": "Muphin"
+  },
+  {
+   "slug": "general-graardor",
+   "name": "General Graardor",
+   "npc": 2215,
+   "lair": "God Wars Dungeon",
+   "accent": "#c9a25a",
+   "clips": {
+    "act": 7018
+   },
+   "drops": [
+    "Bandos chestplate",
+    "Bandos tassets",
+    "Bandos boots",
+    "Bandos hilt"
+   ],
+   "pet": "Pet general graardor"
+  },
+  {
+   "slug": "kree-arra",
+   "name": "Kree'arra",
+   "npc": 3162,
+   "lair": "God Wars Dungeon",
+   "accent": "#9fd8ff",
+   "clips": {
+    "act": 6978
+   },
+   "drops": [
+    "Armadyl helmet",
+    "Armadyl chestplate",
+    "Armadyl chainskirt",
+    "Armadyl hilt"
+   ],
+   "pet": "Pet kree'arra"
+  },
+  {
+   "slug": "commander-zilyana",
+   "name": "Commander Zilyana",
+   "npc": 2205,
+   "lair": "God Wars Dungeon",
+   "accent": "#7fb2ff",
+   "clips": {
+    "act": 6967
+   },
+   "drops": [
+    "Armadyl crossbow",
+    "Saradomin sword",
+    "Saradomin's light",
+    "Saradomin hilt"
+   ],
+   "pet": "Pet zilyana"
+  },
+  {
+   "slug": "k-ril-tsutsaroth",
+   "name": "K'ril Tsutsaroth",
+   "npc": 3129,
+   "lair": "God Wars Dungeon",
+   "accent": "#ff4d4d",
+   "clips": {
+    "act": 6948
+   },
+   "drops": [
+    "Staff of the dead",
+    "Zamorakian spear",
+    "Steam battlestaff",
+    "Zamorak hilt"
+   ],
+   "pet": "Pet k'ril tsutsaroth"
+  },
+  {
+   "slug": "corporeal-beast",
+   "name": "Corporeal Beast",
+   "npc": 319,
+   "lair": "The Wilderness cavern",
+   "accent": "#8fb8d9",
+   "clips": {
+    "act": 1682
+   },
+   "drops": [
+    "Elysian sigil",
+    "Arcane sigil",
+    "Spectral sigil",
+    "Holy elixir",
+    "Spirit shield"
+   ],
+   "pet": "Pet dark core"
+  },
+  {
+   "slug": "cerberus",
+   "name": "Cerberus",
+   "npc": 5862,
+   "lair": "Taverley Dungeon",
+   "accent": "#ff6a3d",
+   "clips": {
+    "act": 4491
+   },
+   "drops": [
+    "Primordial crystal",
+    "Pegasian crystal",
+    "Eternal crystal",
+    "Smouldering stone",
+    "Jar of souls"
+   ],
+   "pet": "Hellpuppy"
+  },
+  {
+   "slug": "alchemical-hydra",
+   "name": "Alchemical Hydra",
+   "npc": 8615,
+   "lair": "Karuulm Slayer Dungeon",
+   "accent": "#7be07b",
+   "drops": [
+    "Hydra's claw",
+    "Hydra leather",
+    "Hydra tail",
+    "Hydra's eye",
+    "Hydra's fang",
+    "Hydra's heart",
+    "Jar of chemicals"
+   ],
+   "pet": "Ikkle hydra"
+  },
+  {
+   "slug": "tztok-jad",
+   "name": "TzTok-Jad",
+   "npc": 3127,
+   "lair": "The Fight Caves",
+   "accent": "#ff8a2e",
+   "clips": {
+    "act": 2656
+   },
+   "drops": [
+    "Fire cape"
+   ],
+   "pet": "Tzrek-jad"
+  },
+  {
+   "slug": "callisto",
+   "name": "Callisto",
+   "npc": 6609,
+   "site": {
+    "id": 6503,
+    "name": "Callisto"
+   },
+   "lair": "The Wilderness",
+   "accent": "#c98a5a",
+   "forms": [
+    {
+     "slug": "artio",
+     "name": "Artio",
+     "npc": 11992,
+     "site": {
+      "id": 11992,
+      "name": "Artio"
+     }
+    }
+   ],
+   "drops": [
+    "Voidwaker hilt",
+    "Tyrannical ring",
+    "Claws of callisto",
+    "Dragon pickaxe",
+    "Dragon 2h sword"
+   ],
+   "pet": "Callisto cub"
+  },
+  {
+   "slug": "vet-ion",
+   "name": "Vet'ion",
+   "npc": 6611,
+   "lair": "The Wilderness",
+   "accent": "#b06bff",
+   "forms": [
+    {
+     "slug": "calvar-ion",
+     "name": "Calvar'ion",
+     "npc": 11993,
+     "site": {
+      "id": 11993,
+      "name": "Calvar'ion"
+     }
+    }
+   ],
+   "drops": [
+    "Voidwaker blade",
+    "Ring of the gods",
+    "Skull of vet'ion",
+    "Dragon pickaxe",
+    "Dragon 2h sword"
+   ],
+   "pet": "Vet'ion jr."
+  },
+  {
+   "slug": "venenatis",
+   "name": "Venenatis",
+   "npc": 6610,
+   "site": {
+    "id": 6504,
+    "name": "Venenatis"
+   },
+   "lair": "The Wilderness",
+   "accent": "#9ad94a",
+   "forms": [
+    {
+     "slug": "spindel",
+     "name": "Spindel",
+     "npc": 11998,
+     "site": {
+      "id": 11998,
+      "name": "Spindel"
+     }
+    }
+   ],
+   "drops": [
+    "Voidwaker gem",
+    "Treasonous ring",
+    "Fangs of venenatis",
+    "Dragon pickaxe",
+    "Dragon 2h sword"
+   ],
+   "pet": "Venenatis spiderling"
+  },
+  {
+   "slug": "king-black-dragon",
+   "name": "King Black Dragon",
+   "npc": 239,
+   "lair": "The Wilderness",
+   "accent": "#ff5a3d",
+   "clips": {
+    "act": 80
+   },
+   "drops": [
+    "Draconic visage",
+    "Dragon pickaxe"
+   ],
+   "pet": "Prince black dragon"
+  },
+  {
+   "slug": "kalphite-queen",
+   "name": "Kalphite Queen",
+   "npc": 963,
+   "lair": "Kalphite Lair",
+   "accent": "#d9c24a",
+   "drops": [
+    "Dragon chainbody",
+    "Dragon 2h sword",
+    "Jar of sand"
+   ],
+   "pet": "Kalphite princess"
+  },
+  {
+   "slug": "abyssal-sire",
+   "name": "Abyssal Sire",
+   "npc": 5890,
+   "lair": "The Abyssal Nexus",
+   "accent": "#d94a8c",
+   "drops": [
+    "Unsired",
+    "Bludgeon claw",
+    "Abyssal dagger",
+    "Jar of miasma"
+   ],
+   "pet": "Abyssal orphan"
+  },
+  {
+   "slug": "kraken",
+   "name": "Kraken",
+   "npc": 494,
+   "lair": "Kraken Cove",
+   "accent": "#4ac7d9",
+   "drops": [
+    "Kraken tentacle",
+    "Trident of the seas (full)",
+    "Jar of dirt"
+   ],
+   "pet": "Pet kraken"
+  },
+  {
+   "slug": "thermonuclear-smoke-devil",
+   "name": "Thermonuclear smoke devil",
+   "npc": 499,
+   "lair": "Smoke Devil Dungeon",
+   "accent": "#b8b8c8",
+   "drops": [
+    "Occult necklace",
+    "Smoke battlestaff",
+    "Dragon chainbody",
+    "Jar of smoke"
+   ],
+   "pet": "Pet smoke devil"
+  },
+  {
+   "slug": "scurrius",
+   "name": "Scurrius",
+   "npc": 7221,
+   "lair": "Varrock Sewers",
+   "accent": "#c9b08a",
+   "drops": [
+    "Scurrius' spine"
+   ],
+   "pet": "Scurry"
+  },
+  {
+   "slug": "giant-mole",
+   "name": "Giant Mole",
+   "npc": 5779,
+   "lair": "Falador Mole Lair",
+   "accent": "#c9a25a",
+   "drops": [
+    "Mole claw",
+    "Mole skin"
+   ],
+   "pet": "Baby mole"
+  }
+ ],
+ "armoury": [
+  {
+   "name": "Twisted bow",
+   "source": "Chambers of Xeric"
+  },
+  {
+   "name": "Scythe of vitur (uncharged)",
+   "source": "Theatre of Blood"
+  },
+  {
+   "name": "Tumeken's shadow (uncharged)",
+   "source": "Tombs of Amascut"
+  },
+  {
+   "name": "Obligator (uncharged)",
+   "source": "The Fractured Archive"
+  },
+  {
+   "name": "Elysian sigil",
+   "source": "Corporeal Beast"
+  },
+  {
+   "name": "Torva platebody",
+   "source": "Nex"
+  },
+  {
+   "name": "Soulreaper axe",
+   "source": "Desert Treasure II bosses"
+  },
+  {
+   "name": "Dragon warhammer",
+   "source": "Lizardman shamans"
+  },
+  {
+   "name": "Dragon claws",
+   "source": "Chambers of Xeric"
+  },
+  {
+   "name": "Kodai insignia",
+   "source": "Chambers of Xeric"
+  },
+  {
+   "name": "Infernal cape",
+   "source": "The Inferno"
+  },
+  {
+   "name": "Oathplate chest",
+   "source": "Yama"
+  },
+  {
+   "name": "Elder venator fang",
+   "source": "Maggot King"
+  },
+  {
+   "name": "Inquisitor's mace",
+   "source": "The Nightmare"
+  },
+  {
+   "name": "Armadyl crossbow",
+   "source": "Commander Zilyana"
+  },
+  {
+   "name": "Bandos chestplate",
+   "source": "General Graardor"
+  },
+  {
+   "name": "Osmumten's fang",
+   "source": "Tombs of Amascut"
+  },
+  {
+   "name": "Abyssal whip",
+   "source": "Abyssal demons"
+  }
+ ],
+ "extras": [
+  "Collection log",
+  "Ghommal's hilt 6",
+  "Quest point cape",
+  "Achievement diary cape",
+  "Max cape",
+  "Bones",
+  "Giant stopwatch",
+  "Hourglass",
+  "Skull",
+  "Clue scroll (master)",
+  "Reward casket (master)"
+ ]
+}
