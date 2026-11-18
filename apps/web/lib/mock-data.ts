@@ -52,6 +52,7 @@ import type {
   NotificationLayoutMeta,
   GroupMembersPage,
   GroupProfile,
+  PlatformBosses,
   PlatformSummary,
   AuthorizedUsersResponse,
   EventManagersResponse,
@@ -432,6 +433,16 @@ export function mockPlatformSummary(): PlatformSummary {
     member_count: group.member_count,
     top_bosses: group.top_bosses ?? [],
     snapshot_at: now - 60,
+  };
+}
+
+export function mockPlatformBosses(): PlatformBosses {
+  const summary = mockPlatformSummary();
+  return {
+    partition: summary.partition,
+    generated_at: summary.generated_at,
+    snapshot_at: summary.snapshot_at,
+    bosses: summary.top_bosses.map((b, i) => ({ ...b, players: 400 - i * 37 })),
   };
 }
 

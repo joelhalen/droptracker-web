@@ -1,6 +1,11 @@
-import { PlatformSummarySchema, type PlatformSummary } from "@droptracker/api-types";
+import {
+  PlatformBossesSchema,
+  PlatformSummarySchema,
+  type PlatformBosses,
+  type PlatformSummary,
+} from "@droptracker/api-types";
 import { apiGet, withFallback } from "./_client";
-import { mockPlatformSummary } from "../mock-data";
+import { mockPlatformBosses, mockPlatformSummary } from "../mock-data";
 
 export const platformApi = {
 
@@ -18,6 +23,19 @@ export const platformApi = {
     return withFallback(
       async () => PlatformSummarySchema.parse(await apiGet(`/platform/summary`, { revalidate: 30 })),
       () => mockPlatformSummary(),
+    );
+  },
+
+  /**
+   * Every NPC with loot this month, richest first, with its drop and player
+   * counts: what a page ranks bosses from. One request, served from the same
+   * Redis snapshot as `platformSummary`. Use this rather than `npcDetail` per
+   * boss, which is an aggregate query each time its cache is cold.
+   */
+  async platformBosses(): Promise<PlatformBosses> {
+    return withFallback(
+      async () => PlatformBossesSchema.parse(await apiGet(`/platform/bosses`, { revalidate: 30 })),
+      () => mockPlatformBosses(),
     );
   },
 };

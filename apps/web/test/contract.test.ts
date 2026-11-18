@@ -38,6 +38,7 @@ import {
   GroupConfigPatchSchema,
   LeaderboardPageSchema,
   LootboardSchema,
+  PlatformBossesSchema,
   PlatformSummarySchema,
   LootSweepBoardSchema,
   EventCompetitionBoardSchema,
@@ -103,6 +104,7 @@ import {
   mockGroupSubscriptionSummary,
   mockLookup,
   mockLootboard,
+  mockPlatformBosses,
   mockPlatformSummary,
   mockChatMessages,
   mockChatThreads,
@@ -185,6 +187,7 @@ test("mock payloads validate against shared schemas", () => {
   assert.doesNotThrow(() => AdminLookupResponseSchema.parse(mockLookup("zez")));
   assert.doesNotThrow(() => LootboardSchema.parse(mockLootboard(42, "all")));
   assert.doesNotThrow(() => PlatformSummarySchema.parse(mockPlatformSummary()));
+  assert.doesNotThrow(() => PlatformBossesSchema.parse(mockPlatformBosses()));
   assert.doesNotThrow(() => EventSummarySchema.array().parse(mockEvents()));
   assert.doesNotThrow(() => EventDetailSchema.parse(mockEvent(1)));
   assert.doesNotThrow(() => EventDetailSchema.parse(mockEvent(3)));

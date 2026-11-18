@@ -201,6 +201,7 @@ export default async function Fable5Page() {
     announced,
     supporters,
     events,
+    bossTotals,
   ] = await Promise.all([
       board(day, "players"),
       board(day, "clans"),
@@ -213,6 +214,8 @@ export default async function Fable5Page() {
       announcedPromise,
       api.supporters().catch(() => ({ groups: [], players: [] })),
       api.events({ status: "active" }).catch(() => []),
+      // Every boss's month figures in one request (ranks the stage and the heat list).
+      within(api.platformBosses(), 4_000),
     ]);
 
   const boards: BoardSet = {
@@ -254,10 +257,18 @@ export default async function Fable5Page() {
   /* --- The stage line-up: every modelled boss, richest this month first.
          A boss fought in several forms (The Nightmare / Phosani's) is tracked
          under each form's own id; its figure is the sum. Bosses nobody has
-         looted this month keep the catalogue's order after the ranked ones. */
-  const figures = await Promise.all(
-    BOSSES.map(async (boss) =>
-      sumForms(await Promise.all(boss.forms.map((f) => within(api.npcDetail(f.site.id), 2_500)))),
+         looted this month keep the catalogue's order after the ranked ones.
+         If the totals cannot be read, nothing is ranked and the catalogue's
+         order stands. */
+  const lootByNpc = new Map((bossTotals?.bosses ?? []).map((b) => [b.npc_id, b]));
+  const figures = BOSSES.map((boss) =>
+    sumForms(
+      boss.forms.map((f) => {
+        const row = lootByNpc.get(f.site.id);
+        return row
+          ? { month: { loot: { value: row.loot.value }, drop_count: row.drops, unique_players: row.players } }
+          : null;
+      }),
     ),
   );
   const order = rankBosses(BOSSES, figures);

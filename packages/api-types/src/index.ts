@@ -1041,6 +1041,27 @@ export const PlatformSummarySchema = z.object({
 });
 export type PlatformSummary = z.infer<typeof PlatformSummarySchema>;
 
+/** One NPC's loot this month, platform-wide (`GET /platform/bosses`). */
+export const PlatformBossSchema = z.object({
+  npc_id: z.number().int(),
+  name: z.string(),
+  loot: MoneySchema,
+  drops: z.number().int(),
+  /** Distinct players with loot from it this month. */
+  players: z.number().int(),
+});
+export type PlatformBoss = z.infer<typeof PlatformBossSchema>;
+
+/** Every NPC with loot this month, richest first. Empty while the month's
+ * first snapshot is being built. */
+export const PlatformBossesSchema = z.object({
+  partition: z.number().int(),
+  generated_at: z.number().int(),
+  snapshot_at: z.number().int().nullable(),
+  bosses: z.array(PlatformBossSchema),
+});
+export type PlatformBosses = z.infer<typeof PlatformBossesSchema>;
+
 export const AnnouncementSchema = z.object({
   id: z.number().int(),
   scope_type: z.enum(["global", "group"]),
