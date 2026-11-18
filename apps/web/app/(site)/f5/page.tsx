@@ -37,7 +37,7 @@ import { rankBosses, shortGp, sumForms, type MonthFigures } from "./lineup";
 import { Champions, type Champion } from "./champions";
 
 /**
- * /fable5 — a candidate homepage built around the game itself.
+ * /f5 — a candidate homepage built around the game itself.
  *
  * The live homepage (`/`) is a ledger: numbers, feeds and boards. This one
  * keeps those, but opens on what the numbers are about: the bosses, drawn from
@@ -163,7 +163,7 @@ const STEPS: { title: string; body: string; href: Route; link: string }[] = [
   },
 ];
 
-export default async function Fable5Page() {
+export default async function F5Page() {
   const nowDate = new Date();
   const renderedAt = Math.floor(nowDate.getTime() / 1000);
   const month = monthName(nowDate);

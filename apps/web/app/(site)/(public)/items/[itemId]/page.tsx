@@ -4,7 +4,7 @@ import { api } from "@/lib/api";
 import { resolveRef } from "@/lib/entity-ref";
 import { entityCanonical, entitySocialMetadata } from "@/lib/seo";
 import { ItemProfile } from "@/components/item-profile";
-import { ItemHero } from "../../../fable5/entity-hero";
+import { ItemHero } from "../../../f5/entity-hero";
 
 export const revalidate = 60;
 

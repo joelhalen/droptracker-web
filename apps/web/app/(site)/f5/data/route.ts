@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { api } from "@/lib/api";
 
 /**
- * `GET /fable5/data?npc=<id>&item=<id>` — the figures behind the item card on
+ * `GET /f5/data?npc=<id>&item=<id>` — the figures behind the item card on
  * the boss stage: the item's drop chance from that boss and who last received
  * it (the boss's wiki drop table), plus its price and this month's tracked
  * drops (the item's own page data).

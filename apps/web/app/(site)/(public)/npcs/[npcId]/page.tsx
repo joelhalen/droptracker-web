@@ -5,7 +5,7 @@ import { api } from "@/lib/api";
 import { resolveRef } from "@/lib/entity-ref";
 import { entityCanonical, entitySocialMetadata } from "@/lib/seo";
 import { NpcProfile } from "@/components/npc-profile";
-import { NpcHero } from "../../../fable5/entity-hero";
+import { NpcHero } from "../../../f5/entity-hero";
 
 export const revalidate = 60;
 

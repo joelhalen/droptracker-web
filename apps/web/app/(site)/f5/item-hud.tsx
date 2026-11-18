@@ -41,7 +41,7 @@ function loadFacts(npcId: number, itemId: number): Promise<ItemFacts | null> {
   const key = `${npcId}:${itemId}`;
   let hit = cache.get(key);
   if (!hit) {
-    hit = fetch(`/fable5/data?npc=${npcId}&item=${itemId}`)
+    hit = fetch(`/f5/data?npc=${npcId}&item=${itemId}`)
       .then((res) => (res.ok ? (res.json() as Promise<ItemFacts>) : null))
       .catch(() => null);
     cache.set(key, hit);

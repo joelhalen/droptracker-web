@@ -1,6 +1,6 @@
 /**
  * Ordering the boss line-up by what each has paid out this month. Pure, so the
- * rules are tested without a backend (test/fable5-lineup.test.ts).
+ * rules are tested without a backend (test/f5-lineup.test.ts).
  */
 
 export type MonthFigures = { loot: number; drops: number; players: number };

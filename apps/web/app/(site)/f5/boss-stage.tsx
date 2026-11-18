@@ -75,7 +75,7 @@ export function BossStage({ bosses, month }: { bosses: StageBoss[]; month: strin
     handsOffUntil.current = Date.now() + HANDS_OFF_SECONDS * 1000;
   }, []);
 
-  // `/fable5#boss=zulrah` opens on that boss and holds it.
+  // `/f5#boss=zulrah` opens on that boss and holds it.
   useEffect(() => {
     const slug = /boss=([a-z0-9-]+)/.exec(window.location.hash)?.[1];
     const i = slug ? bosses.findIndex((b) => b.slug === slug || b.forms.some((f) => f.slug === slug)) : -1;

@@ -1,5 +1,5 @@
 /**
- * Game content for /fable5, typed.
+ * Game content for /f5, typed.
  *
  * `catalog.json` is the hand-written source of truth: every boss on the stage,
  * the forms it appears in, and everything it is hunted for. The exporter on the

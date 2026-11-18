@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { rankBosses, shortGp, sumForms, type MonthFigures } from "../app/(site)/fable5/lineup";
+import { rankBosses, shortGp, sumForms, type MonthFigures } from "../app/(site)/f5/lineup";
 
 const fig = (loot: number, drops = 1, players = 1): MonthFigures => ({ loot, drops, players });
 const form = (loot: number, drops: number, players: number) => ({

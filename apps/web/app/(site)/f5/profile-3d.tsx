@@ -14,7 +14,7 @@ import type { TopBoss, Submission } from "@droptracker/api-types";
 import { entityPath } from "@/lib/slug";
 import { ModelViews } from "./model-views";
 import { itemModel, npcStage } from "./site-models";
-import "./fable5.css";
+import "./f5.css";
 
 export function BossShowcase({ bosses }: { bosses: TopBoss[] }) {
   const max = Math.max(...bosses.map((b) => b.loot.value), 1);

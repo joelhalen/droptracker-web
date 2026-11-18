@@ -11,7 +11,7 @@
  * not fill the page with empty boxes). In the builder preview it renders a
  * dashed placeholder instead, so the editor can still see and select it.
  */
-import { BossShowcase, TrophyShelf } from "@/app/(site)/fable5/profile-3d";
+import { BossShowcase, TrophyShelf } from "@/app/(site)/f5/profile-3d";
 import type { ReactNode } from "react";
 import type { Route } from "next";
 import Link from "next/link";

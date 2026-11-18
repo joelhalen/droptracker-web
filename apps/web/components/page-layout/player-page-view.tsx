@@ -6,7 +6,7 @@
  * group page, the header (avatar, name, account type, supporter badge) is
  * fixed and always first.
  */
-import { BossShowcase, TrophyShelf } from "@/app/(site)/fable5/profile-3d";
+import { BossShowcase, TrophyShelf } from "@/app/(site)/f5/profile-3d";
 import type { ReactNode } from "react";
 import type { Route } from "next";
 import { PageBlockSchema, type PageBlock, type PageLayout, type PageTheme } from "@droptracker/api-types";

@@ -10,7 +10,7 @@ import { ASSET_BASE } from "./content";
 import { ModelStage } from "./model-stage";
 import { ModelViews } from "./model-views";
 import { itemBosses, itemModel, npcStage } from "./site-models";
-import "./fable5.css";
+import "./f5.css";
 
 export function NpcHero({ npcId, name }: { npcId: number; name: string }) {
   const stage = npcStage(npcId, name);

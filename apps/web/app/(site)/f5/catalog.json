@@ -1,5 +1,5 @@
 {
- "_comment": "Source of truth for /fable5: every boss on the stage, the forms it is shown in, and everything it is hunted for (uniques in order of fame, then the pet). Names are the game's own; the exporter (dtdev ~/fable5-assets/export.mjs) resolves them against the cache and writes catalog.generated.json with ids. `site` is the id/name the site tracks the loot under (raids are tracked as the raid).",
+ "_comment": "Source of truth for /f5: every boss on the stage, the forms it is shown in, and everything it is hunted for (uniques in order of fame, then the pet). Names are the game's own; the exporter (dtdev ~/fable5-assets/export.mjs) resolves them against the cache and writes catalog.generated.json with ids. `site` is the id/name the site tracks the loot under (raids are tracked as the raid).",
  "itemIds": {
   "Soulreaper axe": 28338,
   "Coins": 995

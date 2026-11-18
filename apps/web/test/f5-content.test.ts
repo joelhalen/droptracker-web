@@ -1,8 +1,8 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { ARMOURY, ASSET_BASE, BOSSES, findBoss, findItem } from "../app/(site)/fable5/content";
-import catalog from "../app/(site)/fable5/catalog.json";
-import generated from "../app/(site)/fable5/catalog.generated.json";
+import { ARMOURY, ASSET_BASE, BOSSES, findBoss, findItem } from "../app/(site)/f5/content";
+import catalog from "../app/(site)/f5/catalog.json";
+import generated from "../app/(site)/f5/catalog.generated.json";
 
 /**
  * The catalogue (hand-written) and the exporter's output (generated) must agree:
