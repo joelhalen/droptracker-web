@@ -51,7 +51,7 @@ export function HomePreviewNote({ on }: { on: "new" | "classic" }) {
         <>
           <span>
             <b className="text-osrs-gold-bright font-semibold">You are seeing the new homepage early</b>, as a
-            thank-you for supporting DropTracker.
+            thank-you for supporting the DropTracker.
           </span>
           <span className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
             <Link href="/feedback" className="text-osrs-gold-bright font-semibold hover:underline">
