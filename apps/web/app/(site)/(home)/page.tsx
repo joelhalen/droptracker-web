@@ -3,6 +3,7 @@ import type { Route } from "next";
 import Link from "next/link";
 import { api } from "@/lib/api";
 import { AuthErrorBanner } from "@/components/auth-error-banner";
+import { HomePreviewNote } from "@/components/home-preview-note";
 import { HeroSearch } from "@/components/hero-search";
 import { EntityChip } from "@/components/ui";
 import { toPlayerCard } from "@/lib/entity-card";
@@ -308,6 +309,8 @@ export default async function HomePage() {
   return (
     <>
       <ServerResync everySeconds={RESYNC_SECONDS} />
+      {/* For an early viewer who chose this page over the new one: the way back. */}
+      <HomePreviewNote on="classic" />
 
       {/* Failed Discord sign-ins land on `/?auth=<code>`. A client island, so
           the page itself never reads searchParams (which would break ISR). */}

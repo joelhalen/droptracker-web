@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { cookies } from "next/headers";
 import { env, SESSION_COOKIE } from "@/lib/env";
+import { HOME_COOKIE } from "@/lib/home-preview";
 import { clearSession, safeReturnPath } from "@/lib/session";
 
 /**
@@ -33,7 +34,10 @@ export async function POST(req: NextRequest) {
   await clearSession();
   const redirectTo = safeReturnPath(req.nextUrl.searchParams.get("redirect"));
   // 303 so the browser follows with a GET after the POST.
-  return NextResponse.redirect(new URL(redirectTo, env.siteUrl), 303);
+  const res = NextResponse.redirect(new URL(redirectTo, env.siteUrl), 303);
+  // The homepage choice belongs to the account that just left.
+  res.cookies.delete(HOME_COOKIE);
+  return res;
 }
 
 export async function GET(req: NextRequest) {

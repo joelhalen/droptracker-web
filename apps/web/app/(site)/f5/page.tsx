@@ -3,6 +3,7 @@ import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { api } from "@/lib/api";
 import { AuthErrorBanner } from "@/components/auth-error-banner";
+import { HomePreviewNote } from "@/components/home-preview-note";
 import { CountUp } from "@/components/count-up";
 import { HeroSearch } from "@/components/hero-search";
 import { EntityChip } from "@/components/ui";
@@ -53,8 +54,9 @@ import { Champions, type Champion } from "./champions";
 
 export const revalidate = 15;
 
+// No title of its own: the site's default applies, as on the homepage it
+// stands in for. Not indexed while `/` still serves crawlers the other one.
 export const metadata: Metadata = {
-  title: "DropTracker — homepage preview",
   robots: { index: false, follow: false },
 };
 
@@ -358,6 +360,8 @@ export default async function F5Page() {
     <>
       <ServerResync everySeconds={RESYNC_SECONDS} />
       <RevealOnScroll />
+      {/* Early viewers only (an island: the page itself is the same for all). */}
+      <HomePreviewNote on="new" />
       <AuthErrorBanner className="my-4" />
 
       {/* --- The month's total, as the page's headline figure -------------------- */}

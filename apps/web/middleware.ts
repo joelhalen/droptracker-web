@@ -11,8 +11,12 @@
  *
  * Precedence: a DB redirect that matches here shadows the static map. The
  * static legacy 301s in `next.config.ts` remain as the fallback layer.
+ *
+ * It is also where `/` is swapped for the new homepage for the visitors who
+ * get it (the last step below).
  */
 import { NextResponse, type NextRequest } from "next/server";
+import { HOME_COOKIE, homeAudience, homeRewrite } from "@/lib/home-preview";
 import { type RedirectRule } from "@/lib/redirects";
 import { resolveRedirect } from "@/lib/redirect-resolver";
 
@@ -106,13 +110,27 @@ export async function middleware(req: NextRequest) {
   }
 
   const rules = await loadRules(origin);
-  if (rules.length === 0) return NextResponse.next();
+  const hit = rules.length > 0 ? resolveRedirect(pathname, search.replace(/^\?/, ""), rules) : null;
+  if (hit) {
+    const target = hit.destination.startsWith("/")
+      ? new URL(hit.destination, origin)
+      : new URL(hit.destination);
+    return NextResponse.redirect(target, hit.status);
+  }
 
-  const hit = resolveRedirect(pathname, search.replace(/^\?/, ""), rules);
-  if (!hit) return NextResponse.next();
-
-  const target = hit.destination.startsWith("/")
-    ? new URL(hit.destination, origin)
-    : new URL(hit.destination);
-  return NextResponse.redirect(target, hit.status);
+  // Which homepage `/` serves (lib/home-preview.ts). A rewrite, so the URL
+  // stays `/` and both homepages stay static: the choice is made here, per
+  // request, from a cookie, and never inside either page.
+  const home = homeRewrite({
+    pathname,
+    host: req.headers.get("host"),
+    cookie: req.cookies.get(HOME_COOKIE)?.value,
+    audience: homeAudience(process.env.HOMEPAGE_AUDIENCE),
+  });
+  if (home) {
+    const url = req.nextUrl.clone();
+    url.pathname = home;
+    return NextResponse.rewrite(url);
+  }
+  return NextResponse.next();
 }
