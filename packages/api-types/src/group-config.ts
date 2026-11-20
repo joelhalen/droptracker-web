@@ -26,6 +26,7 @@ export type ConfigCategory =
   | "recaps"
   | "clan_log"
   | "bank"
+  | "points_board"
   | "clan_chat"
   | "voice"
   | "hardcore"
@@ -161,6 +162,7 @@ export const CONFIG_CATEGORIES: { id: ConfigCategory; label: string }[] = [
   { id: "recaps", label: "Monthly recaps" },
   { id: "clan_log", label: "Clan Log" },
   { id: "bank", label: "Clan bank" },
+  { id: "points_board", label: "Points board" },
   { id: "clan_chat", label: "Clan chat" },
   { id: "voice", label: "Voice channel counters" },
   { id: "hardcore", label: "Hardcore Worlds" },
@@ -559,6 +561,24 @@ export const GROUP_CONFIG_FIELDS: ConfigField[] = [
   { key: "bank_post_outflows", label: "Also post GP taken out", category: "bank", type: "boolean", help: "Post withdrawals, payouts and GP moved into event prize pots to the bank activity channel too, not just donations.", default: false },
   { key: "bank_board_channel_id", label: "Bank board channel", category: "bank", type: "channel", help: "Keep one message here showing the bank balance, top donors and recent activity, updated as the bank changes. Pick a quiet channel, since the board is edited in place.", default: null },
   { key: "bank_board_message_id", label: "Bank board message id", category: "bank", type: "string", help: "Message the bot edits when updating the bank board. Managed automatically.", default: null, managed: true },
+  // --- Points board (suggestion #256, backend services/points_board_discord) ---
+  { key: "points_board_channel_id", label: "Points board channel", category: "points_board", type: "channel", help: "Keep one message here listing your top clan points earners, with a link to the full leaderboard, updated as points change. Needs your points system turned on. Pick a quiet channel, since the board is edited in place.", default: null },
+  { key: "points_board_size", label: "Members shown", category: "points_board", type: "int", help: "How many places the board lists, from 3 to 25.", default: 10, min: 3, max: 25 },
+  {
+    key: "points_board_period",
+    label: "Points board period",
+    category: "points_board",
+    type: "select",
+    help: "Which standings the board shows. Current season uses whichever leaderboard season is running now, and all-time while none is.",
+    default: "season",
+    options: [
+      { value: "season", label: "Current season" },
+      { value: "all", label: "All time" },
+      { value: "month", label: "This month" },
+      { value: "week", label: "This week" },
+    ],
+  },
+  { key: "points_board_message_id", label: "Points board message id", category: "points_board", type: "string", help: "Message the bot edits when updating the points board. Managed automatically.", default: null, managed: true },
 
   // --- PvP ------------------------------------------------------------------
   // Player kills are tracked apart from drops (backend data/submissions/pvp.py):
@@ -822,4 +842,4 @@ export const GroupConfigPatchSchema: z.ZodTypeAny = z.object(
 export type GroupConfigPatch = Record<string, string | number | boolean | null | undefined>;
 
 /** Standing boards the settings page can re-post (POST /groups/{id}/boards/{board}/repost). */
-export type RepostBoard = "lootboard" | "pvp_lootboard" | "clan_log" | "bank_board";
+export type RepostBoard = "lootboard" | "pvp_lootboard" | "clan_log" | "bank_board" | "points_board";

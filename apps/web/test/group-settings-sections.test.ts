@@ -223,6 +223,7 @@ test("bot-managed message ids are never shown, saved, or left without a Re-post"
     "bank_board_message_id",
     "clan_log_message_id",
     "lootboard_message_id",
+    "points_board_message_id",
     "pvp_lootboard_message_id",
   ]);
   for (const f of GROUP_CONFIG_FIELDS.filter((f) => f.managed)) {

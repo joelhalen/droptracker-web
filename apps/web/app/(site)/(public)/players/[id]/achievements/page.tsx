@@ -70,6 +70,7 @@ export default async function AchievementsPage({ params }: { params: Promise<{ i
 
   const combat = data.combat_achievements;
   const quests = data.quests;
+  const music = data.music;
   const questTotal = quests.finished + quests.in_progress + quests.not_started;
 
   return (
@@ -128,6 +129,26 @@ export default async function AchievementsPage({ params }: { params: Promise<{ i
             </ul>
           )}
         </OsrsWindow>
+
+        {music && music.unlocked != null && music.total ? (
+          <OsrsWindow
+            title="Music Tracks"
+            subtitle={
+              <span className={completionTone(music.unlocked, music.total)}>
+                {music.unlocked}/{music.total}
+              </span>
+            }
+          >
+            <ul className="font-osrs divide-osrs-bronze/20 divide-y">
+              <QuestRow label="Unlocked" value={music.unlocked} tone="text-osrs-green" />
+              <QuestRow
+                label="Still to unlock"
+                value={Math.max(0, music.total - music.unlocked)}
+                tone="text-osrs-red"
+              />
+            </ul>
+          </OsrsWindow>
+        ) : null}
       </div>
 
       {data.last_synced && (

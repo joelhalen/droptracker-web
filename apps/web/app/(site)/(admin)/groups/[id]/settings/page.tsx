@@ -89,6 +89,9 @@ export default async function GroupSettingsPage({ params }: { params: Params }) 
           ),
           clanLogRepost: <BoardRepostPanel groupId={groupId} board="clan_log" name="Clan Log" />,
           bankBoardRepost: <BoardRepostPanel groupId={groupId} board="bank_board" name="bank board" />,
+          pointsBoardRepost: (
+            <BoardRepostPanel groupId={groupId} board="points_board" name="points board" />
+          ),
           memberDeathMessages: (
             <MemberDeathMessagesReview groupId={groupId} initial={memberDeathMessages} />
           ),

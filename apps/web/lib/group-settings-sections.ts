@@ -105,6 +105,10 @@ const CATEGORY_META: Record<ConfigCategory, { nav: SettingsNav; blurb: string }>
     nav: "Boards & reports",
     blurb: "A standing Discord message tracking how far through every boss's uniques your clan is.",
   },
+  points_board: {
+    nav: "Boards & reports",
+    blurb: "A standing Discord message with your top clan points earners. Points themselves are set up on the Points tab.",
+  },
   bank: {
     nav: "Group",
     blurb: "What visitors see of your clan bank on your group page and in Discord. Record GP on the Bank tab.",
@@ -169,6 +173,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   category("board"),
   category("recaps"),
   category("clan_log"),
+  category("points_board"),
   category("clan_chat"),
   category("voice"),
   category("integration"),
@@ -200,7 +205,8 @@ export type SettingsInsertId =
   | "lootboardRepost"
   | "pvpLootboardRepost"
   | "clanLogRepost"
-  | "bankBoardRepost";
+  | "bankBoardRepost"
+  | "pointsBoardRepost";
 
 export interface SettingsInsert {
   id: SettingsInsertId;
@@ -248,6 +254,13 @@ export const SETTINGS_INSERTS: readonly SettingsInsert[] = [
     position: "bottom",
     label: "Re-post the Clan Log",
     keywords: ["repost", "re-post", "message", "message id", "reset", "missing", "not updating", "stuck"],
+  },
+  {
+    id: "pointsBoardRepost",
+    section: "points_board",
+    position: "bottom",
+    label: "Re-post the points board",
+    keywords: ["repost", "re-post", "message", "message id", "reset", "missing", "not updating", "stuck", "discord"],
   },
   {
     id: "bankBoardRepost",

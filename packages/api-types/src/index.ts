@@ -461,6 +461,15 @@ export const PlayerAchievementsSchema = z.object({
     finished: z.number().int(),
   }),
   diaries: z.array(DiaryAreaSchema),
+  /** Music tracks unlocked (suggestion #252); null until a 6.1.31+ sync. */
+  music: z
+    .object({
+      unlocked: z.number().int().nullable(),
+      total: z.number().int().nullable(),
+    })
+    .nullable()
+    .optional()
+    .catch(null),
 });
 export type PlayerAchievements = z.infer<typeof PlayerAchievementsSchema>;
 
