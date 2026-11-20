@@ -11,7 +11,11 @@
  * say who paid, internal transfers pass GP between holders, and a deposit
  * can be marked as held GP going back. The Holders card shows who has what.
  *
- * The bank only records GP; the clan trades it in game. Every write goes
+ * Bonds (suggestion #253): an entry can count Old School bonds instead of GP.
+ * Bonds are their own balance (never converted into GP) and are only donated,
+ * withdrawn, paid out or adjusted: no holders, no event funding.
+ *
+ * The bank only records GP and bonds; the clan trades them in game. Every write goes
  * through a server action that re-checks admin rights, and the backend checks
  * again.
  */
@@ -19,8 +23,11 @@ import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  BANK_BOND_KINDS,
   BANK_KIND_LABELS,
+  BANK_MAX_BONDS,
   BANK_OUTFLOW_KINDS,
+  type BankAsset,
   type BankEntryKind,
   type BankEntrySource,
   type BankEntryStatus,
@@ -34,16 +41,19 @@ import {
 import { Alert, Badge, Button, Card, EmptyState, StatTile, fieldInputClass } from "@/components/ui";
 import { GpInput } from "@/components/gp-input";
 import { GpAmount } from "@/components/gp-amount";
+import { QuantityInput } from "@/components/quantity-input";
 import { ProofAttach, type ProofUpload } from "@/components/proof-attach";
 import { formatDate } from "@/lib/format";
 import { describeGp } from "@/lib/gp";
 import {
   EARLIEST_BANK_DAY,
   bankLedgerCsv,
+  bondsText,
   dayToUnix,
   hasHolder,
   holderNote,
   isCofferMove,
+  isBond,
   isHeldMove,
   localDay,
   todayLocal,
@@ -73,6 +83,14 @@ const KIND_HINTS: Record<BankRecordableKind, string> = {
   payout: "GP paid to a member, like a prize.",
   adjustment: "Set an opening balance or fix a mistake. Can be negative.",
   holder_transfer: "GP passed from one holder to another. Doesn't change the balance.",
+};
+
+/** The same kinds, for bonds: a count of their own, kept apart from the GP. */
+const BOND_KIND_HINTS: Partial<Record<BankRecordableKind, string>> = {
+  donation: "Bonds a member gave the clan.",
+  withdrawal: "Bonds taken out of the bank.",
+  payout: "Bonds paid to a member, like an event prize.",
+  adjustment: "Set how many bonds the clan already had, or fix a mistake. Can be negative.",
 };
 
 /** The datalist every holder field suggests names from. */
@@ -125,9 +143,18 @@ function SourceBadge({ source }: { source: BankEntrySource }) {
   );
 }
 
-/** A ledger row's amount. `muted` is a held move: listed, not counted. */
-function SignedGp({ money, muted = false }: { money: Money; muted?: boolean }) {
+/** A ledger row's amount. `muted` is a held move: listed, not counted. A
+ * bond row reads as a count ("+3 bonds"), never as GP. */
+function SignedGp({ money, muted = false, asset = "gp" }: { money: Money; muted?: boolean; asset?: BankAsset }) {
   const negative = money.value < 0;
+  if (asset === "bond") {
+    return (
+      <span className={negative ? "text-osrs-red tabular-nums" : "text-osrs-green tabular-nums"}>
+        {negative ? "-" : "+"}
+        {bondsText(money.value)}
+      </span>
+    );
+  }
   if (muted) {
     return (
       <span className="text-osrs-parchment-dark/50 tabular-nums" title="GP moving between the coffer and the staff who hold it. Doesn't change the balance.">
@@ -166,6 +193,8 @@ export function GroupBankManager({
   const neutral = summary.coffer_withdrawals_neutral;
   const held = summary.held_outside_coffer_total;
   const holders = summary.holders ?? [];
+  const bonds = summary.bonds;
+  const showBonds = bonds.count > 0;
   // Synced withdrawals still lower the balance: point at the setting, since a
   // clan holding GP outside the 50M coffer usually wants them not to.
   const showNeutralHint =
@@ -237,7 +266,7 @@ export function GroupBankManager({
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className={`grid grid-cols-2 gap-3 sm:grid-cols-4 ${showBonds ? "lg:grid-cols-5" : ""}`}>
         <StatTile
           label="Balance"
           value={summary.balance ? <GpAmount money={summary.balance} /> : "0"}
@@ -254,6 +283,14 @@ export function GroupBankManager({
           value={summary.paid_out_total?.value_formatted ?? "0"}
           hint={outflowHint(summary)}
         />
+        {showBonds && (
+          <StatTile
+            label="Bonds"
+            value={bonds.balance.toLocaleString("en-US")}
+            hint={`${bonds.in.toLocaleString("en-US")} in · ${bonds.out.toLocaleString("en-US")} out`}
+            className={bonds.balance < 0 ? "ring-osrs-red/50 ring-1" : ""}
+          />
+        )}
         <StatTile label="Waiting for review" value={pendingRows.length} />
       </div>
       {balance < 0 ? (
@@ -308,6 +345,7 @@ export function GroupBankManager({
       <div className="grid gap-6 lg:grid-cols-2">
         <RecordForm
           balance={balance}
+          bondBalance={bonds.balance}
           busy={busy}
           onRecord={(input) => run(() => recordBankEntry(groupId, input), "Saved.")}
         />
@@ -339,7 +377,11 @@ export function GroupBankManager({
                 key={e.id}
                 entry={e}
                 neutral={neutral}
-                returner={e.kind === "donation" && e.status === "confirmed" && !hasHolder(e) ? currentHolder(e, holders) : null}
+                returner={
+                  e.kind === "donation" && !isBond(e) && e.status === "confirmed" && !hasHolder(e)
+                    ? currentHolder(e, holders)
+                    : null
+                }
                 busy={busy}
                 onReopen={() => run(() => updateBankEntry(groupId, e.id, { status: "pending" }), "Back in the queue.")}
                 onRemove={() => {
@@ -539,7 +581,7 @@ function LedgerRow({
         onRemove={editable && e.proof_url ? () => onProof(null) : undefined}
       />
       <div className="w-28 text-right font-semibold">
-        <SignedGp money={e.amount} muted={move} />
+        <SignedGp money={e.amount} muted={move} asset={e.asset} />
       </div>
       <div className="flex w-36 flex-wrap justify-end gap-1">
         {returner && (
@@ -614,6 +656,7 @@ function EntryEditor({
   const isTransfer = e.kind === "event_transfer" && !e.outside_event;
   const outside = e.kind === "event_transfer" && e.outside_event;
   const signed = e.kind === "adjustment";
+  const bond = isBond(e);
   const startAmount = signed ? e.amount.value : Math.abs(e.amount.value);
   const startName = outside ? (e.event_name ?? "") : (e.rsn ?? "");
   const [rsn, setRsn] = useState(startName);
@@ -650,7 +693,8 @@ function EntryEditor({
   const valid =
     (isTransfer || ((signed ? amount !== 0 : amount > 0) && (!needsName || rsn.trim().length > 0))) &&
     (!handOver || holder.trim().length > 0);
-  const holderField = (
+  // Bonds have no holder.
+  const holderField = bond ? null : (
     <HolderField
       label={HOLDER_LABELS[e.kind]}
       required={handOver}
@@ -670,7 +714,7 @@ function EntryEditor({
           <div className="grid gap-3 sm:grid-cols-3">{holderField}</div>
         </>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-4">
+        <div className={`grid gap-3 ${bond ? "sm:grid-cols-3" : "sm:grid-cols-4"}`}>
           {holderField}
           <label className="block">
             <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
@@ -695,14 +739,25 @@ function EntryEditor({
             />
           </label>
           <label className="block">
-            <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">Amount</span>
-            <GpInput
-              value={amount}
-              min={signed ? null : 0}
-              emptyAs={0}
-              onChange={setAmount}
-              className={`${fieldInputClass} w-full`}
-            />
+            <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">{bond ? "Bonds" : "Amount"}</span>
+            {bond ? (
+              <QuantityInput
+                value={amount}
+                min={signed ? -BANK_MAX_BONDS : 0}
+                max={BANK_MAX_BONDS}
+                emptyAs={0}
+                onChange={setAmount}
+                className={`${fieldInputClass} w-full`}
+              />
+            ) : (
+              <GpInput
+                value={amount}
+                min={signed ? null : 0}
+                emptyAs={0}
+                onChange={setAmount}
+                className={`${fieldInputClass} w-full`}
+              />
+            )}
           </label>
           <DateField value={day} onChange={setDay} />
         </div>
@@ -769,7 +824,7 @@ function PendingQueue({
                       {e.rsn && <span className="text-osrs-parchment-dark/60">{e.rsn}</span>}{" "}
                     </>
                   )}
-                  <SignedGp money={e.amount} muted={isHeldMove(e, neutral)} />
+                  <SignedGp money={e.amount} muted={isHeldMove(e, neutral)} asset={e.asset} />
                 </div>
                 <div className="text-osrs-parchment-dark/60 flex flex-wrap items-center gap-x-1 text-xs">
                   <SourceBadge source={e.source} />
@@ -878,13 +933,16 @@ function DateField({ value, onChange }: { value: string; onChange: (day: string)
 
 function RecordForm({
   balance,
+  bondBalance,
   busy,
   onRecord,
 }: {
   balance: number;
+  bondBalance: number;
   busy: boolean;
   onRecord: (input: {
     kind: BankRecordableKind;
+    asset: BankAsset;
     amount: number;
     rsn?: string | null;
     holder_rsn?: string | null;
@@ -894,6 +952,8 @@ function RecordForm({
   }) => void;
 }) {
   const [kind, setKind] = useState<BankRecordableKind>("donation");
+  const [asset, setAsset] = useState<BankAsset>("gp");
+  const bond = asset === "bond";
   const [rsn, setRsn] = useState("");
   const [amount, setAmount] = useState(0);
   const [note, setNote] = useState("");
@@ -908,19 +968,47 @@ function RecordForm({
   const selfHeld = kind === "withdrawal" || kind === "donation";
   const needsName = kind === "donation" || kind === "payout" || handOver;
   const name = rsn.trim();
-  const holderName = selfHeld ? (kept && name ? name : null) : holder.trim() || null;
+  // Bonds have no holder: nobody keeps them for the clan here.
+  const holderName = bond ? null : selfHeld ? (kept && name ? name : null) : holder.trim() || null;
   const isOutflow = BANK_OUTFLOW_KINDS.includes(kind);
   const valid =
     (kind === "adjustment" ? amount !== 0 : amount > 0) &&
+    (!bond || Math.abs(amount) <= BANK_MAX_BONDS) &&
     (!needsName || name.length > 0) &&
     (!handOver || (holderName != null && nameKey(holderName) !== nameKey(name)));
-  const overdraw = isOutflow && !(kind === "withdrawal" && holderName) && amount > balance;
+  const overdraw = bond
+    ? isOutflow && amount > bondBalance
+    : isOutflow && !(kind === "withdrawal" && holderName) && amount > balance;
+  const kinds = bond ? BANK_BOND_KINDS : (Object.keys(KIND_HINTS) as BankRecordableKind[]);
 
   return (
     <Card header={<h3 className="text-osrs-gold font-semibold">Record</h3>}>
       <div className="space-y-3">
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="What was moved">
+          {(["gp", "bond"] as const).map((a) => (
+            <button
+              key={a}
+              type="button"
+              onClick={() => {
+                setAsset(a);
+                setAmount(0);
+                setKept(false);
+                setHolder("");
+                if (a === "bond" && !BANK_BOND_KINDS.includes(kind)) setKind("donation");
+              }}
+              aria-pressed={asset === a}
+              className={`rounded-full border px-3 py-0.5 text-xs font-semibold ${
+                asset === a
+                  ? "border-osrs-gold/60 text-osrs-gold-bright bg-osrs-gold/10"
+                  : "border-osrs-bronze/30 text-osrs-parchment-dark/70 hover:border-osrs-gold/40"
+              }`}
+            >
+              {a === "gp" ? "GP" : "Bonds"}
+            </button>
+          ))}
+        </div>
         <div className="flex flex-wrap gap-1">
-          {(Object.keys(KIND_HINTS) as BankRecordableKind[]).map((k) => (
+          {kinds.map((k) => (
             <button
               key={k}
               type="button"
@@ -941,10 +1029,10 @@ function RecordForm({
             </button>
           ))}
         </div>
-        <p className="text-osrs-parchment-dark/60 text-xs">{KIND_HINTS[kind]}</p>
+        <p className="text-osrs-parchment-dark/60 text-xs">{(bond && BOND_KIND_HINTS[kind]) || KIND_HINTS[kind]}</p>
 
-        <div className={`grid gap-3 ${selfHeld ? "sm:grid-cols-3" : "sm:grid-cols-4"}`}>
-          {!selfHeld && (
+        <div className={`grid gap-3 ${selfHeld || bond ? "sm:grid-cols-3" : "sm:grid-cols-4"}`}>
+          {!selfHeld && !bond && (
             <HolderField
               label={HOLDER_LABELS[kind]}
               required={handOver}
@@ -976,18 +1064,30 @@ function RecordForm({
             />
           </label>
           <label className="block">
-            <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">Amount</span>
-            <GpInput
-              value={amount}
-              min={kind === "adjustment" ? null : 0}
-              emptyAs={0}
-              onChange={setAmount}
-              className={`${fieldInputClass} w-full`}
-            />
+            <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">{bond ? "Bonds" : "Amount"}</span>
+            {bond ? (
+              <QuantityInput
+                value={amount}
+                min={kind === "adjustment" ? -BANK_MAX_BONDS : 0}
+                max={BANK_MAX_BONDS}
+                emptyAs={0}
+                onChange={setAmount}
+                placeholder="Number of bonds"
+                className={`${fieldInputClass} w-full`}
+              />
+            ) : (
+              <GpInput
+                value={amount}
+                min={kind === "adjustment" ? null : 0}
+                emptyAs={0}
+                onChange={setAmount}
+                className={`${fieldInputClass} w-full`}
+              />
+            )}
           </label>
           <DateField value={day} onChange={setDay} />
         </div>
-        {selfHeld && (
+        {selfHeld && !bond && (
           <label className="flex items-start gap-2 text-sm">
             <input
               type="checkbox"
@@ -1034,6 +1134,7 @@ function RecordForm({
               const backdated = day && day !== todayLocal() ? dayToUnix(day) : null;
               onRecord({
                 kind,
+                asset,
                 amount,
                 rsn: name || null,
                 holder_rsn: holderName,
@@ -1050,12 +1151,14 @@ function RecordForm({
               setHolder("");
             }}
           >
-            Save {BANK_KIND_LABELS[kind].toLowerCase()}
+            Save {bond ? "bond " : ""}
+            {BANK_KIND_LABELS[kind].toLowerCase()}
           </Button>
         </div>
         {overdraw && (
           <p className="text-osrs-ember text-xs">
-            This is more than the bank holds ({describeGp(balance)}). It will still save.
+            This is more than the bank holds ({bond ? bondsText(bondBalance) : describeGp(balance)}). It will still
+            save.
           </p>
         )}
       </div>

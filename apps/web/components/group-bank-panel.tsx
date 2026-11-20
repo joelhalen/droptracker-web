@@ -2,7 +2,8 @@
  * Clan bank card on a group's public page (web131a): the balance, what has
  * come in and gone out, the top donors and the latest activity. Donor names
  * and activity are left out when the group hides them (the backend sends
- * null). Server-safe: no hooks.
+ * null). Bonds (suggestion #253) are their own balance, shown once the clan
+ * has recorded any. Server-safe: no hooks.
  */
 import type { Route } from "next";
 import Link from "next/link";
@@ -12,6 +13,7 @@ import { CountUp } from "@/components/count-up";
 import { GpAmount } from "@/components/gp-amount";
 import { entityPath } from "@/lib/slug";
 import { formatDate } from "@/lib/format";
+import { bondsText, isBond } from "@/lib/group-bank";
 
 const RECENT_SHOWN = 5;
 
@@ -57,6 +59,7 @@ export function GroupBankPanel({
   const balance = bank.balance ?? { value: 0, value_formatted: "0" };
   const recent = (bank.recent ?? []).slice(0, RECENT_SHOWN);
   const donors = bank.top_donors ?? [];
+  const bonds = bank.bonds;
   return (
     <section className="rise-in">
       <div className="mb-3 flex items-baseline justify-between gap-2">
@@ -91,6 +94,16 @@ export function GroupBankPanel({
               <dt className="text-osrs-parchment-dark/60 text-xs">Paid out</dt>
               <dd className="font-semibold tabular-nums">{bank.paid_out_total?.value_formatted ?? "0"}</dd>
             </div>
+            {bonds.count > 0 && (
+              <div>
+                <dt className="text-osrs-parchment-dark/60 text-xs">Bonds</dt>
+                <dd
+                  className={`font-semibold tabular-nums ${bonds.balance < 0 ? "text-osrs-red" : "text-osrs-gold-bright"}`}
+                >
+                  {bonds.balance.toLocaleString("en-US")}
+                </dd>
+              </div>
+            )}
             <div>
               <dt className="text-osrs-parchment-dark/60 text-xs">Donors</dt>
               <dd className="font-semibold tabular-nums">{bank.donor_count}</dd>
@@ -133,8 +146,17 @@ export function GroupBankPanel({
                       <span
                         className={`shrink-0 tabular-nums ${e.amount.value < 0 ? "text-osrs-red" : "text-osrs-green"}`}
                       >
-                        {e.amount.value < 0 ? "" : "+"}
-                        {e.amount.value_formatted}
+                        {isBond(e) ? (
+                          <>
+                            {e.amount.value < 0 ? "-" : "+"}
+                            {bondsText(e.amount.value)}
+                          </>
+                        ) : (
+                          <>
+                            {e.amount.value < 0 ? "" : "+"}
+                            {e.amount.value_formatted}
+                          </>
+                        )}
                       </span>
                     </li>
                   ))}

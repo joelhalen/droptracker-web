@@ -7,6 +7,17 @@ import { BANK_KIND_LABELS, type GroupBankEntry } from "@droptracker/api-types";
 /** A synced coffer withdrawal the group counts as GP held outside the
  * coffer, not spent (`bank_coffer_withdrawals_neutral`; mirrors the backend's
  * services/group_bank.is_coffer_move). */
+/** A row counting Old School bonds, not GP (suggestion #253). */
+export function isBond(e: Pick<GroupBankEntry, "asset">): boolean {
+  return e.asset === "bond";
+}
+
+/** "3 bonds" / "1 bond", always positive (the context carries the direction). */
+export function bondsText(n: number): string {
+  const count = Math.abs(n);
+  return `${count.toLocaleString("en-US")} ${count === 1 ? "bond" : "bonds"}`;
+}
+
 export function isCofferMove(e: Pick<GroupBankEntry, "kind" | "source">, neutral: boolean): boolean {
   return neutral && e.kind === "withdrawal" && e.source === "coffer";
 }
@@ -102,7 +113,8 @@ const CSV_HEADER = [
   "Source",
   "Name",
   "Holder",
-  "Amount (gp)",
+  "Amount",
+  "Unit",
   "In balance",
   "Event",
   "Note",
@@ -111,7 +123,8 @@ const CSV_HEADER = [
   "Screenshot",
 ];
 
-/** The whole ledger as CSV, oldest first, with signed raw amounts. "Holder"
+/** The whole ledger as CSV, oldest first, with signed raw amounts. "Unit"
+ * says what an amount counts: gp, or bonds (their own balance). "Holder"
  * is whose keeping the GP moved into or out of. "In balance" says whether
  * the row counts: confirmed, and not GP moving between the coffer and its
  * holders. */
@@ -126,6 +139,7 @@ export function bankLedgerCsv(entries: GroupBankEntry[], cofferWithdrawalsNeutra
       e.rsn,
       e.holder_rsn ?? (isCofferMove(e, cofferWithdrawalsNeutral) ? e.rsn : null),
       e.amount.value,
+      isBond(e) ? "bonds" : "gp",
       e.status === "confirmed" && !isHeldMove(e, cofferWithdrawalsNeutral) ? "yes" : "no",
       e.event_name,
       e.note,

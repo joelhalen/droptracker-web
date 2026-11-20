@@ -1,7 +1,17 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { GroupBankEntrySchema, GroupBankLedgerSchema } from "@droptracker/api-types";
-import { bankLedgerCsv, dayToUnix, holderNote, isCofferMove, isHeldMove, localDay, todayLocal } from "../lib/group-bank";
+import { GroupBankEntrySchema, GroupBankLedgerSchema, GroupBankSummarySchema } from "@droptracker/api-types";
+import {
+  bankLedgerCsv,
+  bondsText,
+  dayToUnix,
+  holderNote,
+  isBond,
+  isCofferMove,
+  isHeldMove,
+  localDay,
+  todayLocal,
+} from "../lib/group-bank";
 
 const NOW = new Date(2026, 10, 2, 21, 0, 0); // local time
 
@@ -47,17 +57,17 @@ test("ledger CSV is oldest first, signed, and formula-safe", () => {
   ]);
   const [header = "", first = "", second = "", ...rest] = csv.split("\r\n");
   assert.equal(rest.length, 0);
-  assert.ok(header.startsWith("Date,Type,Status,Source,Name,Holder,Amount (gp)"));
-  assert.ok(first.startsWith("2024-05-01,Donation,confirmed,coffer,'=HYPERLINK(1),,5000000,yes,"));
+  assert.ok(header.startsWith("Date,Type,Status,Source,Name,Holder,Amount,Unit,In balance"));
+  assert.ok(first.startsWith("2024-05-01,Donation,confirmed,coffer,'=HYPERLINK(1),,5000000,gp,yes,"));
   assert.ok(first.includes('"said ""thanks"", twice"'));
-  assert.ok(second.startsWith("2026-11-02,Withdrawal,confirmed,coffer,xCmase,,-31069421,yes,"));
+  assert.ok(second.startsWith("2026-11-02,Withdrawal,confirmed,coffer,xCmase,,-31069421,gp,yes,"));
   // With coffer withdrawals neutral, the same row is listed but not counted,
   // and whoever made it holds it.
   const neutral = bankLedgerCsv(
     [entry({ id: 2, kind: "withdrawal", rsn: "xCmase", amount: { value: -5, value_formatted: "-5" } })],
     true,
   );
-  assert.ok(neutral.split("\r\n")[1]?.includes(",xCmase,xCmase,-5,no,"));
+  assert.ok(neutral.split("\r\n")[1]?.includes(",xCmase,xCmase,-5,gp,no,"));
 });
 
 test("only synced withdrawals are coffer moves, and only when the setting is on", () => {
@@ -111,4 +121,29 @@ test("GP moving between the coffer and its holders stays out of the balance", ()
   assert.equal(holderNote(row("holder_transfer", { rsn: "Croc", holder_rsn: "Mahj" }), false), "From Mahj");
   // Older payloads without holder fields still parse.
   assert.equal(row("payout").holder_rsn, null);
+});
+
+test("bond rows (suggestion #253): asset parses tolerantly and reads as a count", () => {
+  const base = { id: 1, kind: "donation", amount: { value: 3, value_formatted: "3" }, status: "confirmed" };
+  // An older backend sends no asset: GP. Junk falls back to GP too.
+  assert.equal(GroupBankEntrySchema.parse(base).asset, "gp");
+  assert.equal(GroupBankEntrySchema.parse({ ...base, asset: "platinum" }).asset, "gp");
+  const bond = GroupBankEntrySchema.parse({ ...base, asset: "bond" });
+  assert.equal(isBond(bond), true);
+  assert.equal(bondsText(-3), "3 bonds");
+  assert.equal(bondsText(1), "1 bond");
+  assert.equal(bondsText(12_000), "12,000 bonds");
+  const csv = bankLedgerCsv([bond]).split("\r\n")[1] ?? "";
+  assert.ok(csv.includes(",3,bonds,yes,"));
+});
+
+test("summary bonds default to none for an older backend", () => {
+  assert.deepEqual(GroupBankSummarySchema.parse({ visible: true }).bonds, { balance: 0, in: 0, out: 0, count: 0 });
+  assert.deepEqual(GroupBankSummarySchema.parse({ visible: true, bonds: { balance: 4, in: 5, out: 1, count: 3 } }).bonds, {
+    balance: 4,
+    in: 5,
+    out: 1,
+    count: 3,
+  });
+  assert.deepEqual(GroupBankSummarySchema.parse({ visible: true, bonds: "nope" }).bonds.count, 0);
 });

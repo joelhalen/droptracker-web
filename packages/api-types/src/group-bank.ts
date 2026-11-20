@@ -11,6 +11,12 @@
  * staff. A row's holder is whose keeping it moved GP into or out of. GP moving
  * between the coffer and a holder, or between two holders, stays out of the
  * balance (see `isHeldMove` in apps/web/lib/group-bank.ts).
+ *
+ * Bonds (suggestion #253, web164a): a row's `asset` is `gp` or `bond`. A bond
+ * row's `amount` is a signed count of Old School bonds (its `value_formatted`
+ * is just the number), never GP; the GP numbers never include bond rows, and
+ * the summary's `bonds` is their own balance. Bonds are only donated,
+ * withdrawn, paid out or adjusted (no holders, no event funding).
  */
 import { z } from "zod";
 
@@ -38,6 +44,15 @@ export type BankRecordableKind = (typeof BANK_RECORDABLE_KINDS)[number];
 
 export const BANK_OUTFLOW_KINDS: readonly BankEntryKind[] = ["withdrawal", "payout", "event_transfer"];
 
+export const BANK_ASSETS = ["gp", "bond"] as const;
+export type BankAsset = (typeof BANK_ASSETS)[number];
+
+/** Kinds a bond row can be (the backend refuses the rest for bonds). */
+export const BANK_BOND_KINDS: readonly BankRecordableKind[] = ["donation", "withdrawal", "payout", "adjustment"];
+
+/** Largest number of bonds one entry may record (services/group_bank.MAX_BOND_AMOUNT). */
+export const BANK_MAX_BONDS = 100_000;
+
 export const BANK_ENTRY_STATUSES = ["pending", "confirmed", "rejected", "void"] as const;
 export type BankEntryStatus = (typeof BANK_ENTRY_STATUSES)[number];
 
@@ -57,7 +72,9 @@ export const BANK_KIND_LABELS: Record<BankEntryKind, string> = {
 export const GroupBankEntrySchema = z.object({
   id: z.number().int(),
   kind: z.enum(BANK_ENTRY_KINDS),
-  /** Signed: outflows are negative. */
+  /** What `amount` counts. An older backend sends none: GP. */
+  asset: z.enum(BANK_ASSETS).catch("gp"),
+  /** Signed: outflows are negative. GP, or a number of bonds for `asset: "bond"`. */
   amount: BankMoneySchema,
   status: z.enum(BANK_ENTRY_STATUSES),
   source: z.enum(BANK_ENTRY_SOURCES).catch("staff"),
@@ -101,6 +118,18 @@ export const GroupBankHolderSchema = z.object({
 });
 export type GroupBankHolder = z.infer<typeof GroupBankHolderSchema>;
 
+/** The clan's bonds, counted on their own (never converted into GP).
+ * `count` is confirmed bond rows: 0 means the clan has never recorded any. */
+export const GroupBankBondsSchema = z.object({
+  balance: z.number().int().catch(0),
+  in: z.number().int().catch(0),
+  out: z.number().int().catch(0),
+  count: z.number().int().catch(0),
+});
+export type GroupBankBonds = z.infer<typeof GroupBankBondsSchema>;
+
+const NO_BONDS: GroupBankBonds = { balance: 0, in: 0, out: 0, count: 0 };
+
 /** `GET /groups/{id}/bank`. `visible: false` means the group keeps its bank
  * private and nothing else is sent. */
 export const GroupBankSummarySchema = z.object({
@@ -125,6 +154,8 @@ export const GroupBankSummarySchema = z.object({
    * zero means more was paid from them than was recorded as held. */
   holders: z.array(GroupBankHolderSchema).nullable().default(null),
   adjustment_total: BankMoneySchema.optional(),
+  /** Bond balance (suggestion #253). Absent from an older backend: none. */
+  bonds: GroupBankBondsSchema.catch(NO_BONDS),
   donation_count: z.number().int().default(0),
   donor_count: z.number().int().default(0),
   /** null when the group hides donor names from the public. */

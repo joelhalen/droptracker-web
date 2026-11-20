@@ -2,6 +2,7 @@ import { apiGet, apiSend, withFallback } from "./_client";
 import {
   GroupBankLedgerSchema,
   GroupBankSummarySchema,
+  type BankAsset,
   type BankEntryStatus,
   type BankRecordableKind,
   type GroupBankLedger,
@@ -52,11 +53,14 @@ export const groupBankApi = {
 
 
   /** Staff record a donation, withdrawal, payout or adjustment. `amount` is
-   * positive GP (the kind sets the sign); an adjustment carries its own. */
+   * positive GP, or a count of bonds with `asset: "bond"` (the kind sets the
+   * sign); an adjustment carries its own. */
   async recordGroupBankEntry(
     groupId: number,
     input: {
       kind: BankRecordableKind;
+      /** "bond" records a number of bonds instead of GP (suggestion #253). */
+      asset?: BankAsset;
       amount: number;
       player_id?: number | null;
       rsn?: string | null;

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import type {
+  BankAsset,
   BankEntryStatus,
   BankRecordableKind,
   GroupBankEntry,
@@ -76,6 +77,7 @@ export async function recordBankEntry(
   groupId: number,
   input: {
     kind: BankRecordableKind;
+    asset?: BankAsset;
     amount: number;
     player_id?: number | null;
     rsn?: string | null;
