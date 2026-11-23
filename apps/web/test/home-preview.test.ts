@@ -69,9 +69,20 @@ test("off serves the old homepage to everyone, cookie or not", () => {
   assert.equal(at({ audience: "off", cookie: "new" }), null);
 });
 
-test("an unset or unknown audience setting means the early phase", () => {
-  assert.equal(homeAudience(undefined), "subscribers");
-  assert.equal(homeAudience("nonsense"), "subscribers");
+test("an unset or unknown audience setting means everyone: the page is public", () => {
+  assert.equal(homeAudience(undefined), "everyone");
+  assert.equal(homeAudience("nonsense"), "everyone");
   assert.equal(homeAudience("everyone"), "everyone");
+});
+
+test("the audience can still be narrowed or closed by setting", () => {
+  assert.equal(homeAudience("subscribers"), "subscribers");
   assert.equal(homeAudience("off"), "off");
+});
+
+test("with no setting, an anonymous visitor to / gets the new homepage", () => {
+  assert.equal(
+    homeRewrite({ pathname: "/", host: "www.droptracker.io", cookie: undefined, audience: homeAudience(undefined) }),
+    "/f5",
+  );
 });

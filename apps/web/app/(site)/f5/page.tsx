@@ -9,6 +9,7 @@ import { HeroSearch } from "@/components/hero-search";
 import { EntityChip } from "@/components/ui";
 import { toPlayerCard } from "@/lib/entity-card";
 import { formatGp } from "@/lib/format";
+import { homeAudience } from "@/lib/home-preview";
 import { resolvePeriod } from "@/lib/period";
 import { entityPath } from "@/lib/slug";
 import { LivePill, Odometer, OdometerSkeleton } from "../(home)/hero";
@@ -38,7 +39,8 @@ import { rankBosses, shortGp, sumForms, type MonthFigures } from "./lineup";
 import { Champions, type Champion } from "./champions";
 
 /**
- * /f5 — a candidate homepage built around the game itself.
+ * The homepage, built around the game itself. Served at `/` by the middleware
+ * (public since 2026-11-23); `/f5` is its own path.
  *
  * The live homepage (`/`) is a ledger: numbers, feeds and boards. This one
  * keeps those, but opens on what the numbers are about: the bosses, drawn from
@@ -54,10 +56,11 @@ import { Champions, type Champion } from "./champions";
 
 export const revalidate = 15;
 
-// No title of its own: the site's default applies, as on the homepage it
-// stands in for. Not indexed while `/` still serves crawlers the other one.
+// No title of its own: the site's default applies. This IS the homepage: the
+// middleware serves it at `/` (lib/home-preview.ts). `/f5` is only where the
+// file lives, so it points search engines at `/` rather than competing with it.
 export const metadata: Metadata = {
-  robots: { index: false, follow: false },
+  alternates: { canonical: "/" },
 };
 
 const RESYNC_SECONDS = 120;
@@ -166,6 +169,7 @@ const STEPS: { title: string; body: string; href: Route; link: string }[] = [
 ];
 
 export default async function F5Page() {
+  const earlyAccess = homeAudience(process.env.HOMEPAGE_AUDIENCE) === "subscribers";
   const nowDate = new Date();
   const renderedAt = Math.floor(nowDate.getTime() / 1000);
   const month = monthName(nowDate);
@@ -360,8 +364,8 @@ export default async function F5Page() {
     <>
       <ServerResync everySeconds={RESYNC_SECONDS} />
       <RevealOnScroll />
-      {/* Early viewers only (an island: the page itself is the same for all). */}
-      <HomePreviewNote on="new" />
+      {/* Only while the page is limited to early viewers; nothing once public. */}
+      {earlyAccess && <HomePreviewNote on="new" />}
       <AuthErrorBanner className="my-4" />
 
       {/* --- The month's total, as the page's headline figure -------------------- */}

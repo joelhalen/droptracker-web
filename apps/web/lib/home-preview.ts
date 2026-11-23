@@ -1,6 +1,10 @@
 /**
  * Who sees the new homepage (app/(site)/f5) at `/`.
  *
+ * Since the public launch that is everyone. What follows is the machinery that
+ * staged it (subscribers first), kept because it is also the way back: a
+ * setting, not a deploy of old code.
+ *
  * The homepage is static: one render serves every visitor, so the page itself
  * cannot ask who is looking. Instead:
  *
@@ -26,14 +30,18 @@ export const HOME_COOKIE_MAX_AGE = 30 * 24 * 3600;
 export const NEW_HOME_PATH = "/f5";
 
 /**
- * `subscribers`  supporters, members of subscribed groups, and staff (default)
- * `everyone`     every visitor, signed in or not: the public launch
+ * `everyone`     every visitor, signed in or not (the default since the public
+ *                launch on 2026-11-23)
+ * `subscribers`  supporters, members of subscribed groups, and staff only: how
+ *                it ran for its first weekend
  * `off`          nobody: `/` is the old homepage for all
+ *
+ * Set `HOMEPAGE_AUDIENCE` to step back without a code change.
  */
 export type HomeAudience = "subscribers" | "everyone" | "off";
 
 export function homeAudience(raw: string | undefined): HomeAudience {
-  return raw === "everyone" || raw === "off" ? raw : "subscribers";
+  return raw === "subscribers" || raw === "off" ? raw : "everyone";
 }
 
 /** The parts of the signed-in user this decision reads. */
