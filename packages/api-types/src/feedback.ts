@@ -14,6 +14,13 @@ import { NoticeLabelsSchema, NoticeRuleSchema } from "./popup-notices";
 export const FEEDBACK_RATING_MIN = 1;
 export const FEEDBACK_RATING_MAX = 10;
 export const FEEDBACK_TEXT_MAX = 500;
+/**
+ * A response needs words, not only a score: at least one of the two answers
+ * must be this long. Of the first 20 responses, 18 were a bare score (mostly
+ * 10s), which says nothing about why and cannot be quoted. Short on purpose:
+ * it rules out an empty box and "good", not a real sentence.
+ */
+export const FEEDBACK_TEXT_MIN = 15;
 export const FEEDBACK_TITLE_MAX = 120;
 
 export const FEEDBACK_ATTRIBUTIONS = ["clan", "full", "anon"] as const;
@@ -41,16 +48,21 @@ export type FeedbackPrompt = z.infer<typeof FeedbackPromptSchema>;
 
 export const FeedbackGroupsSchema = z.object({ groups: FeedbackGroupSchema.array() });
 
-export const FeedbackAnswerSchema = z.object({
-  request_id: z.number().int().nullable(),
-  group_id: z.number().int().nullable(),
-  rating: z.number().int().min(FEEDBACK_RATING_MIN).max(FEEDBACK_RATING_MAX),
-  liked_text: z.string().trim().max(FEEDBACK_TEXT_MAX),
-  improve_text: z.string().trim().max(FEEDBACK_TEXT_MAX),
-  quote_consent: z.boolean(),
-  attribution: z.enum(FEEDBACK_ATTRIBUTIONS),
-  contact_ok: z.boolean(),
-});
+export const FeedbackAnswerSchema = z
+  .object({
+    request_id: z.number().int().nullable(),
+    group_id: z.number().int().nullable(),
+    rating: z.number().int().min(FEEDBACK_RATING_MIN).max(FEEDBACK_RATING_MAX),
+    liked_text: z.string().trim().max(FEEDBACK_TEXT_MAX),
+    improve_text: z.string().trim().max(FEEDBACK_TEXT_MAX),
+    quote_consent: z.boolean(),
+    attribution: z.enum(FEEDBACK_ATTRIBUTIONS),
+    contact_ok: z.boolean(),
+  })
+  .refine((a) => Math.max(a.liked_text.length, a.improve_text.length) >= FEEDBACK_TEXT_MIN, {
+    message: `Write at least ${FEEDBACK_TEXT_MIN} characters in one of the answers.`,
+    path: ["liked_text"],
+  });
 export type FeedbackAnswer = z.infer<typeof FeedbackAnswerSchema>;
 
 // --- Admin ---------------------------------------------------------------

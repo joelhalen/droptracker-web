@@ -88,11 +88,14 @@ export function GroupPicker({
 function CountedTextarea({
   label,
   placeholder,
+  hint,
   value,
   onChange,
 }: {
   label: string;
   placeholder: string;
+  /** A line under the box. */
+  hint?: string;
   value: string;
   onChange: (v: string) => void;
 }) {
@@ -112,6 +115,7 @@ function CountedTextarea({
         onChange={(e) => onChange(e.target.value)}
         className="w-full resize-y text-sm"
       />
+      {hint && <p className="text-osrs-parchment-dark/60 mt-1 text-[11px]">{hint}</p>}
       {left < 100 && (
         <p className={cn("mt-0.5 text-right text-[11px]", left < 20 ? "text-osrs-red" : "text-osrs-parchment-dark/60")}>
           {left} left
@@ -148,6 +152,7 @@ export function FeedbackDetails({
       />
       <CountedTextarea
         label="What would you change or add?"
+        hint="Fill in at least one of these two: a score on its own can't be sent."
         placeholder="Anything missing, confusing or annoying"
         value={draft.improve}
         onChange={(improve) => set({ improve })}

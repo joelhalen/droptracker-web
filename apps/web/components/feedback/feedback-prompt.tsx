@@ -31,6 +31,8 @@ import {
   initialGroupId,
   toAnswer,
   type FeedbackDraft,
+  draftGap,
+  gapMessage,
 } from "@/lib/feedback";
 import { useMe } from "@/lib/use-me";
 import { useInBuilderPreview } from "@/lib/page-layout/preview-frame";
@@ -168,18 +170,22 @@ function FeedbackCard({
     return true;
   };
 
-  /** "Not now", the X and "Don't ask again". A score already picked is
-   * sent rather than lost. */
+  /** "Not now", the X and "Don't ask again". A finished answer is sent rather
+   * than lost. A score on its own is NOT an answer and is dropped: sending it
+   * used to mark the question answered, so the people most likely to have
+   * something to say (they had just clicked 10) were never asked again. */
   const close = (forever: boolean) => {
     rememberClosed(key);
-    if (draft.rating != null) {
-      const answer = toAnswer(draft, requestId);
-      if (answer) submitFeedback(answer).catch(() => {});
+    const answer = toAnswer(draft, requestId);
+    if (answer) {
+      submitFeedback(answer).catch(() => {});
     } else {
       snoozeFeedback(requestId, forever).catch(() => {});
     }
     onGone();
   };
+
+  const gap = draftGap(draft);
 
   return (
     <section
@@ -231,11 +237,12 @@ function FeedbackCard({
                   variant="primary"
                   size="sm"
                   className="w-full"
-                  disabled={phase === "sending"}
+                  disabled={phase === "sending" || gap !== null}
                   onClick={() => void send()}
                 >
                   {phase === "sending" ? "Sending..." : "Send feedback"}
                 </Button>
+                {gap && <p className="text-osrs-parchment-dark/70 text-center text-xs">{gapMessage(gap)}</p>}
               </>
             )}
           </div>

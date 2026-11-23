@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   AdminFeedbackOverviewSchema,
+  FEEDBACK_TEXT_MIN,
   FeedbackAnswerSchema,
   FeedbackPromptSchema,
   type FeedbackGroup,
@@ -11,6 +12,8 @@ import {
   attributionOptions,
   blankDraft,
   defaultAttribution,
+  draftGap,
+  gapMessage,
   initialGroupId,
   ratingBand,
   toAnswer,
@@ -56,18 +59,54 @@ test("no score means nothing to send", () => {
 
 test("a draft becomes a valid answer", () => {
   const answer = toAnswer(
-    { ...blankDraft(3), rating: 8, liked: "  Loot boards ", quoteConsent: true },
+    { ...blankDraft(3), rating: 8, liked: "  Loot boards keep the clan busy ", quoteConsent: true },
     12,
   );
   assert.ok(answer);
-  assert.equal(answer.liked_text, "Loot boards");
+  assert.equal(answer.liked_text, "Loot boards keep the clan busy");
   assert.equal(answer.attribution, "clan");
   assert.equal(answer.request_id, 12);
   assert.ok(FeedbackAnswerSchema.safeParse(answer).success);
 });
 
+test("a score on its own is not an answer", () => {
+  const scored = { ...blankDraft(3), rating: 10 };
+  assert.equal(draftGap(blankDraft(3)), "score");
+  assert.equal(draftGap(scored), "words");
+  assert.equal(toAnswer(scored, 1), null);
+  // Whitespace and a one-word reply do not count as words either.
+  assert.equal(toAnswer({ ...scored, liked: "   \n  " }, 1), null);
+  assert.equal(toAnswer({ ...scored, liked: "good" }, 1), null);
+  assert.equal(toAnswer({ ...scored, liked: "x".repeat(FEEDBACK_TEXT_MIN - 1) }, 1), null);
+});
+
+test("either answer can carry the words", () => {
+  const sentence = "The event boards saved us hours.";
+  const scored = { ...blankDraft(3), rating: 9 };
+  assert.equal(draftGap({ ...scored, liked: sentence }), null);
+  assert.equal(draftGap({ ...scored, improve: sentence }), null);
+  assert.ok(toAnswer({ ...scored, improve: sentence }, 1));
+  assert.ok(toAnswer({ ...scored, liked: "x".repeat(FEEDBACK_TEXT_MIN) }, 1));
+  // Two short halves do not add up to one real answer.
+  assert.equal(draftGap({ ...scored, liked: "great", improve: "nothing" }), "words");
+});
+
+test("the form says what is still missing", () => {
+  assert.match(gapMessage("score")!, /score/i);
+  assert.match(gapMessage("words")!, /sentence/i);
+  assert.equal(gapMessage(null), null);
+});
+
+test("the schema refuses a score with no words, whoever sends it", () => {
+  const base = toAnswer({ ...blankDraft(null), rating: 10, liked: "Everything just works for us." }, null)!;
+  assert.ok(FeedbackAnswerSchema.safeParse(base).success);
+  assert.equal(FeedbackAnswerSchema.safeParse({ ...base, liked_text: "", improve_text: "" }).success, false);
+  assert.equal(FeedbackAnswerSchema.safeParse({ ...base, liked_text: "   good   ", improve_text: "" }).success, false);
+  assert.ok(FeedbackAnswerSchema.safeParse({ ...base, liked_text: "", improve_text: "More boss filters please." }).success);
+});
+
 test("answers outside 1-10 or over 500 characters are refused", () => {
-  const base = toAnswer({ ...blankDraft(null), rating: 5 }, null)!;
+  const base = toAnswer({ ...blankDraft(null), rating: 5, liked: "Solid, does what it says." }, null)!;
   assert.equal(FeedbackAnswerSchema.safeParse({ ...base, rating: 11 }).success, false);
   assert.equal(FeedbackAnswerSchema.safeParse({ ...base, rating: 0 }).success, false);
   assert.equal(FeedbackAnswerSchema.safeParse({ ...base, liked_text: "x".repeat(501) }).success, false);

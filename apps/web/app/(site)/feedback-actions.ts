@@ -35,7 +35,16 @@ export type SubmitFeedbackResult = { ok: true } | { ok: false; error: string };
 
 export async function submitFeedback(answer: FeedbackAnswer): Promise<SubmitFeedbackResult> {
   const parsed = FeedbackAnswerSchema.safeParse(answer);
-  if (!parsed.success) return { ok: false, error: "Something in the form isn't right. Please check it." };
+  if (!parsed.success) {
+    // The one refusal a visitor can cause from the form: a score with no words.
+    const needsWords = parsed.error.issues.some((i) => i.code === "custom");
+    return {
+      ok: false,
+      error: needsWords
+        ? "Tell us why in a sentence or two before sending."
+        : "Something in the form isn't right. Please check it.",
+    };
+  }
   try {
     await api.submitFeedback(parsed.data);
     return { ok: true };

@@ -6,6 +6,7 @@
 import {
   FEEDBACK_RATING_MAX,
   FEEDBACK_RATING_MIN,
+  FEEDBACK_TEXT_MIN,
   type FeedbackAnswer,
   type FeedbackAttribution,
   type FeedbackGroup,
@@ -74,9 +75,27 @@ export function blankDraft(groupId: number | null): FeedbackDraft {
   };
 }
 
-/** The answer to send, or null while there is no score yet. */
+/**
+ * What a draft still needs before it can be sent: a score, then words. A score
+ * alone is not a response: at least one of the two answers must say something
+ * (FEEDBACK_TEXT_MIN characters). Null when the draft is complete.
+ */
+export function draftGap(draft: FeedbackDraft): "score" | "words" | null {
+  if (draft.rating == null) return "score";
+  const longest = Math.max(draft.liked.trim().length, draft.improve.trim().length);
+  return longest >= FEEDBACK_TEXT_MIN ? null : "words";
+}
+
+/** What to tell the visitor about `draftGap`. */
+export function gapMessage(gap: "score" | "words" | null): string | null {
+  if (gap === "score") return "Pick a score to send.";
+  if (gap === "words") return "Tell us why in a sentence or two (in either box) to send this.";
+  return null;
+}
+
+/** The answer to send, or null while the draft is incomplete (see `draftGap`). */
 export function toAnswer(draft: FeedbackDraft, requestId: number | null): FeedbackAnswer | null {
-  if (draft.rating == null) return null;
+  if (draft.rating == null || draftGap(draft) !== null) return null;
   return {
     request_id: requestId,
     group_id: draft.groupId,

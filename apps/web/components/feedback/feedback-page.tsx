@@ -6,7 +6,7 @@ import { useId, useState } from "react";
 import type { FeedbackGroup } from "@droptracker/api-types";
 import { submitFeedback } from "@/app/(site)/feedback-actions";
 import { Alert, Button, Card } from "@/components/ui";
-import { blankDraft, toAnswer, type FeedbackDraft } from "@/lib/feedback";
+import { blankDraft, toAnswer, type FeedbackDraft, draftGap, gapMessage } from "@/lib/feedback";
 import { FeedbackDetails, GroupPicker, RatingRow } from "./feedback-form";
 
 export function FeedbackPage({
@@ -80,7 +80,7 @@ export function FeedbackPage({
         <Button type="submit" variant="primary" disabled={!answer || sending}>
           {sending ? "Sending..." : "Send feedback"}
         </Button>
-        {!answer && <p className="text-osrs-parchment-dark/60 text-xs">Pick a score to send.</p>}
+        {!answer && <p className="text-osrs-parchment-dark/60 text-xs">{gapMessage(draftGap(draft))}</p>}
       </form>
     </Card>
   );
