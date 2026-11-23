@@ -35,6 +35,7 @@ import { ActivityEventPlayersView } from "@/components/activity/event-players-vi
 import { ActivityEventTeamsView } from "@/components/activity/event-teams-view";
 import { ActivityEventTeamView } from "@/components/activity/event-team-view";
 import { PendingReviewPrompt } from "@/components/activity/pending-review-prompt";
+import { ActivitySubmitView } from "@/components/activity/submit-view";
 
 const TABS: { key: ActivityTab; label: string; root: ActivityView; icon: React.ReactNode }[] = [
   {
@@ -106,6 +107,7 @@ function viewMaxWidth(view: ActivityView): string {
     case "event-team":
       return "max-w-3xl";
     case "group-setup":
+    case "submit":
       return "max-w-2xl";
     default:
       return "max-w-2xl";
@@ -143,6 +145,8 @@ function presenceLabel(view: ActivityView): string {
       return "Looking back on a month";
     case "me":
       return "Checking their progress";
+    case "submit":
+      return "Submitting a drop";
     case "group-setup":
       return "Setting up their clan";
     default:
@@ -190,6 +194,8 @@ function renderView(
       return <NewsView scope={view.scope} id={view.id} />;
     case "player-recap":
       return <PlayerRecapView id={view.id} name={view.label} />;
+    case "submit":
+      return <ActivitySubmitView />;
   }
 }
 

@@ -1402,9 +1402,37 @@ export const ManualSubmissionRowSchema = z.object({
 });
 export type ManualSubmissionRow = z.infer<typeof ManualSubmissionRowSchema>;
 
+/**
+ * A held manual collection log / PB / CA / pet announcement (2026-11-23).
+ * Under the group's "Hold for admin approval" policy these wait in the queue
+ * like drops; approving posts the announcement (they earn no group points).
+ */
+export const ManualEntryRowSchema = z.object({
+  kind: z.literal("notification").default("notification"),
+  notification_id: z.number().int(),
+  type: z.enum(["clog", "pb", "ca", "pet"]),
+  player_id: z.number().int().nullable(),
+  player_name: z.string().nullable(),
+  summary: z.string(),
+  image_url: z.string().nullable(),
+  created_at: z.string().nullable(),
+});
+export type ManualEntryRow = z.infer<typeof ManualEntryRowSchema>;
+
+export const ManualEntryReviewResultSchema = z.object({
+  notification_id: z.number().int(),
+  group_id: z.number().int(),
+  type: z.string(),
+  status: z.enum(["pending", "approved", "rejected"]),
+  previous_status: z.string().optional(),
+});
+export type ManualEntryReviewResult = z.infer<typeof ManualEntryReviewResultSchema>;
+
 export const ManualSubmissionQueueSchema = z.object({
   pending: z.array(ManualSubmissionRowSchema).default([]),
   recent: z.array(ManualSubmissionRowSchema).default([]),
+  /** Held collection log / PB / CA / pet announcements (ManualEntryRow). */
+  pending_entries: z.array(ManualEntryRowSchema).default([]),
   pending_count: z.number().int().default(0),
 });
 export type ManualSubmissionQueue = z.infer<typeof ManualSubmissionQueueSchema>;

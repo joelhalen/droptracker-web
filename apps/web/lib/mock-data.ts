@@ -4289,6 +4289,18 @@ export function mockManualSubmissions(): ManualSubmissionQueue {
         reason: "policy:confirm",
       },
     ],
+    pending_entries: [
+      {
+        kind: "notification",
+        notification_id: 3270001,
+        type: "pet",
+        player_id: 1337,
+        player_name: "Zezima",
+        summary: "a pet: Yami",
+        image_url: null,
+        created_at: new Date((now - 600) * 1000).toISOString(),
+      },
+    ],
     pending_count: 1,
   };
 }

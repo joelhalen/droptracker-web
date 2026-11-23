@@ -110,6 +110,8 @@ import {
   type MyGuilds,
   type WomGroupPreview,
 } from "@droptracker/api-types";
+import type { EventMetaEntry, ManualPolicyNotice } from "@droptracker/api-types";
+import type { SubmitTransport } from "@/components/submit-form";
 import { z } from "zod";
 import { CompletionHistorySchema, type CompletionHistory } from "@/lib/api/types";
 
@@ -956,3 +958,59 @@ export async function setupEnableFeature(
 export async function setupMemberGuide(groupId: number, channelId: string, sessionToken: string): Promise<void> {
   await send(`/api/activity/group-setup/member-guide?groupId=${groupId}`, sessionToken, { channel_id: channelId });
 }
+
+// --- Manual submissions (2026-11-23) — the site's submit form, bearer-backed ---
+
+/**
+ * The Activity's transport for the shared `SubmitForm`: the same Web API
+ * endpoints the site uses, reached through bearer BFF routes (no cookies in
+ * the discordsays iframe). See components/submit-form.tsx `SubmitTransport`.
+ */
+export function activitySubmitTransport(
+  sessionToken: string,
+): SubmitTransport {
+  const auth = { authorization: `Bearer ${sessionToken}`, accept: "application/json" };
+  const search = async (kind: "items" | "npcs", q: string) => {
+    if (q.trim().length < 2) return [];
+    const res = await fetch(
+      `/api/activity/submissions/search?kind=${kind}&q=${encodeURIComponent(q.trim())}`,
+      { headers: auth },
+    );
+    return res.ok ? ((await res.json()) as EventMetaEntry[]) : [];
+  };
+  return {
+    async submit(input) {
+      const res = await fetch("/api/activity/submissions/manual", {
+        method: "POST",
+        headers: { ...auth, "content-type": "application/json" },
+        body: JSON.stringify(input),
+      });
+      const body = (await res.json().catch(() => ({}))) as {
+        id?: number;
+        detail?: string;
+        title?: string;
+      };
+      if (res.ok) return { ok: true as const, id: Number(body.id ?? 0) };
+      return {
+        ok: false as const,
+        error: body.detail || body.title || "Couldn't submit. Check your inputs and try again.",
+      };
+    },
+    async preflight(playerId) {
+      const res = await fetch(
+        `/api/activity/submissions/manual/preflight?player_id=${playerId}`,
+        { headers: auth },
+      );
+      const body = (await res.json().catch(() => ({}))) as { notices?: unknown };
+      return {
+        notices: Array.isArray(body.notices)
+          ? (body.notices as ManualPolicyNotice[])
+          : [],
+      };
+    },
+    searchItems: (q) => search("items", q),
+    searchNpcs: (q) => search("npcs", q),
+    uploadProof: (file) => uploadProof(file, sessionToken),
+  };
+}
+

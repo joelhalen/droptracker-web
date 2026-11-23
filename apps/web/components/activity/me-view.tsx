@@ -81,6 +81,15 @@ export function MeView() {
       <div className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-6">
         <div>
           <SectionHeading>Your accounts</SectionHeading>
+          {me.players.length > 0 && (
+            <button
+              onClick={() => nav.push({ name: "submit" })}
+              className="border-osrs-bronze/40 hover:border-osrs-gold/60 text-osrs-parchment mb-2 flex w-full items-center justify-between rounded-lg border px-3 py-2 text-left text-[13px] font-semibold"
+            >
+              <span>Submit a drop, pet or achievement manually</span>
+              <span aria-hidden className="text-osrs-parchment-dark/60">›</span>
+            </button>
+          )}
           {me.players.length === 0 ? (
             <ActivityClaimRsn onClaimed={refresh} />
           ) : (

@@ -38,3 +38,15 @@ export async function undoManualSubmission(groupId: number, dropId: number) {
   revalidatePath(`/groups/${groupId}/submissions`);
   return res;
 }
+
+/** Approve / reject / undo a held collection log, PB, CA or pet announcement. */
+export async function reviewManualEntry(
+  groupId: number,
+  notificationId: number,
+  action: "approve" | "reject" | "undo",
+) {
+  await assertAdmin(groupId);
+  const res = await api.reviewManualEntry(groupId, notificationId, action);
+  revalidatePath(`/groups/${groupId}/submissions`);
+  return res;
+}

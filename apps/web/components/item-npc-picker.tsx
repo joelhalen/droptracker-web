@@ -17,7 +17,9 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { EventMetaEntry } from "@droptracker/api-types";
 import { QuantityInput } from "@/components/quantity-input";
 
-const IMG_BASE = "https://www.droptracker.io/img";
+// Relative on purpose: same-origin on the site, and the Discord Activity's
+// host proxies /img (an absolute droptracker.io URL is blocked by its CSP).
+const IMG_BASE = "/img";
 
 export type PickerEntry = {
   name: string;

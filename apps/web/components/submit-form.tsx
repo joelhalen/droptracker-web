@@ -1,7 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { MAX_SPLIT_SIZE, type ManualPolicyNotice, type ManualSubmission, type Me } from "@droptracker/api-types";
+import {
+  MAX_SPLIT_SIZE,
+  type EventMetaEntry,
+  type ManualPolicyNotice,
+  type ManualSubmission,
+  type Me,
+} from "@droptracker/api-types";
 import {
   manualPreflight,
   searchItems,
@@ -137,7 +143,48 @@ export function describeSplit(
   return `Split ${size} ways${each}${tail}.`;
 }
 
-export function SubmitForm({ players }: { players: Me["players"] }) {
+/**
+ * How the form talks to the backend. The website uses Server Actions and its
+ * cookie session; the Discord Activity (an iframe with a bearer token and no
+ * cookies) passes its own BFF-backed transport. Both end at the same Web API
+ * endpoints, so a submission behaves the same whichever surface sent it.
+ */
+export type SubmitTransport = {
+  submit: (
+    input: ManualSubmission,
+  ) => Promise<{ ok: true; id: number } | { ok: false; error: string }>;
+  preflight: (playerId: number) => Promise<{ notices: ManualPolicyNotice[] }>;
+  searchItems: (q: string) => Promise<EventMetaEntry[]>;
+  searchNpcs: (q: string) => Promise<EventMetaEntry[]>;
+  uploadProof: (file: File) => Promise<{ key: string; public_url: string }>;
+};
+
+const SITE_TRANSPORT: SubmitTransport = {
+  submit: submitDrop,
+  preflight: manualPreflight,
+  searchItems,
+  searchNpcs,
+  async uploadProof(file) {
+    // POST same-origin to our BFF, which stores the image in B2 server-side.
+    // (A direct browser→B2 PUT is blocked by the bucket's CORS policy.)
+    const form = new FormData();
+    form.set("file", file);
+    const res = await fetch("/api/uploads/proof", { method: "POST", body: form });
+    if (!res.ok) {
+      const body = (await res.json().catch(() => null)) as { error?: string } | null;
+      throw new Error(body?.error || `Upload failed (${res.status}).`);
+    }
+    return (await res.json()) as { key: string; public_url: string };
+  },
+};
+
+export function SubmitForm({
+  players,
+  transport = SITE_TRANSPORT,
+}: {
+  players: Me["players"];
+  transport?: SubmitTransport;
+}) {
   const [pending, startTransition] = useTransition();
   const [, startUpload] = useTransition();
   const [result, setResult] = useState<string | null>(null);
@@ -178,13 +225,14 @@ export function SubmitForm({ players }: { players: Me["players"] }) {
       return;
     }
     let cancelled = false;
-    manualPreflight(playerId)
+    transport
+      .preflight(playerId)
       .then((r) => !cancelled && setNotices(r.notices))
       .catch(() => !cancelled && setNotices([]));
     return () => {
       cancelled = true;
     };
-  }, [playerId]);
+  }, [playerId, transport]);
 
   const onFileSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -198,16 +246,7 @@ export function SubmitForm({ players }: { players: Me["players"] }) {
     setProof({ status: "uploading" });
     startUpload(async () => {
       try {
-        // POST same-origin to our BFF, which stores the image in B2 server-side.
-        // (A direct browser→B2 PUT is blocked by the bucket's CORS policy.)
-        const form = new FormData();
-        form.set("file", file);
-        const res = await fetch("/api/uploads/proof", { method: "POST", body: form });
-        if (!res.ok) {
-          const body = (await res.json().catch(() => null)) as { error?: string } | null;
-          throw new Error(body?.error || `Upload failed (${res.status}).`);
-        }
-        const { key, public_url } = (await res.json()) as { key: string; public_url: string };
+        const { key, public_url } = await transport.uploadProof(file);
         setProof({ status: "done", key, publicUrl: public_url, previewUrl });
         setProofKey(key);
       } catch (err) {
@@ -313,7 +352,7 @@ export function SubmitForm({ players }: { players: Me["players"] }) {
     }
 
     startTransition(async () => {
-      const res = await submitDrop(payload);
+      const res = await transport.submit(payload);
       if (res.ok) {
         setResult(`Submitted (#${res.id}).`);
         removeProof();
@@ -394,7 +433,7 @@ export function SubmitForm({ players }: { players: Me["players"] }) {
             mode="single"
             selected={item}
             onChange={setItem}
-            search={searchItems}
+            search={transport.searchItems}
             placeholder={type === "pet" ? "Search pets… (e.g. Vorki)" : "Search items…"}
           />
         </div>
@@ -408,7 +447,7 @@ export function SubmitForm({ players }: { players: Me["players"] }) {
             mode="single"
             selected={npc}
             onChange={setNpc}
-            search={searchNpcs}
+            search={transport.searchNpcs}
             placeholder={type === "pb" ? "Search bosses…" : "Search NPCs / bosses…"}
           />
         </div>

@@ -27,7 +27,9 @@ export default async function GroupSubmissionsPage({ params }: { params: Params 
           still counts globally and for the player&apos;s other groups. Got one wrong?{" "}
           <span className="text-osrs-parchment-dark">Undo</span> puts it back in the queue and
           reverses an approval — the leaderboard credit comes back off and the Discord announcement
-          is deleted.
+          is deleted. Manual collection log slots, personal bests, combat achievements and pets
+          held by the same policy are listed separately: approving posts their announcement,
+          rejecting means it never posts.
         </p>
       </div>
       <ManualSubmissionsReview groupId={groupId} initial={queue} />

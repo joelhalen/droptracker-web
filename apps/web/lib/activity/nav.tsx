@@ -31,7 +31,9 @@ export type ActivityView =
   | { name: "item"; id: number; label?: string }
   /** News list, or one announcement when `id` is set. `scope` = global | group:{id}. */
   | { name: "news"; scope: string; id?: number }
-  | { name: "player-recap"; id: number; label?: string };
+  | { name: "player-recap"; id: number; label?: string }
+  /** Manual submission form (drop, collection log, PB, CA, pet). */
+  | { name: "submit" };
 
 /** The sections of a group profile, mirroring the site's sub-pages. */
 export type GroupTab = "overview" | "lootboard" | "clan-log" | "pbs" | "points" | "recaps";
@@ -52,6 +54,7 @@ export function tabOf(root: ActivityView): ActivityTab {
     case "event-team":
       return "events";
     case "me":
+    case "submit":
       return "me";
     default:
       return "home";

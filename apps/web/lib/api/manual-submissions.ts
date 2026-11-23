@@ -7,6 +7,8 @@ import {
   ManualSubmissionQueueSchema,
   type ManualSubmissionReviewResult,
   ManualSubmissionReviewResultSchema,
+  type ManualEntryReviewResult,
+  ManualEntryReviewResultSchema,
 } from "@droptracker/api-types";
 import {
   mockManualSubmissions,
@@ -89,6 +91,37 @@ export const manualSubmissionsApi = {
           await apiSend("POST", `/groups/${groupId}/manual-submissions/${dropId}/undo`, {}),
         ),
       () => ({ drop_id: dropId, group_id: groupId, status: "pending" as const }),
+    );
+  },
+
+
+  /**
+   * Approve / reject / undo a held collection log, PB, CA or pet announcement
+   * (`pending_entries` in the queue). Approving posts it to the group's channel.
+   */
+  async reviewManualEntry(
+    groupId: number,
+    notificationId: number,
+    action: "approve" | "reject" | "undo",
+  ): Promise<ManualEntryReviewResult> {
+    return withFallback(
+      async () =>
+        ManualEntryReviewResultSchema.parse(
+          await apiSend(
+            "POST",
+            `/groups/${groupId}/manual-submissions/entries/${notificationId}/${action}`,
+            {},
+          ),
+        ),
+      () => ({
+        notification_id: notificationId,
+        group_id: groupId,
+        type: "pet",
+        status:
+          action === "approve" ? ("approved" as const)
+          : action === "reject" ? ("rejected" as const)
+          : ("pending" as const),
+      }),
     );
   },
 
