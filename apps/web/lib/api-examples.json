@@ -1,5 +1,5 @@
 {
-  "captured_at": "2026-11-23",
+  "captured_at": "2026-11-24",
   "player": "joelhalen",
   "group_id": 31,
   "examples": [
@@ -7,7 +7,7 @@
       "id": "health",
       "request": "GET https://api.droptracker.io/v2/health",
       "status": 200,
-      "body": "{\n  \"pid\": 3700351,\n  \"service\": \"data_api\",\n  \"status\": \"ok\",\n  \"uptime_seconds\": 0\n}"
+      "body": "{\n  \"pid\": 3522785,\n  \"service\": \"data_api\",\n  \"status\": \"ok\",\n  \"uptime_seconds\": 0\n}"
     },
     {
       "id": "meta",
@@ -31,25 +31,25 @@
       "id": "roster",
       "request": "GET https://api.droptracker.io/v2/groups/31/players?include=identity,loot,meta&limit=2",
       "status": 200,
-      "body": "{\n  \"count\": 2,\n  \"group\": {\n    \"all_time_gp\": 2403379205,\n    \"created\": \"2025-02-21T05:29:54\",\n    \"group_id\": 31,\n    \"members\": 5,\n    \"month_gp\": 562806,\n    \"month_rank\": 285,\n    \"name\": \"GIMs\",\n    \"partition\": 202611,\n    \"ranked_groups\": 396\n  },\n  \"group_id\": 31,\n  \"next_cursor\": 266,\n  \"players\": [\n    {\n      \"account_type\": \"unranked_group_ironman\",\n      \"combat_level\": 108,\n      \"ehb\": 17.09,\n      \"first_seen\": \"2024-10-01T21:33:30\",\n      \"last_seen\": \"2026-11-12T21:31:27\",\n      \"last_synced\": \"2026-11-12T21:31:21\",\n      \"loot\": {\n        \"all_time_gp\": 416303249,\n        \"month_gp\": 562806,\n        \"partition\": 202611\n      },\n      \"meta\": {\n        \"all_time_rank\": 2888,\n        \"groups\": [\n          {\n            \"group_id\": 31,\n            \"name\": \"GIMs\"\n          },\n          {\n            \"group_id\": 267,\n            \"name\": \"DropTracker Test\"\n          }\n        ],\n        \"month_rank\": 6474,\n        \"partition\": 202611,\n        \"ranked_players\": 7750,\n        \"ranked_players_all_time\": 19863\n      },\n      \"name\": \"joelhalen\",\n      \"player_id\": 1,\n      \"total_level\": 1925\n    },\n    {\n      \"account_type\": null,\n      \"combat_level\": null,\n      \"ehb\": 684.61,\n      \"first_seen\": \"2024-10-15T23:53:30\",\n      \"last_seen\": \"2025-05-26T06:25:31\",\n      \"last_synced\": null,\n      \"loot\": {\n        \"all_time_gp\": 1826672964,\n        \"month_gp\": 0,\n        \"partition\": 202611\n      },\n      \"meta\": {\n        \"all_time_rank\": 915,\n        \"groups\": [\n          {\n            \"group_id\": 31,\n            \"name\": \"GIMs\"\n          }\n        ],\n        \"month_rank\": null,\n        \"partition\": 202611,\n        \"ranked_players\": 7750,\n        \"ranked_players_all_time\": 19863\n      },\n      \"name\": \"catlover1944\",\n      \"player_id\": 266,\n      \"total_level\": 2134\n    }\n  ],\n  \"sections\": [\n    \"identity\",\n    \"loot\",\n    \"meta\"\n  ]\n}"
+      "body": "{\n  \"count\": 2,\n  \"group\": {\n    \"all_time_gp\": 2403379205,\n    \"created\": \"2025-02-21T05:29:54\",\n    \"group_id\": 31,\n    \"members\": 5,\n    \"month_gp\": 562806,\n    \"month_rank\": 284,\n    \"name\": \"GIMs\",\n    \"partition\": 202611,\n    \"ranked_groups\": 395\n  },\n  \"group_id\": 31,\n  \"next_cursor\": 266,\n  \"players\": [\n    {\n      \"account_type\": \"unranked_group_ironman\",\n      \"combat_level\": 108,\n      \"ehb\": 17.09,\n      \"first_seen\": \"2024-10-01T21:33:30\",\n      \"last_seen\": \"2026-11-12T21:31:27\",\n      \"last_synced\": \"2026-11-12T21:31:21\",\n      \"loot\": {\n        \"all_time_gp\": 416303249,\n        \"month_gp\": 562806,\n        \"partition\": 202611\n      },\n      \"meta\": {\n        \"all_time_rank\": 2909,\n        \"groups\": [\n          {\n            \"group_id\": 31,\n            \"name\": \"GIMs\"\n          },\n          {\n            \"group_id\": 267,\n            \"name\": \"DropTracker Test\"\n          }\n        ],\n        \"month_rank\": 6553,\n        \"partition\": 202611,\n        \"ranked_players\": 7851,\n        \"ranked_players_all_time\": 19927\n      },\n      \"name\": \"joelhalen\",\n      \"player_id\": 1,\n      \"total_level\": 1925\n    },\n    {\n      \"account_type\": null,\n      \"combat_level\": null,\n      \"ehb\": 684.61,\n      \"first_seen\": \"2024-10-15T23:53:30\",\n      \"last_seen\": \"2025-05-26T06:25:31\",\n      \"last_synced\": null,\n      \"loot\": {\n        \"all_time_gp\": 1826672964,\n        \"month_gp\": 0,\n        \"partition\": 202611\n      },\n      \"meta\": {\n        \"all_time_rank\": 923,\n        \"groups\": [\n          {\n            \"group_id\": 31,\n            \"name\": \"GIMs\"\n          }\n        ],\n        \"month_rank\": null,\n        \"partition\": 202611,\n        \"ranked_players\": 7851,\n        \"ranked_players_all_time\": 19927\n      },\n      \"name\": \"catlover1944\",\n      \"player_id\": 266,\n      \"total_level\": 2134\n    }\n  ],\n  \"sections\": [\n    \"identity\",\n    \"loot\",\n    \"meta\"\n  ]\n}"
     },
     {
       "id": "group_events",
       "request": "GET https://api.droptracker.io/v2/groups/7/events?past_limit=1",
       "status": 200,
-      "body": "{\n  \"active\": [\n    {\n      \"description\": \"\\nScavenger Hunt: \\nMonthly item hunt; earn clan points, based on item value / difficulty.\\nIn case you have multiple accounts, select one account for to be eli...\",\n      \"ends_at\": \"2026-12-01T01:00:00Z\",\n      \"ends_at_unix\": 1796086800,\n      \"host_group_id\": 7,\n      \"host_group_name\": \"Realists\",\n      \"id\": 160,\n      \"kind\": \"bingo\",\n      \"mode\": \"standard\",\n      \"name\": \"November Scavenger Hunt\",\n      \"player_count\": 287,\n      \"self_signup\": true,\n      \"signups_close_at\": \"2026-12-01T01:00:00Z\",\n      \"signups_close_at_unix\": 1796086800,\n      \"signups_open\": true,\n      \"staff_hosted\": false,\n      \"starts_at\": \"2026-11-01T00:00:00Z\",\n      \"starts_at_unix\": 1793491200,\n      \"status\": \"active\",\n      \"team_count\": 289,\n      \"url\": \"https://www.droptracker.io/events/160\",\n      \"visibility\": \"public\"\n    }\n  ],\n  \"events_url\": \"https://www.droptracker.io/events\",\n  \"generated_at\": \"2026-11-23T11:19:35.297421Z\",\n  \"group_id\": 7,\n  \"group_name\": \"Realists\",\n  \"past\": [\n    {\n      \"description\": null,\n      \"ends_at\": \"2026-10-19T18:00:00Z\",\n      \"ends_at_unix\": 1792432800,\n      \"host_group_id\": 7,\n      \"host_group_name\": \"Realists\",\n      \"id\": 125,\n      \"kind\": \"board_game\",\n      \"mode\": \"standard\",\n      \"name\": \"Snakes and Ladders\",\n      \"player_count\": 39,\n      \"self_signup\": false,\n      \"signups_close_at\": null,\n      \"signups_close_at_unix\": null,\n      \"signups_open\": false,\n      \"staff_hosted\": false,\n      \"starts_at\": \"2026-10-05T18:00:00Z\",\n      \"starts_at_unix\": 1791223200,\n      \"status\": \"past\",\n      \"team_count\": 3,\n      \"url\": \"https://www.droptracker.io/events/125\",\n      \"visibility\": \"public\"\n    }\n  ],\n  \"past_total\": 3,\n  \"upcoming\": []\n}"
+      "body": "{\n  \"active\": [\n    {\n      \"description\": \"\\nScavenger Hunt: \\nMonthly item hunt; earn clan points, based on item value / difficulty.\\nIn case you have multiple accounts, select one account for to be eli...\",\n      \"ends_at\": \"2026-12-01T01:00:00Z\",\n      \"ends_at_unix\": 1796086800,\n      \"host_group_id\": 7,\n      \"host_group_name\": \"Realists\",\n      \"id\": 160,\n      \"kind\": \"bingo\",\n      \"mode\": \"standard\",\n      \"name\": \"November Scavenger Hunt\",\n      \"player_count\": 287,\n      \"self_signup\": true,\n      \"signups_close_at\": \"2026-12-01T01:00:00Z\",\n      \"signups_close_at_unix\": 1796086800,\n      \"signups_open\": true,\n      \"staff_hosted\": false,\n      \"starts_at\": \"2026-11-01T00:00:00Z\",\n      \"starts_at_unix\": 1793491200,\n      \"status\": \"active\",\n      \"team_count\": 289,\n      \"url\": \"https://www.droptracker.io/events/160\",\n      \"visibility\": \"public\"\n    }\n  ],\n  \"events_url\": \"https://www.droptracker.io/events\",\n  \"generated_at\": \"2026-11-24T19:36:07.035808Z\",\n  \"group_id\": 7,\n  \"group_name\": \"Realists\",\n  \"past\": [\n    {\n      \"description\": null,\n      \"ends_at\": \"2026-10-19T18:00:00Z\",\n      \"ends_at_unix\": 1792432800,\n      \"host_group_id\": 7,\n      \"host_group_name\": \"Realists\",\n      \"id\": 125,\n      \"kind\": \"board_game\",\n      \"mode\": \"standard\",\n      \"name\": \"Snakes and Ladders\",\n      \"player_count\": 39,\n      \"self_signup\": false,\n      \"signups_close_at\": null,\n      \"signups_close_at_unix\": null,\n      \"signups_open\": false,\n      \"staff_hosted\": false,\n      \"starts_at\": \"2026-10-05T18:00:00Z\",\n      \"starts_at_unix\": 1791223200,\n      \"status\": \"past\",\n      \"team_count\": 3,\n      \"url\": \"https://www.droptracker.io/events/125\",\n      \"visibility\": \"public\"\n    }\n  ],\n  \"past_total\": 3,\n  \"upcoming\": []\n}"
     },
     {
       "id": "groups",
       "request": "GET https://api.droptracker.io/v2/groups?limit=2&include=meta",
       "status": 200,
-      "body": "{\n  \"count\": 2,\n  \"groups\": [\n    {\n      \"created\": null,\n      \"group_id\": 1,\n      \"members\": 0,\n      \"name\": \"DropTracker Global\",\n      \"stats\": {\n        \"month_gp\": 0,\n        \"month_rank\": null,\n        \"partition\": 202611,\n        \"ranked_groups\": 396\n      }\n    },\n    {\n      \"created\": \"2024-10-15T11:15:47\",\n      \"group_id\": 5,\n      \"members\": 22,\n      \"name\": \"Varietyz\",\n      \"stats\": {\n        \"month_gp\": 47770076,\n        \"month_rank\": 203,\n        \"partition\": 202611,\n        \"ranked_groups\": 396\n      }\n    }\n  ],\n  \"next_cursor\": 5\n}"
+      "body": "{\n  \"count\": 2,\n  \"groups\": [\n    {\n      \"created\": null,\n      \"group_id\": 1,\n      \"members\": 0,\n      \"name\": \"DropTracker Global\",\n      \"stats\": {\n        \"month_gp\": 0,\n        \"month_rank\": null,\n        \"partition\": 202611,\n        \"ranked_groups\": 395\n      }\n    },\n    {\n      \"created\": \"2024-10-15T11:15:47\",\n      \"group_id\": 5,\n      \"members\": 22,\n      \"name\": \"Varietyz\",\n      \"stats\": {\n        \"month_gp\": 47770476,\n        \"month_rank\": 207,\n        \"partition\": 202611,\n        \"ranked_groups\": 395\n      }\n    }\n  ],\n  \"next_cursor\": 5\n}"
     },
     {
       "id": "players",
       "request": "GET https://api.droptracker.io/v2/players?include=identity,loot&limit=2",
       "status": 200,
-      "body": "{\n  \"count\": 2,\n  \"next_cursor\": 2,\n  \"players\": [\n    {\n      \"account_type\": \"unranked_group_ironman\",\n      \"combat_level\": 108,\n      \"ehb\": 17.09,\n      \"first_seen\": \"2024-10-01T21:33:30\",\n      \"last_seen\": \"2026-11-12T21:31:27\",\n      \"last_synced\": \"2026-11-12T21:31:21\",\n      \"loot\": {\n        \"all_time_gp\": 416303249,\n        \"month_gp\": 562806,\n        \"partition\": 202611\n      },\n      \"name\": \"joelhalen\",\n      \"player_id\": 1,\n      \"total_level\": 1925\n    },\n    {\n      \"account_type\": \"normal\",\n      \"combat_level\": 126,\n      \"ehb\": 832.06,\n      \"first_seen\": \"2024-10-01T21:39:56\",\n      \"last_seen\": \"2026-11-22T02:01:49\",\n      \"last_synced\": \"2026-11-22T01:05:54\",\n      \"loot\": {\n        \"all_time_gp\": 134334503,\n        \"month_gp\": 7515267,\n        \"partition\": 202611\n      },\n      \"name\": \"Koeppy\",\n      \"player_id\": 2,\n      \"total_level\": 2376\n    }\n  ],\n  \"sections\": [\n    \"identity\",\n    \"loot\"\n  ]\n}"
+      "body": "{\n  \"count\": 2,\n  \"next_cursor\": 2,\n  \"players\": [\n    {\n      \"account_type\": \"unranked_group_ironman\",\n      \"combat_level\": 108,\n      \"ehb\": 17.09,\n      \"first_seen\": \"2024-10-01T21:33:30\",\n      \"last_seen\": \"2026-11-12T21:31:27\",\n      \"last_synced\": \"2026-11-12T21:31:21\",\n      \"loot\": {\n        \"all_time_gp\": 416303249,\n        \"month_gp\": 562806,\n        \"partition\": 202611\n      },\n      \"name\": \"joelhalen\",\n      \"player_id\": 1,\n      \"total_level\": 1925\n    },\n    {\n      \"account_type\": \"normal\",\n      \"combat_level\": 126,\n      \"ehb\": 833.48,\n      \"first_seen\": \"2024-10-01T21:39:56\",\n      \"last_seen\": \"2026-11-24T16:25:45\",\n      \"last_synced\": \"2026-11-24T16:25:39\",\n      \"loot\": {\n        \"all_time_gp\": 136433412,\n        \"month_gp\": 9614176,\n        \"partition\": 202611\n      },\n      \"name\": \"Koeppy\",\n      \"player_id\": 2,\n      \"total_level\": 2376\n    }\n  ],\n  \"sections\": [\n    \"identity\",\n    \"loot\"\n  ]\n}"
     },
     {
       "id": "npcs",
@@ -115,7 +115,7 @@
       "id": "section:quests",
       "request": "GET https://api.droptracker.io/v2/players/joelhalen?include=quests",
       "status": 200,
-      "body": "{\n  \"quests\": {\n    \"finished\": 166,\n    \"grandmaster_quests\": [],\n    \"in_progress\": 3,\n    \"not_started\": 48,\n    \"quest_cape\": false,\n    \"quest_points\": null,\n    \"quest_points_at\": null,\n    \"total_quest_points\": null\n  }\n}"
+      "body": "{\n  \"quests\": {\n    \"finished\": 166,\n    \"grandmaster_quests\": [],\n    \"in_progress\": 3,\n    \"list\": [\n      {\n        \"id\": 4,\n        \"name\": \"Alfred Grimhand's Barcrawl\",\n        \"state\": \"finished\"\n      },\n      {\n        \"id\": 0,\n        \"name\": \"Animal Magnetism\",\n        \"state\": \"finished\"\n      },\n      {\n        \"id\": 1,\n        \"name\": \"Another Slice of H.A.M.\",\n        \"state\": \"not_started\"\n      },\n      // … 213 more\n    ],\n    \"not_started\": 47,\n    \"quest_cape\": false,\n    \"quest_points\": null,\n    \"quest_points_at\": null,\n    \"total_quest_points\": null\n  }\n}"
     },
     {
       "id": "section:diaries",
@@ -157,7 +157,7 @@
       "id": "section:meta",
       "request": "GET https://api.droptracker.io/v2/players/joelhalen?include=meta",
       "status": 200,
-      "body": "{\n  \"meta\": {\n    \"all_time_rank\": 2888,\n    \"groups\": [\n      {\n        \"group_id\": 31,\n        \"name\": \"GIMs\"\n      },\n      {\n        \"group_id\": 267,\n        \"name\": \"DropTracker Test\"\n      }\n    ],\n    \"month_rank\": 6474,\n    \"partition\": 202611,\n    \"ranked_players\": 7750,\n    \"ranked_players_all_time\": 19863\n  }\n}"
+      "body": "{\n  \"meta\": {\n    \"all_time_rank\": 2909,\n    \"groups\": [\n      {\n        \"group_id\": 31,\n        \"name\": \"GIMs\"\n      },\n      {\n        \"group_id\": 267,\n        \"name\": \"DropTracker Test\"\n      }\n    ],\n    \"month_rank\": 6553,\n    \"partition\": 202611,\n    \"ranked_players\": 7851,\n    \"ranked_players_all_time\": 19927\n  }\n}"
     },
     {
       "id": "section:loot",
@@ -169,13 +169,13 @@
       "id": "section:loot_npcs",
       "request": "GET https://api.droptracker.io/v2/players/joelhalen?include=loot_npcs",
       "status": 200,
-      "body": "{\n  \"loot_npcs\": {\n    \"from\": \"2026-10-24-11\",\n    \"npcs\": [\n      {\n        \"drops\": 729,\n        \"gp\": 9862621,\n        \"npc_id\": 9756\n      },\n      {\n        \"drops\": 6,\n        \"gp\": 562512,\n        \"npc_id\": 13696\n      },\n      {\n        \"drops\": 11,\n        \"gp\": 469,\n        \"npc_id\": 7548\n      },\n      // … 1 more\n    ],\n    \"to\": \"2026-11-23-11\"\n  }\n}"
+      "body": "{\n  \"loot_npcs\": {\n    \"from\": \"2026-10-25-19\",\n    \"npcs\": [\n      {\n        \"drops\": 6,\n        \"gp\": 562512,\n        \"npc_id\": 13696\n      },\n      {\n        \"drops\": 6,\n        \"gp\": 294,\n        \"npc_id\": 7548\n      },\n      {\n        \"drops\": 2,\n        \"gp\": 127,\n        \"npc_id\": 2955\n      }\n    ],\n    \"to\": \"2026-11-24-19\"\n  }\n}"
     },
     {
       "id": "section:loot_items",
       "request": "GET https://api.droptracker.io/v2/players/joelhalen?include=loot_items",
       "status": 200,
-      "body": "{\n  \"loot_items\": {\n    \"from\": \"2026-10-24-11\",\n    \"items\": [\n      {\n        \"drops\": 1,\n        \"gp\": 8442420,\n        \"item_id\": 24777,\n        \"quantity\": 1\n      },\n      {\n        \"drops\": 1,\n        \"gp\": 368144,\n        \"item_id\": 566,\n        \"quantity\": 1211\n      },\n      {\n        \"drops\": 365,\n        \"gp\": 312705,\n        \"item_id\": 3325,\n        \"quantity\": 365\n      },\n      // … 7 more\n    ],\n    \"to\": \"2026-11-23-11\"\n  }\n}"
+      "body": "{\n  \"loot_items\": {\n    \"from\": \"2026-10-25-19\",\n    \"items\": [\n      {\n        \"drops\": 1,\n        \"gp\": 368144,\n        \"item_id\": 566,\n        \"quantity\": 1211\n      },\n      {\n        \"drops\": 1,\n        \"gp\": 123050,\n        \"item_id\": 11212,\n        \"quantity\": 46\n      },\n      {\n        \"drops\": 1,\n        \"gp\": 55706,\n        \"item_id\": 442,\n        \"quantity\": 1211\n      },\n      // … 4 more\n    ],\n    \"to\": \"2026-11-24-19\"\n  }\n}"
     },
     {
       "id": "section:plugin_config",
@@ -185,9 +185,9 @@
     },
     {
       "id": "section:drops",
-      "request": "GET https://api.droptracker.io/v2/players/joelhalen?include=drops,drop_ids&max_drops=2&since=1794827973",
+      "request": "GET https://api.droptracker.io/v2/players/joelhalen?include=drops,drop_ids&max_drops=2&since=1794944165",
       "status": 200,
-      "body": "{\n  \"drops\": {\n    \"count\": 0,\n    \"drops\": [],\n    \"from\": 1794827975,\n    \"oldest\": null,\n    \"to\": 1795432775,\n    \"truncated\": false\n  }\n}"
+      "body": "{\n  \"drops\": {\n    \"count\": 0,\n    \"drops\": [],\n    \"from\": 1794944167,\n    \"oldest\": null,\n    \"to\": 1795548967,\n    \"truncated\": false\n  }\n}"
     }
   ]
 }

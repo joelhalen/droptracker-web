@@ -119,3 +119,20 @@ export function progressTone(completed: number | null | undefined, total: number
   if (completed > 0) return "text-osrs-gold-bright";
   return "text-osrs-red";
 }
+
+export type QuestStateFilter = "all" | "finished" | "in_progress" | "not_started";
+
+/** The quest list narrowed to one state and a name search (case-insensitive;
+ *  an unnamed quest matches only an empty search). Order is preserved. */
+export function filterQuests<Q extends { name: string | null; state: string }>(
+  quests: Q[],
+  state: QuestStateFilter,
+  search: string,
+): Q[] {
+  const needle = search.trim().toLowerCase();
+  return quests.filter(
+    (q) =>
+      (state === "all" || q.state === state) &&
+      (needle === "" || (q.name ?? "").toLowerCase().includes(needle)),
+  );
+}

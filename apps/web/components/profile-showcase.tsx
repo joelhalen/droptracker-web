@@ -25,6 +25,7 @@ import { SubmissionList } from "@/components/submission-list";
 import { CollectionLogBrowser } from "@/components/collection-log-browser";
 import { CombatAchievementsBrowser } from "@/components/combat-achievements-browser";
 import { DiaryBrowser } from "@/components/diary-browser";
+import { QuestBrowser } from "@/components/quest-browser";
 import { ProfileOverview } from "@/components/profile-overview";
 import { SkillsPanel } from "@/components/skills-panel";
 import { SITE_IMG_BASE } from "@/lib/player-progress";
@@ -392,23 +393,7 @@ export function ProfileShowcase({
 
             {tab === "quests" &&
               (hasQuests ? (
-                <ul className="font-osrs divide-osrs-bronze/20 divide-y">
-                  {[
-                    { label: "Completed", value: quests!.finished, tone: "text-osrs-green" },
-                    { label: "Started", value: quests!.in_progress, tone: "text-osrs-gold-bright" },
-                    { label: "Not started", value: quests!.not_started, tone: "text-osrs-red" },
-                  ].map((row) => (
-                    <li
-                      key={row.label}
-                      className="flex items-baseline justify-between px-3 py-1.5 text-sm"
-                    >
-                      <span className="text-osrs-parchment-dark/70">{row.label}</span>
-                      <span className={`tabular-nums ${row.tone}`}>
-                        {row.value.toLocaleString()}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
+                <QuestBrowser quests={quests!} />
               ) : (
                 <Empty
                   label="Quests"

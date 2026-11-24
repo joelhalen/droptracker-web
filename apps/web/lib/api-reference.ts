@@ -80,9 +80,10 @@ export const SECTIONS: ApiSection[] = [
   },
   {
     key: "quests",
-    cost: 4,
+    cost: 20,
     category: "Progress",
-    summary: "Quest counts by state: not started, in progress, finished.",
+    summary:
+      "Every quest and miniquest by name with its state (not started, in progress, finished), in the in-game order, plus counts by state, quest points and the quest cape. The list comes from account sync, so it is empty for a player who has not synced.",
   },
   {
     key: "diaries",

@@ -20,6 +20,7 @@ import { EmptyState } from "@/components/ui";
 import { OsrsWindow, completionTone } from "@/components/osrs-panel";
 import { CombatAchievementsBrowser } from "@/components/combat-achievements-browser";
 import { DiaryBrowser } from "@/components/diary-browser";
+import { QuestBrowser } from "@/components/quest-browser";
 import { SyncSettings } from "@/components/sync-settings";
 import { PLUGIN_SETTINGS, stateSyncEmpty } from "@/lib/plugin-features";
 
@@ -122,11 +123,7 @@ export default async function AchievementsPage({ params }: { params: Promise<{ i
               <EmptyState title="No quest progress recorded yet" />
             </div>
           ) : (
-            <ul className="font-osrs divide-osrs-bronze/20 divide-y">
-              <QuestRow label="Completed" value={quests.finished} tone="text-osrs-green" />
-              <QuestRow label="Started" value={quests.in_progress} tone="text-osrs-gold-bright" />
-              <QuestRow label="Not started" value={quests.not_started} tone="text-osrs-red" />
-            </ul>
+            <QuestBrowser quests={quests} />
           )}
         </OsrsWindow>
 

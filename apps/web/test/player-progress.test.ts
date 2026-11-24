@@ -7,6 +7,7 @@ import {
   compactNumber,
   filterCaTasks,
   flattenCaTasks,
+  filterQuests,
   progressTone,
   rebaseImg,
 } from "../lib/player-progress";
@@ -142,4 +143,36 @@ test("a diary task with unknown state and an overview with no XP history parse",
   });
   assert.deepEqual(overview.activity, []);
   assert.equal(overview.gains.week.clog, 0);
+});
+
+test("the achievements payload parses with and without a quest list", () => {
+  const base = {
+    player_id: 1,
+    has_synced: true,
+    last_synced: null,
+    account_type: null,
+    combat_level: 100,
+    combat_achievements: { tasks_completed: null, total: null, tiers: [], monsters: [] },
+    diaries: [],
+  };
+  const counts = { not_started: 0, in_progress: 0, finished: 1 };
+  assert.deepEqual(PlayerAchievementsSchema.parse({ ...base, quests: counts }).quests.list, []);
+  const withList = PlayerAchievementsSchema.parse({
+    ...base,
+    quests: { ...counts, list: [{ id: 81, name: "A Kingdom Divided", state: "finished" }] },
+  });
+  assert.equal(withList.quests.list[0]?.name, "A Kingdom Divided");
+});
+
+test("filterQuests narrows by state and by name, keeping the order", () => {
+  const quests = [
+    { id: 81, name: "A Kingdom Divided", state: "finished" },
+    { id: 33, name: "Dream Mentor", state: "not_started" },
+    { id: 32, name: "Dragon Slayer II", state: "in_progress" },
+    { id: 9, name: null, state: "finished" },
+  ];
+  assert.deepEqual(filterQuests(quests, "all", "").map((q) => q.id), [81, 33, 32, 9]);
+  assert.deepEqual(filterQuests(quests, "finished", "").map((q) => q.id), [81, 9]);
+  assert.deepEqual(filterQuests(quests, "all", " DR ").map((q) => q.id), [33, 32]);
+  assert.deepEqual(filterQuests(quests, "finished", "dream"), []);
 });

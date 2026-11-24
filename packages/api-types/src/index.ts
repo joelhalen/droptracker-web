@@ -399,6 +399,13 @@ export const DiaryAreaSchema = z.object({
 });
 export type DiaryArea = z.infer<typeof DiaryAreaSchema>;
 
+export const PlayerQuestSchema = z.object({
+  id: z.number().int(),
+  name: z.string().nullable(),
+  state: z.enum(["not_started", "in_progress", "finished"]),
+});
+export type PlayerQuest = z.infer<typeof PlayerQuestSchema>;
+
 export const PlayerAchievementsSchema = z.object({
   player_id: z.number().int(),
   has_synced: z.boolean(),
@@ -459,6 +466,9 @@ export const PlayerAchievementsSchema = z.object({
     not_started: z.number().int(),
     in_progress: z.number().int(),
     finished: z.number().int(),
+    /** Every quest by name (suggestion #258), in the in-game list's order.
+     *  `name` is null for a quest newer than the server's name list. */
+    list: z.array(PlayerQuestSchema).optional().default([]),
   }),
   diaries: z.array(DiaryAreaSchema),
   /** Music tracks unlocked (suggestion #252); null until a 6.1.31+ sync. */
