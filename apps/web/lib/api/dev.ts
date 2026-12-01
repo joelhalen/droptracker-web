@@ -1,10 +1,15 @@
 import { apiGet, apiSend, withFallback } from "./_client";
 import {
+  DevInboxItemSchema,
+  DevInboxSchema,
   DevNoteSchema,
   DevProjectDetailSchema,
   DevProjectSummarySchema,
   DevSubtaskSchema,
   DevTaskSchema,
+  type DevInbox,
+  type DevInboxAction,
+  type DevInboxItem,
   type DevNote,
   type DevNoteInput,
   type DevProjectDetail,
@@ -100,5 +105,19 @@ export const devApi = {
   async adminDeleteDevNote(id: number): Promise<{ ok: true }> {
     await apiSend("DELETE", `/admin/dev/notes/${id}`, {});
     return { ok: true } as const;
+  },
+
+  // --- Inbox: community reports next to the tracker ----------------------
+  async adminDevInbox(view: "open" | "all" = "open"): Promise<DevInbox> {
+    return withFallback(
+      async () =>
+        DevInboxSchema.parse(await apiGet(`/admin/dev/inbox?view=${view}`, { authed: true })),
+      () => ({ items: [], counts: {}, last_sync: null }),
+    );
+  },
+
+
+  async adminDevInboxAction(id: number, action: DevInboxAction): Promise<DevInboxItem> {
+    return DevInboxItemSchema.parse(await apiSend("POST", `/admin/dev/inbox/${id}/action`, action));
   },
 };

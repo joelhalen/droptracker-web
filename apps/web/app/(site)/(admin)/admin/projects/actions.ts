@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { api } from "@/lib/api";
 import { requireDeveloper } from "@/lib/auth";
 import type {
+  DevInboxAction,
+  DevInboxItem,
   DevNoteInput,
   DevProjectDetail,
   DevProjectInput,
@@ -137,4 +139,24 @@ export async function deleteNote(projectId: number, noteId: number): Promise<Dev
   await requireDeveloper("/admin/projects");
   await api.adminDeleteDevNote(noteId);
   return freshDetail(projectId);
+}
+
+// --- Inbox -----------------------------------------------------------------
+
+export async function inboxAction(id: number, action: DevInboxAction): Promise<DevInboxItem> {
+  await requireDeveloper("/admin/projects/inbox");
+  const updated = await api.adminDevInboxAction(id, action);
+  revalidatePath("/admin/projects/inbox");
+  // Promote creates a task, so the project list's counts move too.
+  if (action.action === "promote") revalidateTracker();
+  return updated;
+}
+
+/** Open tasks of a project, for the inbox's "Link task" picker. */
+export async function inboxProjectTasks(
+  projectId: number,
+): Promise<{ id: number; title: string; status: string }[]> {
+  await requireDeveloper("/admin/projects/inbox");
+  const detail = await api.adminDevProject(projectId);
+  return (detail?.tasks ?? []).map((t) => ({ id: t.id, title: t.title, status: t.status }));
 }

@@ -92,6 +92,114 @@ export const DevProjectDetailSchema = z.object({
 });
 export type DevProjectDetail = z.infer<typeof DevProjectDetailSchema>;
 
+// --- Inbox: community reports tracked until dealt with AND answered -------
+// State rules live in the backend's services/dev_inbox.py; the signals are
+// filled in by a background sync, so nothing here is curated by hand.
+
+export const INBOX_KINDS = ["ticket", "bug", "suggestion"] as const;
+/** Ordered most-urgent first; the page renders its sections in this order. */
+export const INBOX_STATES = [
+  "awaiting_reply",
+  "fixed_unannounced",
+  "needs_decision",
+  "in_progress",
+  "waiting_on_reporter",
+  "resolved",
+] as const;
+export const INBOX_RESOLUTIONS = ["done", "wontfix", "no_action"] as const;
+
+export type InboxKind = (typeof INBOX_KINDS)[number];
+export type InboxState = (typeof INBOX_STATES)[number];
+export type InboxResolution = (typeof INBOX_RESOLUTIONS)[number];
+
+export const DevInboxItemSchema = z.object({
+  id: z.number().int(),
+  source: z.string(),
+  ref_id: z.number().int(),
+  kind: z.enum(INBOX_KINDS),
+  title: z.string(),
+  reporter: z.string().nullable(),
+  state: z.enum(INBOX_STATES),
+  resolution: z.enum(INBOX_RESOLUTIONS).nullable(),
+  resolution_note: z.string().nullable(),
+  resolved_at: z.string().nullable(),
+  fix_ref: z.string().nullable(),
+  fixed_at: z.string().nullable(),
+  acked_at: z.string().nullable(),
+  opened_at: z.string().nullable(),
+  last_reporter_at: z.string().nullable(),
+  last_staff_at: z.string().nullable(),
+  source_open: z.boolean(),
+  message_count: z.number().int(),
+  synced_at: z.string().nullable(),
+  task: z
+    .object({
+      id: z.number().int(),
+      title: z.string(),
+      status: z.enum(TASK_STATUSES),
+      project_id: z.number().int(),
+      project_name: z.string().nullable(),
+    })
+    .nullable(),
+});
+export type DevInboxItem = z.infer<typeof DevInboxItemSchema>;
+
+export const DevInboxSchema = z.object({
+  items: DevInboxItemSchema.array(),
+  counts: z.record(z.string(), z.number().int()),
+  last_sync: z.string().nullable(),
+});
+export type DevInbox = z.infer<typeof DevInboxSchema>;
+
+export type DevInboxAction =
+  | { action: "ack" | "reopen" | "unlink" }
+  | { action: "resolve"; resolution: InboxResolution; note?: string | null }
+  | { action: "link"; task_id: number }
+  | { action: "fixed"; fix_ref?: string | null }
+  | { action: "promote"; project_id: number; title?: string | null };
+
+export const INBOX_STATE_LABELS: Record<InboxState, string> = {
+  awaiting_reply: "Awaiting your reply",
+  fixed_unannounced: "Fixed, reporter not told",
+  needs_decision: "Answered, nothing on record",
+  in_progress: "In progress",
+  waiting_on_reporter: "Waiting on the reporter",
+  resolved: "Resolved",
+};
+
+export const INBOX_STATE_HINTS: Record<InboxState, string> = {
+  awaiting_reply: "The reporter spoke last. Reply in the thread, or mark it as needing no reply.",
+  fixed_unannounced:
+    "A fix is on record (a commit citing it, or its task is done) and nobody has told the reporter since.",
+  needs_decision:
+    "You replied, but there is no fix, task or verdict. Make it a task, record the fix, or close it.",
+  in_progress: "Linked to a task that is not done yet.",
+  waiting_on_reporter: "Open tickets where staff spoke last.",
+  resolved: "Nothing owed.",
+};
+
+/** Where the report lives on the site. */
+export function inboxItemHref(item: Pick<DevInboxItem, "kind" | "ref_id">): string {
+  return item.kind === "ticket" ? `/admin/tickets/${item.ref_id}` : `/suggestions/${item.ref_id}`;
+}
+
+/** Whole days since an ISO timestamp (0 for today or the future). */
+export function daysSince(iso: string | null, now: Date = new Date()): number | null {
+  if (!iso) return null;
+  const then = new Date(iso).getTime();
+  if (Number.isNaN(then)) return null;
+  return Math.max(0, Math.floor((now.getTime() - then) / 86_400_000));
+}
+
+/** The timestamp an item has been waiting since, per state. */
+export function inboxWaitingSince(item: DevInboxItem): string | null {
+  if (item.state === "fixed_unannounced") return item.fixed_at;
+  if (item.state === "waiting_on_reporter" || item.state === "needs_decision") {
+    return item.last_staff_at ?? item.opened_at;
+  }
+  return item.last_reporter_at ?? item.opened_at;
+}
+
 // --- What the admin forms submit -----------------------------------------
 
 export type DevProjectInput = {
