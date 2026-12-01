@@ -7,7 +7,8 @@
  * Asking never erases anything by itself. It opens a support ticket where
  * staff check that the person really controls the account (a phrase typed in
  * the game chatbox, plus a screenshot) or that the group's admins agree. Once
- * approved, removal runs 7 days later and can be cancelled until then.
+ * approved, removal runs 12 hours later and can be cancelled until then; for
+ * 7 days after that it can still be undone (the same button, "Undo removal").
  * The rules are enforced by the backend (services/data_removal.py); this file
  * only renders them.
  */
@@ -21,7 +22,7 @@ import {
 } from "@/app/(site)/data-removal-actions";
 import { getErrorMessage, unwrapActionResult } from "@/lib/errors";
 import { Alert, Button } from "@/components/ui";
-import { namesMatch, removalStatusText } from "@/lib/data-removal";
+import { cancelLabel, isOpenRemoval, namesMatch, removalStatusText } from "@/lib/data-removal";
 
 function TypeToConfirm({
   title,
@@ -138,7 +139,7 @@ function RequestStatus({
             }
             className="border-osrs-bronze/40 rounded border px-3 py-1 text-xs disabled:opacity-50"
           >
-            {pending ? "Cancelling…" : "Cancel request"}
+            {pending ? "Working…" : cancelLabel(req)}
           </button>
         )}
       </div>
@@ -166,6 +167,27 @@ export function AccountDataRemoval({
     }
     return out;
   });
+  // A removed group has no page left to undo from, so its owner does it here.
+  const [groupReqs, setGroupReqs] = useState<DataRemovalRequest[]>(() =>
+    initial.filter(
+      (r) =>
+        r.kind === "group" &&
+        (r.can_cancel || r.status === "restore_requested" || r.status === "restore_failed"),
+    ),
+  );
+  const putGroup = (r: DataRemovalRequest) =>
+    setGroupReqs((prev) => prev.map((g) => (g.id === r.id ? r : g)));
+  // An erased account is no longer claimed, so it drops out of `accounts`;
+  // keep it listed while it can still be undone.
+  const claimed = new Set(accounts.map((a) => a.id));
+  const removedAccounts: Account[] = Object.values(requests)
+    .filter(
+      (r) =>
+        !claimed.has(r.subject_id) &&
+        (r.can_cancel || r.status === "restore_requested" || r.status === "restore_failed"),
+    )
+    .map((r) => ({ id: r.subject_id, name: r.subject_name }));
+  const listed = [...accounts, ...removedAccounts];
   const [asking, setAsking] = useState<Account | null>(null);
   const put = (r: DataRemovalRequest) => setRequests((prev) => ({ ...prev, [r.subject_id]: r }));
 
@@ -179,16 +201,16 @@ export function AccountDataRemoval({
           How removal works
         </Link>
       </p>
-      {accounts.length === 0 ? (
+      {listed.length === 0 ? (
         <p className="text-osrs-parchment-dark/60 text-sm">
           You have no claimed accounts. To remove data for an account, claim it first, or open a
           support ticket.
         </p>
       ) : (
         <ul className="divide-osrs-bronze/20 divide-y">
-          {accounts.map((a) => {
+          {listed.map((a) => {
             const req = requests[a.id];
-            const open = req && (req.status === "awaiting_verification" || req.status === "scheduled");
+            const open = isOpenRemoval(req) || !claimed.has(a.id);
             return (
               <li key={a.id} className="space-y-2 py-3">
                 <div className="flex items-center justify-between gap-3">
@@ -227,14 +249,27 @@ export function AccountDataRemoval({
           </p>
           <p>
             Once our staff approve, the account is hidden straight away and everything is
-            removed 7 days later. You can cancel until then. Your other accounts are not
-            affected.
+            removed 12 hours later. You can cancel until then, and undo the removal for 7 days
+            after it. Your other accounts are not affected.
           </p>
           <p>
             If you keep the plugin running, or a clan that tracks you still lists this account,
             it will start collecting data again.
           </p>
         </TypeToConfirm>
+      )}
+      {groupReqs.length > 0 && (
+        <div className="space-y-2">
+          <h3 className="text-osrs-parchment-dark/80 text-sm font-semibold">Removed groups</h3>
+          <ul className="divide-osrs-bronze/20 divide-y">
+            {groupReqs.map((r) => (
+              <li key={r.id} className="space-y-2 py-3">
+                <span className="font-medium">{r.subject_name}</span>
+                <RequestStatus req={r} onChange={putGroup} />
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </section>
   );
@@ -255,7 +290,7 @@ export function GroupDataRemovalPanel({
 }) {
   const [req, setReq] = useState<DataRemovalRequest | null>(initial);
   const [asking, setAsking] = useState(false);
-  const open = req && (req.status === "awaiting_verification" || req.status === "scheduled");
+  const open = isOpenRemoval(req);
 
   if (!canRequest && !req) return null;
   return (
@@ -294,7 +329,9 @@ export function GroupDataRemovalPanel({
             to it and asked to confirm.
           </p>
           <p>
-            Once our staff approve, the group is removed 7 days later. You can cancel until then.
+            Once our staff approve, the group is removed 12 hours later. You can cancel until then,
+            and the group&apos;s owner can undo the removal from their Settings page for 7 days
+            after it.
           </p>
         </TypeToConfirm>
       )}

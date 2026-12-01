@@ -10,8 +10,9 @@ import {
 
 /**
  * Self-serve data removal (web137a). Asking opens a support ticket where staff
- * verify ownership; nothing is erased until they approve and the 7-day grace
- * period ends. Backend: web_api/routes/data_removal.py.
+ * verify ownership; nothing is erased until they approve and the 12-hour grace
+ * period ends, and an erase can be undone for 7 days (the cancel endpoint).
+ * Backend: web_api/routes/data_removal.py.
  */
 export const dataRemovalApi = {
   async myDataRemovals(): Promise<MyDataRemovals> {

@@ -248,12 +248,13 @@ for this.
 | Server logs | 14 days |
 | Nightly backups | 3 days |
 
-**Removing an account or group.** When we approve a removal, the data is
-hidden at once and kept for a 7-day grace period so a mistaken request can be
-cancelled. It is then erased: gameplay records, screenshots, character models,
-stat history, cached data and support-assistant copies. A private export is
-kept for 7 more days in case the removal was a mistake, and the data can
-remain in our nightly backups for up to 4 days after that. Discord messages our
+**Removing an account or group.** When we approve a removal, a removed
+account is hidden at once, and the data is kept for a 12-hour grace period so
+a mistaken request can be cancelled. It is then erased: gameplay records,
+screenshots, character models, stat history, cached data and support-assistant
+copies. A private export is kept for 7 more days so the removal can be undone
+if it was a mistake (screenshots and character models cannot be restored), and
+the data can remain in our nightly backups for up to 4 days after that. Discord messages our
 bots posted about a removed account are edited to read *Deleted user*, with
 screenshots removed, so clan channel history still makes sense. Past events
 keep their scores under an anonymous name. We keep the removal request itself

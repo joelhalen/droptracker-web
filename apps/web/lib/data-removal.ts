@@ -29,12 +29,35 @@ export function removalStatusText(req: DataRemovalRequest): string {
     case "scheduled":
       return `Approved. Your data will be removed on ${formatUtc(req.purge_after)}. You can still cancel until then.`;
     case "completed":
-      return "Removed.";
+      return req.restorable_until
+        ? `Removed. Changed your mind? You can undo this until ${formatUtc(req.restorable_until)}.`
+        : "Removed.";
     case "cancelled":
       return "Cancelled. Nothing was removed.";
     case "rejected":
       return "Not approved. Nothing was removed. See your support ticket for why.";
     case "failed":
       return "Something went wrong while removing this. Our staff have been told.";
+    case "restore_requested":
+      return "Undo requested. Your data will be restored within the hour.";
+    case "restored":
+      return "Restored. The removal was undone (screenshots could not be brought back).";
+    case "restore_failed":
+      return "Something went wrong while restoring this. Our staff have been told.";
   }
+}
+
+/** A request that blocks asking again: still in progress, or not yet final. */
+export function isOpenRemoval(req: DataRemovalRequest | undefined | null): boolean {
+  return (
+    !!req &&
+    (req.status === "awaiting_verification" ||
+      req.status === "scheduled" ||
+      req.status === "restore_requested")
+  );
+}
+
+/** What the request's cancel button does right now. */
+export function cancelLabel(req: DataRemovalRequest): string {
+  return req.status === "completed" ? "Undo removal" : "Cancel request";
 }

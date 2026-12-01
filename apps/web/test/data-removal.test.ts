@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { DataRemovalRequestSchema, type DataRemovalRequest } from "@droptracker/api-types";
-import { formatUtc, namesMatch, removalStatusText } from "../lib/data-removal";
+import {
+  cancelLabel,
+  formatUtc,
+  isOpenRemoval,
+  namesMatch,
+  removalStatusText,
+} from "../lib/data-removal";
 
 const base: DataRemovalRequest = {
   id: 7,
@@ -43,4 +49,34 @@ test("formatUtc is empty for a missing time", () => {
 
 test("schema accepts the backend payload shape", () => {
   assert.deepEqual(DataRemovalRequestSchema.parse(base), base);
+});
+
+test("an erased request offers undo until its backup expires", () => {
+  const done = {
+    ...base,
+    status: "completed" as const,
+    can_cancel: true,
+    restorable_until: 1761566400,
+  };
+  assert.match(removalStatusText(done), /undo this until Oct 27, 2025/);
+  assert.equal(cancelLabel(done), "Undo removal");
+  assert.equal(cancelLabel({ ...base, status: "scheduled" }), "Cancel request");
+  assert.equal(
+    removalStatusText({ ...done, restorable_until: null, can_cancel: false }),
+    "Removed.",
+  );
+});
+
+test("a queued undo still counts as open", () => {
+  assert.ok(isOpenRemoval({ ...base, status: "restore_requested" }));
+  assert.ok(!isOpenRemoval({ ...base, status: "restored" }));
+  assert.ok(!isOpenRemoval(null));
+});
+
+test("schema accepts payloads with and without restorable_until", () => {
+  assert.equal(
+    DataRemovalRequestSchema.parse({ ...base, restorable_until: 5 }).restorable_until,
+    5,
+  );
+  assert.equal(DataRemovalRequestSchema.parse(base).restorable_until, undefined);
 });

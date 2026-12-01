@@ -1705,6 +1705,10 @@ export const DataRemovalStatusSchema = z.enum([
   "cancelled",
   "rejected",
   "failed",
+  // The 7-day undo after the erase (backend restores from its private export).
+  "restore_requested",
+  "restored",
+  "restore_failed",
 ]);
 export type DataRemovalStatus = z.infer<typeof DataRemovalStatusSchema>;
 
@@ -1722,7 +1726,10 @@ export const DataRemovalRequestSchema = z.object({
   created_at: z.number().int().nullable(),
   decided_at: z.number().int().nullable(),
   completed_at: z.number().int().nullable(),
+  /** Before the erase: cancel. After it (status completed): undo, until `restorable_until`. */
   can_cancel: z.boolean(),
+  /** Unix seconds; set while an erased request can still be undone. */
+  restorable_until: z.number().int().nullable().optional(),
 });
 export type DataRemovalRequest = z.infer<typeof DataRemovalRequestSchema>;
 
