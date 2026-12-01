@@ -74,6 +74,75 @@ export function TabNav({ tabs, className = "" }: { tabs: NavTab[]; className?: s
   );
 }
 
+/** A named group of tabs: the top row shows the areas, the row under it the
+ * tabs of the area you are in. */
+export type NavArea = {
+  label: string;
+  tabs: NavTab[];
+};
+
+/** The area holding the current page, if any. */
+export function activeArea(pathname: string, areas: NavArea[]): NavArea | null {
+  return areas.find((a) => a.tabs.some((t) => isActive(pathname, t))) ?? null;
+}
+
+/**
+ * Two-row nav for a long tab list: the areas on top, the current area's own
+ * tabs beneath (only when it has more than one). An area links to its first
+ * tab and carries the sum of its tabs' badges, so a pending review count is
+ * still visible from anywhere.
+ */
+export function GroupedTabNav({ areas, className = "" }: { areas: NavArea[]; className?: string }) {
+  const pathname = usePathname();
+  const current = activeArea(pathname, areas);
+  return (
+    <div className={`border-osrs-bronze/30 space-y-2 border-b pb-2 text-sm ${className}`}>
+      <nav aria-label="Group admin" className="flex flex-wrap gap-1">
+        {areas.map((area) => {
+          const first = area.tabs[0];
+          if (!first) return null;
+          const active = current === area;
+          const badge = area.tabs.reduce((n, t) => n + (t.badge && t.badge > 0 ? t.badge : 0), 0);
+          return (
+            <Link
+              key={area.label}
+              href={first.href as Route}
+              aria-current={active ? "true" : undefined}
+              className={`rounded px-3 py-1.5 font-medium transition-colors ${
+                active ? "bg-osrs-bronze text-osrs-parchment" : "hover:bg-osrs-bronze/30 text-osrs-parchment-dark/80"
+              }`}
+            >
+              <TabLabel tab={{ href: first.href, label: area.label, badge }} />
+            </Link>
+          );
+        })}
+      </nav>
+      {current && current.tabs.length > 1 && (
+        <nav aria-label={current.label} className="flex flex-wrap gap-1 pl-1">
+          {current.tabs.map((t) => {
+            const active = isActive(pathname, t);
+            return (
+              <Link
+                key={t.href}
+                href={t.href as Route}
+                aria-current={active ? "page" : undefined}
+                title={t.locked ? "Requires a subscription upgrade" : t.description}
+                className={`rounded-full border px-3 py-1 text-xs transition-colors ${
+                  active
+                    ? "border-osrs-gold/60 text-osrs-gold-bright bg-osrs-bronze/25"
+                    : "border-osrs-bronze/25 text-osrs-parchment-dark/80 hover:border-osrs-gold/40"
+                } ${t.locked ? "opacity-60" : ""}`}
+              >
+                <TabLabel tab={t} />
+              </Link>
+            );
+          })}
+        </nav>
+      )}
+    </div>
+  );
+}
+
 export type NavCollapse = {
   /** Tab whose record routes (`…/events/42`) replace the whole row with a
    * breadcrumb. Sibling pages (`…/events/new`) keep the full row. */
@@ -256,11 +325,15 @@ export function useDetailCrumb(label: string | null | undefined) {
  */
 export function TabNavShell({
   tabs,
+  areas,
   collapse,
   className = "",
   children,
 }: {
   tabs: NavTab[];
+  /** Group the tabs into areas (GroupedTabNav) instead of one flat row. The
+   * collapsed breadcrumb still lists every tab from `tabs`. */
+  areas?: NavArea[];
   collapse: NavCollapse;
   className?: string;
   children: React.ReactNode;
@@ -279,6 +352,8 @@ export function TabNavShell({
           detailLabel={detailLabel}
           className={className}
         />
+      ) : areas ? (
+        <GroupedTabNav areas={areas} className={className} />
       ) : (
         <TabNav tabs={tabs} className={className} />
       )}

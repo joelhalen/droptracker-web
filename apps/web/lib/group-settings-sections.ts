@@ -215,6 +215,12 @@ export interface SettingsInsert {
   position: "top" | "bottom";
   label: string;
   keywords: string[];
+  /** Hidden with the advanced settings (see ConfigField.advanced). */
+  advanced?: boolean;
+  /** Config keys that make this insert relevant: once the group has changed
+   * any of them, the insert shows like a changed setting does (and is what
+   * the "changed only" view keeps). */
+  revealedBy?: string[];
 }
 
 export const SETTINGS_INSERTS: readonly SettingsInsert[] = [
@@ -240,6 +246,7 @@ export const SETTINGS_INSERTS: readonly SettingsInsert[] = [
     position: "bottom",
     label: "Re-post the lootboard",
     keywords: ["repost", "re-post", "message", "message id", "reset", "missing", "not updating", "stuck"],
+    revealedBy: ["lootboard_channel_id"],
   },
   {
     id: "pvpLootboardRepost",
@@ -247,6 +254,8 @@ export const SETTINGS_INSERTS: readonly SettingsInsert[] = [
     position: "bottom",
     label: "Re-post the PvP lootboard",
     keywords: ["repost", "re-post", "message", "message id", "reset", "missing", "not updating", "stuck"],
+    advanced: true,
+    revealedBy: ["pvp_lootboard_channel_id"],
   },
   {
     id: "clanLogRepost",
@@ -254,6 +263,7 @@ export const SETTINGS_INSERTS: readonly SettingsInsert[] = [
     position: "bottom",
     label: "Re-post the Clan Log",
     keywords: ["repost", "re-post", "message", "message id", "reset", "missing", "not updating", "stuck"],
+    revealedBy: ["clan_log_channel_id"],
   },
   {
     id: "pointsBoardRepost",
@@ -261,6 +271,8 @@ export const SETTINGS_INSERTS: readonly SettingsInsert[] = [
     position: "bottom",
     label: "Re-post the points board",
     keywords: ["repost", "re-post", "message", "message id", "reset", "missing", "not updating", "stuck", "discord"],
+    advanced: true,
+    revealedBy: ["points_board_channel_id"],
   },
   {
     id: "bankBoardRepost",
@@ -268,6 +280,8 @@ export const SETTINGS_INSERTS: readonly SettingsInsert[] = [
     position: "bottom",
     label: "Re-post the bank board",
     keywords: ["repost", "re-post", "message", "message id", "reset", "missing", "not updating", "stuck", "discord"],
+    advanced: true,
+    revealedBy: ["bank_board_channel_id"],
   },
   {
     id: "memberDeathMessages",
@@ -275,6 +289,7 @@ export const SETTINGS_INSERTS: readonly SettingsInsert[] = [
     position: "bottom",
     label: "Members' death messages",
     keywords: ["member", "own message", "custom message", "block", "moderation", "review"],
+    revealedBy: ["allow_member_death_messages"],
   },
   {
     id: "memberDropMessages",
@@ -282,6 +297,8 @@ export const SETTINGS_INSERTS: readonly SettingsInsert[] = [
     position: "bottom",
     label: "Members' drop messages",
     keywords: ["member", "own message", "custom message", "block", "moderation", "review"],
+    advanced: true,
+    revealedBy: ["allow_member_drop_messages"],
   },
   {
     id: "memberClogMessages",
@@ -289,6 +306,8 @@ export const SETTINGS_INSERTS: readonly SettingsInsert[] = [
     position: "bottom",
     label: "Members' collection log messages",
     keywords: ["member", "own message", "custom message", "block", "moderation", "review", "clog"],
+    advanced: true,
+    revealedBy: ["allow_member_clog_messages"],
   },
   {
     id: "memberPbMessages",
@@ -296,6 +315,8 @@ export const SETTINGS_INSERTS: readonly SettingsInsert[] = [
     position: "bottom",
     label: "Members' personal best messages",
     keywords: ["member", "own message", "custom message", "block", "moderation", "review", "pb"],
+    advanced: true,
+    revealedBy: ["allow_member_pb_messages"],
   },
 ];
 
@@ -431,43 +452,210 @@ export function insertMatches(insert: SettingsInsert, q: string): boolean {
   return textMatches([insert.label, ...insert.keywords], q);
 }
 
-/** A section as the page should render it under the current filter. */
+/* --- Changed from the starting value ---------------------------------------- */
+
+export type ConfigScalar = string | number | boolean | null | undefined;
+
+/**
+ * One comparable spelling of a setting's value, so "1"/true, "25"/25,
+ * ""/null/"[]" and reordered lists all compare equal. Only for deciding
+ * whether a group has changed a setting; never written anywhere.
+ */
+export function canonicalValue(field: ConfigField, value: ConfigScalar): string {
+  if (value == null) return "";
+  switch (field.type) {
+    case "boolean": {
+      const on =
+        typeof value === "boolean" ? value : ["1", "true", "yes", "on"].includes(String(value).toLowerCase());
+      return on ? "1" : "0";
+    }
+    case "int": {
+      const n = Number(value);
+      return Number.isFinite(n) ? String(n) : "";
+    }
+    case "csv":
+    case "multiselect":
+      return String(value)
+        .split(",")
+        .map((v) => v.trim())
+        .filter(Boolean)
+        .sort()
+        .join(",");
+    default: {
+      const text = String(value).trim();
+      // An empty JSON list (message lists, pet lists, the HoF boss list) is unset.
+      return text === "[]" ? "" : text;
+    }
+  }
+}
+
+/**
+ * The value a brand-new group starts with for `storageKey`. New groups copy
+ * the template group's rows, which differ from the registry defaults on a
+ * handful of keys, so the backend's answer wins; the registry default stands
+ * in for anything it didn't send (or when it couldn't be fetched).
+ */
+export function startingValue(
+  field: ConfigField,
+  storageKey: string,
+  starting: Readonly<Record<string, ConfigScalar>> | null | undefined,
+): ConfigScalar {
+  if (starting && Object.prototype.hasOwnProperty.call(starting, storageKey)) return starting[storageKey];
+  return field.default;
+}
+
+/** Whether `value` differs from what a new group starts with. */
+export function differsFromStart(
+  field: ConfigField,
+  storageKey: string,
+  value: ConfigScalar,
+  starting: Readonly<Record<string, ConfigScalar>> | null | undefined,
+): boolean {
+  // No value at all is an absent row, which the backend reads as the default:
+  // not a change, whatever the start value is.
+  if (value == null) return false;
+  return canonicalValue(field, value) !== canonicalValue(field, startingValue(field, storageKey, starting));
+}
+
+/* --- What the page shows ----------------------------------------------------- */
+
+/** A section as the page should render it under the current view. */
 export interface VisibleSection {
   section: SettingsSection;
   /** Registry fields to render (base fields; the Seasonal section prefixes
    * their keys itself). Empty for panel sections. */
   fields: ConfigField[];
   inserts: SettingsInsert[];
+  /** Advanced settings in this section that the current view is hiding. */
+  hiddenAdvanced: number;
+  /** Whether the section has advanced settings at all, shown or not. */
+  hasAdvanced: boolean;
+}
+
+export interface SettingsViewOptions {
+  /** Show every advanced setting on the page. */
+  showAdvanced?: boolean;
+  /** Sections whose advanced settings the admin opened individually. */
+  expanded?: ReadonlySet<SettingsSectionId>;
+  /** Only what the group has changed from its starting values. */
+  changedOnly?: boolean;
+  /** Whether the group has changed this setting (`storageKey` carries the
+   * seasonal prefix in the Seasonal section). Changed advanced settings are
+   * always shown. */
+  isChanged?: (field: ConfigField, storageKey: string) => boolean;
+  /** List editors (blacklist, always-announce) that hold entries, which is
+   * what "changed" means for them. */
+  panelsWithContent?: ReadonlySet<SettingsPanelId>;
+}
+
+export interface SettingsView {
+  sections: VisibleSection[];
+  /** Advanced settings hidden across the whole page, including sections that
+   * are hidden outright because everything in them is advanced. */
+  hiddenAdvanced: number;
+}
+
+const registryField = (key: string) => GROUP_CONFIG_FIELDS.find((f) => f.key === key);
+
+/**
+ * Resolve the whole page against the filter box and the view switches.
+ *
+ * - A query searches everything, advanced settings included: a section whose
+ *   own title/blurb matches renders in full, otherwise only its matches show.
+ * - Without one, advanced settings stay hidden unless the admin shows them
+ *   (page-wide or per section) or the group has changed them.
+ * - "Changed only" narrows whatever is left to what the group has changed.
+ * A section left with nothing to show is dropped from the page.
+ */
+export function settingsView(query: string, opts: SettingsViewOptions = {}): SettingsView {
+  const q = normalizeQuery(query);
+  const { showAdvanced = false, expanded, changedOnly = false, isChanged, panelsWithContent } = opts;
+  const changed = (field: ConfigField, key: string) => Boolean(isChanged?.(field, key));
+  const out: VisibleSection[] = [];
+  let hiddenTotal = 0;
+
+  for (const section of SETTINGS_SECTIONS) {
+    const whole = sectionMatches(section, q);
+
+    if (section.kind === "panel") {
+      const show = changedOnly
+        ? Boolean(panelsWithContent?.has(section.id as SettingsPanelId)) && (!q || whole)
+        : !q || whole;
+      if (show) out.push({ section, fields: [], inserts: [], hiddenAdvanced: 0, hasAdvanced: false });
+      continue;
+    }
+
+    const keyFor = section.kind === "seasonal" ? (f: ConfigField) => seasonalKey(f.key) : (f: ConfigField) => f.key;
+    const allFields =
+      section.kind === "category" ? fieldsForCategory(section.id as ConfigCategory) : seasonalFieldsGrouped();
+    const allInserts =
+      section.kind === "category" ? SETTINGS_INSERTS.filter((i) => i.section === section.id) : [];
+    const advancedOpen = showAdvanced || Boolean(expanded?.has(section.id)) || q !== "";
+
+    let hidden = 0;
+    const fields: ConfigField[] = [];
+    for (const f of allFields) {
+      if (q && !whole && !fieldMatches(f, q)) continue;
+      const isCh = changed(f, keyFor(f));
+      if (changedOnly && !isCh) continue;
+      if (f.advanced && !advancedOpen && !isCh) {
+        hidden++;
+        continue;
+      }
+      fields.push(f);
+    }
+    const inserts: SettingsInsert[] = [];
+    for (const i of allInserts) {
+      if (q && !whole && !insertMatches(i, q)) continue;
+      const isCh = (i.revealedBy ?? []).some((k) => {
+        const f = registryField(k);
+        return f ? changed(f, k) : false;
+      });
+      if (changedOnly && !isCh) continue;
+      if (i.advanced && !advancedOpen && !isCh) {
+        hidden++;
+        continue;
+      }
+      inserts.push(i);
+    }
+
+    hiddenTotal += hidden;
+    const hasAdvanced = allFields.some((f) => f.advanced) || allInserts.some((i) => i.advanced);
+    if (fields.length > 0 || inserts.length > 0) {
+      out.push({ section, fields, inserts, hiddenAdvanced: hidden, hasAdvanced });
+    }
+  }
+  return { sections: out, hiddenAdvanced: hiddenTotal };
 }
 
 /**
- * Resolve the filter box against the whole page. With no query every section
- * renders in full. With one, a section whose own title/blurb matches renders
- * in full; otherwise it renders only its matching fields and inserts, and
- * disappears when nothing in it matches.
+ * The page with every setting showing, narrowed only by the filter box: what
+ * the page rendered before advanced settings existed.
  */
 export function visibleSections(query: string): VisibleSection[] {
-  const q = normalizeQuery(query);
-  const out: VisibleSection[] = [];
-  for (const section of SETTINGS_SECTIONS) {
-    const whole = sectionMatches(section, q);
-    const allFields =
-      section.kind === "category"
-        ? fieldsForCategory(section.id as ConfigCategory)
-        : section.kind === "seasonal"
-          ? seasonalFieldsGrouped()
-          : [];
-    const allInserts =
-      section.kind === "category"
-        ? SETTINGS_INSERTS.filter((i) => i.section === section.id)
-        : [];
-    const fields = whole ? allFields : allFields.filter((f) => fieldMatches(f, q));
-    const inserts = whole ? allInserts : allInserts.filter((i) => insertMatches(i, q));
-    if (!q || whole || fields.length > 0 || inserts.length > 0) {
-      out.push({ section, fields, inserts });
-    }
-  }
-  return out;
+  return settingsView(query, { showAdvanced: true }).sections;
+}
+
+/**
+ * Keys in a section that "Restore defaults" puts back to their starting
+ * values: every field the group has changed, minus the section's identity and
+ * secrets (the group name, description and the API keys are not settings a
+ * reset should ever touch). Empty for sections with nothing to restore.
+ */
+export const NON_RESETTABLE_SECTIONS: ReadonlySet<SettingsSectionId> = new Set(["profile", "integration"]);
+
+export function resettableKeys(
+  sectionId: SettingsSectionId,
+  isChanged: (field: ConfigField, storageKey: string) => boolean,
+): { field: ConfigField; key: string }[] {
+  if (NON_RESETTABLE_SECTIONS.has(sectionId)) return [];
+  const section = SETTINGS_SECTIONS.find((s) => s.id === sectionId);
+  if (!section || section.kind === "panel") return [];
+  const pairs =
+    section.kind === "seasonal"
+      ? SEASONAL_FIELDS.map((f) => ({ field: f, key: seasonalKey(f.key) }))
+      : fieldsForCategory(section.id as ConfigCategory).map((f) => ({ field: f, key: f.key }));
+  return pairs.filter(({ field, key }) => field.type !== "password" && isChanged(field, key));
 }
 
 /** Sidebar groups: consecutive visible sections sharing a `nav` heading. */

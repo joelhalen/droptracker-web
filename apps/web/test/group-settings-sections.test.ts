@@ -234,3 +234,109 @@ test("bot-managed message ids are never shown, saved, or left without a Re-post"
     assert.ok(SETTINGS_INSERTS.some((i) => i.section === f.category && i.id.endsWith("Repost")), f.key);
   }
 });
+
+/* --- Advanced settings, "changed" and restore (2026-12-01) ----------------- */
+
+import {
+  canonicalValue,
+  differsFromStart,
+  resettableKeys,
+  settingsView,
+  startingValue,
+} from "@/lib/group-settings-sections";
+
+const field = (key: string): ConfigField => {
+  const f = GROUP_CONFIG_FIELDS.find((x) => x.key === key);
+  assert.ok(f, `no field ${key}`);
+  return f;
+};
+const never = () => false;
+const onlyKeys = (...keys: string[]) => (_f: ConfigField, key: string) => keys.includes(key);
+const shownKeys = (view: ReturnType<typeof settingsView>) =>
+  view.sections.flatMap((s) => s.fields.map((f) => f.key));
+
+test("advanced settings exist, and an all-advanced section still has a way in", () => {
+  const advanced = GROUP_CONFIG_FIELDS.filter((f) => f.advanced);
+  assert.ok(advanced.length > 30, `only ${advanced.length} advanced fields`);
+  // Never hide the settings that make the bot post at all.
+  for (const key of ["channel_id_to_post_loot", "minimum_value_to_notify", "lootboard_channel_id", "notify_pbs"]) {
+    assert.ok(!field(key).advanced, `${key} must not be advanced`);
+  }
+  // Every advanced field is reachable by searching for its label.
+  for (const f of advanced) {
+    assert.ok(shownKeys(settingsView(f.label)).includes(f.key), `search can't find ${f.key}`);
+  }
+});
+
+test("by default advanced settings are hidden and counted; the switch shows them all", () => {
+  const def = settingsView("", { isChanged: never });
+  const all = settingsView("", { showAdvanced: true, isChanged: never });
+  const defKeys = new Set(shownKeys(def));
+  assert.ok(!defKeys.has("pvp_notify_deaths"));
+  assert.ok(shownKeys(all).includes("pvp_notify_deaths"));
+  assert.ok(def.hiddenAdvanced > 0);
+  assert.equal(all.hiddenAdvanced, 0);
+  // Hardcore Worlds is entirely advanced, so the section drops out of the page.
+  assert.ok(!def.sections.some((s) => s.section.id === "hardcore"));
+  assert.ok(all.sections.some((s) => s.section.id === "hardcore"));
+  // visibleSections() keeps its old meaning: everything, filter only.
+  assert.deepEqual(
+    visibleSections("").map((s) => s.section.id),
+    all.sections.map((s) => s.section.id),
+  );
+});
+
+test("a changed advanced setting always shows, and opening one section shows only its own", () => {
+  const changed = settingsView("", { isChanged: onlyKeys("track_hardcore_worlds") });
+  assert.ok(shownKeys(changed).includes("track_hardcore_worlds"));
+  assert.ok(!shownKeys(changed).includes("share_hardcore_settings"));
+
+  const pvpOpen = settingsView("", { expanded: new Set(["pvp"]), isChanged: never });
+  assert.ok(shownKeys(pvpOpen).includes("pvp_notify_deaths"));
+  assert.ok(!shownKeys(pvpOpen).includes("pb_notify_skip_first"));
+  const pvp = settingsView("", { isChanged: never }).sections.find((s) => s.section.id === "pvp");
+  assert.ok(pvp && pvp.hiddenAdvanced > 0 && pvp.hasAdvanced);
+});
+
+test("changed-only keeps changed fields, revealed inserts and non-empty lists", () => {
+  const view = settingsView("", {
+    changedOnly: true,
+    isChanged: onlyKeys("minimum_value_to_notify", "pvp_lootboard_channel_id", "seasonal_notify_clogs"),
+    panelsWithContent: new Set(["blacklist"]),
+  });
+  const ids = view.sections.map((s) => s.section.id);
+  assert.deepEqual(ids.sort(), ["blacklist", "drops", "pvp", "seasonal"].sort());
+  const pvp = view.sections.find((s) => s.section.id === "pvp");
+  assert.deepEqual(pvp?.inserts.map((i) => i.id), ["pvpLootboardRepost"]);
+});
+
+test("canonical values treat storage spellings as equal", () => {
+  assert.equal(canonicalValue(field("notify_pbs"), "1"), canonicalValue(field("notify_pbs"), true));
+  assert.equal(canonicalValue(field("minimum_value_to_notify"), "1000"), canonicalValue(field("minimum_value_to_notify"), 1000));
+  assert.equal(canonicalValue(field("personal_best_embed_boss_list"), "[]"), canonicalValue(field("personal_best_embed_boss_list"), null));
+});
+
+test("starting values come from the template, then the registry default", () => {
+  const f = field("minimum_value_to_notify");
+  assert.equal(startingValue(f, f.key, { minimum_value_to_notify: 1000 }), 1000);
+  assert.equal(startingValue(f, f.key, null), f.default);
+  assert.equal(differsFromStart(f, f.key, 1000, { minimum_value_to_notify: 1000 }), false);
+  assert.equal(differsFromStart(f, f.key, 1000, null), true);
+});
+
+test("restore defaults never touches the group's identity or keys", () => {
+  const everything = () => true;
+  assert.deepEqual(resettableKeys("profile", everything), []);
+  assert.deepEqual(resettableKeys("integration", everything), []);
+  assert.deepEqual(resettableKeys("blacklist", everything), []);
+  const drops = resettableKeys("drops", onlyKeys("minimum_value_to_notify"));
+  assert.deepEqual(drops.map((p) => p.key), ["minimum_value_to_notify"]);
+  const seasonal = resettableKeys("seasonal", onlyKeys("seasonal_notify_clogs"));
+  assert.deepEqual(seasonal.map((p) => p.key), ["seasonal_notify_clogs"]);
+});
+
+test("an absent value is not a change, whatever the start value", () => {
+  const f = field("minimum_value_to_notify");
+  assert.equal(differsFromStart(f, "seasonal_minimum_value_to_notify", null, null), false);
+  assert.equal(differsFromStart(f, f.key, undefined, { minimum_value_to_notify: 1000 }), false);
+});

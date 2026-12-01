@@ -29,7 +29,10 @@ import {
   seasonalKey,
   sectionAnchor,
   sectionForKey,
-  visibleSections,
+  settingsView,
+  differsFromStart,
+  resettableKeys,
+  startingValue,
   type SettingsInsertId,
   type SettingsPanelId,
   type SettingsSectionId,
@@ -157,6 +160,8 @@ export function ConfigEditor({
   tiers: _tiers = [],
   isSuperadmin = false,
   seasonalActive = true,
+  startingValues = null,
+  panelsWithContent,
   extras,
 }: {
   groupId: number;
@@ -166,6 +171,11 @@ export function ConfigEditor({
   isSuperadmin?: boolean;
   /** Global seasonal-processing switch state (from GET /seasonal-status). */
   seasonalActive?: boolean;
+  /** What a brand-new group starts with, per key (GET …/config/starting-values).
+   * Null when it couldn't be fetched: the registry defaults stand in. */
+  startingValues?: Record<string, ConfigValue> | null;
+  /** List editors that hold entries, for the "changed only" view. */
+  panelsWithContent?: Partial<Record<SettingsPanelId, boolean>>;
   extras: ConfigEditorExtras;
 }) {
   const normalized = useMemo(() => normalize(initial), [initial]);
@@ -248,8 +258,82 @@ export function ConfigEditor({
      count as unsaved changes, so narrowing to one setting, editing it and
      pressing Save behaves exactly like scrolling to it would. */
   const [filter, setFilter] = useState("");
-  const sections = useMemo(() => visibleSections(filter), [filter]);
+
+  /* Advanced settings (ConfigField.advanced) stay out of the way until asked
+     for: page-wide with the switch (remembered per browser), or one section at
+     a time. A setting the group has changed always shows, advanced or not. */
+  const [showAdvanced, setShowAdvanced] = useState(false);
+  useEffect(() => {
+    try {
+      setShowAdvanced(window.localStorage.getItem(SHOW_ADVANCED_KEY) === "1");
+    } catch {
+      /* storage unavailable: start with advanced settings hidden */
+    }
+  }, []);
+  const toggleShowAdvanced = () => {
+    setShowAdvanced((on) => {
+      const next = !on;
+      try {
+        window.localStorage.setItem(SHOW_ADVANCED_KEY, next ? "1" : "0");
+      } catch {
+        /* not remembered, still applied */
+      }
+      return next;
+    });
+  };
+  const [expanded, setExpanded] = useState<ReadonlySet<SettingsSectionId>>(() => new Set());
+  const setSectionExpanded = (id: SettingsSectionId, open: boolean) =>
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (open) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  const [changedOnly, setChangedOnly] = useState(false);
+
+  /* "Changed" = differs from what a new group starts with, in either the saved
+     value or the unsaved draft, so a setting never vanishes mid-edit. */
+  const isChanged = useMemo(
+    () => (field: ConfigField, key: string) =>
+      differsFromStart(field, key, baseline[key], startingValues) ||
+      differsFromStart(field, key, values[key], startingValues),
+    [baseline, values, startingValues],
+  );
+  const panelSet = useMemo(
+    () =>
+      new Set(
+        (Object.entries(panelsWithContent ?? {}) as [SettingsPanelId, boolean | undefined][])
+          .filter(([, has]) => has)
+          .map(([id]) => id),
+      ),
+    [panelsWithContent],
+  );
+  const view = useMemo(
+    () => settingsView(filter, { showAdvanced, expanded, changedOnly, isChanged, panelsWithContent: panelSet }),
+    [filter, showAdvanced, expanded, changedOnly, isChanged, panelSet],
+  );
+  const sections = view.sections;
   const groups = useMemo(() => navGroups(sections), [sections]);
+  const changedTotal = useMemo(() => {
+    let n = 0;
+    for (const f of GROUP_CONFIG_FIELDS) if (!f.managed && isChanged(f, f.key)) n++;
+    for (const f of SEASONAL_FIELDS) if (isChanged(f, seasonalKey(f.key))) n++;
+    return n;
+  }, [isChanged]);
+
+  /* Put a section's changed settings back to what a new group starts with.
+     Into the draft only: nothing is saved until Save, and Discard undoes it. */
+  const [restoredNote, setRestoredNote] = useState<{ section: SettingsSectionId; count: number } | null>(null);
+  const restoreSection = (id: SettingsSectionId) => {
+    const pairs = resettableKeys(id, isChanged).filter(({ field }) => !isFieldLocked(field));
+    if (!pairs.length) return;
+    setValues((prev) => {
+      const next = { ...prev };
+      for (const { field, key } of pairs) next[key] = coerce(key, startingValue(field, key, startingValues) ?? null);
+      return next;
+    });
+    setRestoredNote({ section: id, count: pairs.length });
+  };
 
   // Scroll-spy: highlight whichever section is currently in view.
   const [activeSection, setActiveSection] = useState<SettingsSectionId>(
@@ -343,6 +427,7 @@ export function ConfigEditor({
 
   const onReset = () => {
     setValues(baseline);
+    setRestoredNote(null);
     setError(null);
     setStaleDeploy(false);
     setRestoredCount(0);
@@ -417,6 +502,75 @@ export function ConfigEditor({
     />
   );
 
+  const viewControls = (
+    <div className="space-y-1.5">
+      <ViewSwitch
+        label="Show advanced settings"
+        hint={
+          showAdvanced
+            ? "Every setting is showing."
+            : view.hiddenAdvanced > 0
+              ? `${view.hiddenAdvanced} rarely used setting${view.hiddenAdvanced === 1 ? " is" : "s are"} hidden. Search finds them too.`
+              : "Rarely used settings are hidden until you change them."
+        }
+        checked={showAdvanced}
+        onChange={toggleShowAdvanced}
+      />
+      <ViewSwitch
+        label="Only what you've changed"
+        hint={`${changedTotal} setting${changedTotal === 1 ? " differs" : "s differ"} from what a new group starts with.`}
+        checked={changedOnly}
+        onChange={() => setChangedOnly((v) => !v)}
+      />
+    </div>
+  );
+
+  /** The line under a section: its hidden advanced settings, and restoring defaults. */
+  const sectionFooter = ({ section, hiddenAdvanced, hasAdvanced }: VisibleSection): ReactNode => {
+    const openHere = expanded.has(section.id);
+    const restorable = changedOnly || filter.trim() ? 0 : resettableKeys(section.id, isChanged).length;
+    const note = restoredNote?.section === section.id ? restoredNote.count : 0;
+    const showMore = hiddenAdvanced > 0;
+    const showLess = !showAdvanced && openHere && hasAdvanced && hiddenAdvanced === 0 && !filter.trim();
+    if (!showMore && !showLess && !restorable && !note) return null;
+    return (
+      <div className="border-osrs-bronze/15 mt-5 flex flex-wrap items-center gap-x-4 gap-y-1 border-t pt-3 text-xs">
+        {showMore && (
+          <button
+            type="button"
+            className="text-osrs-gold-bright hover:underline"
+            onClick={() => setSectionExpanded(section.id, true)}
+          >
+            Show {hiddenAdvanced} advanced setting{hiddenAdvanced === 1 ? "" : "s"}
+          </button>
+        )}
+        {showLess && (
+          <button
+            type="button"
+            className="text-osrs-parchment-dark/70 hover:text-osrs-gold-bright"
+            onClick={() => setSectionExpanded(section.id, false)}
+          >
+            Hide advanced settings
+          </button>
+        )}
+        {note > 0 ? (
+          <span className="text-osrs-parchment-dark/70 ml-auto">
+            Restored {note} setting{note === 1 ? "" : "s"} to the defaults. Save to keep it, or Discard changes.
+          </span>
+        ) : restorable > 0 ? (
+          <button
+            type="button"
+            className="text-osrs-parchment-dark/70 hover:text-osrs-gold-bright ml-auto"
+            title="Puts this section's changed settings back to what a new group starts with. Nothing is saved until you press Save."
+            onClick={() => restoreSection(section.id)}
+          >
+            Restore defaults ({restorable})
+          </button>
+        ) : null}
+      </div>
+    );
+  };
+
   const renderFields = (
     sectionId: SettingsSectionId,
     fields: ConfigField[],
@@ -441,7 +595,8 @@ export function ConfigEditor({
       </SettingsBlock>
     ));
 
-  const renderSection = ({ section, fields, inserts }: VisibleSection) => {
+  const renderSection = (visible: VisibleSection) => {
+    const { section, fields, inserts } = visible;
     const id = sectionAnchor(section.id);
     const count = changedBySection[section.id];
     const badge = count ? <UnsavedBadge count={count} /> : null;
@@ -466,6 +621,7 @@ export function ConfigEditor({
             </div>
           )}
           {renderFields(section.id, fields, (f) => seasonalKey(f.key), 0)}
+          {sectionFooter(visible)}
         </SettingsSectionShell>
       );
     }
@@ -491,6 +647,7 @@ export function ConfigEditor({
             {extras[insert.id]}
           </SettingsBlock>
         ))}
+        {sectionFooter(visible)}
       </SettingsSectionShell>
     );
   };
@@ -500,6 +657,7 @@ export function ConfigEditor({
       <aside className="hidden lg:block">
         <div className="sticky top-24 space-y-4">
           {filterBox}
+          {viewControls}
           <nav className="space-y-3 text-sm" aria-label="Settings sections">
             {groups.map((group) => (
               <div key={group.nav}>
@@ -538,17 +696,38 @@ export function ConfigEditor({
       </aside>
 
       <div className="min-w-0 space-y-6 pb-24">
-        <div className="lg:hidden">{filterBox}</div>
+        <div className="space-y-2 lg:hidden">
+          {filterBox}
+          {viewControls}
+        </div>
 
         {sections.length === 0 && (
           <Card padding="p-6">
-            <EmptyState
-              title={`No settings match “${filter.trim()}”`}
-              hint="Try another word — settings match on their name, description and section."
-            />
+            {changedOnly && !filter.trim() ? (
+              <EmptyState
+                title="Nothing changed yet"
+                hint="Every setting is still at what a new group starts with."
+              />
+            ) : (
+              <EmptyState
+                title={`No settings match “${filter.trim()}”`}
+                hint={
+                  changedOnly
+                    ? "Only settings you've changed are showing. Turn that off to search everything."
+                    : "Try another word — settings match on their name, description and section."
+                }
+              />
+            )}
             <div className="mt-3 text-center">
-              <Button variant="secondary" size="sm" onClick={() => setFilter("")}>
-                Clear filter
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  setFilter("");
+                  setChangedOnly(false);
+                }}
+              >
+                Show all settings
               </Button>
             </div>
           </Card>
@@ -630,6 +809,49 @@ export function ConfigEditor({
         </div>
       </div>
     </div>
+  );
+}
+
+const SHOW_ADVANCED_KEY = "dt:settings-show-advanced";
+
+/** A small labelled switch for how the page is shown (not a setting). */
+function ViewSwitch({
+  label,
+  hint,
+  checked,
+  onChange,
+}: {
+  label: string;
+  hint: string;
+  checked: boolean;
+  onChange: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      onClick={onChange}
+      title={hint}
+      className="hover:bg-osrs-surface-2 flex w-full items-center justify-between gap-2 rounded-lg px-3 py-1.5 text-left text-sm transition-colors"
+    >
+      <span className="min-w-0">
+        <span className="block">{label}</span>
+        <span className="text-osrs-parchment-dark/55 block text-[11px] leading-snug">{hint}</span>
+      </span>
+      <span
+        aria-hidden="true"
+        className={`relative inline-flex h-4 w-7 shrink-0 rounded-full transition-colors ${
+          checked ? "bg-osrs-gold" : "bg-osrs-stone/50"
+        }`}
+      >
+        <span
+          className={`absolute top-0.5 left-0.5 size-3 rounded-full bg-white shadow transition-transform ${
+            checked ? "translate-x-3" : "translate-x-0"
+          }`}
+        />
+      </span>
+    </button>
   );
 }
 

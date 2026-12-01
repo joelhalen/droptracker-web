@@ -38,6 +38,7 @@ export default async function GroupSettingsPage({ params }: { params: Params }) 
     memberDropMessages,
     memberClogMessages,
     memberPbMessages,
+    startingValues,
   ] = await Promise.all([
     api.groupConfig(groupId),
     api.groupSubscription(groupId).catch(() => null),
@@ -58,6 +59,9 @@ export default async function GroupSettingsPage({ params }: { params: Params }) 
     api.groupMemberDeathMessages(groupId, "drop").catch(noMemberMessages),
     api.groupMemberDeathMessages(groupId, "clog").catch(noMemberMessages),
     api.groupMemberDeathMessages(groupId, "pb").catch(noMemberMessages),
+    // What a new group starts with, for "changed from default". Null until the
+    // backend serves it; the editor then compares against registry defaults.
+    api.groupConfigStartingValues(groupId).catch(() => null),
   ]);
 
   // One page, one column of sections: the editor lays out every section —
@@ -78,6 +82,11 @@ export default async function GroupSettingsPage({ params }: { params: Params }) 
         tiers={tiers}
         isSuperadmin={user?.is_superadmin}
         seasonalActive={seasonal.active}
+        startingValues={startingValues}
+        panelsWithContent={{
+          blacklist: blacklist.entries.length > 0,
+          always: alwaysList.entries.length > 0,
+        }}
         extras={{
           groupIcon: <GroupIconPanel groupId={groupId} initialIconUrl={group?.icon_url} />,
           blacklist: <NotificationBlacklistPanel groupId={groupId} initial={blacklist} />,

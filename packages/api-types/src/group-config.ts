@@ -117,6 +117,16 @@ export interface ConfigField {
    */
   group?: string;
   /**
+   * A setting few groups ever change. The settings page hides it until the
+   * admin asks for advanced settings, opens that section's advanced settings,
+   * or searches for it, and always shows it once the group has changed it from
+   * what a new group starts with, so no group loses sight of its own setup.
+   * Chosen from how many active groups had changed each key (2026-12-01: these
+   * were changed by 10 or fewer of 283 groups). Presentational only: the
+   * backend registry mirrors label/category/help, not this.
+   */
+  advanced?: boolean;
+  /**
    * Marks a setting whose supporting release hasn't shipped yet — usually a
    * RuneLite plugin update still awaiting Plugin Hub approval, occasionally a
    * backend rollout. The editor renders a "Coming soon" badge and this note.
@@ -242,12 +252,12 @@ export const GROUP_CONFIG_FIELDS: ConfigField[] = [
   // instead of remembering /submit — on the launcher card, its own card, or both.
   { key: "submit_on_launch_card", label: "Submit button on the launcher card", category: "channels", group: "Submit button", type: "boolean", help: "Add a Submit button to the Open DropTracker card, so members can send a drop, PB or other entry without a slash command.", default: false },
   { key: "submit_panel_channel", label: "Submit card channel", category: "channels", group: "Submit button", type: "channel", help: "Post a card with a Submit button in this channel. The bot keeps one card here and moves or removes it when you change this.", default: null },
-  { key: "submit_panel_message", label: "Submit card message", category: "channels", group: "Submit button", type: "string", help: "Optional. The text on the Submit card. Leave blank for the default.", default: "", maxLength: 250 },
+  { key: "submit_panel_message", label: "Submit card message", category: "channels", group: "Submit button", type: "string", help: "Optional. The text on the Submit card. Leave blank for the default.", default: "", maxLength: 250, advanced: true },
 
   // --- Notification style -------------------------------------------------
   // Read at send time (backend services/notification_text.py). Free for every group.
   { key: "notification_pings", label: "Ping members", category: "style", type: "boolean", help: "Off: member names still show as mentions, but nobody gets a ping. This overrides each member's own ping setting. Roles you mention in your message text still get pinged.", default: true },
-  { key: "notifications_plain_text", label: "Send every notification as plain text", category: "style", type: "boolean", help: "Post a message line and the screenshot, without the embed. Covers drops, collection logs, personal bests and every other member notification. Your message text is used when you set one.", default: false },
+  { key: "notifications_plain_text", label: "Send every notification as plain text", category: "style", type: "boolean", help: "Post a message line and the screenshot, without the embed. Covers drops, collection logs, personal bests and every other member notification. Your message text is used when you set one.", default: false, advanced: true },
   {
     key: "plain_text_notification_types",
     label: "Plain text for these types",
@@ -255,6 +265,7 @@ export const GROUP_CONFIG_FIELDS: ConfigField[] = [
     type: "multiselect",
     help: "Send only these types as plain text and keep the embed for the rest. Not used while the switch above is on.",
     default: "",
+    advanced: true,
     options: PLAIN_TEXT_TYPE_OPTIONS,
   },
 
@@ -276,7 +287,7 @@ export const GROUP_CONFIG_FIELDS: ConfigField[] = [
   // silently discarded the notify_* toggles of every paid group (2026-09-01).
   // Inert for groups without the point system. Not seasonal-mirrored: group
   // points are main-world only.
-  { key: "notify_points_awarded", label: "Announce point awards", category: "drops", type: "boolean", help: "When your point system awards points for a submission that wouldn't be announced on its own — a drop below the minimum value, a notification type you've turned off, or a combat achievement below your tier minimum — announce it anyway. Off by default; with the default point rules this posts every collection log, personal best and combat achievement. Screenshot requirements still apply.", default: false },
+  { key: "notify_points_awarded", label: "Announce point awards", category: "drops", type: "boolean", help: "When your point system awards points for a submission that wouldn't be announced on its own — a drop below the minimum value, a notification type you've turned off, or a combat achievement below your tier minimum — announce it anyway. Off by default; with the default point rules this posts every collection log, personal best and combat achievement. Screenshot requirements still apply.", default: false, advanced: true },
 
   // Manual submissions (suggestion #45): the policy and its review channel.
   {
@@ -314,9 +325,9 @@ export const GROUP_CONFIG_FIELDS: ConfigField[] = [
   },
 
   // Members' own and the group's drop messages (backend db/member_messages.py).
-  { key: "drop_message_variants", label: "Drop messages", category: "drops", group: "Drop messages", type: "messagelist", help: "Your own drop messages, one picked at random each time. Placeholders like {player_name}, {item_name}, {source}, {value}, {quantity} and {kill_count} are filled in. A message is skipped when one of its placeholders is blank, so you can write lines that only fit some drops. Leave empty for the default message. In a custom embed or a Components layout, place the picked message with {drop_message}.", default: "" },
-  { key: "drop_message_as_embed_description", label: "Show message inside the embed", category: "drops", group: "Drop messages", type: "boolean", help: "On: the picked message replaces the embed description (including a custom embed's). Off: it's sent as the plain message text above the embed.", default: false },
-  { key: "allow_member_drop_messages", label: "Let members write their own drop message", category: "drops", group: "Drop messages", type: "boolean", help: "Members set their own message on the website, with /settings in Discord, or in the RuneLite plugin. A member's message is posted instead of yours, and members without one get yours. Review what members wrote, and block anyone, below.", default: false },
+  { key: "drop_message_variants", label: "Drop messages", category: "drops", group: "Drop messages", type: "messagelist", help: "Your own drop messages, one picked at random each time. Placeholders like {player_name}, {item_name}, {source}, {value}, {quantity} and {kill_count} are filled in. A message is skipped when one of its placeholders is blank, so you can write lines that only fit some drops. Leave empty for the default message. In a custom embed or a Components layout, place the picked message with {drop_message}.", default: "", advanced: true },
+  { key: "drop_message_as_embed_description", label: "Show message inside the embed", category: "drops", group: "Drop messages", type: "boolean", help: "On: the picked message replaces the embed description (including a custom embed's). Off: it's sent as the plain message text above the embed.", default: false, advanced: true },
+  { key: "allow_member_drop_messages", label: "Let members write their own drop message", category: "drops", group: "Drop messages", type: "boolean", help: "Members set their own message on the website, with /settings in Discord, or in the RuneLite plugin. A member's message is posted instead of yours, and members without one get yours. Review what members wrote, and block anyone, below.", default: false, advanced: true },
 
   // --- Achievement notifications ------------------------------------------
   // Everything a member unlocks rather than loots. Same runtime-fallback rule
@@ -331,15 +342,16 @@ export const GROUP_CONFIG_FIELDS: ConfigField[] = [
     type: "select",
     help: "Every new slot, only the slot that completes a collection log page, or completed pages plus notable slots (boss uniques, pets, jars, ornament kits, champion scrolls and the like). Completed pages are only spotted for members who have opened their collection log with the plugin since joining, or whose every slot on that page we saw them get.",
     default: "all",
+    advanced: true,
     options: [
       { value: "all", label: "Every new slot" },
       { value: "completed", label: "Only completed pages" },
       { value: "completed_notable", label: "Completed pages and notable slots" },
     ],
   },
-  { key: "clog_message_variants", label: "Collection log messages", category: "achievements", group: "Collection log messages", type: "messagelist", help: "Your own collection log messages, one picked at random each time. Placeholders like {player_name}, {item_name}, {source}, {kill_count}, {slots_unlocked}, {slots_total} and {completed_collection} (only on the slot that completes a page) are filled in. A message is skipped when one of its placeholders is blank, so you can write lines that only fit some collection log slots. Leave empty for the default message. In a custom embed or a Components layout, place the picked message with {clog_message}.", default: "" },
-  { key: "clog_message_as_embed_description", label: "Show message inside the embed", category: "achievements", group: "Collection log messages", type: "boolean", help: "On: the picked message replaces the embed description (including a custom embed's). Off: it's sent as the plain message text above the embed.", default: false },
-  { key: "allow_member_clog_messages", label: "Let members write their own collection log message", category: "achievements", group: "Collection log messages", type: "boolean", help: "Members set their own message on the website, with /settings in Discord, or in the RuneLite plugin. A member's message is posted instead of yours, and members without one get yours. Review what members wrote, and block anyone, below.", default: false },
+  { key: "clog_message_variants", label: "Collection log messages", category: "achievements", group: "Collection log messages", type: "messagelist", help: "Your own collection log messages, one picked at random each time. Placeholders like {player_name}, {item_name}, {source}, {kill_count}, {slots_unlocked}, {slots_total} and {completed_collection} (only on the slot that completes a page) are filled in. A message is skipped when one of its placeholders is blank, so you can write lines that only fit some collection log slots. Leave empty for the default message. In a custom embed or a Components layout, place the picked message with {clog_message}.", default: "", advanced: true },
+  { key: "clog_message_as_embed_description", label: "Show message inside the embed", category: "achievements", group: "Collection log messages", type: "boolean", help: "On: the picked message replaces the embed description (including a custom embed's). Off: it's sent as the plain message text above the embed.", default: false, advanced: true },
+  { key: "allow_member_clog_messages", label: "Let members write their own collection log message", category: "achievements", group: "Collection log messages", type: "boolean", help: "Members set their own message on the website, with /settings in Discord, or in the RuneLite plugin. A member's message is posted instead of yours, and members without one get yours. Review what members wrote, and block anyone, below.", default: false, advanced: true },
   { key: "notify_pets", label: "Notify pets", category: "achievements", group: "Collection log & pets", type: "boolean", help: "Post a notification on pet drops.", default: true, seasonalMirror: true },
   // Which duplicate pets are announced (backend utils/pet_notifications.py).
   // No stored row = "all", what every group did before this existed.
@@ -351,6 +363,7 @@ export const GROUP_CONFIG_FIELDS: ConfigField[] = [
     type: "select",
     help: "Whether a pet the member already has is announced: every duplicate, none, or only the pets you choose.",
     default: "all",
+    advanced: true,
     options: [
       { value: "all", label: "Every duplicate" },
       { value: "none", label: "Never" },
@@ -358,7 +371,7 @@ export const GROUP_CONFIG_FIELDS: ConfigField[] = [
     ],
     seasonalMirror: true,
   },
-  { key: "notify_pet_duplicate_pets", label: "Announce duplicates of", category: "achievements", group: "Collection log & pets", type: "petlist", help: "The pets whose duplicates are announced when Duplicate pets is set to Only pets I choose.", default: "", seasonalMirror: true },
+  { key: "notify_pet_duplicate_pets", label: "Announce duplicates of", category: "achievements", group: "Collection log & pets", type: "petlist", help: "The pets whose duplicates are announced when Duplicate pets is set to Only pets I choose.", default: "", seasonalMirror: true, advanced: true },
   { key: "notify_cas", label: "Notify combat achievements", category: "achievements", group: "Combat achievements", type: "boolean", help: "Post a notification on combat-achievement completions.", default: true, seasonalMirror: true },
   {
     key: "min_ca_tier_to_notify",
@@ -395,7 +408,7 @@ export const GROUP_CONFIG_FIELDS: ConfigField[] = [
   // whatever these say; they only decide what is announced. No stored
   // slayer_excluded_masters row means its default (Turael and Spria, the
   // backend's DEFAULT_EXCLUDED_MASTER_IDS); a saved "" means skip nobody.
-  { key: "notify_slayer_tasks", label: "Notify slayer tasks", category: "achievements", group: "Slayer tasks", type: "boolean", help: "Post a notification when a member completes a slayer task.", default: false, seasonalMirror: true },
+  { key: "notify_slayer_tasks", label: "Notify slayer tasks", category: "achievements", group: "Slayer tasks", type: "boolean", help: "Post a notification when a member completes a slayer task.", default: false, seasonalMirror: true, advanced: true },
   {
     key: "slayer_excluded_masters",
     label: "Skip tasks from",
@@ -404,9 +417,10 @@ export const GROUP_CONFIG_FIELDS: ConfigField[] = [
     type: "multiselect",
     help: "Tasks from these masters are not announced. By default that's Turael and Spria, whose tasks give no points and are mostly used to skip tasks from other masters.",
     default: "1,9",
+    advanced: true,
     options: SLAYER_MASTER_OPTIONS,
   },
-  { key: "channel_id_to_post_slayer", label: "Slayer channel", category: "achievements", group: "Slayer tasks", type: "channel", help: "Channel for slayer task notifications. Falls back to the drops channel when unset.", default: null },
+  { key: "channel_id_to_post_slayer", label: "Slayer channel", category: "achievements", group: "Slayer tasks", type: "channel", help: "Channel for slayer task notifications. Falls back to the drops channel when unset.", default: null, advanced: true },
 
   // --- Deaths ---------------------------------------------------------------
   // Death notifications get their own section: toggle, channel and the custom
@@ -418,7 +432,7 @@ export const GROUP_CONFIG_FIELDS: ConfigField[] = [
   // Per-activity switches (backend db/death_filter.py), matched by region and
   // checked before the safe-death rule, so each is decided by itself alone.
   { key: "notify_deaths_lms", label: "Notify Last Man Standing deaths", category: "deaths", type: "boolean", help: "Announce deaths in Last Man Standing. Decided by this switch alone, so you can keep safe deaths on for raids and still leave LMS out.", default: false, seasonalMirror: true },
-  { key: "notify_deaths_pk_tutor", label: "Notify PK tutor deaths", category: "deaths", type: "boolean", help: "Announce deaths at Pete Kayer's PK tutor. Members practising there can die dozens of times an hour, so this is off by default.", default: false, seasonalMirror: true },
+  { key: "notify_deaths_pk_tutor", label: "Notify PK tutor deaths", category: "deaths", type: "boolean", help: "Announce deaths at Pete Kayer's PK tutor. Members practising there can die dozens of times an hour, so this is off by default.", default: false, seasonalMirror: true, advanced: true },
   { key: "channel_id_to_post_deaths", label: "Deaths channel", category: "deaths", type: "channel", help: "Channel for player-death notifications. Falls back to the drops channel when unset.", default: null },
   { key: "death_message_variants", label: "Death messages", category: "deaths", group: "Death messages", type: "messagelist", help: "Custom death messages, one picked at random per death — like the in-game clan broadcasts. Placeholders like {player_name}, {source}, {region_name} and {value_lost} are filled in. A message is skipped for a death that leaves one of its placeholders blank — no known killer, say, or no {value_lost} from a plugin older than 6.0.4. Leave empty for the default message. In a custom embed or a Components layout, put the picked message wherever you like with {death_message}.", default: "" },
   { key: "death_message_as_embed_description", label: "Show message inside the embed", category: "deaths", group: "Death messages", type: "boolean", help: "On: the picked message replaces the embed description (including a custom embed's). Off: it's sent as the plain message text above the embed.", default: false },
@@ -444,7 +458,7 @@ export const GROUP_CONFIG_FIELDS: ConfigField[] = [
   { key: "notify_first_kc", label: "Announce first kills", category: "milestones", group: "Kill count", type: "boolean", help: "Announce a member's first kill of a boss. Only applies while KC milestones are enabled.", default: true },
   { key: "kc_milestone_interval", label: "KC milestone interval", category: "milestones", group: "Kill count", type: "int", help: "Announce every Nth kill of a boss (e.g. 100 or 1000). 0 disables interval announcements (first kills can still announce).", default: 100, min: 0, max: 50000 },
   { key: "notify_rank_milestones", label: "Notify rank milestones", category: "milestones", group: "Hiscores rank", type: "boolean", help: "Announce when a member's hiscores rank enters a configured threshold (e.g. top 10,000) on a boss, skill or clue tier. Checked periodically via WiseOldMan.", default: false },
-  { key: "rank_milestone_thresholds", label: "Rank thresholds", category: "milestones", group: "Hiscores rank", type: "csv", help: "Comma-separated rank thresholds to announce on entering (e.g. 10000,5000,1000). Only the deepest newly-entered threshold announces.", default: "10000,5000,1000" },
+  { key: "rank_milestone_thresholds", label: "Rank thresholds", category: "milestones", group: "Hiscores rank", type: "csv", help: "Comma-separated rank thresholds to announce on entering (e.g. 10000,5000,1000). Only the deepest newly-entered threshold announces.", default: "10000,5000,1000", advanced: true },
   { key: "rank_milestone_bosses", label: "Boss ranks", category: "milestones", group: "Hiscores rank", type: "boolean", help: "Include boss kill-count ranks in rank milestone checks.", default: true },
   { key: "rank_milestone_skills", label: "Skill ranks", category: "milestones", group: "Hiscores rank", type: "boolean", help: "Include skill XP ranks in rank milestone checks.", default: true },
   { key: "rank_milestone_clues", label: "Clue ranks", category: "milestones", group: "Hiscores rank", type: "boolean", help: "Include clue scroll completion ranks in rank milestone checks.", default: true },
@@ -455,21 +469,21 @@ export const GROUP_CONFIG_FIELDS: ConfigField[] = [
   // create_pb_embeds is the master switch the HOF bot keys off of.
   { key: "notify_pbs", label: "Notify personal bests", category: "pbs", type: "boolean", help: "Post personal-best notifications in Discord. Available to all groups.", default: true, seasonalMirror: true },
   // Which PBs a group posts (suggestion #239, backend utils/pb_notify_filter).
-  { key: "pb_notify_top_ranks", label: "In the clan's top", category: "pbs", group: "Which personal bests to post", type: "int", help: "A personal best qualifies when it places in your clan's top this many for that boss and team size. 0 turns this off.", default: 0, min: 0, max: 100 },
-  { key: "pb_notify_global_top_ranks", label: "In the global top", category: "pbs", group: "Which personal bests to post", type: "int", help: "A personal best qualifies when it places in the top this many of everyone tracked for that boss and team size. 0 turns this off.", default: 0, min: 0, max: 1000 },
-  { key: "pb_notify_speed_tier", label: "Combat achievement speed time", category: "pbs", group: "Which personal bests to post", type: "select", help: "A personal best qualifies when it is at or under the speed target of this combat achievement tier (or a harder one) for that boss and team size. Bosses with no speed task at that level never qualify.", default: "none", options: [{ value: "none", label: "Off" }, { value: "elite", label: "Elite" }, { value: "master", label: "Master" }, { value: "grandmaster", label: "Grandmaster" }] },
-  { key: "pb_notify_match", label: "Post a personal best that meets", category: "pbs", group: "Which personal bests to post", type: "select", help: "With more than one of the conditions above turned on: post a personal best that meets any of them, or only one that meets all of them. With none turned on, every personal best qualifies.", default: "any", options: [{ value: "any", label: "Any condition" }, { value: "all", label: "Every condition" }] },
-  { key: "pb_notify_bosses", label: "Only these bosses", category: "pbs", group: "Which personal bests to post", type: "bosslist", help: "Only post personal bests at these bosses. Empty posts every boss.", default: "" },
-  { key: "pb_notify_team", label: "Team sizes", category: "pbs", group: "Which personal bests to post", type: "select", help: "Post solo times, group times, or both.", default: "any", options: [{ value: "any", label: "Solo and group" }, { value: "solo", label: "Solo only" }, { value: "group", label: "Group only" }] },
-  { key: "pb_notify_min_improvement", label: "Minimum improvement (seconds)", category: "pbs", group: "Which personal bests to post", type: "int", help: "Only post a personal best that beats the member's previous time by at least this many seconds. A member's first time at a boss is not held back by this. 0 turns this off.", default: 0, min: 0, max: 3600 },
-  { key: "pb_notify_skip_first", label: "Skip first times", category: "pbs", group: "Which personal bests to post", type: "boolean", help: "Don't post a member's first recorded time at a boss, only times that beat an earlier one.", default: false },
-  { key: "pb_message_variants", label: "Personal best messages", category: "pbs", group: "Personal best messages", type: "messagelist", help: "Your own personal best messages, one picked at random each time. Placeholders like {player_name}, {boss}, {time}, {team_size} and {kill_count} are filled in. A message is skipped when one of its placeholders is blank, so you can write lines that only fit some personal bests. Leave empty for the default message. In a custom embed or a Components layout, place the picked message with {pb_message}.", default: "" },
-  { key: "pb_message_as_embed_description", label: "Show message inside the embed", category: "pbs", group: "Personal best messages", type: "boolean", help: "On: the picked message replaces the embed description (including a custom embed's). Off: it's sent as the plain message text above the embed.", default: false },
-  { key: "allow_member_pb_messages", label: "Let members write their own personal best message", category: "pbs", group: "Personal best messages", type: "boolean", help: "Members set their own message on the website, with /settings in Discord, or in the RuneLite plugin. A member's message is posted instead of yours, and members without one get yours. Review what members wrote, and block anyone, below.", default: false },
+  { key: "pb_notify_top_ranks", label: "In the clan's top", category: "pbs", group: "Which personal bests to post", type: "int", help: "A personal best qualifies when it places in your clan's top this many for that boss and team size. 0 turns this off.", default: 0, min: 0, max: 100, advanced: true },
+  { key: "pb_notify_global_top_ranks", label: "In the global top", category: "pbs", group: "Which personal bests to post", type: "int", help: "A personal best qualifies when it places in the top this many of everyone tracked for that boss and team size. 0 turns this off.", default: 0, min: 0, max: 1000, advanced: true },
+  { key: "pb_notify_speed_tier", label: "Combat achievement speed time", category: "pbs", group: "Which personal bests to post", type: "select", help: "A personal best qualifies when it is at or under the speed target of this combat achievement tier (or a harder one) for that boss and team size. Bosses with no speed task at that level never qualify.", default: "none", options: [{ value: "none", label: "Off" }, { value: "elite", label: "Elite" }, { value: "master", label: "Master" }, { value: "grandmaster", label: "Grandmaster" }], advanced: true },
+  { key: "pb_notify_match", label: "Post a personal best that meets", category: "pbs", group: "Which personal bests to post", type: "select", help: "With more than one of the conditions above turned on: post a personal best that meets any of them, or only one that meets all of them. With none turned on, every personal best qualifies.", default: "any", options: [{ value: "any", label: "Any condition" }, { value: "all", label: "Every condition" }], advanced: true },
+  { key: "pb_notify_bosses", label: "Only these bosses", category: "pbs", group: "Which personal bests to post", type: "bosslist", help: "Only post personal bests at these bosses. Empty posts every boss.", default: "", advanced: true },
+  { key: "pb_notify_team", label: "Team sizes", category: "pbs", group: "Which personal bests to post", type: "select", help: "Post solo times, group times, or both.", default: "any", options: [{ value: "any", label: "Solo and group" }, { value: "solo", label: "Solo only" }, { value: "group", label: "Group only" }], advanced: true },
+  { key: "pb_notify_min_improvement", label: "Minimum improvement (seconds)", category: "pbs", group: "Which personal bests to post", type: "int", help: "Only post a personal best that beats the member's previous time by at least this many seconds. A member's first time at a boss is not held back by this. 0 turns this off.", default: 0, min: 0, max: 3600, advanced: true },
+  { key: "pb_notify_skip_first", label: "Skip first times", category: "pbs", group: "Which personal bests to post", type: "boolean", help: "Don't post a member's first recorded time at a boss, only times that beat an earlier one.", default: false, advanced: true },
+  { key: "pb_message_variants", label: "Personal best messages", category: "pbs", group: "Personal best messages", type: "messagelist", help: "Your own personal best messages, one picked at random each time. Placeholders like {player_name}, {boss}, {time}, {team_size} and {kill_count} are filled in. A message is skipped when one of its placeholders is blank, so you can write lines that only fit some personal bests. Leave empty for the default message. In a custom embed or a Components layout, place the picked message with {pb_message}.", default: "", advanced: true },
+  { key: "pb_message_as_embed_description", label: "Show message inside the embed", category: "pbs", group: "Personal best messages", type: "boolean", help: "On: the picked message replaces the embed description (including a custom embed's). Off: it's sent as the plain message text above the embed.", default: false, advanced: true },
+  { key: "allow_member_pb_messages", label: "Let members write their own personal best message", category: "pbs", group: "Personal best messages", type: "boolean", help: "Members set their own message on the website, with /settings in Discord, or in the RuneLite plugin. A member's message is posted instead of yours, and members without one get yours. Review what members wrote, and block anyone, below.", default: false, advanced: true },
   { key: "create_pb_embeds", label: "Enable Hall of Fame", category: "pbs", group: "Hall of Fame", type: "boolean", help: "Post and keep updated the Hall of Fame personal-best leaderboards in Discord. Turn this on, then choose the bosses and channel below.", default: false, entitlement: "hall_of_fame" },
   { key: "hof_individual_boss_messages", label: "Individual Hall of Fame messages", category: "pbs", group: "Hall of Fame", type: "boolean", help: "Post one Hall of Fame message per boss. When off, only the directory message is posted and members use its drop-down to view each boss's leaderboard.", default: false, entitlement: "hall_of_fame" },
-  { key: "hof_group_awakened_bosses", label: "Show awakened bosses with their normal boss", category: "pbs", group: "Hall of Fame", type: "boolean", help: "Show awakened Duke Sucellus, The Leviathan, Vardorvis and The Whisperer times in the same Hall of Fame message as the normal boss, as an Awakened section. When off, each awakened boss is its own entry.", default: false, entitlement: "hall_of_fame" },
-  { key: "hof_show_directory", label: "Show the Hall of Fame directory", category: "pbs", group: "Hall of Fame", type: "boolean", help: "Post the directory message above and below the boss messages. Turn off to show only the boss messages. Only applies with individual Hall of Fame messages on; without them the directory is the whole Hall of Fame.", default: true, entitlement: "hall_of_fame" },
+  { key: "hof_group_awakened_bosses", label: "Show awakened bosses with their normal boss", category: "pbs", group: "Hall of Fame", type: "boolean", help: "Show awakened Duke Sucellus, The Leviathan, Vardorvis and The Whisperer times in the same Hall of Fame message as the normal boss, as an Awakened section. When off, each awakened boss is its own entry.", default: false, entitlement: "hall_of_fame", advanced: true },
+  { key: "hof_show_directory", label: "Show the Hall of Fame directory", category: "pbs", group: "Hall of Fame", type: "boolean", help: "Post the directory message above and below the boss messages. Turn off to show only the boss messages. Only applies with individual Hall of Fame messages on; without them the directory is the whole Hall of Fame.", default: true, entitlement: "hall_of_fame", advanced: true },
   { key: "personal_best_embed_boss_list", label: "Hall of Fame bosses", category: "pbs", group: "Hall of Fame", type: "bosslist", help: "Bosses featured in the Hall of Fame. Empty = no bosses shown.", default: "", entitlement: "hall_of_fame" },
   { key: "number_of_pbs_to_display", label: "PBs to display", category: "pbs", group: "Hall of Fame", type: "int", help: "Top PB entries shown per team-size bracket in Hall of Fame messages.", default: 5, min: 1, max: 10, entitlement: "hall_of_fame" },
   { key: "channel_id_to_send_pb_embeds", label: "Hall of Fame channel", category: "pbs", group: "Hall of Fame", type: "channel", help: "Channel where the Hall of Fame leaderboards are posted.", default: null, entitlement: "hall_of_fame" },
@@ -488,7 +502,7 @@ export const GROUP_CONFIG_FIELDS: ConfigField[] = [
   { key: "lootboard_channel_id", label: "Lootboard channel", category: "board", type: "channel", help: "Channel where the lootboard image is posted/updated.", default: null },
   { key: "lootboard_message_id", label: "Lootboard message id", category: "board", type: "string", help: "Message the bot edits when reposting the board. Managed automatically.", default: null, managed: true },
   { key: "only_include_items_over_minimum", label: "Hide items below minimum value", category: "board", type: "boolean", help: "When on, the lootboard only shows items worth at least your Minimum value to notify. When off, every tracked item for your members appears, and player totals on the board follow the same rule. Discord drop announcements are unchanged.", default: false, seasonalMirror: true },
-  { key: "use_dynamic_colors", label: "Dynamic colors", category: "board", type: "boolean", help: "Color item tiles by relative value.", default: true },
+  { key: "use_dynamic_colors", label: "Dynamic colors", category: "board", type: "boolean", help: "Color item tiles by relative value.", default: true, advanced: true },
   { key: "use_gp_colors", label: "GP colors", category: "board", type: "boolean", help: "Use GP-value color thresholds on the board.", default: true },
   { key: "repost_lootboard", label: "Repost lootboard", category: "board", type: "boolean", help: "Repost (vs. edit) the board on each update.", default: false },
   { key: "seasonal_boards", label: "Seasonal boards", category: "board", type: "boolean", help: "When enabled, automatically use themed boards for holidays/seasons when made available globally.", default: false },
@@ -496,7 +510,7 @@ export const GROUP_CONFIG_FIELDS: ConfigField[] = [
   // --- Monthly recaps -----------------------------------------------------
   { key: "recaps_enabled", label: "Post monthly recaps", category: "recaps", type: "boolean", help: "Post your clan's recap card on the 1st of each month, covering the month just ended. Every clan receives one card to begin with; turn this on to keep receiving them, or off to stop.", default: false },
   { key: "channel_id_to_post_recaps", label: "Recap channel", category: "recaps", type: "channel", help: "Where the monthly recap card is posted. Leave empty to use your lootboard channel.", default: null },
-  { key: "recap_minimum_item_value", label: "Minimum item value", category: "recaps", type: "int", help: "Only count items worth at least this much GP each on your clan's recap card: its loot total, top items, top bosses, member ranking and drop of the month. 0 counts every item. To match a lootboard that hides items below your minimum value, use the same number here. Applies from the next card.", default: 0, min: 0, unit: "gp" },
+  { key: "recap_minimum_item_value", label: "Minimum item value", category: "recaps", type: "int", help: "Only count items worth at least this much GP each on your clan's recap card: its loot total, top items, top bosses, member ranking and drop of the month. 0 counts every item. To match a lootboard that hides items below your minimum value, use the same number here. Applies from the next card.", default: 0, min: 0, unit: "gp", advanced: true },
   { key: "recap_post_hour", label: "Post at (hour)", category: "recaps", type: "int", help: "Hour of the 1st, in the timezone below, to post the card. Defaults to 12 (midday) — the month closes at 00:00 UTC, which is the middle of the night for most people. A card can't exist before that close, so clans far enough ahead of UTC receive theirs at the first moment after it.", default: 12, min: 0, max: 23 },
   {
     key: "recap_review_mode",
@@ -505,6 +519,7 @@ export const GROUP_CONFIG_FIELDS: ConfigField[] = [
     type: "select",
     help: "Post the card automatically, message your admins on Discord first so they can change it before it goes out, or hold it until an admin approves it.",
     default: "off",
+    advanced: true,
     options: [
       { value: "off", label: "Post automatically" },
       { value: "notify", label: "Message admins first, then post" },
@@ -525,6 +540,7 @@ export const GROUP_CONFIG_FIELDS: ConfigField[] = [
     type: "select",
     help: "Which time window the Discord message shows: everything your clan has ever obtained, this year only, or this month only. Year and month boards start over on the 1st (UTC).",
     default: "all",
+    advanced: true,
     options: [
       { value: "all", label: "All time" },
       { value: "year", label: "This year" },
@@ -538,7 +554,7 @@ export const GROUP_CONFIG_FIELDS: ConfigField[] = [
   { key: "bank_show_donors", label: "Show donor names", category: "bank", type: "boolean", help: "List top donors and recent bank activity by name on your group page. Turn off to show only the totals.", default: true },
   // In-game coffer sync (backend web144a): relayed coffer broadcasts become
   // bank rows. Turning it on also has plugin users relay the clan's broadcasts.
-  { key: "bank_coffer_sync", label: "Sync the in-game clan coffer", category: "bank", type: "boolean", help: "Record coffer deposits and withdrawals from your in-game clan broadcasts automatically. Requires the clan chat name to be set and coffer broadcasts to be shown in game. Only lines seen while a clanmate with the DropTracker plugin is online are recorded, so record anything missed by hand.", default: false },
+  { key: "bank_coffer_sync", label: "Sync the in-game clan coffer", category: "bank", type: "boolean", help: "Record coffer deposits and withdrawals from your in-game clan broadcasts automatically. Requires the clan chat name to be set and coffer broadcasts to be shown in game. Only lines seen while a clanmate with the DropTracker plugin is online are recorded, so record anything missed by hand.", default: false, advanced: true },
   {
     key: "bank_coffer_status",
     label: "Synced coffer entries",
@@ -546,6 +562,7 @@ export const GROUP_CONFIG_FIELDS: ConfigField[] = [
     type: "select",
     help: "Whether synced coffer entries wait in the review queue or count straight away. Review is safer: the lines are relayed by clanmates' clients, not read from Jagex directly.",
     default: "pending",
+    advanced: true,
     options: [
       { value: "pending", label: "Wait for review" },
       { value: "confirmed", label: "Count straight away" },
@@ -554,16 +571,16 @@ export const GROUP_CONFIG_FIELDS: ConfigField[] = [
   // Suggestion #160: the coffer caps at 50M, so clans withdraw to hold GP
   // elsewhere. On, synced withdrawals don't lower the balance (backend reads
   // it in web_api/routes/group_bank.py).
-  { key: "bank_coffer_withdrawals_neutral", label: "Coffer withdrawals stay in the bank", category: "bank", type: "boolean", help: "Turn on if your admins take GP out of the coffer to hold it, since the coffer holds at most 50M. Synced withdrawals then show in the ledger without lowering the balance, and only payouts and event funding count as GP taken out. Each withdrawal counts as held by whoever made it, and the Holders list shows who has what. If held GP goes back into the coffer, mark that deposit as returned so it isn't counted twice.", default: false },
+  { key: "bank_coffer_withdrawals_neutral", label: "Coffer withdrawals stay in the bank", category: "bank", type: "boolean", help: "Turn on if your admins take GP out of the coffer to hold it, since the coffer holds at most 50M. Synced withdrawals then show in the ledger without lowering the balance, and only payouts and event funding count as GP taken out. Each withdrawal counts as held by whoever made it, and the Holders list shows who has what. If held GP goes back into the coffer, mark that deposit as returned so it isn't counted twice.", default: false, advanced: true },
   // Discord (suggestion #230, backend services/group_bank_discord): a post per
   // confirmed entry, and a standing board message the core bot edits.
-  { key: "bank_post_channel_id", label: "Bank activity channel", category: "bank", type: "channel", help: "Post a message here each time a donation is counted in the bank, from the coffer or recorded on the site. Nothing is posted until you set it. Entries you backdate more than a week aren't posted.", default: null },
-  { key: "bank_post_outflows", label: "Also post GP taken out", category: "bank", type: "boolean", help: "Post withdrawals, payouts and GP moved into event prize pots to the bank activity channel too, not just donations.", default: false },
-  { key: "bank_board_channel_id", label: "Bank board channel", category: "bank", type: "channel", help: "Keep one message here showing the bank balance, top donors and recent activity, updated as the bank changes. Pick a quiet channel, since the board is edited in place.", default: null },
+  { key: "bank_post_channel_id", label: "Bank activity channel", category: "bank", type: "channel", help: "Post a message here each time a donation is counted in the bank, from the coffer or recorded on the site. Nothing is posted until you set it. Entries you backdate more than a week aren't posted.", default: null, advanced: true },
+  { key: "bank_post_outflows", label: "Also post GP taken out", category: "bank", type: "boolean", help: "Post withdrawals, payouts and GP moved into event prize pots to the bank activity channel too, not just donations.", default: false, advanced: true },
+  { key: "bank_board_channel_id", label: "Bank board channel", category: "bank", type: "channel", help: "Keep one message here showing the bank balance, top donors and recent activity, updated as the bank changes. Pick a quiet channel, since the board is edited in place.", default: null, advanced: true },
   { key: "bank_board_message_id", label: "Bank board message id", category: "bank", type: "string", help: "Message the bot edits when updating the bank board. Managed automatically.", default: null, managed: true },
   // --- Points board (suggestion #256, backend services/points_board_discord) ---
-  { key: "points_board_channel_id", label: "Points board channel", category: "points_board", type: "channel", help: "Keep one message here listing your top clan points earners, with a link to the full leaderboard, updated as points change. Needs your points system turned on. Pick a quiet channel, since the board is edited in place.", default: null },
-  { key: "points_board_size", label: "Members shown", category: "points_board", type: "int", help: "How many places the board lists, from 3 to 25.", default: 10, min: 3, max: 25 },
+  { key: "points_board_channel_id", label: "Points board channel", category: "points_board", type: "channel", help: "Keep one message here listing your top clan points earners, with a link to the full leaderboard, updated as points change. Needs your points system turned on. Pick a quiet channel, since the board is edited in place.", default: null, advanced: true },
+  { key: "points_board_size", label: "Members shown", category: "points_board", type: "int", help: "How many places the board lists, from 3 to 25.", default: 10, min: 3, max: 25, advanced: true },
   {
     key: "points_board_period",
     label: "Points board period",
@@ -571,6 +588,7 @@ export const GROUP_CONFIG_FIELDS: ConfigField[] = [
     type: "select",
     help: "Which standings the board shows. Current season uses whichever leaderboard season is running now, and all-time while none is.",
     default: "season",
+    advanced: true,
     options: [
       { value: "season", label: "Current season" },
       { value: "all", label: "All time" },
@@ -585,15 +603,15 @@ export const GROUP_CONFIG_FIELDS: ConfigField[] = [
   // their own standings, board and channel. Nothing posts until the PvP channel
   // is set, and it never falls back to the drops channel.
   { key: "channel_id_to_post_pvp", label: "PvP channel", category: "pvp", group: "Notifications", type: "channel", help: "Channel for PvP kills, and PvP deaths if you turn those on. Nothing is posted until you set it. PvP never uses the drops channel.", default: null },
-  { key: "pvp_minimum_value_to_notify", label: "Minimum kill value to post", category: "pvp", group: "Notifications", type: "int", help: "Only post kills whose loot is worth at least this much GP. Every kill still counts on the standings and the PvP board.", default: 1000000, min: 0 },
-  { key: "pvp_notify_deaths", label: "Post PvP deaths", category: "pvp", group: "Notifications", type: "boolean", help: "Also post to the PvP channel when a member is killed by another player. Deaths in LMS and other PvP minigames are left out.", default: false },
-  { key: "pvp_death_minimum_value", label: "Minimum value lost to post a PvP death", category: "pvp", group: "Notifications", type: "int", help: "Only post PvP deaths that cost at least this much GP. 0 posts them all.", default: 0, min: 0 },
-  { key: "pvp_count_member_kills", label: "Count kills on clanmates", category: "pvp", group: "What counts", type: "boolean", help: "Count kills where the victim is also in your group. Off by default, so members can't farm each other for the board.", default: false },
-  { key: "pvp_same_victim_daily_limit", label: "Kills of one player that count per day", category: "pvp", group: "What counts", type: "int", help: "How many times a day killing the same player counts. Kills past this are still recorded but don't count or post.", default: 3, min: 1, max: 100 },
-  { key: "pvp_same_victim_unlimited", label: "No daily limit on kills of one player", category: "pvp", group: "What counts", type: "boolean", help: "Count every kill of the same player, however many there are in a day.", default: false },
-  { key: "pvp_lootboard_channel_id", label: "PvP lootboard channel", category: "pvp", group: "PvP lootboard", type: "channel", help: "Channel where the PvP lootboard is posted and kept up to date. It shows only loot from player kills.", default: null },
-  { key: "pvp_loot_board_type", label: "PvP lootboard style", category: "pvp", group: "PvP lootboard", type: "boardstyle", help: "Visual style of the PvP lootboard.", default: "1" },
-  { key: "pvp_repost_lootboard", label: "Repost PvP lootboard", category: "pvp", group: "PvP lootboard", type: "boolean", help: "Repost (vs. edit) the PvP board on each update.", default: false },
+  { key: "pvp_minimum_value_to_notify", label: "Minimum kill value to post", category: "pvp", group: "Notifications", type: "int", help: "Only post kills whose loot is worth at least this much GP. Every kill still counts on the standings and the PvP board.", default: 1000000, min: 0, advanced: true },
+  { key: "pvp_notify_deaths", label: "Post PvP deaths", category: "pvp", group: "Notifications", type: "boolean", help: "Also post to the PvP channel when a member is killed by another player. Deaths in LMS and other PvP minigames are left out.", default: false, advanced: true },
+  { key: "pvp_death_minimum_value", label: "Minimum value lost to post a PvP death", category: "pvp", group: "Notifications", type: "int", help: "Only post PvP deaths that cost at least this much GP. 0 posts them all.", default: 0, min: 0, advanced: true },
+  { key: "pvp_count_member_kills", label: "Count kills on clanmates", category: "pvp", group: "What counts", type: "boolean", help: "Count kills where the victim is also in your group. Off by default, so members can't farm each other for the board.", default: false, advanced: true },
+  { key: "pvp_same_victim_daily_limit", label: "Kills of one player that count per day", category: "pvp", group: "What counts", type: "int", help: "How many times a day killing the same player counts. Kills past this are still recorded but don't count or post.", default: 3, min: 1, max: 100, advanced: true },
+  { key: "pvp_same_victim_unlimited", label: "No daily limit on kills of one player", category: "pvp", group: "What counts", type: "boolean", help: "Count every kill of the same player, however many there are in a day.", default: false, advanced: true },
+  { key: "pvp_lootboard_channel_id", label: "PvP lootboard channel", category: "pvp", group: "PvP lootboard", type: "channel", help: "Channel where the PvP lootboard is posted and kept up to date. It shows only loot from player kills.", default: null, advanced: true },
+  { key: "pvp_loot_board_type", label: "PvP lootboard style", category: "pvp", group: "PvP lootboard", type: "boardstyle", help: "Visual style of the PvP lootboard.", default: "1", advanced: true },
+  { key: "pvp_repost_lootboard", label: "Repost PvP lootboard", category: "pvp", group: "PvP lootboard", type: "boolean", help: "Repost (vs. edit) the PvP board on each update.", default: false, advanced: true },
   { key: "pvp_lootboard_message_id", label: "PvP lootboard message id", category: "pvp", group: "PvP lootboard", type: "string", help: "Message the bot edits when updating the PvP board. Managed automatically.", default: null, managed: true },
 
   // --- Clan chat ------------------------------------------------------------
@@ -606,11 +624,11 @@ export const GROUP_CONFIG_FIELDS: ConfigField[] = [
   { key: "clan_broadcast_tracking", label: "Clan broadcast tracking", category: "clan_chat", group: "Broadcast tracking", type: "boolean", help: "Track drops, pets and collection log slots for members who don't run the plugin, parsed from in-game clan broadcast messages relayed by clanmates who do. Requires the clan chat name to be set. Chat-tracked entries are unverified, carry no screenshots, and never count toward events, points or splits.", default: false },
   { key: "clan_broadcast_notify_without_images", label: "Notify clan broadcasts without screenshots", category: "clan_chat", group: "Broadcast tracking", type: "boolean", help: "Relayed clan broadcasts never carry a screenshot, so leave this on if you use \"Only send messages with images\" — otherwise chat-tracked drops, personal bests, pets and collection log slots are recorded but never announced. Turn it off to keep those announcements out of your channels entirely.", default: true },
   { key: "clan_broadcast_min_value", label: "Clan broadcast minimum value", category: "clan_chat", group: "Broadcast tracking", type: "int", help: "Extra GP floor for chat-relayed drops: broadcasts below this are not recorded for this group at all. 0 records everything the clan's in-game broadcast threshold lets through.", default: 0, min: 0, unit: "gp" },
-  { key: "clan_broadcast_guest_echo", label: "Show broadcasts to clan chat guests", category: "clan_chat", group: "Broadcast tracking", type: "boolean", help: "The game hides clan broadcasts (drops, pets, personal bests and the rest) from guests in your clan chat. With this on, broadcasts relayed by your members' plugins are shown in game to guests who run the plugin, so members' alts and visitors see them too. Needs the clan chat name plus broadcast tracking or the chat bridge, so members relay broadcasts.", default: false },
+  { key: "clan_broadcast_guest_echo", label: "Show broadcasts to clan chat guests", category: "clan_chat", group: "Broadcast tracking", type: "boolean", help: "The game hides clan broadcasts (drops, pets, personal bests and the rest) from guests in your clan chat. With this on, broadcasts relayed by your members' plugins are shown in game to guests who run the plugin, so members' alts and visitors see them too. Needs the clan chat name plus broadcast tracking or the chat bridge, so members relay broadcasts.", default: false, advanced: true },
   { key: "clan_chat_bridge_enabled", label: "Clan chat bridge", category: "clan_chat", group: "Chat bridge", type: "boolean", help: "Two-way sync between your in-game clan chat and the bridge channel: game chat is mirrored into the channel, and channel messages appear in game for members running the plugin with the bridge enabled. Requires the clan chat name and a bridge channel.", default: false },
   { key: "channel_id_clan_chat_bridge", label: "Clan chat bridge channel", category: "clan_chat", group: "Chat bridge", type: "channel", help: "The Discord channel your in-game clan chat is mirrored to, and whose messages are relayed into the game. Anyone who can type in this channel can speak to the clan — restrict it accordingly.", default: null },
-  { key: "clan_chat_relay_muted", label: "Show muted clanmates' chat", category: "clan_chat", group: "Chat bridge", type: "boolean", help: "Shows chat from clanmates the game has muted to members who use the plugin with the bridge on. A muted player's messages only appear on their own screen, so nobody else in the clan sees them. When their plugin relays a message that nobody else saw, it is shown in game to members with the plugin, with a muted icon by the name. It also appears in the bridge channel with the same icon. Only a player's own messages are relayed this way.", default: true },
-  { key: "clan_chat_bridge_allowed_bots", label: "Bots allowed in the bridge", category: "clan_chat", group: "Chat bridge", type: "csv", help: "Bots or webhooks whose messages in the bridge channel also reach your clan in game. Off by default: leave this empty and bots are ignored. Enter Discord IDs separated by commas (up to 10), or use /clan-bridge allow-bot in your server, or right-click a bot's message and pick Apps, Allow in clan bridge. Anything an allowed bot posts in the bridge channel is shown to your clan.", default: "" },
+  { key: "clan_chat_relay_muted", label: "Show muted clanmates' chat", category: "clan_chat", group: "Chat bridge", type: "boolean", help: "Shows chat from clanmates the game has muted to members who use the plugin with the bridge on. A muted player's messages only appear on their own screen, so nobody else in the clan sees them. When their plugin relays a message that nobody else saw, it is shown in game to members with the plugin, with a muted icon by the name. It also appears in the bridge channel with the same icon. Only a player's own messages are relayed this way.", default: true, advanced: true },
+  { key: "clan_chat_bridge_allowed_bots", label: "Bots allowed in the bridge", category: "clan_chat", group: "Chat bridge", type: "csv", help: "Bots or webhooks whose messages in the bridge channel also reach your clan in game. Off by default: leave this empty and bots are ignored. Enter Discord IDs separated by commas (up to 10), or use /clan-bridge allow-bot in your server, or right-click a bot's message and pick Apps, Allow in clan bridge. Anything an allowed bot posts in the bridge channel is shown to your clan.", default: "", advanced: true },
 
   // --- Voice channel counters ---------------------------------------------
   // The bot renames these voice channels every 10 minutes; see templateTokens.
@@ -618,18 +636,18 @@ export const GROUP_CONFIG_FIELDS: ConfigField[] = [
   { key: "vc_to_display_monthly_loot_text", label: "Monthly loot channel text", category: "voice", group: "Monthly loot", type: "string", help: "Template for the loot voice channel name. Placeholders: {month}, {gp_amount}.", default: "{month}: {gp_amount} gp", templateTokens: [{ token: "{month}", sample: "September" }, { token: "{gp_amount}", sample: "1.2B", required: true }] },
   { key: "vc_to_display_droptracker_users", label: "Member count voice channel", category: "voice", group: "Member count", type: "channel", channelKind: "voice", help: "Voice channel renamed every 10 minutes to show the group's tracked member count. Nobody needs to be able to talk in it — the name is the display. Give the bot Manage Channel on it.", default: null },
   { key: "vc_to_display_droptracker_users_text", label: "Member count channel text", category: "voice", group: "Member count", type: "string", help: "Template for the member-count voice channel name. Placeholder: {member_count}.", default: "{member_count} members", templateTokens: [{ token: "{member_count}", sample: "345", required: true }] },
-  { key: "vc_join_to_create", label: "Join-to-create voice channel", category: "voice", group: "Join-to-create", type: "channel", channelKind: "voice", help: "Members who join this voice channel get their own temporary voice channel next to it and are moved into it. Anyone can join them there, and it is deleted once it is empty. On the hub's category, allow the DropTracker bot's role View Channel, Manage Channels, Connect, Move Members and Manage Permissions (or give it Administrator). If one is missing, the bot says which in the hub's chat.", default: null },
-  { key: "vc_join_to_create_name", label: "Temporary channel name", category: "voice", group: "Join-to-create", type: "string", help: "Name for each temporary voice channel. Placeholders: {name}, the member's server name, and {number}, the room's slot (01, 02, ...) for generic names like \"Channel {number}\".", default: "{name}'s Channel", templateTokens: [{ token: "{name}", sample: "Zezima" }, { token: "{number}", sample: "01" }] },
+  { key: "vc_join_to_create", label: "Join-to-create voice channel", category: "voice", group: "Join-to-create", type: "channel", channelKind: "voice", help: "Members who join this voice channel get their own temporary voice channel next to it and are moved into it. Anyone can join them there, and it is deleted once it is empty. On the hub's category, allow the DropTracker bot's role View Channel, Manage Channels, Connect, Move Members and Manage Permissions (or give it Administrator). If one is missing, the bot says which in the hub's chat.", default: null, advanced: true },
+  { key: "vc_join_to_create_name", label: "Temporary channel name", category: "voice", group: "Join-to-create", type: "string", help: "Name for each temporary voice channel. Placeholders: {name}, the member's server name, and {number}, the room's slot (01, 02, ...) for generic names like \"Channel {number}\".", default: "{name}'s Channel", templateTokens: [{ token: "{name}", sample: "Zezima" }, { token: "{number}", sample: "01" }], advanced: true },
 
   // --- WiseOldMan & API ---------------------------------------------------
   { key: "auto_provision_members", label: "Auto-add WiseOldMan members", category: "integration", type: "boolean", help: "Creates DropTracker profiles ahead of time for everyone in this group's linked WiseOldMan group, so members join this group automatically the moment they install the plugin — instead of waiting up to an hour for the next member sync.", default: false },
-  { key: "event_wom_reconciliation", label: "Event WiseOldMan tracking", category: "integration", type: "boolean", help: "During events, top up XP and boss KC task progress from WiseOldMan hiscores so members without the plugin still count. Never double-counts progress the plugin already tracked.", default: true },
+  { key: "event_wom_reconciliation", label: "Event WiseOldMan tracking", category: "integration", type: "boolean", help: "During events, top up XP and boss KC task progress from WiseOldMan hiscores so members without the plugin still count. Never double-counts progress the plugin already tracked.", default: true, advanced: true },
   { key: "wom_verification_code", label: "WiseOldMan verification code", category: "integration", type: "password", help: "Your WiseOldMan group's verification code. Optional — lets DropTracker queue a group-wide WOM update when events start and end, keeping hiscores-based event progress fresh. Treat as a secret.", default: null },
   { key: "export_api_key", label: "Export API key", category: "integration", type: "string", help: "Per-group key used for on-demand WOM sync. Treat as a secret.", default: null },
 
   // --- Hardcore Worlds (web151a) -------------------------------------------
-  { key: "track_hardcore_worlds", label: "Track Hardcore Worlds", category: "hardcore", type: "boolean", help: "Announce and track your members' Hardcore Worlds characters. A member links a hardcore character to their Discord with /claim-rsn, and it joins every group their main accounts are in.", default: false },
-  { key: "share_hardcore_settings", label: "Use main settings for Hardcore Worlds", category: "hardcore", type: "boolean", help: "Hardcore Worlds submissions use your main notification settings, channels and boards. Turn this off to set them up separately on the Hardcore Worlds tab.", default: false },
+  { key: "track_hardcore_worlds", label: "Track Hardcore Worlds", category: "hardcore", type: "boolean", help: "Announce and track your members' Hardcore Worlds characters. A member links a hardcore character to their Discord with /claim-rsn, and it joins every group their main accounts are in.", default: false, advanced: true },
+  { key: "share_hardcore_settings", label: "Use main settings for Hardcore Worlds", category: "hardcore", type: "boolean", help: "Hardcore Worlds submissions use your main notification settings, channels and boards. Turn this off to set them up separately on the Hardcore Worlds tab.", default: false, advanced: true },
 ];
 
 /**

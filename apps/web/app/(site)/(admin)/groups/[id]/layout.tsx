@@ -5,7 +5,7 @@ import { forbidden, notFound } from "next/navigation";
 import { api } from "@/lib/api";
 import { requireUser, canAdminGroup, canManageEvents, isGroupOwnerless } from "@/lib/auth";
 import { hasEntitlement } from "@/lib/entitlements";
-import { TabNavShell, type NavTab } from "@/components/tab-nav";
+import { TabNavShell, type NavArea, type NavTab } from "@/components/tab-nav";
 import { Alert, NameTile, SubscriptionStatusBadge, TierBadge } from "@/components/ui";
 
 type Params = Promise<{ id: string }>;
@@ -122,6 +122,31 @@ export default async function GroupAdminLayout({
       ]
     : [eventsTab];
 
+  /* Nineteen tabs in one row were a wall of equal-weight links. Admins get
+     them grouped by what they're for: six areas on top, the current area's
+     tabs underneath. Every tab above is still here, and still in the
+     breadcrumb dropdown on event pages. */
+  const byPath = (path: string) => tabs.find((t) => t.href === `/groups/${groupId}/${path}`);
+  const area = (label: string, paths: string[]): NavArea => ({
+    label,
+    tabs: paths.map(byPath).filter((t): t is NavTab => t != null),
+  });
+  const areas: NavArea[] | undefined = isAdmin
+    ? [
+        area("Overview", ["admin"]),
+        area("Settings", ["settings", "recaps", "embeds"]),
+        area("Members", ["members", "submissions", "authorized", "event-managers"]),
+        area("Activities", ["events", "points/manage", "hall-of-fame", "announcements", "bank"]),
+        area("Branding", ["page-builder", "website", "bot"]),
+        area("Plan & tools", ["subscription", "diagnostics", "api"]),
+      ]
+    : undefined;
+  // A tab added above but not placed in an area must not become unreachable.
+  if (areas) {
+    const placed = new Set(areas.flatMap((a) => a.tabs.map((t) => t.href)));
+    areas[areas.length - 1]!.tabs.push(...tabs.filter((t) => !placed.has(t.href)));
+  }
+
   return (
     <div className="space-y-6">
       <header>
@@ -185,6 +210,7 @@ export default async function GroupAdminLayout({
           click away in the breadcrumb's dropdown. */}
       <TabNavShell
         tabs={tabs}
+        areas={areas}
         collapse={{
           href: `/groups/${groupId}/events`,
           // An event manager only has the Events tab, so there is nothing to

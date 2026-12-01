@@ -106,6 +106,23 @@ export const groupsApi = {
   },
 
 
+  /**
+   * What a brand-new group starts with, per config key: the template group's
+   * rows, which differ from the registry defaults on a few keys. Drives the
+   * settings page's "changed from default" view. Mock mode answers `{}`, which
+   * makes the page fall back to the registry defaults.
+   */
+  async groupConfigStartingValues(groupId: number): Promise<Record<string, string | number | boolean | null>> {
+    return withFallback(
+      async () =>
+        z
+          .record(z.union([z.string(), z.number(), z.boolean(), z.null()]))
+          .parse(await apiGet(`/groups/${groupId}/config/starting-values`, { authed: true })),
+      () => ({}),
+    );
+  },
+
+
   /** Text channels in the group's linked Discord guild, cached by the bot (never a live Discord call). */
   async groupDiscordChannels(groupId: number): Promise<DiscordChannelList> {
     return withFallback(
