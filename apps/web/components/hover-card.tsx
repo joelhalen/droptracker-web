@@ -17,6 +17,7 @@
  */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { placeHoverCard, type HoverCardPlacement } from "@/lib/hover-card-placement";
 
 /** Divider + spacing used between sections inside hover-card bodies. */
 export const CARD_SECTION_CLASS = "border-osrs-bronze/25 mt-2.5 border-t pt-2.5";
@@ -39,10 +40,8 @@ const EDGE_GAP = 8;
  * not empty space: the pointer crossing it must stay over a hoverable element,
  * or moving from the tile to the card would schedule a close. */
 const ANCHOR_GAP = 6;
-/** Rough flip threshold: place the card above when this little room remains. */
-const MIN_SPACE_BELOW = 280;
 
-type Pos = { left: number; top?: number; bottom?: number };
+type Pos = HoverCardPlacement;
 
 export function HoverCard({
   content,
@@ -79,16 +78,15 @@ export function HoverCard({
   const openNow = useCallback(() => {
     const rect = anchorRef.current?.getBoundingClientRect();
     if (!rect) return;
-    const left = Math.min(
-      Math.max(rect.left, EDGE_GAP),
-      Math.max(EDGE_GAP, window.innerWidth - width - EDGE_GAP),
+    setPos(
+      placeHoverCard(
+        rect,
+        { width: window.innerWidth, height: window.innerHeight },
+        width,
+        EDGE_GAP,
+        ANCHOR_GAP,
+      ),
     );
-    // Flush against the trigger — the wrapper's padding draws the gap.
-    if (window.innerHeight - rect.bottom < MIN_SPACE_BELOW) {
-      setPos({ left, bottom: window.innerHeight - rect.top });
-    } else {
-      setPos({ left, top: rect.bottom });
-    }
   }, [width]);
 
   const scheduleOpen = () => {
@@ -188,7 +186,7 @@ export function HoverCard({
              * same move `.card` made for resting panels. */}
             <div
               role="tooltip"
-              style={{ maxHeight: "80vh", overflowY: "auto" }}
+              style={{ maxHeight: pos.maxHeight, overflowY: "auto" }}
               className="card-pop menu-in p-3"
             >
               {content}
