@@ -13,6 +13,8 @@
  * completed the cell. Completions patch live from the event SSE channel.
  */
 import { useMemo, useState } from "react";
+import { isLargeField, teamNoun } from "@/lib/event-scale";
+import { TeamSelect } from "@/components/team-select";
 import type {
   BingoBoard as BingoBoardData,
   BingoCell,
@@ -99,6 +101,10 @@ function initialCompletions(board: BingoBoardData): Map<number, BingoCellComplet
   return map;
 }
 
+/** Names listed under "Completed by" before the rest fold into "+N more" (a
+ * free-for-all tile can be done by hundreds of players). */
+const COMPLETED_BY_MAX = 10;
+
 /** Who has completed this cell, and when. */
 function CompletedBy({
   completions,
@@ -113,7 +119,7 @@ function CompletedBy({
         Completed by
       </p>
       <ul className="space-y-0.5 text-xs">
-        {completions.map((c, i) => (
+        {completions.slice(0, COMPLETED_BY_MAX).map((c, i) => (
           <li key={i} className="flex items-center justify-between gap-2">
             <span className="flex min-w-0 items-center gap-1.5">
               {c.team_id != null && (
@@ -135,6 +141,11 @@ function CompletedBy({
             )}
           </li>
         ))}
+        {completions.length > COMPLETED_BY_MAX && (
+          <li className="text-osrs-parchment-dark/45 text-[10px]">
+            +{(completions.length - COMPLETED_BY_MAX).toLocaleString()} more
+          </li>
+        )}
       </ul>
     </div>
   );
@@ -155,6 +166,7 @@ function CellCard({
   eventId,
   fetchBreakdown,
   fetchRequirements,
+  solo,
 }: {
   cell: BingoCell;
   task?: EventTask;
@@ -172,13 +184,16 @@ function CellCard({
   eventId?: number;
   fetchBreakdown?: BreakdownFetcher;
   fetchRequirements?: RequirementsFetcher;
+  solo?: boolean;
 }) {
   return (
     <div className="p-3 text-sm">
       <div className="flex items-start justify-between gap-2">
         <span className="text-osrs-gold min-w-0 font-medium">{task?.label ?? cell.label}</span>
         {task != null && task.points > 0 && (
-          <span className="text-osrs-gold-bright shrink-0 text-xs tabular-nums">{task.points} pts</span>
+          <span className="text-osrs-gold-bright shrink-0 text-xs tabular-nums">
+            {task.points} pts
+          </span>
         )}
       </div>
 
@@ -191,12 +206,14 @@ function CellCard({
         </p>
       ) : (
         <p className="text-osrs-parchment-dark/50 mt-1 text-xs">
-          Free cell — completed for every team from the start of the event.
+          Free cell — completed for every {solo ? "player" : "team"} from the start of the event.
         </p>
       )}
 
       {pendingState === "complete" && (
-        <p className="mt-1 text-xs text-amber-400">Awaiting review — confirming would finish this tile.</p>
+        <p className="mt-1 text-xs text-amber-400">
+          Awaiting review — confirming would finish this tile.
+        </p>
       )}
       {pendingState === "partial" && (
         <p className="mt-1 text-xs text-amber-400/80">Part of this tile is awaiting review.</p>
@@ -214,6 +231,7 @@ function CellCard({
             initialTeamId={selectedTeam}
             fetchBreakdown={fetchBreakdown}
             fetchRequirements={fetchRequirements}
+            solo={solo}
           />
         </div>
       )}
@@ -234,6 +252,7 @@ export function BingoBoard({
   initialSelectedTeam = null,
   fetchBreakdown,
   fetchRequirements,
+  solo = false,
 }: {
   board: BingoBoardData;
   teams?: TeamRef[];
@@ -253,10 +272,18 @@ export function BingoBoard({
   fetchBreakdown?: BreakdownFetcher;
   /** Host transport for the (team-independent) requirement list. */
   fetchRequirements?: RequirementsFetcher;
+  /** Free-for-all: the teams are players, so the copy says players. */
+  solo?: boolean;
 }) {
+  const large = isLargeField(teams.length);
+  const noun = teamNoun(solo);
   const [completions, setCompletions] = useState(() => initialCompletions(board));
   const [pending, setPending] = useState(() => initialPending(board));
-  const [selectedTeam, setSelectedTeam] = useState<number | null>(initialSelectedTeam);
+  // In a large field "all teams" paints a tile once ANY of hundreds has it,
+  // which says little; a viewer with a team opens on their own board.
+  const [selectedTeam, setSelectedTeam] = useState<number | null>(
+    initialSelectedTeam ?? (large ? (viewerTeamId ?? null) : null),
+  );
   const [sheetIdx, setSheetIdx] = useState<number | null>(null);
   const coarse = useCoarsePointer();
 
@@ -275,79 +302,82 @@ export function BingoBoard({
 
   const progressMap = useLiveProgress(eventId, live, progress);
 
-  const { state: streamState } = useEventStream(live && eventId ? [`event:${eventId}`] : [], (event) => {
-    if (event.type !== "event_update") return;
-    const data = event.data as {
-      kind?: string;
-      cell_idx?: number;
-      task_id?: number | null;
-      team_id?: number | null;
-      player_name?: string;
-      pending?: number;
-      pending_complete?: boolean;
-      bonus?: string;
-    };
-    if (data.kind === "cell" && typeof data.cell_idx === "number") {
-      const idx = data.cell_idx;
-      const teamId = typeof data.team_id === "number" ? data.team_id : null;
-      // A confirmed completion supersedes any pending overlay — green wins.
-      if (teamId != null) setPending((prev) => clearTeamPending(prev, [idx], teamId));
-      setCompletions((prev) => {
-        const existing = prev.get(idx) ?? [];
-        if (teamId != null && existing.some((c) => c.team_id === teamId)) return prev;
-        const next = new Map(prev);
-        next.set(idx, [
-          ...existing,
-          {
-            team_id: teamId,
-            team_name: teamId != null ? (teamName.get(teamId) ?? `Team ${teamId}`) : null,
-            player_name: data.player_name ?? null,
-            completed_at: Math.floor(Date.now() / 1000),
-          },
-        ]);
-        return next;
-      });
-    } else if (data.kind === "revoke" && typeof data.task_id === "number" && !data.bonus) {
-      // A revoked task completion clears that team's cells bound to the task.
-      const teamId = typeof data.team_id === "number" ? data.team_id : null;
-      if (teamId == null) return;
-      const affected = board.cells.filter((c) => c.task_id === data.task_id).map((c) => c.index);
-      if (!affected.length) return;
-      setCompletions((prev) => {
-        const next = new Map(prev);
-        for (const idx of affected) {
-          const kept = (next.get(idx) ?? []).filter((c) => c.team_id !== teamId);
-          if (kept.length) next.set(idx, kept);
-          else next.delete(idx);
-        }
-        return next;
-      });
-    } else if (data.kind === "pending" && typeof data.task_id === "number") {
-      // Pending-review overlay frame (web53a) — emitted when a submission
-      // lands in the review queue and again after a confirm/reject (where the
-      // count may drop to 0, clearing the overlay).
-      const teamId = typeof data.team_id === "number" ? data.team_id : null;
-      if (teamId == null) return;
-      const affected = board.cells.filter((c) => c.task_id === data.task_id).map((c) => c.index);
-      if (!affected.length) return;
-      const count = typeof data.pending === "number" ? data.pending : 0;
-      const wouldFinish = data.pending_complete === true && count > 0;
-      setPending((prev) => {
-        if (count === 0) return clearTeamPending(prev, affected, teamId);
-        const next = new Map(prev);
-        for (const idx of affected) {
-          const cur = next.get(idx);
-          const complete = new Set(cur?.complete ?? []);
-          const partial = new Set(cur?.partial ?? []);
-          complete.delete(teamId);
-          partial.delete(teamId);
-          (wouldFinish ? complete : partial).add(teamId);
-          next.set(idx, { complete, partial });
-        }
-        return next;
-      });
-    }
-  });
+  const { state: streamState } = useEventStream(
+    live && eventId ? [`event:${eventId}`] : [],
+    (event) => {
+      if (event.type !== "event_update") return;
+      const data = event.data as {
+        kind?: string;
+        cell_idx?: number;
+        task_id?: number | null;
+        team_id?: number | null;
+        player_name?: string;
+        pending?: number;
+        pending_complete?: boolean;
+        bonus?: string;
+      };
+      if (data.kind === "cell" && typeof data.cell_idx === "number") {
+        const idx = data.cell_idx;
+        const teamId = typeof data.team_id === "number" ? data.team_id : null;
+        // A confirmed completion supersedes any pending overlay — green wins.
+        if (teamId != null) setPending((prev) => clearTeamPending(prev, [idx], teamId));
+        setCompletions((prev) => {
+          const existing = prev.get(idx) ?? [];
+          if (teamId != null && existing.some((c) => c.team_id === teamId)) return prev;
+          const next = new Map(prev);
+          next.set(idx, [
+            ...existing,
+            {
+              team_id: teamId,
+              team_name: teamId != null ? (teamName.get(teamId) ?? `Team ${teamId}`) : null,
+              player_name: data.player_name ?? null,
+              completed_at: Math.floor(Date.now() / 1000),
+            },
+          ]);
+          return next;
+        });
+      } else if (data.kind === "revoke" && typeof data.task_id === "number" && !data.bonus) {
+        // A revoked task completion clears that team's cells bound to the task.
+        const teamId = typeof data.team_id === "number" ? data.team_id : null;
+        if (teamId == null) return;
+        const affected = board.cells.filter((c) => c.task_id === data.task_id).map((c) => c.index);
+        if (!affected.length) return;
+        setCompletions((prev) => {
+          const next = new Map(prev);
+          for (const idx of affected) {
+            const kept = (next.get(idx) ?? []).filter((c) => c.team_id !== teamId);
+            if (kept.length) next.set(idx, kept);
+            else next.delete(idx);
+          }
+          return next;
+        });
+      } else if (data.kind === "pending" && typeof data.task_id === "number") {
+        // Pending-review overlay frame (web53a) — emitted when a submission
+        // lands in the review queue and again after a confirm/reject (where the
+        // count may drop to 0, clearing the overlay).
+        const teamId = typeof data.team_id === "number" ? data.team_id : null;
+        if (teamId == null) return;
+        const affected = board.cells.filter((c) => c.task_id === data.task_id).map((c) => c.index);
+        if (!affected.length) return;
+        const count = typeof data.pending === "number" ? data.pending : 0;
+        const wouldFinish = data.pending_complete === true && count > 0;
+        setPending((prev) => {
+          if (count === 0) return clearTeamPending(prev, affected, teamId);
+          const next = new Map(prev);
+          for (const idx of affected) {
+            const cur = next.get(idx);
+            const complete = new Set(cur?.complete ?? []);
+            const partial = new Set(cur?.partial ?? []);
+            complete.delete(teamId);
+            partial.delete(teamId);
+            (wouldFinish ? complete : partial).add(teamId);
+            next.set(idx, { complete, partial });
+          }
+          return next;
+        });
+      }
+    },
+  );
 
   const cellDone = (idx: number): boolean => {
     const list = completions.get(idx) ?? [];
@@ -384,6 +414,7 @@ export function BingoBoard({
       eventId={eventId}
       fetchBreakdown={fetchBreakdown}
       fetchRequirements={fetchRequirements}
+      solo={solo}
     />
   );
 
@@ -396,7 +427,33 @@ export function BingoBoard({
           <LiveStatusBadge state={streamState} />
         </div>
       ) : null}
-      {teams.length > 0 && (
+      {large && (
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="text-osrs-parchment-dark/55">Showing</span>
+          <TeamSelect
+            teams={teams}
+            value={selectedTeam}
+            onChange={setSelectedTeam}
+            allLabel={`Every ${noun.one} (${teams.length.toLocaleString()})`}
+            viewerTeamId={viewerTeamId}
+            label={`Show the board for one ${noun.one}`}
+          />
+          {selectedTeam == null ? (
+            <span className="text-osrs-parchment-dark/45">
+              Counts show how many {noun.many} finished each tile.
+            </span>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setSelectedTeam(null)}
+              className="text-osrs-parchment-dark/60 hover:text-osrs-gold-bright"
+            >
+              Clear
+            </button>
+          )}
+        </div>
+      )}
+      {teams.length > 0 && !large && (
         <div className="flex flex-wrap items-center gap-1.5 text-xs">
           <button
             onClick={() => setSelectedTeam(null)}
@@ -478,7 +535,15 @@ export function BingoBoard({
                   aria-label="Part of this tile is awaiting review"
                 />
               )}
-              {selectedTeam == null && doneTeams.length > 0 && teams.length > 0 && (
+              {large && selectedTeam == null && !free && doneTeams.length > 0 && (
+                <span
+                  className="bg-osrs-brown-dark/80 text-osrs-parchment/90 absolute right-1 bottom-1 rounded px-1 text-[10px] tabular-nums"
+                  title={`${doneTeams.length.toLocaleString()} ${noun.many} finished this tile`}
+                >
+                  ×{doneTeams.length.toLocaleString()}
+                </span>
+              )}
+              {!large && selectedTeam == null && doneTeams.length > 0 && teams.length > 0 && (
                 <span className="absolute right-1 bottom-1 flex gap-0.5">
                   {doneTeams.slice(0, 4).map((id) => (
                     <span
@@ -508,7 +573,12 @@ export function BingoBoard({
             );
           }
           return (
-            <HoverCard key={cell.index} className="block min-w-0" width={TASK_CARD_WIDTH} content={cellCard(cell)}>
+            <HoverCard
+              key={cell.index}
+              className="block min-w-0"
+              width={TASK_CARD_WIDTH}
+              content={cellCard(cell)}
+            >
               {tile}
             </HoverCard>
           );

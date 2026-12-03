@@ -9,8 +9,10 @@
  * team picker: the chips on the bingo board and the loot-sweep matrix scope
  * what the board shows, and keep doing that. This strip navigates.
  */
+import { useState } from "react";
 import Link from "next/link";
 import { formatEheHours, teamColorMap } from "@/lib/events";
+import { isLargeField, teamNoun, TOP_TEAMS, topWithPinned } from "@/lib/event-scale";
 
 type StandingsTeam = {
   id: number;
@@ -28,6 +30,7 @@ export function EventStandingsStrip({
   viewerTeamId,
   showPoints = true,
   onOpenTeam,
+  solo = false,
 }: {
   eventId: number;
   /** Pass the UNSORTED roster — fallback colors are index-based, so sorting
@@ -39,31 +42,45 @@ export function EventStandingsStrip({
   showPoints?: boolean;
   /** Discord Activity: swaps the site links for in-app view pushes. */
   onOpenTeam?: (teamId: number) => void;
+  /** Free-for-all: every "team" is one player, so the copy says player. */
+  solo?: boolean;
 }) {
+  const [showAll, setShowAll] = useState(false);
   if (teams.length === 0) return null;
+  const noun = teamNoun(solo);
   const teamColor = teamColorMap(teams);
   // Plain text, not the EHE HoverCard: the whole chip is a link, and a
   // tooltip trigger nested in it would fight the tap.
   const hasEhe = teams.some((t) => t.ehb_hours !== undefined);
   const standings = [...teams].sort((a, b) =>
-    showPoints || !hasEhe
-      ? b.score - a.score
-      : (b.ehb_hours ?? 0) - (a.ehb_hours ?? 0),
+    showPoints || !hasEhe ? b.score - a.score : (b.ehb_hours ?? 0) - (a.ehb_hours ?? 0),
   );
 
+  // A big field (a free-for-all makes a team per entrant) shows the leaders
+  // and the viewer's own place; the rest sit behind "show all".
+  const large = isLargeField(standings.length);
+  const shown =
+    large && !showAll
+      ? topWithPinned(standings, TOP_TEAMS, viewerTeamId)
+      : standings.map((item, i) => ({ item, rank: i + 1, pinned: false }));
+  const hidden = standings.length - shown.length;
+
   return (
-    <div className="flex flex-wrap gap-2">
-      {standings.map((t, i) => {
+    <div className="flex flex-wrap items-center gap-2">
+      {shown.map(({ item: t, rank, pinned }) => {
         const isViewer = viewerTeamId != null && t.id === viewerTeamId;
+        const what = solo
+          ? "their drops and task progress"
+          : "roster, contributions and task progress";
         const label = isViewer
-          ? `Open your team — roster, contributions and task progress`
-          : `Open ${t.name} — roster, contributions and task progress`;
+          ? `Open your ${noun.one} page — ${what}`
+          : `Open ${t.name} — ${what}`;
         const className = `border-osrs-bronze/30 bg-osrs-brown-dark/40 hover:border-osrs-gold/50 inline-flex items-center gap-1.5 rounded border px-2 py-1 text-xs transition-colors ${
           isViewer ? "border-osrs-gold/45" : ""
-        }`;
+        } ${pinned ? "border-dashed" : ""}`;
         const body = (
           <>
-            <span className="text-osrs-parchment-dark/50 tabular-nums">#{i + 1}</span>
+            <span className="text-osrs-parchment-dark/50 tabular-nums">#{rank}</span>
             <span
               className="inline-block size-2 shrink-0 rounded-full"
               style={{ backgroundColor: teamColor.get(t.id) }}
@@ -71,9 +88,7 @@ export function EventStandingsStrip({
             />
             <span
               className={
-                isViewer
-                  ? "text-osrs-gold-bright font-medium"
-                  : "text-osrs-parchment-dark/85"
+                isViewer ? "text-osrs-gold-bright font-medium" : "text-osrs-parchment-dark/85"
               }
             >
               {t.name}
@@ -88,7 +103,11 @@ export function EventStandingsStrip({
                   showPoints ? "text-osrs-parchment-dark/55" : "text-osrs-gold"
                 }`}
               >
-                {showPoints && <span aria-hidden className="text-osrs-parchment-dark/30 mr-1.5">·</span>}
+                {showPoints && (
+                  <span aria-hidden className="text-osrs-parchment-dark/30 mr-1.5">
+                    ·
+                  </span>
+                )}
                 {formatEheHours(t.ehb_hours, (t.ehb_estimated_hours ?? 0) > 0)}{" "}
                 <span className="text-[10px]">EHE</span>
               </span>
@@ -116,6 +135,18 @@ export function EventStandingsStrip({
           </Link>
         );
       })}
+      {large && (
+        <button
+          type="button"
+          onClick={() => setShowAll((v) => !v)}
+          aria-expanded={showAll}
+          className="text-osrs-gold/80 hover:text-osrs-gold-bright px-1 text-xs"
+        >
+          {showAll
+            ? "Show fewer"
+            : `+${hidden.toLocaleString()} more · show all ${standings.length.toLocaleString()} ${noun.many}`}
+        </button>
+      )}
     </div>
   );
 }

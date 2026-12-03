@@ -34,6 +34,8 @@ import { TASK_TYPE_LABELS, taskGoal } from "@/lib/events";
 import { tileIconUrl } from "@/components/bingo-tile";
 import { CARD_SECTION_CLASS } from "@/components/hover-card";
 import { LocalTime } from "@/components/local-time";
+import { isLargeField, rankTeamsOnTask, teamNoun, TOP_TEAMS } from "@/lib/event-scale";
+import { TeamSelect } from "@/components/team-select";
 import {
   TaskProgressBar,
   formatProgressValue,
@@ -140,7 +142,11 @@ export function useCoarsePointer(): boolean {
 const progressKey = (taskId: number, teamId: number) => `${taskId}:${teamId}`;
 
 function Avatar({ name }: { name: string | null | undefined }) {
-  const initials = (name ?? "?").replace(/[^a-zA-Z0-9]/g, "").slice(0, 2).toUpperCase() || "?";
+  const initials =
+    (name ?? "?")
+      .replace(/[^a-zA-Z0-9]/g, "")
+      .slice(0, 2)
+      .toUpperCase() || "?";
   return (
     <span className="bg-osrs-bronze/25 text-osrs-gold-bright flex size-5 shrink-0 items-center justify-center rounded-full text-[9px] font-semibold">
       {initials}
@@ -202,12 +208,19 @@ function RequirementRow({ item }: { item: TaskBreakdownItem }) {
       </span>
       <span
         className={`min-w-0 flex-1 truncate text-xs ${
-          have ? "text-osrs-parchment" : pendingHave ? "text-amber-400/90" : "text-osrs-parchment-dark/70"
+          have
+            ? "text-osrs-parchment"
+            : pendingHave
+              ? "text-amber-400/90"
+              : "text-osrs-parchment-dark/70"
         }`}
       >
         {item.name}
         {item.points != null && (
-          <span className="text-osrs-gold/70"> · {item.points} pt{item.points === 1 ? "" : "s"}</span>
+          <span className="text-osrs-gold/70">
+            {" "}
+            · {item.points} pt{item.points === 1 ? "" : "s"}
+          </span>
         )}
       </span>
       {pendingQty > 0 && (showCount || !pendingHave) && (
@@ -243,7 +256,9 @@ function RequirementGroup({ group }: { group: TaskBreakdownGroup }) {
     <div className="grid gap-0.5">
       {label && (
         <div className="flex items-center justify-between gap-2">
-          <span className="text-osrs-gold-bright/70 text-[10px] font-semibold uppercase">{label}</span>
+          <span className="text-osrs-gold-bright/70 text-[10px] font-semibold uppercase">
+            {label}
+          </span>
           <span className="flex items-center gap-1.5">
             {pendingDone && (
               <span
@@ -258,7 +273,9 @@ function RequirementGroup({ group }: { group: TaskBreakdownGroup }) {
                 group.satisfied ? "text-osrs-green" : "text-osrs-parchment-dark/50"
               }`}
             >
-              {group.satisfied ? "✓ done" : `${group.obtained} / ${group.need}${group.unit ? ` ${group.unit}` : ""}`}
+              {group.satisfied
+                ? "✓ done"
+                : `${group.obtained} / ${group.need}${group.unit ? ` ${group.unit}` : ""}`}
             </span>
           </span>
         </div>
@@ -274,7 +291,9 @@ function MeterBar({ pct, color, done }: { pct: number; color?: string; done?: bo
   return (
     <div
       className={`h-2.5 overflow-hidden rounded-full border ${
-        done ? "border-osrs-green/70 bg-osrs-green/10" : "border-osrs-bronze/20 bg-osrs-brown-dark/70"
+        done
+          ? "border-osrs-green/70 bg-osrs-green/10"
+          : "border-osrs-bronze/20 bg-osrs-brown-dark/70"
       }`}
     >
       <div
@@ -342,6 +361,62 @@ function MetricPathBody({ path, color }: { path: TaskBreakdownPath; color?: stri
   );
 }
 
+/** "Compare" in a large field: only the leaders on this task, since a bar per
+ * entrant (hundreds, mostly at zero) would bury the card. */
+function LargeCompare({
+  task,
+  teams,
+  progressMap,
+  teamColor,
+  viewerTeamId,
+  showAll,
+  onToggle,
+  nounMany,
+}: {
+  task: EventTask;
+  teams: TeamRef[];
+  progressMap: ProgressMap;
+  teamColor: Map<number, string>;
+  viewerTeamId?: number | null;
+  showAll: boolean;
+  onToggle: () => void;
+  nounMany: string;
+}) {
+  const ranked = rankTeamsOnTask(teams, (id) => progressMap.get(progressKey(task.id, id)));
+  const rows = showAll ? ranked : ranked.slice(0, TOP_TEAMS);
+  return (
+    <details className={CARD_SECTION_CLASS}>
+      <summary className="text-osrs-parchment-dark/70 hover:text-osrs-gold-bright cursor-pointer text-xs select-none">
+        Leaders on this task{" "}
+        <span className="text-osrs-parchment-dark/45">
+          ({ranked.length.toLocaleString()} of {teams.length.toLocaleString()} {nounMany} have
+          progress)
+        </span>
+      </summary>
+      <div className="mt-2 space-y-1.5">
+        {rows.map((tm, i) => (
+          <TaskProgressBar
+            key={tm.id}
+            task={task}
+            cell={progressMap.get(progressKey(task.id, tm.id))}
+            color={teamColor.get(tm.id)}
+            label={`${i + 1}. ${tm.name}${tm.id === viewerTeamId ? " ★" : ""}`}
+          />
+        ))}
+        {ranked.length > TOP_TEAMS && (
+          <button
+            type="button"
+            onClick={onToggle}
+            className="text-osrs-gold/70 hover:text-osrs-gold-bright text-xs"
+          >
+            {showAll ? "Show top 10" : `Show all ${ranked.length.toLocaleString()}`}
+          </button>
+        )}
+      </div>
+    </details>
+  );
+}
+
 export function TaskDetailContent({
   eventId,
   task,
@@ -354,6 +429,7 @@ export function TaskDetailContent({
   showHeader = false,
   showCompare = true,
   initialTeamId,
+  solo = false,
 }: {
   eventId: number;
   task: EventTask;
@@ -376,11 +452,13 @@ export function TaskDetailContent({
    * Tracked after mount: switching the host's team moves the card with it,
    * while a switch made inside the card is kept. */
   initialTeamId?: number | null;
+  /** Free-for-all: the teams are players, so the copy says players. */
+  solo?: boolean;
 }) {
-  const doFetch = useMemo(
-    () => fetchBreakdown ?? siteFetcher(eventId),
-    [fetchBreakdown, eventId],
-  );
+  const large = isLargeField(teams.length);
+  const noun = teamNoun(solo);
+  const [compareAll, setCompareAll] = useState(false);
+  const doFetch = useMemo(() => fetchBreakdown ?? siteFetcher(eventId), [fetchBreakdown, eventId]);
 
   const orderedTeams = useMemo(() => {
     if (viewerTeamId == null) return teams;
@@ -461,11 +539,15 @@ export function TaskDetailContent({
           <div className="flex items-start justify-between gap-2">
             <span className="text-osrs-gold font-medium">{task.label}</span>
             {task.points > 0 && (
-              <span className="text-osrs-gold-bright shrink-0 text-xs tabular-nums">{task.points} pts</span>
+              <span className="text-osrs-gold-bright shrink-0 text-xs tabular-nums">
+                {task.points} pts
+              </span>
             )}
           </div>
           <p className="text-osrs-parchment-dark/70 mt-0.5 text-xs">
-            <span className="text-osrs-parchment-dark/50 mr-1 uppercase">{TASK_TYPE_LABELS[task.type]}</span>
+            <span className="text-osrs-parchment-dark/50 mr-1 uppercase">
+              {TASK_TYPE_LABELS[task.type]}
+            </span>
             {taskGoal(task) || null}
           </p>
         </div>
@@ -488,9 +570,24 @@ export function TaskDetailContent({
         </>
       ) : (
         <>
-          {orderedTeams.length > 1 && (
+          {large && (
+            <div className="mb-2 flex items-center gap-1.5">
+              <span className="text-osrs-parchment-dark/45 text-[10px] uppercase">Viewing</span>
+              <TeamSelect
+                teams={teams}
+                value={selected}
+                onChange={(id) => id != null && setSelected(id)}
+                viewerTeamId={viewerTeamId}
+                label={`Choose which ${noun.one}'s progress to show`}
+                className="min-w-0 flex-1"
+              />
+            </div>
+          )}
+          {!large && orderedTeams.length > 1 && (
             <div className="mb-2 flex flex-wrap items-center gap-1">
-              <span className="text-osrs-parchment-dark/45 mr-0.5 text-[10px] uppercase">Viewing</span>
+              <span className="text-osrs-parchment-dark/45 mr-0.5 text-[10px] uppercase">
+                Viewing
+              </span>
               {orderedTeams.map((tm) => {
                 const on = tm.id === selected;
                 return (
@@ -524,7 +621,9 @@ export function TaskDetailContent({
                   needs a request) streams in behind it. */}
               <TaskProgressBar task={task} cell={liveCell} color={selColor} />
               <p className="text-osrs-parchment-dark/45 mt-1.5 text-xs">
-                {state === "error" ? "Couldn’t load the detail. Try again shortly." : "Loading detail…"}
+                {state === "error"
+                  ? "Couldn’t load the detail. Try again shortly."
+                  : "Loading detail…"}
               </p>
             </>
           ) : (
@@ -586,9 +685,7 @@ export function TaskDetailContent({
                       )}
                       <div
                         className={`rounded border p-2 ${
-                          p.closest
-                            ? "border-osrs-gold/40 bg-osrs-gold/5"
-                            : "border-osrs-bronze/20"
+                          p.closest ? "border-osrs-gold/40 bg-osrs-gold/5" : "border-osrs-bronze/20"
                         }`}
                       >
                         <div className="mb-1 flex items-center justify-between">
@@ -596,7 +693,9 @@ export function TaskDetailContent({
                             {p.label}
                             {p.closest && <span className="text-osrs-gold-bright"> · closest</span>}
                           </span>
-                          <span className="text-osrs-parchment-dark/50 text-[10px] tabular-nums">{p.pct}%</span>
+                          <span className="text-osrs-parchment-dark/50 text-[10px] tabular-nums">
+                            {p.pct}%
+                          </span>
                         </div>
                         <div className="grid gap-1">
                           {p.metric ? (
@@ -617,7 +716,9 @@ export function TaskDetailContent({
                 </p>
               )}
               {bd!.structure === "meter" && bd!.meter?.binary && (
-                <p className={`text-xs ${bd!.completed ? "text-osrs-green" : "text-osrs-parchment-dark/60"}`}>
+                <p
+                  className={`text-xs ${bd!.completed ? "text-osrs-green" : "text-osrs-parchment-dark/60"}`}
+                >
                   {bd!.completed ? "Completed" : "Not completed yet"}
                   {bd!.meter.label ? ` — ${bd!.meter.label}` : ""}
                 </p>
@@ -688,10 +789,22 @@ export function TaskDetailContent({
           )}
 
           {/* Cross-team comparison — collapsed by default, aggregate only. */}
-          {showCompare && teams.length > 1 && (
+          {showCompare && large && (
+            <LargeCompare
+              task={task}
+              teams={orderedTeams}
+              progressMap={progressMap}
+              teamColor={teamColor}
+              viewerTeamId={viewerTeamId}
+              showAll={compareAll}
+              onToggle={() => setCompareAll((v) => !v)}
+              nounMany={noun.many}
+            />
+          )}
+          {showCompare && !large && teams.length > 1 && (
             <details className={CARD_SECTION_CLASS}>
               <summary className="text-osrs-parchment-dark/70 hover:text-osrs-gold-bright cursor-pointer text-xs select-none">
-                Compare all teams
+                Compare all {noun.many}
               </summary>
               <div className="mt-2 space-y-1.5">
                 {teams.map((tm) => (

@@ -102,7 +102,15 @@ export function EventPageHeader({
     // matchPrefix keeps Teams active on the /teams/[teamId] drill-down.
     ...(isCompetition && event.competition?.format !== "teams"
       ? []
-      : [{ href: `/events/${event.id}/teams`, label: "Teams", matchPrefix: true }]),
+      : [
+          {
+            href: `/events/${event.id}/teams`,
+            // A free-for-all's teams are its players, ranked: "Teams" would
+            // promise groups that do not exist.
+            label: event.formation_mode === "solo" ? "Standings" : "Teams",
+            matchPrefix: true,
+          },
+        ]),
   ];
   return (
     <header>
@@ -129,7 +137,9 @@ export function EventPageHeader({
         <p className="mt-1 flex flex-wrap items-center gap-2 text-sm">
           <span className="text-osrs-parchment">
             {event.kind === "sotw" ? "⚔️ Skill of the Week" : "⚔️ Boss of the Week"}
-            {raceTarget(event.competition.metric) ? `: ${raceTarget(event.competition.metric)}` : ""}
+            {raceTarget(event.competition.metric)
+              ? `: ${raceTarget(event.competition.metric)}`
+              : ""}
             {event.competition.format === "teams" ? " · in teams" : ""}
           </span>
           {event.competition.wom ? (
@@ -161,9 +171,7 @@ export function EventPageHeader({
           <ScoringWindowBadge schedule={event.schedule} status={event.status} />
         </p>
       )}
-      {event.description && (
-        <p className="text-osrs-parchment-dark/80 mt-3 max-w-2xl">{event.description}</p>
-      )}
+      {event.description && <EventDescription text={event.description} />}
       {/* Draft = not started. The page is open to anyone holding the link
           (web74a), so this reads for a stranger too — no "because you're a
           member" claim. */}
@@ -193,4 +201,28 @@ function raceTarget(metric: {
     return npcs.length > 3 ? `${shown} +${npcs.length - 3} more` : shown;
   }
   return metric.display ?? null;
+}
+
+/** Lines of a description shown before the rest folds away. */
+const DESCRIPTION_LINES = 6;
+
+/** Organisers write descriptions with line breaks (rules, dates, links): keep
+ * them, let a long link wrap, and fold a long one so the board isn't pushed
+ * a screen down. Native <details>, so it stays a server component. */
+function EventDescription({ text }: { text: string }) {
+  const lines = text.trim().split(/\r?\n/);
+  const cls = "text-osrs-parchment-dark/80 mt-3 max-w-2xl break-words whitespace-pre-line";
+  if (lines.length <= DESCRIPTION_LINES + 2) return <p className={cls}>{lines.join("\n")}</p>;
+  return (
+    <div>
+      <p className={cls}>{lines.slice(0, DESCRIPTION_LINES).join("\n")}</p>
+      <details className="group">
+        <summary className="text-osrs-gold/80 hover:text-osrs-gold-bright mt-1 cursor-pointer list-none text-sm select-none [&::-webkit-details-marker]:hidden">
+          <span className="group-open:hidden">Read the full description</span>
+          <span className="hidden group-open:inline">Show less</span>
+        </summary>
+        <p className={`${cls} mt-0`}>{lines.slice(DESCRIPTION_LINES).join("\n")}</p>
+      </details>
+    </div>
+  );
 }

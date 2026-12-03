@@ -16,11 +16,12 @@ import type { EventTeamsResponse, EventTeamsRow } from "@droptracker/api-types";
 import { Card, EmptyState, NameTile, RankMedal, StatTile } from "@/components/ui";
 import { ItemDbIcon } from "@/components/item-db-icon";
 import { formatEheHours, teamColorMap } from "@/lib/events";
+import { PagedCardList } from "@/components/paged-card-list";
+import { teamNoun } from "@/lib/event-scale";
 
 const num = (n: number) => n.toLocaleString();
 const fmtPoints = (p: number) => (Math.round(p * 100) / 100).toLocaleString();
-const gp = (m?: { value: number; value_formatted: string } | null) =>
-  m?.value_formatted ?? "0";
+const gp = (m?: { value: number; value_formatted: string } | null) => m?.value_formatted ?? "0";
 
 function TasksMeter({ done, total, color }: { done: number; total: number; color: string }) {
   const pct = total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0;
@@ -81,6 +82,7 @@ export function EventTeamsBoard({
   showPoints = true,
   onOpenTeam,
   onOpenPlayer,
+  solo = false,
 }: {
   eventId: number;
   kind?: string;
@@ -97,10 +99,19 @@ export function EventTeamsBoard({
    * view pushes; the site leaves these unset and renders real links. */
   onOpenTeam?: (teamId: number) => void;
   onOpenPlayer?: (playerId: number) => void;
+  /** Free-for-all: each team is one player — the copy says player, and the
+   * per-team player count and "top contributors" (just themselves) go. */
+  solo?: boolean;
 }) {
+  const noun = teamNoun(solo);
   const teams = data?.teams ?? [];
   if (!teams.length) {
-    return <EmptyState title="No teams yet" hint="Teams will appear here once the event has them." />;
+    return (
+      <EmptyState
+        title={`No ${noun.many} yet`}
+        hint={`${noun.Many} will appear here once the event has them.`}
+      />
+    );
   }
 
   // Stable per-team accent: assign the fallback palette in id order so a rank
@@ -134,14 +145,14 @@ export function EventTeamsBoard({
       <div
         className={`grid grid-cols-2 gap-3 ${hasEhe ? "sm:grid-cols-3 lg:grid-cols-5" : "sm:grid-cols-4"}`}
       >
-        <StatTile label="Teams" value={totals?.teams ?? teams.length} />
+        {!solo && <StatTile label="Teams" value={totals?.teams ?? teams.length} />}
         <StatTile label="Players" value={num(totals?.players ?? 0)} />
         <StatTile label="Loot tracked" value={gp(totals?.loot_gp)} hint="all sources, this event" />
         {hasEhe && (
           <StatTile
             label="Total EHE"
             value={formatEheHours(totalEhe, totalEheEstimated)}
-            hint="all teams combined"
+            hint={`all ${noun.many} combined`}
           />
         )}
         <StatTile
@@ -151,12 +162,16 @@ export function EventTeamsBoard({
         />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        {ranked.map((team) => {
+      <PagedCardList
+        className="grid gap-4 lg:grid-cols-2"
+        noun={noun.many}
+        pinKey={viewerTeamId}
+        searchPlaceholder={`Find a ${noun.one}${solo ? "" : " or player"}…`}
+        cards={ranked.map((team) => {
           const color = colorFor.get(team.id) ?? "#9aa3b0";
           const pot = potEnabled ? team.pot_total : undefined;
           const isViewer = viewerTeamId != null && viewerTeamId === team.id;
-          return (
+          const node = (
             <Card
               key={team.id}
               className={`relative overflow-hidden ${isViewer ? "ring-osrs-gold/40 ring-1" : ""}`}
@@ -184,7 +199,7 @@ export function EventTeamsBoard({
                         <span className="truncate">{team.name}</span>
                         {isViewer && (
                           <span className="bg-osrs-gold/20 text-osrs-gold-bright shrink-0 rounded px-1.5 text-[10px] font-bold uppercase">
-                            Your team
+                            {solo ? "You" : "Your team"}
                           </span>
                         )}
                       </>
@@ -207,7 +222,7 @@ export function EventTeamsBoard({
                     );
                   })()}
                   <div className="text-osrs-parchment-dark/60 mt-0.5 text-xs">
-                    {num(team.member_count)} players
+                    {!solo && <>{num(team.member_count)} players</>}
                     {isBoardGame && <> · 🪙 {num(team.coins)} coins</>}
                     {pot && pot.value > 0 && <> · 💰 {pot.value_formatted}</>}
                   </div>
@@ -252,7 +267,7 @@ export function EventTeamsBoard({
 
               <TeamItemStrip items={team.items} />
 
-              {team.top_contributors.length > 0 && (
+              {!solo && team.top_contributors.length > 0 && (
                 <div className="mt-3 pl-2">
                   <div className="text-osrs-parchment-dark/50 mb-1 text-[10px] font-semibold uppercase tracking-wide">
                     Top contributors
@@ -331,7 +346,7 @@ export function EventTeamsBoard({
                       onClick={() => onOpenTeam(team.id)}
                       className="text-osrs-parchment-dark/60 hover:text-osrs-gold-bright"
                     >
-                      View team detail →
+                      {solo ? "View details" : "View team detail"} →
                     </button>
                     <button
                       type="button"
@@ -347,7 +362,7 @@ export function EventTeamsBoard({
                       href={`/events/${eventId}/teams/${team.id}` as Route}
                       className="text-osrs-parchment-dark/60 hover:text-osrs-gold-bright"
                     >
-                      View team detail →
+                      {solo ? "View details" : "View team detail"} →
                     </Link>
                     <Link
                       href={`/events/${eventId}/teams/${team.id}#submission-log` as Route}
@@ -360,8 +375,13 @@ export function EventTeamsBoard({
               </div>
             </Card>
           );
+          return {
+            key: team.id,
+            search: [team.name, ...team.top_contributors.map((c) => c.player_name ?? "")],
+            node,
+          };
         })}
-      </div>
+      />
     </div>
   );
 }

@@ -7,7 +7,7 @@
  * a disclosure that reveals a searchable, paginated `EventMemberList` — so a
  * massive event no longer turns the page into an endless scroll.
  */
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import {
   TEAM_MESSAGE_TOGGLE_KEYS,
@@ -29,11 +29,16 @@ import { teamColorMap } from "@/lib/events";
 import { Button, StatTile } from "@/components/ui";
 import { GpAmount } from "@/components/gp-amount";
 import { LocalTime } from "@/components/local-time";
-import { EventMemberList } from "@/components/event-member-list";
+import { EventMemberList, SearchInput } from "@/components/event-member-list";
+import { isLargeField, teamNoun, TOP_TEAMS, topWithPinned } from "@/lib/event-scale";
+import { rsnIncludes } from "@/lib/rsn";
 import { EheHoursChip, EheValue } from "@/components/event-ehe";
 
 /** Rosters up to this size render inline; larger ones collapse. */
 const INLINE_MAX = 6;
+
+/** Rows per page in the searchable full standings of a large field. */
+const FULL_PAGE = 25;
 
 /** One-line description of who's advertised to take the pot. */
 function distributionHint(pot: EventPrizePotSummary): string {
@@ -390,6 +395,7 @@ export function EventTeamsPanel({
   viewerTeamRole,
   canManage = false,
   showPoints = true,
+  solo = false,
 }: {
   eventId: number;
   teams: EventTeam[];
@@ -408,136 +414,228 @@ export function EventTeamsPanel({
   /** False when the event awards no points (see `eventUsesPoints`): EHE takes
    * the score's place and sets the order. */
   showPoints?: boolean;
+  /** Free-for-all (formation_mode "solo"): each team is one player, so the
+   * player count and the one-name roster are noise and the copy says player. */
+  solo?: boolean;
 }) {
+  const [showAll, setShowAll] = useState(false);
+  const [query, setQuery] = useState("");
+  const [limit, setLimit] = useState(FULL_PAGE);
+  const noun = teamNoun(solo);
   // Colors resolve against the unsorted roster so palette fallbacks stay stable
   // as standings change.
   const teamColor = teamColorMap(teams);
   const hasEhe = teams.some((t) => t.ehb_hours !== undefined);
   const sorted = [...teams].sort((a, b) =>
-    showPoints || !hasEhe
-      ? b.score - a.score
-      : (b.ehb_hours ?? 0) - (a.ehb_hours ?? 0),
+    showPoints || !hasEhe ? b.score - a.score : (b.ehb_hours ?? 0) - (a.ehb_hours ?? 0),
   );
   const showPot = Boolean(prizePot?.enabled);
+  // Tasks done per team, counted once instead of a progress scan per row.
+  const doneByTeam = useMemo(() => {
+    const m = new Map<number, number>();
+    for (const p of progress ?? []) if (p.completed) m.set(p.team_id, (m.get(p.team_id) ?? 0) + 1);
+    return m;
+  }, [progress]);
+  const large = isLargeField(sorted.length);
+  const rankOf = new Map(sorted.map((t, i) => [t.id, i + 1]));
+
+  const potTile =
+    showPot && prizePot ? (
+      <StatTile
+        label="Prize Pot"
+        value={<GpAmount money={prizePot.total} suffix=" GP" />}
+        hint={distributionHint(prizePot)}
+        className="mb-3"
+      />
+    ) : null;
+
+  const renderRow = (team: EventTeam, rank: number, pinned = false) => {
+    const done = doneByTeam.get(team.id) ?? 0;
+    const members = team.members ?? [];
+    const isViewer = viewerTeamId != null && team.id === viewerTeamId;
+    // Captains see the notifications gear on THEIR team; admins on all.
+    // A solo event has no team channels (the backend refuses per-team
+    // Discord for it), so there is nothing to tune.
+    const showNotifGear =
+      !solo &&
+      (canManage || (isViewer && (viewerTeamRole === "leader" || viewerTeamRole === "co_leader")));
+    return (
+      <li
+        key={team.id}
+        className={`rounded border px-3 py-2 text-sm transition-colors ${
+          isViewer ? "border-osrs-gold/40" : "border-osrs-bronze/20 hover:border-osrs-bronze/50"
+        } ${pinned ? "border-dashed" : ""}`}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <span className="min-w-0">
+            <span className="text-osrs-parchment-dark/50 mr-2 tabular-nums">{rank}</span>
+            <span
+              className="mr-1.5 inline-block size-2 rounded-full align-baseline"
+              style={{ backgroundColor: teamColor.get(team.id) }}
+              aria-hidden
+            />
+            <Link
+              href={`/events/${eventId}/teams/${team.id}`}
+              className="hover:text-osrs-gold-bright font-medium"
+            >
+              {team.name}
+            </Link>
+            {isViewer && solo && <span className="text-osrs-gold/70 ml-1.5 text-xs">(you)</span>}
+            <span className="text-osrs-parchment-dark/50 ml-2 text-xs">
+              {solo
+                ? done > 0
+                  ? `${done}/${taskCount} tasks`
+                  : ""
+                : `${team.member_count} players${done > 0 ? ` · ${done}/${taskCount} tasks` : ""}`}
+              {showPot && team.pot_total && team.pot_total.value > 0
+                ? ` · 💰 ${team.pot_total.value_formatted}`
+                : ""}
+            </span>
+          </span>
+          <span className="flex shrink-0 items-baseline gap-2">
+            {/* Team EHE sits beside the score (or replaces it when the
+                    event awards no points), so effort is readable without
+                    opening the Teams tab. */}
+            {team.ehb_hours !== undefined && (
+              <span
+                className={
+                  showPoints ? "text-osrs-parchment-dark/60 text-xs" : "text-osrs-gold-bright"
+                }
+              >
+                <EheValue hours={team.ehb_hours} estimatedHours={team.ehb_estimated_hours} />{" "}
+                <span className="text-[10px] uppercase">EHE</span>
+              </span>
+            )}
+            {showPoints && (
+              <span className="text-osrs-gold-bright tabular-nums">
+                {team.score}
+                <span className="text-osrs-parchment-dark/40 ml-1 text-[10px] uppercase">pts</span>
+              </span>
+            )}
+          </span>
+        </div>
+
+        {showNotifGear && (
+          <div className="mt-1">
+            <TeamNotificationsButton eventId={eventId} teamId={team.id} teamName={team.name} />
+          </div>
+        )}
+
+        {!solo && members.length > 0 && members.length <= INLINE_MAX && (
+          <ul className="text-osrs-parchment-dark/70 mt-2 space-y-0.5 text-xs">
+            {members.map((m) => (
+              <MemberRow key={m.player_id} m={m} />
+            ))}
+          </ul>
+        )}
+
+        {!solo && members.length > INLINE_MAX && (
+          <details className="group mt-2">
+            <summary className="text-osrs-gold/70 hover:text-osrs-gold-bright cursor-pointer list-none text-xs select-none [&::-webkit-details-marker]:hidden">
+              <span className="group-open:hidden">Show roster ({members.length})</span>
+              <span className="hidden group-open:inline">Hide roster</span>
+            </summary>
+            <div className="mt-2">
+              <EventMemberList
+                members={members}
+                pageSize={8}
+                listClassName="text-osrs-parchment-dark/70 space-y-0.5 text-xs"
+                renderRow={(m) => <MemberRow key={m.player_id} m={m} />}
+              />
+            </div>
+          </details>
+        )}
+      </li>
+    );
+  };
+
+  if (!large) {
+    return (
+      <>
+        {potTile}
+        <ol className="space-y-2">{sorted.map((team, i) => renderRow(team, i + 1))}</ol>
+      </>
+    );
+  }
+
+  // Large field: the leaders plus the viewer's own row, then a searchable,
+  // paged list of everyone behind one toggle, so the aside stays short.
+  const top = topWithPinned(sorted, TOP_TEAMS, viewerTeamId);
+  const q = query.trim();
+  const matches = q
+    ? sorted.filter(
+        (t) =>
+          rsnIncludes(t.name, q) || (t.members ?? []).some((m) => rsnIncludes(m.player_name, q)),
+      )
+    : sorted;
+  const scoring = sorted.filter((t) => (showPoints ? t.score > 0 : (t.ehb_hours ?? 0) > 0)).length;
 
   return (
     <>
-      {showPot && prizePot && (
-        <StatTile
-          label="Prize Pot"
-          value={<GpAmount money={prizePot.total} suffix=" GP" />}
-          hint={distributionHint(prizePot)}
-          className="mb-3"
-        />
-      )}
-      <ol className="space-y-2">
-      {sorted.map((team, i) => {
-        const done = (progress ?? []).filter((p) => p.team_id === team.id && p.completed).length;
-        const members = team.members ?? [];
-        const isViewer = viewerTeamId != null && team.id === viewerTeamId;
-        // Captains see the notifications gear on THEIR team; admins on all.
-        const showNotifGear =
-          canManage ||
-          (isViewer && (viewerTeamRole === "leader" || viewerTeamRole === "co_leader"));
-        return (
-          <li
-            key={team.id}
-            className={`rounded border px-3 py-2 text-sm transition-colors ${
-              isViewer
-                ? "border-osrs-gold/40"
-                : "border-osrs-bronze/20 hover:border-osrs-bronze/50"
-            }`}
+      {potTile}
+      <p className="text-osrs-parchment-dark/55 mb-2 text-xs">
+        {sorted.length.toLocaleString()} {noun.many}
+        {scoring > 0 && scoring < sorted.length
+          ? ` · ${scoring.toLocaleString()} on the board`
+          : ""}
+      </p>
+      {!showAll ? (
+        <>
+          <ol className="space-y-2">{top.map((r) => renderRow(r.item, r.rank, r.pinned))}</ol>
+          <button
+            type="button"
+            onClick={() => setShowAll(true)}
+            className="text-osrs-gold/80 hover:text-osrs-gold-bright mt-2 text-xs"
           >
-            <div className="flex items-center justify-between gap-2">
-              <span className="min-w-0">
-                <span className="text-osrs-parchment-dark/50 mr-2 tabular-nums">{i + 1}</span>
-                <span
-                  className="mr-1.5 inline-block size-2 rounded-full align-baseline"
-                  style={{ backgroundColor: teamColor.get(team.id) }}
-                  aria-hidden
-                />
-                <Link
-                  href={`/events/${eventId}/teams/${team.id}`}
-                  className="hover:text-osrs-gold-bright font-medium"
-                >
-                  {team.name}
-                </Link>
-                <span className="text-osrs-parchment-dark/50 ml-2 text-xs">
-                  {team.member_count} players
-                  {done > 0 ? ` · ${done}/${taskCount} tasks` : ""}
-                  {showPot && team.pot_total && team.pot_total.value > 0
-                    ? ` · 💰 ${team.pot_total.value_formatted}`
-                    : ""}
-                </span>
-              </span>
-              <span className="flex shrink-0 items-baseline gap-2">
-                {/* Team EHE sits beside the score (or replaces it when the
-                    event awards no points), so effort is readable without
-                    opening the Teams tab. */}
-                {team.ehb_hours !== undefined && (
-                  <span
-                    className={
-                      showPoints
-                        ? "text-osrs-parchment-dark/60 text-xs"
-                        : "text-osrs-gold-bright"
-                    }
-                  >
-                    <EheValue
-                      hours={team.ehb_hours}
-                      estimatedHours={team.ehb_estimated_hours}
-                    />{" "}
-                    <span className="text-[10px] uppercase">EHE</span>
-                  </span>
-                )}
-                {showPoints && (
-                  <span className="text-osrs-gold-bright tabular-nums">
-                    {team.score}
-                    <span className="text-osrs-parchment-dark/40 ml-1 text-[10px] uppercase">
-                      pts
-                    </span>
-                  </span>
-                )}
-              </span>
+            Show all {sorted.length.toLocaleString()} {noun.many} →
+          </button>
+        </>
+      ) : (
+        <div className="space-y-2">
+          <div className="flex items-center gap-2">
+            <div className="min-w-0 flex-1">
+              <SearchInput
+                value={query}
+                onChange={(v) => {
+                  setQuery(v);
+                  setLimit(FULL_PAGE);
+                }}
+                placeholder={`Find a ${noun.one}…`}
+              />
             </div>
-
-            {showNotifGear && (
-              <div className="mt-1">
-                <TeamNotificationsButton
-                  eventId={eventId}
-                  teamId={team.id}
-                  teamName={team.name}
-                />
-              </div>
-            )}
-
-            {members.length > 0 && members.length <= INLINE_MAX && (
-              <ul className="text-osrs-parchment-dark/70 mt-2 space-y-0.5 text-xs">
-                {members.map((m) => (
-                  <MemberRow key={m.player_id} m={m} />
-                ))}
-              </ul>
-            )}
-
-            {members.length > INLINE_MAX && (
-              <details className="group mt-2">
-                <summary className="text-osrs-gold/70 hover:text-osrs-gold-bright cursor-pointer list-none text-xs select-none [&::-webkit-details-marker]:hidden">
-                  <span className="group-open:hidden">Show roster ({members.length})</span>
-                  <span className="hidden group-open:inline">Hide roster</span>
-                </summary>
-                <div className="mt-2">
-                  <EventMemberList
-                    members={members}
-                    pageSize={8}
-                    listClassName="text-osrs-parchment-dark/70 space-y-0.5 text-xs"
-                    renderRow={(m) => <MemberRow key={m.player_id} m={m} />}
-                  />
-                </div>
-              </details>
-            )}
-          </li>
-        );
-      })}
-      </ol>
+            <button
+              type="button"
+              onClick={() => {
+                setShowAll(false);
+                setQuery("");
+                setLimit(FULL_PAGE);
+              }}
+              className="text-osrs-parchment-dark/60 hover:text-osrs-gold-bright shrink-0 text-xs"
+            >
+              Top {TOP_TEAMS}
+            </button>
+          </div>
+          {matches.length === 0 ? (
+            <p className="text-osrs-parchment-dark/50 text-xs">
+              No {noun.one} matches “{q}”.
+            </p>
+          ) : (
+            <ol className="space-y-2">
+              {matches.slice(0, limit).map((t) => renderRow(t, rankOf.get(t.id) ?? 0))}
+            </ol>
+          )}
+          {matches.length > limit && (
+            <button
+              type="button"
+              onClick={() => setLimit((n) => n + FULL_PAGE)}
+              className="text-osrs-gold/80 hover:text-osrs-gold-bright text-xs"
+            >
+              Show {Math.min(FULL_PAGE, matches.length - limit)} more (
+              {(matches.length - limit).toLocaleString()} left)
+            </button>
+          )}
+        </div>
+      )}
     </>
   );
 }

@@ -18,6 +18,7 @@ import { CompetitionBonusRulesCard } from "@/components/competition-bonus-rules-
 import { CompetitionStandings, CompetitionTopStrip } from "@/components/competition-standings";
 import { formatGained, isCompetitionKind, isTeamRace } from "@/lib/competition";
 import { eventUsesPoints } from "@/lib/events";
+import { isLargeField, isSoloEvent, teamNoun } from "@/lib/event-scale";
 import { EmptyState, StatTile } from "@/components/ui";
 import { EventPageHeader, loadEventForView } from "./_shared";
 
@@ -84,6 +85,10 @@ export default async function EventDetailPage({ params }: { params: Params }) {
 
   // An all-zero-points event shows EHE where the score would be.
   const showPoints = eventUsesPoints(event);
+  // Free-for-all (formation_mode "solo"): one team per entrant, so the page
+  // says players and every list of teams goes compact past a dozen.
+  const solo = isSoloEvent(event);
+  const noun = teamNoun(solo);
 
   const participatePanel = (
     <div>
@@ -98,13 +103,13 @@ export default async function EventDetailPage({ params }: { params: Params }) {
   const teamsPanel = (
     <div>
       <h2 className="heading-rule text-osrs-gold mb-3 flex items-center justify-between pb-1 text-lg font-semibold">
-        Teams
+        {solo ? "Standings" : "Teams"}
         {event.teams.length > 0 && (
           <a
             href={`/events/${event.id}/teams`}
             className="text-osrs-parchment-dark/60 hover:text-osrs-gold-bright text-xs font-normal"
           >
-            View all →
+            {solo ? "Full standings →" : "View all →"}
           </a>
         )}
       </h2>
@@ -119,9 +124,10 @@ export default async function EventDetailPage({ params }: { params: Params }) {
           canManage={event.can_manage}
           prizePot={event.prize_pot}
           showPoints={showPoints}
+          solo={solo}
         />
       ) : (
-        <EmptyState title="No teams yet" />
+        <EmptyState title={`No ${noun.many} yet`} />
       )}
     </div>
   );
@@ -254,12 +260,17 @@ export default async function EventDetailPage({ params }: { params: Params }) {
       {/* Standings above the board, matching the Activity: a chip per team,
           best first, each opening that team's page. The board's own team
           chips are a filter and stay one. */}
-      <EventStandingsStrip
-        eventId={event.id}
-        teams={event.teams}
-        viewerTeamId={event.viewer?.team_id ?? null}
-        showPoints={showPoints}
-      />
+      {/* A large field already gets its leaderboard in the side panel; a
+          second top-10 above the board would just repeat it. */}
+      {!isLargeField(event.teams.length) && (
+        <EventStandingsStrip
+          eventId={event.id}
+          teams={event.teams}
+          viewerTeamId={event.viewer?.team_id ?? null}
+          showPoints={showPoints}
+          solo={solo}
+        />
+      )}
 
       {conquest ? (
         // Conquest: the map is the event, full width; the roster and
@@ -326,6 +337,7 @@ export default async function EventDetailPage({ params }: { params: Params }) {
                   live={event.status === "active"}
                   progress={event.progress}
                   viewerTeamId={event.viewer?.team_id}
+                  solo={solo}
                 />
               </div>
             )}
@@ -351,6 +363,7 @@ export default async function EventDetailPage({ params }: { params: Params }) {
                     live={event.status === "active"}
                     viewerTeamId={event.viewer?.team_id}
                     eventKind={event.kind ?? "standard"}
+                    solo={solo}
                   />
                 ) : (
                   <EmptyState title="No tasks yet" />
@@ -376,12 +389,15 @@ export default async function EventDetailPage({ params }: { params: Params }) {
             Completion history
           </h2>
           <p className="text-osrs-parchment-dark/60 mb-4 max-w-2xl text-sm">
-            Every recorded task completion and the points it earned — who pulled it, for which team,
-            and when. GP/KC progress updates are folded away by default.
+            Every recorded task completion and the points it earned — who pulled it,
+            {solo ? "" : " for which team,"} and when. GP/KC progress updates are folded away by
+            default.
           </p>
           <EventCompletionHistory
             eventId={event.id}
-            teams={event.teams.map((t) => ({ id: t.id, name: t.name }))}
+            // Solo: each team is its player, so the team filter and column
+            // would repeat the player name (and list hundreds of options).
+            teams={solo ? [] : event.teams.map((t) => ({ id: t.id, name: t.name }))}
             taskTypes={event.tasks.map((t) => t.type)}
           />
         </section>

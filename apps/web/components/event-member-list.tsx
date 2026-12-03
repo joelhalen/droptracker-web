@@ -14,7 +14,7 @@ import { rsnIncludes } from "@/lib/rsn";
 type BaseMember = { player_id: number; player_name: string };
 
 /** Compact search box (magnifier + clear), matching the points-manager style. */
-function SearchInput({
+export function SearchInput({
   value,
   onChange,
   placeholder,

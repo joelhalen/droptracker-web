@@ -31,6 +31,13 @@ import {
   type TaskDifficultyBucket,
 } from "@/lib/events";
 import { formatGp } from "@/lib/format";
+import {
+  isLargeField,
+  rankTeamsOnTask,
+  teamNoun,
+  TOP_PER_TASK,
+  topWithPinned,
+} from "@/lib/event-scale";
 import { ToggleChip } from "@/components/ui";
 import { TaskDetailContent, type BreakdownFetcher } from "@/components/task-detail";
 import type { RequirementsFetcher } from "@/components/task-requirements";
@@ -121,8 +128,7 @@ export function useLiveProgress(
       // A repeatable task's completion frame finishes a LAP; it only closes
       // the task when the frame says so (its cap reached).
       const lapFrame = typeof data.completions === "number";
-      const completed =
-        data.kind === "completion" && (!lapFrame || data.completed === true);
+      const completed = data.kind === "completion" && (!lapFrame || data.completed === true);
       const progress = typeof data.progress === "number" ? data.progress : null;
       setMap((prev) => {
         const next = new Map(prev);
@@ -214,7 +220,9 @@ export function TaskProgressBar({
   // current lap and a "×N" counter shows the laps already finished.
   const laps = typeof cell?.completions === "number" ? cell.completions : null;
   const lapProgress =
-    laps != null && !done ? Math.max((cell?.progress ?? 0) - laps * target, 0) : (cell?.progress ?? 0);
+    laps != null && !done
+      ? Math.max((cell?.progress ?? 0) - laps * target, 0)
+      : (cell?.progress ?? 0);
   const value = Math.min(lapProgress, target);
   const pct = done ? 100 : Math.min(100, Math.floor((value / target) * 100));
   const binary = target === 1; // pb/skill/single-item style: done or not
@@ -289,6 +297,87 @@ export function TaskProgressBar({
   );
 }
 
+/** A task's progress bars in a large field: the leaders on this task, the
+ * viewer's own bar, and everyone else with progress behind a toggle. Teams at
+ * zero are left out; the "done/total" count beside the task carries them. */
+function LargeFieldBars({
+  task,
+  teams,
+  progressMap,
+  teamColor,
+  viewerTeamId,
+  showAll,
+  onToggle,
+  nounOne,
+  nounMany,
+}: {
+  task: EventTask;
+  teams: TeamRef[];
+  progressMap: ProgressMap;
+  teamColor: Map<number, string>;
+  viewerTeamId?: number | null;
+  showAll: boolean;
+  onToggle: () => void;
+  nounOne: string;
+  nounMany: string;
+}) {
+  const ranked = rankTeamsOnTask(
+    teams,
+    (id) => progressMap.get(key(task.id, id)),
+    taskThreshold(task),
+  );
+  const viewerInRanked = viewerTeamId != null && ranked.some((tm) => tm.id === viewerTeamId);
+  const viewerTeam =
+    viewerTeamId != null && !viewerInRanked
+      ? teams.find((tm) => tm.id === viewerTeamId)
+      : undefined;
+  const rows = showAll
+    ? ranked.map((item, i) => ({ item, rank: i + 1, pinned: false }))
+    : topWithPinned(ranked, TOP_PER_TASK, viewerTeamId);
+  const hidden = ranked.length - rows.length;
+
+  const bar = (tm: TeamRef, rank: number | null) => (
+    <div key={tm.id} className="flex items-center gap-2">
+      <span className="text-osrs-parchment-dark/40 w-8 shrink-0 text-right text-[10px] tabular-nums">
+        {rank != null ? `#${rank}` : ""}
+      </span>
+      <div className="min-w-0 flex-1">
+        <TaskProgressBar
+          task={task}
+          cell={progressMap.get(key(task.id, tm.id))}
+          color={teamColor.get(tm.id)}
+          label={tm.name + (tm.id === viewerTeamId ? " ★" : "")}
+        />
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="mt-2 space-y-1.5">
+      {ranked.length === 0 && !viewerTeam && (
+        <p className="text-osrs-parchment-dark/45 text-xs">
+          No {nounOne} has progress on this yet.
+        </p>
+      )}
+      {rows.map((r) => bar(r.item, r.rank))}
+      {/* The viewer with nothing on this task yet still sees their own bar. */}
+      {viewerTeam && bar(viewerTeam, null)}
+      {(hidden > 0 || showAll) && ranked.length > TOP_PER_TASK && (
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={showAll}
+          className="text-osrs-gold/70 hover:text-osrs-gold-bright pl-10 text-xs"
+        >
+          {showAll
+            ? "Show leaders only"
+            : `+${hidden.toLocaleString()} more ${hidden === 1 ? nounOne : nounMany} with progress`}
+        </button>
+      )}
+    </div>
+  );
+}
+
 export function EventTaskBoard({
   tasks,
   teams,
@@ -301,6 +390,7 @@ export function EventTaskBoard({
   difficulty: controlledDifficulty,
   onDifficultyChange,
   eventKind,
+  solo = false,
 }: {
   tasks: EventTask[];
   teams: TeamRef[];
@@ -321,6 +411,8 @@ export function EventTaskBoard({
   /** The event's kind — repeatable tasks only repeat on standard events, so
    * the "Repeatable" badge needs it. Omit to show no badge. */
   eventKind?: string | null;
+  /** Free-for-all: the teams are players, so the copy says players. */
+  solo?: boolean;
 }) {
   const progressMap = useLiveProgress(eventId, live, progress);
   const [expanded, setExpanded] = useState<number | null>(null);
@@ -334,6 +426,19 @@ export function EventTaskBoard({
     return [...teams].sort((a, b) => Number(b.id === viewerTeamId) - Number(a.id === viewerTeamId));
   }, [teams, viewerTeamId]);
   const sections = useMemo(() => groupTasksByDifficulty(tasks), [tasks]);
+  // A large field (a free-for-all has a team per entrant) would draw a bar
+  // per (task, team): 27 tasks x 289 players was ~7,800 bars. Instead each
+  // task shows its leaders and the viewer's bar, and opens the rest on demand.
+  const large = isLargeField(teams.length);
+  const noun = teamNoun(solo);
+  const [openAll, setOpenAll] = useState<ReadonlySet<number>>(() => new Set());
+  const toggleAll = (taskId: number) =>
+    setOpenAll((prev) => {
+      const next = new Set(prev);
+      if (next.has(taskId)) next.delete(taskId);
+      else next.add(taskId);
+      return next;
+    });
 
   if (!tasks.length) return null;
 
@@ -354,7 +459,9 @@ export function EventTaskBoard({
                   {TASK_TYPE_LABELS[t.type]}
                 </span>
                 {t.label}
-                {taskGoal(t) && <span className="text-osrs-parchment-dark/60"> — {taskGoal(t)}</span>}
+                {taskGoal(t) && (
+                  <span className="text-osrs-parchment-dark/60"> — {taskGoal(t)}</span>
+                )}
                 {repeat && (
                   <span
                     className="border-osrs-gold/30 text-osrs-gold/80 ml-2 rounded border px-1.5 py-px text-[10px] whitespace-nowrap uppercase"
@@ -374,7 +481,7 @@ export function EventTaskBoard({
               <span className="flex shrink-0 items-center gap-3">
                 {teams.length > 0 && (
                   <span className="text-osrs-parchment-dark/50 text-xs tabular-nums">
-                    {doneCount}/{teams.length} teams
+                    {doneCount}/{teams.length} {noun.many}
                   </span>
                 )}
                 {t.points > 0 && (
@@ -394,10 +501,11 @@ export function EventTaskBoard({
                   fetchBreakdown={fetchBreakdown}
                   fetchRequirements={fetchRequirements}
                   showCompare={false}
+                  solo={solo}
                 />
               </div>
             )}
-            {teams.length > 0 && (
+            {teams.length > 0 && !large && (
               <div className="mt-2 space-y-1.5">
                 {orderedTeams.map((tm) => (
                   <TaskProgressBar
@@ -409,6 +517,19 @@ export function EventTaskBoard({
                   />
                 ))}
               </div>
+            )}
+            {large && (
+              <LargeFieldBars
+                task={t}
+                teams={teams}
+                progressMap={progressMap}
+                teamColor={teamColor}
+                viewerTeamId={viewerTeamId}
+                showAll={openAll.has(t.id)}
+                onToggle={() => toggleAll(t.id)}
+                nounMany={noun.many}
+                nounOne={noun.one}
+              />
             )}
           </li>
         );

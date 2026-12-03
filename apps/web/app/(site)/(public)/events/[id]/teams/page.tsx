@@ -72,6 +72,7 @@ export default async function EventTeamsIndexPage({ params }: { params: Params }
         potEnabled={event.prize_pot?.enabled}
         viewerTeamId={event.viewer?.team_id ?? null}
         showPoints={eventUsesPoints(event)}
+        solo={event.formation_mode === "solo"}
       />
     </div>
   );

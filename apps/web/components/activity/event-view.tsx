@@ -392,14 +392,15 @@ export function EventView({
   // own ranking and colouring.
   const standings = [...event.teams].sort((a, b) => b.score - a.score);
   const teamRefs = event.teams.map((t) => ({ id: t.id, name: t.name, color: t.color }));
+  // Free-for-all: a team per entrant; the shared boards go compact and say "players".
+  const solo = event.formation_mode === "solo";
   // SOTW/BOTW: the race board replaces the standings strip and task list. An
   // individual race's one roster team is scaffolding, so it gets no team
   // shortcuts; a team race does.
   const isRace = isCompetitionKind(event.kind);
   const teamRace = isRace && isTeamRace(event.competition);
   const showTeams = !isRace || teamRace;
-  const wholeClanRace =
-    isRace && !teamRace && event.competition?.participation !== "signup";
+  const wholeClanRace = isRace && !teamRace && event.competition?.participation !== "signup";
 
   return (
     <div className="mx-auto max-w-3xl space-y-6 px-3 py-4">
@@ -479,6 +480,7 @@ export function EventView({
           viewerTeamId={event.viewer?.team_id ?? null}
           showPoints={eventUsesPoints(event)}
           onOpenTeam={(teamId) => nav.push({ name: "event-team", id: eventId, teamId })}
+          solo={solo}
         />
       )}
 
@@ -562,8 +564,8 @@ export function EventView({
           <h2 className="text-osrs-gold mb-2 text-sm font-semibold">Participate</h2>
           {wholeClanRace ? (
             <p className="text-osrs-parchment-dark/70 text-sm">
-              Every clan member is entered automatically — just play. Gains track live from
-              the plugin and the WiseOldMan hiscores.
+              Every clan member is entered automatically — just play. Gains track live from the
+              plugin and the WiseOldMan hiscores.
             </p>
           ) : sessionToken ? (
             <EventJoinPanel
@@ -662,6 +664,7 @@ export function EventView({
           viewerTeamId={event.viewer?.team_id}
           fetchBreakdown={fetchBreakdown}
           fetchRequirements={fetchRequirements}
+          solo={solo}
         />
       )}
 
@@ -687,6 +690,7 @@ export function EventView({
             difficulty={taskDifficulty}
             onDifficultyChange={setTaskDifficulty}
             eventKind={event.kind ?? "standard"}
+            solo={solo}
           />
         </div>
       )}

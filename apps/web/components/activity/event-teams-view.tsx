@@ -108,6 +108,7 @@ export function ActivityEventTeamsView({ eventId }: { eventId: number }) {
         showPoints={eventUsesPoints(event)}
         onOpenTeam={openTeam}
         onOpenPlayer={openPlayer}
+        solo={event.formation_mode === "solo"}
       />
     </div>
   );
