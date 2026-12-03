@@ -351,7 +351,12 @@ export function EventClanPanel({ groupId, event }: { groupId: number; event: Eve
       )}
 
       {tab === "discord" && (
-        <EventDiscordSettings groupId={groupId} eventId={event.id} lockedScope={groupId} />
+        <EventDiscordSettings
+          groupId={groupId}
+          eventId={event.id}
+          lockedScope={groupId}
+          eventKind={event.kind}
+        />
       )}
     </div>
   );

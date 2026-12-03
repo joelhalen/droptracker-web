@@ -6654,6 +6654,12 @@ export const EventMessageConfigSchema = z.object({
     event_conquest_summary: z.boolean().optional(),
     event_conquest_alert: z.boolean().optional(),
     event_conquest_news: z.boolean().optional(),
+    /** Reminders (web105a) and SOTW/BOTW bonus awards: optional for the same
+     * reason (all default ON). Without them here the panel could not show
+     * them, so a leader had no way to switch bonus posts off (bug #266). */
+    event_starting_soon: z.boolean().optional(),
+    event_ending_soon: z.boolean().optional(),
+    event_competition_bonus: z.boolean().optional(),
   }),
   task_progress: z.enum(EVENT_TASK_PROGRESS_MODES),
   /** Verbose completion detail: include the item that finished the task and

@@ -49,6 +49,7 @@ export default async function EventDiscordPage({ params }: { params: Params }) {
         groupId={groupId}
         eventId={event.id}
         hasSchedule={event.schedule != null}
+        eventKind={event.kind}
       />
     </div>
   );

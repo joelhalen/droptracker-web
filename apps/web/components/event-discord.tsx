@@ -660,7 +660,10 @@ export function EventDiscordSettings({
       | "event_conquest_region"
       | "event_conquest_summary"
       | "event_conquest_alert"
-      | "event_conquest_news",
+      | "event_conquest_news"
+      | "event_starting_soon"
+      | "event_ending_soon"
+      | "event_competition_bonus",
     fallback: boolean,
   ) =>
     (messages?.toggles as Partial<Record<EventMessageToggleKey, boolean>> | undefined)?.[key] ??
@@ -1325,7 +1328,31 @@ export function EventDiscordSettings({
                 checked={messages.toggles.event_ended}
                 onChange={(v) => setToggle("event_ended", v)}
               />
+              <ToggleRow
+                label="Starting soon reminder"
+                hint="A heads-up shortly before the event starts."
+                checked={boardToggle("event_starting_soon", true)}
+                onChange={(v) => setToggle("event_starting_soon", v)}
+              />
+              <ToggleRow
+                label="Ending soon reminder"
+                hint="A heads-up shortly before the event ends, with the top 3 so far."
+                checked={boardToggle("event_ending_soon", true)}
+                onChange={(v) => setToggle("event_ending_soon", v)}
+              />
             </div>
+
+            {(eventKind === "botw" || eventKind === "sotw") && (
+              <div className="space-y-2">
+                <ToggleGroupLabel>Competition</ToggleGroupLabel>
+                <ToggleRow
+                  label="Bonus awards"
+                  hint="A post whenever a player earns bonus points (a pet, a fast kill, a milestone). Also sends the in-game message to the player who earned it."
+                  checked={boardToggle("event_competition_bonus", true)}
+                  onChange={(v) => setToggle("event_competition_bonus", v)}
+                />
+              </div>
+            )}
 
             <div className="space-y-2">
               <ToggleGroupLabel>Progress</ToggleGroupLabel>
