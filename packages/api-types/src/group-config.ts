@@ -387,6 +387,20 @@ export const GROUP_CONFIG_FIELDS: ConfigField[] = [
     })),
     seasonalMirror: true,
   },
+  // Suggestion #269 (backend utils/ca_notify + services/ca_tiers.unlocked_tier).
+  {
+    key: "ca_notify_mode",
+    label: "Which combat achievements to post",
+    category: "achievements",
+    group: "Combat achievements",
+    type: "select",
+    help: "Every task at or above the minimum tier, or only the task that takes a member into a new reward tier (for example \"has reached the Elite tier\"). With tier unlocks only, the minimum tier is the lowest reward tier to announce. Worked out from the points total the plugin reports, so manual submissions never count as a tier unlock.",
+    default: "all",
+    options: [
+      { value: "all", label: "Every task at or above the minimum tier" },
+      { value: "tier_unlocks", label: "Only reward tier unlocks" },
+    ],
+  },
   { key: "notify_quests", label: "Notify quests", category: "achievements", group: "Quests & diaries", type: "boolean", help: "Post a notification on quest completions.", default: false, seasonalMirror: true },
   { key: "notify_special_quests", label: "Notify special quests", category: "achievements", group: "Quests & diaries", type: "boolean", help: "Notify on milestone/special quests even when general quest notifications are off.", default: true, seasonalMirror: true },
   { key: "notify_diaries", label: "Notify achievement diaries", category: "achievements", group: "Quests & diaries", type: "boolean", help: "Post a notification on achievement-diary completions.", default: false, seasonalMirror: true },
