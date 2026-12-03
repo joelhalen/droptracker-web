@@ -8,6 +8,7 @@ import {
 import { formatGp } from "@/lib/format";
 import { ACTIVITY_WEIGHT, primeDayOf, primeHourOf } from "@/lib/recap-prime-time";
 import { RECAP_CARD_CSS } from "./recap-card.styles";
+import { rankPlaque } from "@/lib/recap-rank";
 import { EmbedImg } from "@/components/entity-link";
 import { metricIconUrl, metricLabel } from "@/lib/osrs-metrics";
 
@@ -68,14 +69,6 @@ function previousMonthName(period: string): string | null {
   const month = Number(period.split("-")[1]);
   if (!Number.isFinite(month)) return null;
   return PERIOD_MONTHS[(month + 10) % 12] ?? null;
-}
-
-/** Ordinal suffix, so "34th of 223" reads naturally rather than "34 / 223". */
-function ordinal(n: number): string {
-  const rem100 = n % 100;
-  if (rem100 >= 11 && rem100 <= 13) return `${n}th`;
-  const suffix = ["th", "st", "nd", "rd"][n % 10] ?? "th";
-  return `${n}${suffix}`;
 }
 
 /**
@@ -205,30 +198,6 @@ function ReceiverLine({
       {shared ? ` +${(entry.receivers ?? 1) - 1}` : null}
     </span>
   );
-}
-
-/**
- * The line under a rank figure.
- *
- * A bare "of 4,812 tracked" is the weakest thing that space can say. On a player
- * card the same two numbers make a percentile, which is the most shareable line
- * on the poster, and last month's placing turns a static number into a
- * trajectory. Both placings are stated rather than differenced: the board grows
- * every month, so "up 40 places" can be false for a player who never moved.
- */
-function rankHint(rank: NonNullable<Recap["rank"]>, isGroup: boolean): string | undefined {
-  const parts: string[] = [];
-  // Percentile only where it flatters honestly: on a small board "top 45%" is
-  // noise, and the backend rounds to a tenth so tiny boards read as 12.5%.
-  if (!isGroup && rank.percentile != null && rank.of && rank.of >= 100 && rank.percentile <= 50) {
-    parts.push(`Top ${rank.percentile}%`);
-  } else if (rank.of) {
-    parts.push(`of ${rank.of.toLocaleString()} tracked`);
-  }
-  if (!isGroup && rank.previous_position) {
-    parts.push(`was ${ordinal(rank.previous_position)}`);
-  }
-  return parts.length > 0 ? parts.join("  ·  ") : undefined;
 }
 
 function MiniStat({
@@ -369,6 +338,7 @@ export function RecapCard({
   const { totals, rank, subject } = recap;
   const hidden: ReadonlySet<number> = new Set(design?.hidden_players ?? []);
   const isGroup = recap.scope === "group";
+  const plaque = rankPlaque(rank, isGroup);
   const isAnnual = recap.period.length === 4;
   const loot = totals.loot ?? totals.loot_rollup ?? 0;
 
@@ -434,9 +404,7 @@ export function RecapCard({
             <MiniStat key={key} label="Unique items" value={totals.unique_items.toLocaleString()} />
           ) : null;
         case "rank":
-          return rank?.position ? (
-            <MiniStat key={key} label={isGroup ? "Clan rank" : "Global rank"} value={ordinal(rank.position)} hint={rankHint(rank, isGroup)} />
-          ) : null;
+          return plaque ? <MiniStat key={key} label={plaque.label} value={plaque.value} hint={plaque.hint} /> : null;
         case "members":
           return totals.members_active ? (
             <MiniStat
@@ -503,15 +471,8 @@ export function RecapCard({
       <MiniStat key="uniq" label="Unique items" value={totals.unique_items.toLocaleString()} />,
     );
   }
-  if (rank?.position) {
-    minis.push(
-      <MiniStat
-        key="rank"
-        label={isGroup ? "Clan rank" : "Global rank"}
-        value={ordinal(rank.position)}
-        hint={rankHint(rank, isGroup)}
-      />,
-    );
+  if (plaque) {
+    minis.push(<MiniStat key="rank" label={plaque.label} value={plaque.value} hint={plaque.hint} />);
   } else if (totals.members_active) {
     minis.push(
       <MiniStat

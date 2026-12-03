@@ -8990,6 +8990,18 @@ export const RecapSchema = z.object({
        */
       previous_position: z.number().int().nullable().optional(),
       previous_of: z.number().int().nullable().optional(),
+      /**
+       * Player cards for a synced non-regular game mode (suggestion #268): the
+       * rank among players of that exact mode, hidden players excluded, same
+       * as the leaderboard's `?type=` pills. Absent for regular accounts and
+       * players whose mode is unknown.
+       */
+      account_type: z.string().optional(),
+      mode_position: z.number().int().nullable().optional(),
+      mode_of: z.number().int().nullable().optional(),
+      mode_percentile: z.number().nullable().optional(),
+      mode_previous_position: z.number().int().nullable().optional(),
+      mode_previous_of: z.number().int().nullable().optional(),
     })
     .optional(),
 
