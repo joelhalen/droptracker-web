@@ -15,6 +15,7 @@ import {
   submitDrop,
 } from "@/app/(site)/(dashboard)/submit/actions";
 import { getErrorMessage } from "@/lib/errors";
+import { isVestigeName } from "@/lib/events";
 import { ItemNpcPicker, type PickerEntry } from "@/components/item-npc-picker";
 import { Alert, Button, FileInput } from "@/components/ui";
 import { GpInput } from "@/components/gp-input";
@@ -210,6 +211,10 @@ export function SubmitForm({
   // has no party for the server to read, and a blank split scored a team raid
   // as solo.
   const [raidParty, setRaidParty] = useState<"" | "solo" | "team">("");
+  // DT2 vestiges only: the submitter confirms it was the vestige itself. A
+  // Gold ring filed as its vestige put the vestige's price on the player's
+  // loot (bug #262); events already count a ring as the vestige.
+  const [vestigeItself, setVestigeItself] = useState<boolean>(false);
   const [splitWith, setSplitWith] = useState<string>("");
   const [splitSize, setSplitSize] = useState<string>("");
   const [proofKey, setProofKey] = useState<string | undefined>(undefined);
@@ -270,6 +275,7 @@ export function SubmitForm({
   // button only lights up once the submission can actually succeed.
   const isRaid = type === "drop" && isRaidSource(npc[0]?.name);
   const splitOn = isRaid ? raidParty === "team" : wasSplit;
+  const isVestige = type === "drop" && isVestigeName(item[0]?.name ?? "");
 
   const missing: string | null = (() => {
     switch (type) {
@@ -279,6 +285,8 @@ export function SubmitForm({
         if (isRaid && !raidParty) return "Say whether you did this raid solo or with a team.";
         if (isRaid && raidParty === "team" && !splitWith.trim() && !splitSize.trim())
           return "List who you split it with, or how many ways it went.";
+        if (isVestige && !vestigeItself)
+          return "Confirm this was the vestige itself, not a Gold ring.";
         return null;
       case "clog":
         return item.length ? null : "Pick the collection log item.";
@@ -332,6 +340,7 @@ export function SubmitForm({
         payload.split_size = resolvedSplitSize;
       }
       if (isRaid && raidParty === "solo") payload.raid_solo = true;
+      if (isVestige && vestigeItself) payload.vestige_confirmed = true;
     } else if (type === "clog") {
       payload.item_name = item[0]?.name;
       if (item[0]?.id != null) payload.item_id = item[0].id;
@@ -470,6 +479,24 @@ export function SubmitForm({
           <label className="block">
             <span className={label}>Quantity</span>
             <QuantityInput min={1} value={quantity} onChange={setQuantity} className={field} />
+          </label>
+        </div>
+      )}
+
+      {isVestige && (
+        <div className="border-osrs-bronze/30 space-y-2 rounded border p-3 text-sm">
+          <p className="text-osrs-parchment-dark/80">
+            A vestige only drops after two Gold ring rolls at its boss. Got a Gold ring? Submit
+            the <strong>Gold ring</strong> instead: events count it as the vestige, and your loot
+            gets the ring&apos;s real value.
+          </p>
+          <label className="flex items-center gap-2 font-medium">
+            <input
+              type="checkbox"
+              checked={vestigeItself}
+              onChange={(e) => setVestigeItself(e.target.checked)}
+            />
+            This was the vestige itself, not a Gold ring
           </label>
         </div>
       )}

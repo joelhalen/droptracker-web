@@ -1389,6 +1389,11 @@ export const ManualSubmissionSchema = z.object({
    * split, since a manual submission has no party for the server to read.
    */
   raid_solo: z.boolean().optional(),
+  /**
+   * DT2 vestiges only: the submitter confirms it was the vestige itself, not a
+   * Gold ring roll (bug #262). The server refuses a vestige without it.
+   */
+  vestige_confirmed: z.boolean().optional(),
   proof_upload_key: z.string().optional(),
   notes: z.string().max(500).optional(),
 });

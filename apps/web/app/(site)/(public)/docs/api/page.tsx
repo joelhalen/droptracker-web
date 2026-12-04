@@ -567,6 +567,7 @@ done`}
               ["quantity, value, kc", "Optional, for drops. Leave value out and we price it from the GE."],
               ["split_with, split_size", "Drops: the other players it was split with (a list or comma-separated names), and how many ways it went including the receiver, for players we don't track."],
               ["raid_solo", "Raid loot: true if the raid was done alone. Raid drops need either this or a split."],
+              ["vestige_confirmed", "DT2 vestiges only: true if it was the vestige itself. A Gold ring from the boss is submitted as a Gold ring (events count it as the vestige), so a vestige without this is refused."],
               ["time or time_ms", "Personal bests: a time like 1:23.4, or milliseconds. team_size is optional."],
               ["task, tier", "Combat achievements: the task name and its tier (easy to grandmaster)."],
               ["external_id", "Your own id for this submission, up to 64 characters. Sending the same one again returns the first answer instead of submitting twice, so retries are safe."],
