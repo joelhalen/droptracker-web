@@ -440,6 +440,7 @@ export const eventsApi = {
         | "roster_clan_sync"
         | "team_chat_tags"
         | "partial_points"
+        | "partial_points_display"
         | "submission_policy"
         | "bonus_line_points"
         | "bonus_blackout_points"

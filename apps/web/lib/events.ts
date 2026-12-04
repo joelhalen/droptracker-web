@@ -88,6 +88,34 @@ export function eventUsesPoints(event: {
   return event.tasks.some((t) => t.points !== 0);
 }
 
+/**
+ * Projected partial points on a team row (web169a, suggestion #261).
+ *
+ * While an event with partial points runs, the backend prices what each team
+ * would be paid for its unfinished "points from a list" tasks if the event
+ * ended now. Folded (the default), `score` already includes it and the row
+ * only needs a tooltip; separate, `score` is the banked figure and the UI
+ * shows `+N` beside it. `separate` is how the row tells the two apart:
+ * folding always moves `score` off `score_banked`.
+ */
+export function partialPoints(team: {
+  score: number;
+  score_banked?: number;
+  partial_projected?: number;
+}): { projected: number; separate: boolean; title: string } | null {
+  const projected = team.partial_projected ?? 0;
+  if (projected <= 0) return null;
+  const separate = team.score_banked === undefined || team.score === team.score_banked;
+  const pts = projected.toLocaleString();
+  return {
+    projected,
+    separate,
+    title: separate
+      ? `+${pts} partial points: what unfinished points tasks would pay if the event ended now`
+      : `Includes ${pts} partial points: what unfinished points tasks would pay if the event ended now`,
+  };
+}
+
 /** Formation modes (events-prd.md D4) as shown in the admin settings form. */
 export const FORMATION_MODE_LABELS: Record<EventDetail["formation_mode"], string> = {
   self_join: "Self sign-up — players pick their team",

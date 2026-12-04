@@ -46,6 +46,7 @@ import {
   effortSummary,
   formatEheHours,
   isClueEffort,
+  partialPoints,
   taskGoal,
   taskQuantityLabel,
   taskTypeLabel,
@@ -162,7 +163,11 @@ export function EventTeamView({
 }) {
   const { event, team, members, tasks } = detail;
 
-  const [score, setScore] = useState(team.score);
+  // SSE frames carry the banked score; projected partial points (web169a)
+  // come from the page load and are added back on top when folded.
+  const partial = partialPoints(team);
+  const [banked, setScore] = useState(team.score_banked ?? team.score);
+  const score = partial && !partial.separate ? banked + partial.projected : banked;
   // Bumped on every completion frame so the submission log below refetches —
   // it owns its own (paginated, proof-carrying) rows rather than being fed
   // synthesized ones, so a reload is how a new line arrives.
@@ -715,6 +720,8 @@ export function EventTeamView({
           <HeaderStat
             label="Score"
             value={score.toLocaleString()}
+            sub={partial?.separate ? `+${partial.projected.toLocaleString()}` : undefined}
+            title={partial?.title}
             valueClass="text-osrs-gold-bright"
           />
           <HeaderStat label="Tasks" value={`${completedCount}`} sub={`/ ${tasks.length}`} />

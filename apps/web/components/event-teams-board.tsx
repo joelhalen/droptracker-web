@@ -15,7 +15,7 @@ import type { Route } from "next";
 import type { EventTeamsResponse, EventTeamsRow } from "@droptracker/api-types";
 import { Card, EmptyState, NameTile, RankMedal, StatTile } from "@/components/ui";
 import { ItemDbIcon } from "@/components/item-db-icon";
-import { formatEheHours, teamColorMap } from "@/lib/events";
+import { formatEheHours, partialPoints, teamColorMap } from "@/lib/events";
 import { PagedCardList } from "@/components/paged-card-list";
 import { teamNoun } from "@/lib/event-scale";
 
@@ -230,11 +230,16 @@ export function EventTeamsBoard({
                 <div className="shrink-0 text-right">
                   {showPoints && (
                     <>
-                      <div className="text-osrs-gold-bright text-xl font-bold tabular-nums">
+                      <div
+                        className="text-osrs-gold-bright text-xl font-bold tabular-nums"
+                        title={partialPoints(team)?.title}
+                      >
                         {num(team.score)}
                       </div>
                       <div className="text-osrs-parchment-dark/40 text-[10px] uppercase">
-                        points
+                        {partialPoints(team)?.separate
+                          ? `points +${num(partialPoints(team)!.projected)} partial`
+                          : "points"}
                       </div>
                     </>
                   )}

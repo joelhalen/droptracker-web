@@ -62,6 +62,7 @@ const draftFromEvent = (event: EventDetail) => ({
   allowLateSignups: event.allow_late_signups,
   teamChatTags: event.team_chat_tags,
   partialPoints: event.partial_points,
+  partialPointsDisplay: event.partial_points_display,
   submissionPolicy: event.submission_policy,
   leadershipEnabled: event.leadership.enabled,
   coLeaders: event.leadership.co_leaders,
@@ -209,6 +210,7 @@ export function EventGeneralSetup({
           allow_late_signups: draft.allowLateSignups,
           team_chat_tags: draft.teamChatTags,
           partial_points: draft.partialPoints,
+          partial_points_display: draft.partialPointsDisplay,
           submission_policy: draft.submissionPolicy,
           leadership: {
             enabled: draft.leadershipEnabled,
@@ -457,6 +459,14 @@ export function EventGeneralSetup({
               </>
             }
           />
+          {draft.partialPoints && (
+            <Check
+              checked={draft.partialPointsDisplay === "separate"}
+              onChange={(v) => set("partialPointsDisplay", v ? "separate" : "folded")}
+              label="Show partial points separately while the event runs"
+              help="While the event runs, the standings already count the partial points each team would get if it ended now. Off: they are added into the team's score. On: the score shows only finished tasks, with the partial points beside it (for example 40 +6)."
+            />
+          )}
         </Section>
       )}
 

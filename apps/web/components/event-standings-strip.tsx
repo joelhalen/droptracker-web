@@ -11,13 +11,16 @@
  */
 import { useState } from "react";
 import Link from "next/link";
-import { formatEheHours, teamColorMap } from "@/lib/events";
+import { formatEheHours, partialPoints, teamColorMap } from "@/lib/events";
 import { isLargeField, teamNoun, TOP_TEAMS, topWithPinned } from "@/lib/event-scale";
 
 type StandingsTeam = {
   id: number;
   name: string;
   score: number;
+  /** Projected partial points (web169a); see `partialPoints`. */
+  score_banked?: number;
+  partial_projected?: number;
   color?: string | null;
   /** Roster total EHE; absent when the event keeps effort to its admins. */
   ehb_hours?: number;
@@ -94,9 +97,7 @@ export function EventStandingsStrip({
               {t.name}
             </span>
             {isViewer && <span className="text-osrs-gold/70">(yours)</span>}
-            {showPoints && (
-              <span className="text-osrs-gold tabular-nums">{t.score.toLocaleString()}</span>
-            )}
+            {showPoints && <StripScore team={t} />}
             {t.ehb_hours !== undefined && (
               <span
                 className={`tabular-nums ${
@@ -148,5 +149,19 @@ export function EventStandingsStrip({
         </button>
       )}
     </div>
+  );
+}
+
+/** The chip's score, with projected partial points (web169a): a tooltip when
+ * they are folded in, a dimmer `+N` beside it when shown separately. */
+function StripScore({ team }: { team: StandingsTeam }) {
+  const partial = partialPoints(team);
+  return (
+    <span className="text-osrs-gold tabular-nums" title={partial?.title}>
+      {team.score.toLocaleString()}
+      {partial?.separate && (
+        <span className="text-osrs-gold/60 ml-0.5">+{partial.projected.toLocaleString()}</span>
+      )}
+    </span>
   );
 }

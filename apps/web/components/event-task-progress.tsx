@@ -82,6 +82,28 @@ export function formatProgressValue(task: Pick<EventTask, "type">, value: number
   return value.toLocaleString();
 }
 
+/** The short "4 / 10" a bingo tile shows for one team's unfinished progress
+ * (suggestion #261), worked out the same way as the progress bar: the current
+ * lap of a repeatable task, a percentage for either-or tasks. Null when there
+ * is nothing to show: no progress yet, a finished task, or a done-or-not task
+ * (a pb, a skill level, a single item) where "0 / 1" says nothing. */
+export function tileProgressLabel(
+  task: Pick<EventTask, "type" | "target_value" | "config">,
+  cell: ProgressCell | undefined,
+): string | null {
+  if (!cell || cell.completed) return null;
+  const target = cell.target ?? taskThreshold(task);
+  if (target <= 1) return null;
+  const laps = typeof cell.completions === "number" ? cell.completions : 0;
+  const lap = Math.min(Math.max(cell.progress - laps * target, 0), target);
+  if (lap <= 0) return null;
+  if (taskConfig(task).kind === "any_path") return `${Math.floor((lap / target) * 100)}%`;
+  return `${formatProgressValue(task, lap)} / ${formatProgressValue(task, target)}`;
+}
+
+/** Progress-map key for one (task, team) cell. */
+export const progressKey = key;
+
 export function initialProgressMap(progress: EventProgress[] | undefined): ProgressMap {
   const map: ProgressMap = new Map();
   for (const p of progress ?? []) {

@@ -3079,6 +3079,9 @@ export type EventEffortVisibility = (typeof EVENT_EFFORT_VISIBILITIES)[number];
  * Scoring, standings and completion notifications carry on either way. */
 export const EVENT_TASKS_VISIBILITIES = ["public", "admins"] as const;
 export type EventTasksVisibility = (typeof EVENT_TASKS_VISIBILITIES)[number];
+/** web169a: how live standings show projected partial points. */
+export const EVENT_PARTIAL_DISPLAYS = ["folded", "separate"] as const;
+export type EventPartialDisplay = (typeof EVENT_PARTIAL_DISPLAYS)[number];
 
 /** How players get onto teams (events-prd.md D4). All but `admin_assign` let
  * players self-sign-up from the event page / a Discord button. `signup_pool`
@@ -4105,11 +4108,24 @@ export const EventMemberSchema = z.object({
 });
 export type EventMember = z.infer<typeof EventMemberSchema>;
 
+/** Projected partial points on a team row (web169a). Present only while a
+ * running event has `partial_points` on and the team is owed some: what an
+ * unfinished "points from a list" task would pay if the event ended now.
+ * With `partial_points_display: "folded"` the row's `score` already includes
+ * it (and ranks on it); with `"separate"` `score` is the banked figure and
+ * the UI shows `+partial_projected` beside it. `score_banked` is always what
+ * the team has actually been paid. */
+const PartialScoreShape = {
+  score_banked: z.number().optional(),
+  partial_projected: z.number().int().optional(),
+};
+
 export const EventTeamSchema = z.object({
   id: z.number().int(),
   name: z.string(),
   /** Decimal-valued for loot_sweep events (2dp); integral elsewhere. */
   score: z.number().default(0),
+  ...PartialScoreShape,
   member_count: z.number().int().default(0),
   /** The clan this team represents (clan_vs_clan only; null on standard). */
   group_id: z.number().int().nullable().optional(),
@@ -5665,6 +5681,10 @@ export const EventSummarySchema = z.object({
    * from a list" task pays the share of its task points matching the share of
    * the points goal reached (rounded down). Off = unfinished tasks score 0. */
   partial_points: z.boolean().default(false),
+  /** web169a: while the event runs, the partial points each team would be
+   * paid now are added to its standings score ("folded") or shown beside it
+   * ("separate"). */
+  partial_points_display: z.enum(EVENT_PARTIAL_DISPLAYS).default("folded"),
   /** Derived: is the sign-up window open right now? Prefer this over
    * re-deriving from status/allow_late_signups — the API is the authority
    * and it refuses joins on the same answer. */
@@ -6012,6 +6032,7 @@ export const EventTeamDetailSchema = z.object({
     id: z.number().int(),
     name: z.string(),
     score: z.number().default(0),
+    ...PartialScoreShape,
     group_id: z.number().int().nullable().optional(),
     /** Admin-assigned accent color ("#rrggbb"); null = palette default. */
     color: z.string().nullable().optional(),
@@ -6062,6 +6083,7 @@ export const EventTeamsRowSchema = z.object({
   id: z.number().int(),
   name: z.string(),
   score: z.number().default(0),
+  ...PartialScoreShape,
   rank: z.number().int(),
   group_id: z.number().int().nullable().optional(),
   color: z.string().nullable().optional(),
@@ -6479,6 +6501,9 @@ export const EventInputSchema = z.object({
   team_chat_tags: z.boolean().optional(),
   /** web156a: pay unfinished "points from a list" tasks their share at the end. */
   partial_points: z.boolean().optional(),
+  /** web169a: live standings fold projected partial points into the score or
+   * show them beside it. */
+  partial_points_display: z.enum(EVENT_PARTIAL_DISPLAYS).optional(),
   submission_policy: z.enum(EVENT_SUBMISSION_POLICIES).optional(),
   join_code: z.string().max(32).nullable().optional(),
   board_size: z.number().int().min(3).max(7).optional(),

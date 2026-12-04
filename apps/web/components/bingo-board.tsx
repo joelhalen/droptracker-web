@@ -28,7 +28,11 @@ import { LocalTime } from "@/components/local-time";
 import { TASK_TYPE_LABELS, TEAM_COLORS, taskGoal, teamColorMap } from "@/lib/events";
 import { BingoTile } from "@/components/bingo-tile";
 import { CARD_SECTION_CLASS, HoverCard } from "@/components/hover-card";
-import { useLiveProgress } from "@/components/event-task-progress";
+import {
+  progressKey,
+  tileProgressLabel,
+  useLiveProgress,
+} from "@/components/event-task-progress";
 import {
   TaskDetailContent,
   TaskDetailSheet,
@@ -288,6 +292,8 @@ export function BingoBoard({
   const coarse = useCoarsePointer();
 
   const teamName = useMemo(() => new Map(teams.map((t) => [t.id, t.name])), [teams]);
+  const tileProgress = (task: EventTask, teamId: number) =>
+    tileProgressLabel(task, progressMap.get(progressKey(task.id, teamId)));
   const teamColor = useMemo(() => teamColorMap(teams), [teams]);
   const taskByCell = useMemo(() => {
     const map = new Map<number, EventTask>();
@@ -534,6 +540,17 @@ export function BingoBoard({
                   title="Part of this tile is awaiting review"
                   aria-label="Part of this tile is awaiting review"
                 />
+              )}
+              {/* One team's board: how far it is on an unfinished tile
+                  (suggestion #261). The bottom-right corner is free here; the
+                  completion dots and ×N count only show on "all teams". */}
+              {selectedTeam != null && !done && task && tileProgress(task, selectedTeam) && (
+                <span
+                  className="bg-osrs-brown-dark/85 text-osrs-gold/90 absolute right-1 bottom-1 rounded px-1 text-[10px] tabular-nums"
+                  title={`${teamName.get(selectedTeam) ?? noun.one}: ${tileProgress(task, selectedTeam)}`}
+                >
+                  {tileProgress(task, selectedTeam)}
+                </span>
               )}
               {large && selectedTeam == null && !free && doneTeams.length > 0 && (
                 <span
