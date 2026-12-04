@@ -10,18 +10,11 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
-/** True when the visitor asked for reduced motion (re-evaluated on change). */
-export function useReducedMotion(): boolean {
-  const [reduced, setReduced] = useState(false);
-  useEffect(() => {
-    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    setReduced(mq.matches);
-    const onChange = (e: MediaQueryListEvent) => setReduced(e.matches);
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
-  }, []);
-  return reduced;
-}
+/**
+ * True when the visitor asked for reduced motion: the site's own switch or the
+ * OS setting (re-evaluated on change). Lives in components/motion.tsx.
+ */
+export { useReducedMotion } from "@/components/motion";
 
 /**
  * Current unix time in seconds, re-rendering every `intervalMs`.

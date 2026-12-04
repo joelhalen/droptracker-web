@@ -7,6 +7,7 @@ import { EventNotificationPrefs } from "@/components/event-notification-prefs";
 import { MemberDeathMessages } from "@/components/member-death-messages";
 import { NitroBoostCard } from "@/components/nitro-boost-card";
 import { ThemePicker } from "@/components/theme";
+import { MotionSetting } from "@/components/motion";
 import { AccountDataRemoval } from "@/components/data-removal";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -40,6 +41,9 @@ export default async function SettingsPage() {
           palette icon in the header.
         </p>
         <ThemePicker />
+        <div className="mt-4">
+          <MotionSetting />
+        </div>
       </section>
 
       {/* SettingsForm renders its own "Privacy" / "Discord notifications" headings. */}

@@ -24,6 +24,7 @@ import { useMe } from "@/lib/use-me";
 import { HeaderNav, type NavTab } from "@/components/tab-nav";
 import { HeaderSearch } from "@/components/header-search";
 import { ThemeMenu } from "@/components/theme";
+import { MotionToggle } from "@/components/motion";
 import { DeveloperBadge, NameTile, SuperadminBadge } from "@/components/ui";
 
 /** Groups the user can administrate — shown in the account menus. */
@@ -232,7 +233,9 @@ export function SiteHeader({ tabs }: { tabs: NavTab[] }) {
           {/* Animated brand mark (56px source, rendered 28px — /public/logo.gif is a
               downscaled cut of /img/droptracker-small.gif). Plain <img>: next/image
               would re-encode away the animation. */}
-          <img src="/logo.gif" alt="" width={28} height={28} className="rounded" />
+          <img src="/logo.gif" alt="" width={28} height={28} className="motion-anim rounded" />
+          {/* Still frame shown instead while animations are off (globals.css). */}
+          <img src="/logo.png" alt="" width={28} height={28} className="motion-still rounded" loading="lazy" />
           Drop<span className="text-osrs-gold-bright">Tracker</span>
         </Link>
 
@@ -245,6 +248,7 @@ export function SiteHeader({ tabs }: { tabs: NavTab[] }) {
         <div className="hidden items-center gap-2 lg:flex">
           <HeaderSearch variant="desktop" />
           <ThemeMenu />
+          <MotionToggle />
           {me === undefined ? (
             <span className="bg-osrs-bronze/20 h-8 w-24 animate-pulse rounded-lg" aria-hidden />
           ) : me ? (
@@ -258,6 +262,7 @@ export function SiteHeader({ tabs }: { tabs: NavTab[] }) {
         <div className="flex items-center gap-1 lg:hidden">
           <HeaderSearch variant="mobile" onOpen={() => setMobileOpen(false)} />
           <ThemeMenu />
+          <MotionToggle />
           <button
             type="button"
             aria-expanded={mobileOpen}

@@ -40,6 +40,8 @@ import {
  * 45 KB, and the site header has already put it in every visitor's cache.
  */
 const BOT_AVATAR = "/logo.gif";
+/** Its still frame, swapped in while animations are off (components/motion.tsx). */
+const BOT_AVATAR_STILL = "/logo.png";
 
 /**
  * The announced player's month total and global rank, via the BFF hover-card
@@ -128,7 +130,8 @@ export function DiscordPreview({
         </div>
         {/* Keyed by drop so a new announcement animates in as a new message. */}
         <div className="hp-dc-msg" key={drop.key} data-live={arrivedLive}>
-          <img className="hp-dc-avatar" src={BOT_AVATAR} alt="" loading="lazy" decoding="async" />
+          <img className="hp-dc-avatar motion-anim" src={BOT_AVATAR} alt="" loading="lazy" decoding="async" />
+          <img className="hp-dc-avatar motion-still" src={BOT_AVATAR_STILL} alt="" loading="lazy" decoding="async" />
           <div className="hp-dc-main">
             <div className="hp-dc-author">
               <b>DropTracker</b>
@@ -142,7 +145,8 @@ export function DiscordPreview({
                 player's month total and global rank. */}
             <div className="hp-dc-embed">
               <div className="hp-dc-embed-author">
-                <img src={BOT_AVATAR} alt="" loading="lazy" decoding="async" />
+                <img className="motion-anim" src={BOT_AVATAR} alt="" loading="lazy" decoding="async" />
+                <img className="motion-still" src={BOT_AVATAR_STILL} alt="" loading="lazy" decoding="async" />
                 <span>{drop.playerName}</span>
               </div>
               <div className="hp-dc-embed-title">{drop.itemName}</div>

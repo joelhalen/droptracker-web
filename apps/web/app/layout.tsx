@@ -5,6 +5,7 @@ import "./globals.css";
 import { Providers } from "@/components/providers";
 import { THEME_INIT_SCRIPT } from "@/components/theme";
 import { AVATAR_TILE_SCRIPT } from "@/components/avatar-tile";
+import { MOTION_INIT_SCRIPT } from "@/components/motion";
 
 /*
  * Committed variable fonts (UI refresh): Figtree for body/UI text, Cinzel as
@@ -79,8 +80,8 @@ export const metadata: Metadata = {
  */
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    // suppressHydrationWarning: the theme init script may set data-theme on
-    // <html> before React hydrates — that attribute diff is expected.
+    // suppressHydrationWarning: the theme/motion init scripts may set
+    // data-theme / data-motion on <html> before React hydrates — expected.
     <html
       lang="en"
       className={`${figtree.variable} ${cinzel.variable} ${runescape.variable}`}
@@ -89,6 +90,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="min-h-screen antialiased">
         {/* Apply the stored theme before first paint (components/theme.tsx). */}
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        {/* Same for the "animations off" switch (components/motion.tsx). */}
+        <script dangerouslySetInnerHTML={{ __html: MOTION_INIT_SCRIPT }} />
         {/* Drop the tile fill behind character avatars that load
             (components/avatar-tile.ts). Registered here rather than per tile:
             the listener must exist before the first avatar finishes loading,

@@ -10,10 +10,11 @@
  * there.
  */
 import { useEffect } from "react";
+import { prefersReducedMotion } from "@/components/motion";
 
 export function RevealOnScroll() {
   useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (prefersReducedMotion()) return;
     const root = document.querySelector<HTMLElement>(".f5-page");
     if (!root) return;
     const targets = Array.from(root.querySelectorAll<HTMLElement>("[data-reveal]"));

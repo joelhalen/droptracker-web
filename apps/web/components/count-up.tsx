@@ -10,6 +10,7 @@
  */
 
 import { useEffect, useRef, useState } from "react";
+import { prefersReducedMotion } from "@/components/motion";
 
 function compactFormat(n: number): string {
   if (n >= 1_000_000_000) return `${(n / 1_000_000_000).toFixed(3)}B`;
@@ -38,7 +39,7 @@ export function CountUp({
       setText(final);
       return;
     }
-    if (typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (prefersReducedMotion()) {
       setText(final);
       return;
     }

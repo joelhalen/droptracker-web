@@ -13,6 +13,7 @@
  * container on a phone and made the character look off-centre.
  */
 import dynamic from "next/dynamic";
+import { useReducedMotion } from "@/components/motion";
 
 /** Portrait, matching the old fixed 260x390 box. */
 export const CHARACTER_ASPECT = 260 / 390;
@@ -38,6 +39,8 @@ export function CharacterViewer({
   /** Upper bound in px. Keeps the model from dominating a wide phone screen. */
   maxWidth?: number;
 }) {
+  // Turntable spin stops while animations are off (components/motion.tsx).
+  const reduced = useReducedMotion();
   return (
     <div className="mx-auto w-full" style={{ maxWidth }}>
       <CharacterModel
@@ -45,7 +48,7 @@ export function CharacterViewer({
         petSrc={hasPet ? `/api/models/${playerId}/${fingerprint}-pet` : null}
         responsive
         aspect={CHARACTER_ASPECT}
-        spin
+        spin={!reduced}
       />
     </div>
   );

@@ -245,7 +245,7 @@ export function LiveDropTicker({ scope }: { scope?: string } = {}) {
   const durationSec = Math.max(12, entries.length * 8);
 
   return (
-    <div className="border-osrs-bronze/40 bg-osrs-surface-1/95 overflow-hidden border-b py-1.5">
+    <div className="dt-ticker border-osrs-bronze/40 bg-osrs-surface-1/95 overflow-hidden border-b py-1.5">
       {/* Content is duplicated so the marquee loops seamlessly at -50%.
           Pausing on hover keeps entries still so their hover cards are usable. */}
       <div

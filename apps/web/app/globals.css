@@ -629,3 +629,33 @@ body:has(.save-bar) .chat-launcher {
     bottom: 9.5rem;
   }
 }
+
+/*
+ * "Animations off" switch (components/motion.tsx, suggestion #270). The inline
+ * init script puts data-motion="reduce" on <html> before first paint; this
+ * stops every CSS animation and transition site-wide. Durations collapse to
+ * ~0 rather than `animation: none` so entrance animations still land on their
+ * final frame (nothing is left invisible) and animationend still fires.
+ * Script-driven motion checks prefersReducedMotion() instead.
+ */
+html[data-motion="reduce"] *,
+html[data-motion="reduce"] *::before,
+html[data-motion="reduce"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  transition-delay: 0s !important;
+  scroll-behavior: auto !important;
+}
+
+/* Animated GIFs (the brand mark) swap to a still frame under the switch. */
+html:not([data-motion="reduce"]) .motion-still,
+html[data-motion="reduce"] .motion-anim {
+  display: none !important;
+}
+
+/* The live ticker stands still under the switch; let it scroll by hand instead. */
+html[data-motion="reduce"] .dt-ticker {
+  overflow-x: auto;
+}
