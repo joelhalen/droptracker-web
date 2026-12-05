@@ -176,3 +176,16 @@ test("filterQuests narrows by state and by name, keeping the order", () => {
   assert.deepEqual(filterQuests(quests, "all", " DR ").map((q) => q.id), [33, 32]);
   assert.deepEqual(filterQuests(quests, "finished", "dream"), []);
 });
+
+test("filterQuests splits miniquests from quests, RFD parts staying with quests (suggestion #272)", () => {
+  const quests = [
+    { id: 4, name: "Alfred Grimhand's Barcrawl", state: "finished", kind: "miniquest" },
+    { id: 117, name: "Recipe for Disaster", state: "in_progress", kind: "quest" },
+    { id: 2307, name: "Recipe for Disaster - Another Cook's Quest", state: "finished", kind: "subquest" },
+    { id: 9, name: "Biohazard", state: "finished" },
+  ];
+  assert.deepEqual(filterQuests(quests, "all", "", "quests").map((q) => q.id), [117, 2307, 9]);
+  assert.deepEqual(filterQuests(quests, "all", "", "miniquests").map((q) => q.id), [4]);
+  assert.deepEqual(filterQuests(quests, "finished", "", "quests").map((q) => q.id), [2307, 9]);
+  assert.deepEqual(filterQuests(quests, "all", "").map((q) => q.id), [4, 117, 2307, 9]);
+});

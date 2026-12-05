@@ -403,6 +403,9 @@ export const PlayerQuestSchema = z.object({
   id: z.number().int(),
   name: z.string().nullable(),
   state: z.enum(["not_started", "in_progress", "finished"]),
+  /** Suggestion #272. `subquest` is a Recipe for Disaster part: listed, but in
+   *  no count. Absent from an older backend, where everything was a quest. */
+  kind: z.enum(["quest", "miniquest", "subquest"]).optional().default("quest"),
 });
 export type PlayerQuest = z.infer<typeof PlayerQuestSchema>;
 
@@ -463,9 +466,19 @@ export const PlayerAchievementsSchema = z.object({
     thresholds: z.record(z.string(), z.number()).optional().default({}),
   }),
   quests: z.object({
+    /** Quests only, as the game counts them (suggestion #272): miniquests are
+     *  counted in `miniquests`, and RFD subquests in neither. */
     not_started: z.number().int(),
     in_progress: z.number().int(),
     finished: z.number().int(),
+    miniquests: z
+      .object({
+        not_started: z.number().int(),
+        in_progress: z.number().int(),
+        finished: z.number().int(),
+      })
+      .optional()
+      .default({ not_started: 0, in_progress: 0, finished: 0 }),
     /** Every quest by name (suggestion #258), in the in-game list's order.
      *  `name` is null for a quest newer than the server's name list. */
     list: z.array(PlayerQuestSchema).optional().default([]),

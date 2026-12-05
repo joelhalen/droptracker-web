@@ -122,16 +122,23 @@ export function progressTone(completed: number | null | undefined, total: number
 
 export type QuestStateFilter = "all" | "finished" | "in_progress" | "not_started";
 
+/** Which half of the list is showing (suggestion #272): quests (with the
+ *  Recipe for Disaster parts, which sit under RFD) or miniquests. */
+export type QuestKindView = "quests" | "miniquests";
+
 /** The quest list narrowed to one state and a name search (case-insensitive;
- *  an unnamed quest matches only an empty search). Order is preserved. */
-export function filterQuests<Q extends { name: string | null; state: string }>(
+ *  an unnamed quest matches only an empty search), and to one `view` when
+ *  given. A quest without a kind is a quest. Order is preserved. */
+export function filterQuests<Q extends { name: string | null; state: string; kind?: string }>(
   quests: Q[],
   state: QuestStateFilter,
   search: string,
+  view?: QuestKindView,
 ): Q[] {
   const needle = search.trim().toLowerCase();
   return quests.filter(
     (q) =>
+      (view === undefined || (q.kind === "miniquest") === (view === "miniquests")) &&
       (state === "all" || q.state === state) &&
       (needle === "" || (q.name ?? "").toLowerCase().includes(needle)),
   );
