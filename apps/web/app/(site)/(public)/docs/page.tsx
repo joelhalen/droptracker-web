@@ -89,6 +89,15 @@ export default async function DocsIndexPage() {
                 example responses, and how to get a key.
               </p>
             </li>
+            <li>
+              <Link href={"/docs/wom-api" as Route} className="ink-link font-medium">
+                Wise Old Man compatible API
+              </Link>
+              <p className="ink-muted text-sm">
+                Point a tool built for the Wise Old Man API at DropTracker: the same paths and
+                responses, with higher limits.
+              </p>
+            </li>
           </ul>
         </section>
       </div>

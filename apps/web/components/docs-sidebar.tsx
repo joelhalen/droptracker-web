@@ -64,6 +64,18 @@ export function DocsSidebar({ groups }: { groups: { category: string; docs: DocS
               Data API
             </Link>
           </li>
+          <li>
+            <Link
+              href={"/docs/wom-api" as Route}
+              className={`block rounded px-2 py-1 ${
+                pathname === "/docs/wom-api"
+                  ? "bg-osrs-bronze/40 text-osrs-gold"
+                  : "text-osrs-parchment-dark/80 hover:text-osrs-gold-bright"
+              }`}
+            >
+              Wise Old Man compatible API
+            </Link>
+          </li>
         </ul>
       </div>
     </nav>

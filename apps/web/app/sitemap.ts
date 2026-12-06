@@ -38,6 +38,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     "/premium",
     "/docs",
     "/docs/api",
+    "/docs/wom-api",
     "/privacy",
   ];
 

@@ -1,0 +1,376 @@
+{
+ "captured_at": "2026-12-06",
+ "player": "joelhalen",
+ "group_id": 11203,
+ "examples": [
+  {
+   "id": "player",
+   "title": "A player's details",
+   "path": "/players/joelhalen",
+   "status": 200,
+   "note": "latestSnapshot is cut down to two skills, one boss and one activity here. The real answer has every metric.",
+   "body": {
+    "annotations": [],
+    "archive": null,
+    "build": "main",
+    "combatLevel": 108,
+    "country": null,
+    "displayName": "joelhalen",
+    "ehb": 17.093539999999997,
+    "ehp": 454.73820000000006,
+    "exp": 100900649,
+    "id": 1002903,
+    "lastChangedAt": "2026-11-16T14:24:32.000Z",
+    "lastImportedAt": null,
+    "latestSnapshot": {
+     "createdAt": "2026-11-16T14:24:32.000Z",
+     "data": {
+      "skills": {
+       "overall": {
+        "ehp": 454.73820000000006,
+        "experience": 100900649,
+        "level": 1925,
+        "metric": "overall",
+        "rank": 701195
+       },
+       "attack": {
+        "ehp": 5.95789,
+        "experience": 3008732,
+        "level": 84,
+        "metric": "attack",
+        "rank": 1134196
+       }
+      },
+      "bosses": {
+       "zulrah": {
+        "ehb": 5.71739,
+        "kills": 263,
+        "metric": "zulrah",
+        "rank": 334449
+       }
+      },
+      "activities": {
+       "clue_scrolls_all": {
+        "metric": "clue_scrolls_all",
+        "rank": -1,
+        "score": 2
+       }
+      },
+      "computed": {
+       "ehb": {
+        "metric": "ehb",
+        "rank": -1,
+        "value": 17.093539999999997
+       },
+       "ehp": {
+        "metric": "ehp",
+        "rank": -1,
+        "value": 454.73820000000006
+       }
+      }
+     },
+     "id": -1,
+     "importedAt": null,
+     "playerId": 1002903
+    },
+    "patron": false,
+    "registeredAt": "2024-10-01T21:33:30.000Z",
+    "status": "active",
+    "tt200m": 12557.52520576933,
+    "ttm": 598.1341899999998,
+    "type": "regular",
+    "updatedAt": "2026-11-16T14:24:32.000Z",
+    "username": "joelhalen"
+   }
+  },
+  {
+   "id": "gained",
+   "title": "What a player gained this week",
+   "path": "/players/joelhalen/gained?period=week",
+   "status": 200,
+   "note": "Cut down the same way.",
+   "body": {
+    "data": {
+     "skills": {
+      "overall": {
+       "ehp": {
+        "end": 0,
+        "gained": 0,
+        "start": 0
+       },
+       "experience": {
+        "end": 0,
+        "gained": 0,
+        "start": 0
+       },
+       "level": {
+        "end": 0,
+        "gained": 0,
+        "start": 0
+       },
+       "metric": "overall",
+       "rank": {
+        "end": -1,
+        "gained": 0,
+        "start": -1
+       }
+      },
+      "attack": {
+       "ehp": {
+        "end": 0,
+        "gained": 0,
+        "start": 0
+       },
+       "experience": {
+        "end": 0,
+        "gained": 0,
+        "start": 0
+       },
+       "level": {
+        "end": 0,
+        "gained": 0,
+        "start": 0
+       },
+       "metric": "attack",
+       "rank": {
+        "end": -1,
+        "gained": 0,
+        "start": -1
+       }
+      }
+     },
+     "bosses": {
+      "zulrah": {
+       "ehb": {
+        "end": 0,
+        "gained": 0,
+        "start": 0
+       },
+       "kills": {
+        "end": 0,
+        "gained": 0,
+        "start": 0
+       },
+       "metric": "zulrah",
+       "rank": {
+        "end": -1,
+        "gained": 0,
+        "start": -1
+       }
+      }
+     },
+     "activities": {
+      "clue_scrolls_all": {
+       "metric": "clue_scrolls_all",
+       "rank": {
+        "end": -1,
+        "gained": 0,
+        "start": -1
+       },
+       "score": {
+        "end": 0,
+        "gained": 0,
+        "start": 0
+       }
+      }
+     },
+     "computed": {
+      "ehb": {
+       "metric": "ehb",
+       "rank": {
+        "end": -1,
+        "gained": 0,
+        "start": -1
+       },
+       "value": {
+        "end": 0,
+        "gained": 0,
+        "start": 0
+       }
+      },
+      "ehp": {
+       "metric": "ehp",
+       "rank": {
+        "end": -1,
+        "gained": 0,
+        "start": -1
+       },
+       "value": {
+        "end": 0,
+        "gained": 0,
+        "start": 0
+       }
+      }
+     }
+    },
+    "endsAt": null,
+    "startsAt": null
+   }
+  },
+  {
+   "id": "achievements",
+   "title": "A player's achievements",
+   "path": "/players/joelhalen/achievements",
+   "status": 200,
+   "note": "First entries only. A date of 1970 means the player already had it when we first looked.",
+   "body": [
+    {
+     "accuracy": -1,
+     "createdAt": "1970-01-01T00:00:00.000Z",
+     "legacy": false,
+     "measure": "experience",
+     "metric": "overall",
+     "name": "100m Overall Exp.",
+     "playerId": 1002903,
+     "threshold": 100000000
+    },
+    {
+     "accuracy": -1,
+     "createdAt": "1970-01-01T00:00:00.000Z",
+     "legacy": false,
+     "measure": "kills",
+     "metric": "wintertodt",
+     "name": "500 Wintertodt kills",
+     "playerId": 1002903,
+     "threshold": 500
+    }
+   ]
+  },
+  {
+   "id": "group-hiscores",
+   "title": "A clan's hiscores for one metric",
+   "path": "/groups/11203/hiscores?metric=zulrah",
+   "status": 200,
+   "note": "First two members only.",
+   "body": [
+    {
+     "data": {
+      "kills": 1000,
+      "rank": 35452,
+      "type": "boss"
+     },
+     "player": {
+      "build": "main",
+      "country": null,
+      "displayName": "catlover1944",
+      "ehb": 684.6078400000001,
+      "ehp": 2218.1495699999996,
+      "exp": 585799282,
+      "id": 595370,
+      "lastChangedAt": "2026-12-06T07:42:49.000Z",
+      "lastImportedAt": null,
+      "patron": false,
+      "registeredAt": "2024-10-15T23:53:30.000Z",
+      "status": "active",
+      "tt200m": 18327.52282699797,
+      "ttm": 240.6279199999999,
+      "type": "ironman",
+      "updatedAt": "2026-12-06T07:42:49.000Z",
+      "username": "catlover1944"
+     }
+    },
+    {
+     "data": {
+      "kills": 263,
+      "rank": 334449,
+      "type": "boss"
+     },
+     "player": {
+      "build": "main",
+      "country": null,
+      "displayName": "joelhalen",
+      "ehb": 17.093539999999997,
+      "ehp": 454.73820000000006,
+      "exp": 100900649,
+      "id": 1002903,
+      "lastChangedAt": "2026-11-16T14:24:32.000Z",
+      "lastImportedAt": null,
+      "patron": false,
+      "registeredAt": "2024-10-01T21:33:30.000Z",
+      "status": "active",
+      "tt200m": 12557.52520576933,
+      "ttm": 598.1341899999998,
+      "type": "regular",
+      "updatedAt": "2026-11-16T14:24:32.000Z",
+      "username": "joelhalen"
+     }
+    }
+   ]
+  },
+  {
+   "id": "group-gained",
+   "title": "A clan's gains for one metric",
+   "path": "/groups/11203/gained?metric=overall&period=week",
+   "status": 200,
+   "note": "First two members only.",
+   "body": [
+    {
+     "data": {
+      "end": 585799282,
+      "gained": 2707375,
+      "start": 583091907
+     },
+     "endDate": "2026-12-06T07:42:49.000Z",
+     "player": {
+      "build": "main",
+      "country": null,
+      "displayName": "catlover1944",
+      "ehb": 684.6078400000001,
+      "ehp": 2218.1495699999996,
+      "exp": 585799282,
+      "id": 595370,
+      "lastChangedAt": "2026-12-06T07:42:49.000Z",
+      "lastImportedAt": null,
+      "patron": false,
+      "registeredAt": "2024-10-15T23:53:30.000Z",
+      "status": "active",
+      "tt200m": 18327.52282699797,
+      "ttm": 240.6279199999999,
+      "type": "ironman",
+      "updatedAt": "2026-12-06T07:42:49.000Z",
+      "username": "catlover1944"
+     },
+     "startDate": "2026-11-29T23:36:34.000Z"
+    },
+    {
+     "data": {
+      "end": 219125360,
+      "gained": 8364,
+      "start": 219116996
+     },
+     "endDate": "2026-12-03T06:15:17.000Z",
+     "player": {
+      "build": "main",
+      "country": null,
+      "displayName": "JakeIMSC",
+      "ehb": 350.75177,
+      "ehp": 602.9375399999999,
+      "exp": 219125360,
+      "id": 1013858,
+      "lastChangedAt": "2026-12-03T06:15:17.000Z",
+      "lastImportedAt": null,
+      "patron": false,
+      "registeredAt": "2024-10-18T00:42:20.000Z",
+      "status": "active",
+      "tt200m": 12409.32586576933,
+      "ttm": 451.1552199999999,
+      "type": "regular",
+      "updatedAt": "2026-12-03T06:15:17.000Z",
+      "username": "jakeimsc"
+     },
+     "startDate": "2026-12-01T03:53:32.000Z"
+    }
+   ]
+  },
+  {
+   "id": "not-found",
+   "title": "A player we do not track",
+   "path": "/players/a-player-we-do-not-track",
+   "status": 404,
+   "note": "",
+   "body": {
+    "message": "Player not found."
+   }
+  }
+ ]
+}
