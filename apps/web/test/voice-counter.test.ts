@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { collidingVoiceCounterChannel, resolveChannelId } from "../lib/voice-counter";
+import { collidingVoiceCounterChannel, collidingVoiceCounters, resolveChannelId } from "../lib/voice-counter";
 
 // Parity with resolve_channel_id in disc/services/channel_name_render.py: the
 // editor must judge a value configured exactly when the bot would act on it.
@@ -56,4 +56,28 @@ test("unset or junk on both sides is not a collision", () => {
   assert.equal(collidingVoiceCounterChannel("Cage", "Cage"), null);
   assert.equal(collidingVoiceCounterChannel("1542566004398489630", null), null);
   assert.equal(collidingVoiceCounterChannel(null, "1542566004398489630"), null);
+});
+
+// Suggestion #274 added a third counter (clan bank). Any two sharing a channel
+// collide, and the last in the bot's write order is the one that shows.
+test("collidingVoiceCounters finds any pair among the three, in write order", () => {
+  const hit = collidingVoiceCounters({
+    vc_to_display_monthly_loot: "0",
+    vc_to_display_droptracker_users: "1542566004398489630",
+    vc_to_display_bank_balance: "1542566004398489630",
+  });
+  assert.equal(hit?.channelId, "1542566004398489630");
+  assert.deepEqual(hit?.counters.map((c) => c.key), [
+    "vc_to_display_droptracker_users",
+    "vc_to_display_bank_balance",
+  ]);
+  assert.equal(
+    collidingVoiceCounters({
+      vc_to_display_monthly_loot: "1",
+      vc_to_display_droptracker_users: "2",
+      vc_to_display_bank_balance: "3",
+    }),
+    null,
+  );
+  assert.equal(collidingVoiceCounters({ vc_to_display_bank_balance: "0", vc_to_display_monthly_loot: "0" }), null);
 });

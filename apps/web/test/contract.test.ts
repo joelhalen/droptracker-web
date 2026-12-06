@@ -571,6 +571,7 @@ test("only the voice settings ask for a voice channel", () => {
   const voiceKeys = GROUP_CONFIG_FIELDS.filter((f) => f.channelKind === "voice").map((f) => f.key);
   assert.deepEqual(voiceKeys.sort(), [
     "vc_join_to_create",
+    "vc_to_display_bank_balance",
     "vc_to_display_droptracker_users",
     "vc_to_display_monthly_loot",
   ]);
@@ -593,6 +594,7 @@ test("counter name templates declare the placeholder carrying the number", () =>
   for (const [key, token] of [
     ["vc_to_display_monthly_loot_text", "{gp_amount}"],
     ["vc_to_display_droptracker_users_text", "{member_count}"],
+    ["vc_to_display_bank_balance_text", "{gp_amount}"],
   ] as const) {
     const field = getConfigField(key);
     const required = field?.templateTokens?.filter((t) => t.required) ?? [];

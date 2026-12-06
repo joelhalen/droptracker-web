@@ -41,3 +41,31 @@ export function collidingVoiceCounterChannel(loot: unknown, members: unknown): s
   const memberId = resolveChannelId(members);
   return lootId !== null && lootId === memberId ? lootId : null;
 }
+
+/** The voice counters in the order the bot renames them each cycle: loot,
+ * then member count, then clan bank (suggestion #274). On a shared channel the
+ * LAST one written is the name that shows. */
+export const VOICE_COUNTERS = [
+  { key: "vc_to_display_monthly_loot", label: "Monthly loot voice channel", shows: "monthly loot total" },
+  { key: "vc_to_display_droptracker_users", label: "Member count voice channel", shows: "member count" },
+  { key: "vc_to_display_bank_balance", label: "Clan bank voice channel", shows: "clan bank balance" },
+] as const;
+
+export type VoiceCounter = (typeof VOICE_COUNTERS)[number];
+
+/** The first channel two or more counters share, with those counters in write
+ * order (the last one is the one that shows), or null. Junk never collides. */
+export function collidingVoiceCounters(
+  values: Record<string, unknown>,
+): { channelId: string; counters: VoiceCounter[] } | null {
+  const byChannel = new Map<string, VoiceCounter[]>();
+  for (const counter of VOICE_COUNTERS) {
+    const id = resolveChannelId(values[counter.key]);
+    if (id === null) continue;
+    byChannel.set(id, [...(byChannel.get(id) ?? []), counter]);
+  }
+  for (const [channelId, counters] of byChannel) {
+    if (counters.length > 1) return { channelId, counters };
+  }
+  return null;
+}

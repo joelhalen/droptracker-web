@@ -38,7 +38,7 @@ import {
   type SettingsSectionId,
   type VisibleSection,
 } from "@/lib/group-settings-sections";
-import { collidingVoiceCounterChannel } from "@/lib/voice-counter";
+import { collidingVoiceCounters, type VoiceCounter } from "@/lib/voice-counter";
 import { broadcastRosterPrompt, type BroadcastRosterPrompt } from "@/lib/clan-broadcast";
 import { viewerZone } from "@/components/local-time";
 import { Alert, Badge, Button, Card, controlClass, EmptyState, Input, Select, Textarea } from "@/components/ui";
@@ -408,20 +408,14 @@ export function ConfigEditor({
     return counts;
   }, [changed]);
 
-  /* Both voice counters aimed at one channel: the bot's member-count loop runs
+  /* Two voice counters aimed at one channel (loot, members, clan bank): the bot
+     renames them in that order each cycle; e.g. its member-count loop runs
      after its loot loop, so it overwrites the loot name every ten minutes and
      the channel shows nothing but the member count. Silent — no error, and
      Discord logs no audit entry for a rename that changes nothing. Derived from
      the unsaved `values` so the warning appears as the second picker lands on
      the first's channel, not after a save. */
-  const voiceCounterCollision = useMemo(
-    () =>
-      collidingVoiceCounterChannel(
-        values.vc_to_display_monthly_loot,
-        values.vc_to_display_droptracker_users,
-      ),
-    [values],
-  );
+  const voiceCounterCollision = useMemo(() => collidingVoiceCounters(values), [values]);
 
   const set = (key: string, v: ConfigValue) => setValues((s) => ({ ...s, [key]: v }));
 
@@ -483,8 +477,9 @@ export function ConfigEditor({
     if (sectionId === "voice" && group === null && voiceCounterCollision) {
       return (
         <VoiceCounterCollisionCallout
-          channelId={voiceCounterCollision}
-          channelName={channels.find((c) => c.id === voiceCounterCollision)?.name ?? null}
+          channelId={voiceCounterCollision.channelId}
+          counters={voiceCounterCollision.counters}
+          channelName={channels.find((c) => c.id === voiceCounterCollision.channelId)?.name ?? null}
         />
       );
     }
@@ -1362,26 +1357,39 @@ function BroadcastRosterCallout({
 function VoiceCounterCollisionCallout({
   channelId,
   channelName,
+  counters,
 }: {
   channelId: string;
   channelName: string | null;
+  counters: readonly VoiceCounter[];
 }) {
+  // The bot renames in VOICE_COUNTERS order, so the last one here wins.
+  const winner = counters[counters.length - 1];
+  if (!winner) return null;
+  const losers = counters.slice(0, -1);
+  const join = (items: string[]) =>
+    items.length <= 1 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
   return (
     <div className="border-osrs-red/40 bg-osrs-red/10 mb-4 rounded-lg border p-4">
       <p className="text-osrs-red text-sm font-medium">
-        Both voice counters point at the same channel
+        {counters.length === 2 ? "Two" : "Several"} voice counters point at the same channel
       </p>
       <p className="text-osrs-parchment-dark/80 mt-1 text-xs leading-relaxed">
-        <strong>Monthly loot voice channel</strong> and <strong>Member count voice channel</strong>{" "}
-        are both set to{" "}
+        {counters.map((c, i) => (
+          <span key={c.key}>
+            {i > 0 ? (i === counters.length - 1 ? " and " : ", ") : null}
+            <strong>{c.label}</strong>
+          </span>
+        ))}{" "}
+        are {counters.length === 2 ? "both" : "all"} set to{" "}
         <code className="font-mono">{channelName ? `#${channelName}` : channelId}</code>. A channel
-        can only have one name, and the member count is written last — so that channel will show
-        the member count and your <strong>monthly loot total will never appear</strong>.
+        can only have one name, and the {winner.shows} is written last — so that channel will show
+        the {winner.shows} and your <strong>{join(losers.map((c) => c.shows))} will never appear</strong>.
       </p>
       <p className="text-osrs-parchment-dark/80 mt-2 text-xs leading-relaxed">
-        Make a second voice channel and point one counter at each, or clear whichever of the two
-        you don&apos;t want. Leaving them as they are is not an error the bot can report — the loot
-        name is simply overwritten every ten minutes.
+        Make a separate voice channel for each counter, or clear the ones you don&apos;t want.
+        Leaving them as they are is not an error the bot can report — the other names are simply
+        overwritten every ten minutes.
       </p>
     </div>
   );
