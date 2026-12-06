@@ -17,6 +17,7 @@ import { competitionBoard, competitionPlayer } from "@/lib/activity/api";
 import { useActivityAuth } from "@/lib/activity/auth-context";
 import { openExternal } from "@/lib/activity/discord-sdk";
 import { useActivityNav } from "@/lib/activity/nav";
+import { useT } from "@/lib/i18n/areas/activity";
 
 export function useCompetitionTransports(eventId: number) {
   const { sessionToken } = useActivityAuth();
@@ -60,6 +61,7 @@ export function ActivityCompetitionBoard({
   /** Teams on a team race, for the totals row (as on the site). */
   teamCount?: number;
 }) {
+  const t = useT();
   const transports = useCompetitionTransports(eventId);
   const { fetchBoard } = transports;
   const [board, setBoard] = useState<EventCompetitionBoard | null>(null);
@@ -84,9 +86,9 @@ export function ActivityCompetitionBoard({
 
   if (!board) {
     return failed ? (
-      <p className="text-osrs-parchment-dark/60 text-sm">Couldn&apos;t load the race standings.</p>
+      <p className="text-osrs-parchment-dark/60 text-sm">{t("Couldn't load the race standings.")}</p>
     ) : (
-      <p className="text-osrs-parchment-dark/50 text-sm">Loading the race…</p>
+      <p className="text-osrs-parchment-dark/50 text-sm">{t("Loading the race…")}</p>
     );
   }
   const metricKind = board.competition.metric.kind;
@@ -95,18 +97,18 @@ export function ActivityCompetitionBoard({
       <CompetitionTopStrip board={board} />
       {showRules && (
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-          <StatTile label="Players" value={board.totals.participants.toLocaleString("en-US")} />
+          <StatTile label={t("Players")} value={board.totals.participants.toLocaleString("en-US")} />
           <StatTile
-            label={metricKind === "skill" ? "XP gained" : "Kills gained"}
+            label={metricKind === "skill" ? t("XP gained") : t("Kills gained")}
             value={formatGained(board.totals.gained, metricKind).replace(/ (XP|KC)$/, "")}
           />
           {board.competition.bonus_rules.length > 0 ? (
             <StatTile
-              label="Bonus points"
+              label={t("Bonus points")}
               value={board.totals.bonus_points.toLocaleString("en-US")}
             />
           ) : teamCount ? (
-            <StatTile label="Teams" value={teamCount} />
+            <StatTile label={t("Teams")} value={teamCount} />
           ) : null}
         </div>
       )}
@@ -114,7 +116,7 @@ export function ActivityCompetitionBoard({
         <CompetitionBonusRulesCard board={board} openLink={(url) => void openExternal(url)} />
       )}
       <div>
-        <h2 className="heading-rule text-osrs-gold mb-2 pb-1 text-base font-semibold">Standings</h2>
+        <h2 className="heading-rule text-osrs-gold mb-2 pb-1 text-base font-semibold">{t("Standings")}</h2>
         <CompetitionStandings
           eventId={eventId}
           initial={board}

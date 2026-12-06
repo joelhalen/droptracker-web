@@ -12,6 +12,8 @@ import { formatGp } from "@/lib/format";
 import { homeAudience } from "@/lib/home-preview";
 import { resolvePeriod } from "@/lib/period";
 import { entityPath } from "@/lib/slug";
+import { intlLocale, msg, rich } from "@/lib/i18n";
+import { getT } from "@/lib/i18n/server";
 import { LivePill, Odometer, OdometerSkeleton } from "../(home)/hero";
 import {
   EVENT_KIND_LABEL,
@@ -122,57 +124,58 @@ function stageBoss(boss: BossInfo, month?: MonthFigures, rank?: number): StageBo
 
 /** What the plugin tracks, each with the game object that stands for it. */
 const TRACKED: { name: string; note: string; item: string }[] = [
-  { name: "Drops", note: "valued at live Grand Exchange prices", item: "Twisted bow" },
-  { name: "Personal bests", note: "ranked per boss and team size", item: "Giant stopwatch" },
-  { name: "Collection log", note: "every new slot as it fills", item: "Collection log" },
-  { name: "Combat achievements", note: "task by task, tier by tier", item: "Ghommal's hilt 6" },
-  { name: "Pets", note: "the moment one follows you out", item: "Olmlet" },
-  { name: "Levels & quests", note: "milestones, announced if you like", item: "Quest point cape" },
-  { name: "Diaries", note: "each tier as it completes", item: "Achievement diary cape" },
-  { name: "Deaths", note: "optional, with your clan\u2019s own messages", item: "Skull" },
+  { name: msg("Drops"), note: msg("valued at live Grand Exchange prices"), item: "Twisted bow" },
+  { name: msg("Personal bests"), note: msg("ranked per boss and team size"), item: "Giant stopwatch" },
+  { name: msg("Collection log"), note: msg("every new slot as it fills"), item: "Collection log" },
+  { name: msg("Combat achievements"), note: msg("task by task, tier by tier"), item: "Ghommal's hilt 6" },
+  { name: msg("Pets"), note: msg("the moment one follows you out"), item: "Olmlet" },
+  { name: msg("Levels & quests"), note: msg("milestones, announced if you like"), item: "Quest point cape" },
+  { name: msg("Diaries"), note: msg("each tier as it completes"), item: "Achievement diary cape" },
+  { name: msg("Deaths"), note: msg("optional, with your clan\u2019s own messages"), item: "Skull" },
 ];
 
 const DISCORD_POINTS = [
   {
-    title: "A channel for everything",
-    body: "Send drops, personal bests, collection logs and pets to separate channels, or keep it all in one.",
+    title: msg("A channel for everything"),
+    body: msg("Send drops, personal bests, collection logs and pets to separate channels, or keep it all in one."),
   },
   {
-    title: "Your threshold, your rules",
-    body: "Announce every drop or only the big ones. You can ask for a screenshot too.",
+    title: msg("Your threshold, your rules"),
+    body: msg("Announce every drop or only the big ones. You can ask for a screenshot too."),
   },
   {
-    title: "Boards that update themselves",
-    body: "Lootboards and event standings are posted once, then edited in place. Your channel stays tidy.",
+    title: msg("Boards that update themselves"),
+    body: msg("Lootboards and event standings are posted once, then edited in place. Your channel stays tidy."),
   },
 ];
 
 const STEPS: { title: string; body: string; href: Route; link: string }[] = [
   {
-    title: "Install the plugin",
-    body: "Find DropTracker on the RuneLite Plugin Hub. Tracking starts right away, no account needed.",
+    title: msg("Install the plugin"),
+    body: msg("Find DropTracker on the RuneLite Plugin Hub. Tracking starts right away, no account needed."),
     href: "/docs/runelite-plugin" as Route,
-    link: "Plugin guide",
+    link: msg("Plugin guide"),
   },
   {
-    title: "Link your account",
-    body: "Sign in with Discord and claim your RuneScape names to unlock your profile, badges and notifications.",
+    title: msg("Link your account"),
+    body: msg("Sign in with Discord and claim your RuneScape names to unlock your profile, badges and notifications."),
     href: "/docs/link-account" as Route,
-    link: "Linking guide",
+    link: msg("Linking guide"),
   },
   {
-    title: "Bring your clan",
-    body: "Create a group for a shared lootboard, clan leaderboards, Discord announcements and events.",
+    title: msg("Bring your clan"),
+    body: msg("Create a group for a shared lootboard, clan leaderboards, Discord announcements and events."),
     href: "/docs/create-group" as Route,
-    link: "Group setup",
+    link: msg("Group setup"),
   },
 ];
 
 export default async function F5Page() {
+  const t = await getT();
   const earlyAccess = homeAudience(process.env.HOMEPAGE_AUDIENCE) === "subscribers";
   const nowDate = new Date();
   const renderedAt = Math.floor(nowDate.getTime() / 1000);
-  const month = monthName(nowDate);
+  const month = monthName(nowDate, intlLocale(t.locale));
 
   const board = (period: string, kind: "players" | "clans") =>
     (kind === "players"
@@ -242,13 +245,13 @@ export default async function F5Page() {
   const lootboards: LootboardChoice[] = [
     {
       groupId: GLOBAL_GROUP_ID,
-      label: "All players",
-      detail: `every tracked account\u2019s ${month} on one board`,
+      label: t("All players"),
+      detail: t("every tracked account\u2019s {month} on one board", { month }),
     },
     ...boards.month.clans.rows.slice(0, 3).map((clan) => ({
       groupId: clan.id,
       label: clan.name,
-      detail: `#${clan.rank} clan this month`,
+      detail: t("#{rank} clan this month", { rank: clan.rank }),
     })),
   ];
 
@@ -258,7 +261,7 @@ export default async function F5Page() {
     .map((drop) => ({ drop, item: findItem(drop.itemId, drop.itemName) }))
     .find((x) => x.item !== null);
   const showcaseItem = showcaseDrop?.item ?? findItem(null, "Twisted bow");
-  const tracked = TRACKED.map((t) => ({ ...t, model: findItem(null, t.item) }));
+  const tracked = TRACKED.map((entry) => ({ ...entry, model: findItem(null, entry.item) }));
 
   /* --- The stage line-up: every modelled boss, richest this month first.
          A boss fought in several forms (The Nightmare / Phosani's) is tracked
@@ -329,16 +332,16 @@ export default async function F5Page() {
     candidates.push({ id, name, why });
   };
   for (const row of boards.month.players.rows.slice(0, 10)) {
-    consider(row.id, row.name, `#${row.rank} looter in ${month} · ${formatGp(row.value)} gp`);
+    consider(row.id, row.name, t("#{rank} looter in {month} · {value} gp", { rank: row.rank, month, value: formatGp(row.value) }));
   }
   for (const event of feed) {
     const data = event.data;
     const id = typeof data.player_id === "number" && data.player_id > 0 ? data.player_id : null;
     const name = typeof data.player_name === "string" ? data.player_name : "";
     if (event.type === "drop" && typeof data.item_name === "string") {
-      consider(id, name, `Landed ${data.item_name}`);
+      consider(id, name, t("Landed {item}", { item: data.item_name }));
     } else if (event.type === "personal_best" && typeof data.npc_name === "string") {
-      consider(id, name, `Personal best at ${data.npc_name}`);
+      consider(id, name, t("Personal best at {npc}", { npc: data.npc_name }));
     }
   }
   const champions: Champion[] = (
@@ -387,28 +390,35 @@ export default async function F5Page() {
               <LivePill />
               {pulse && pulse.playersOnline !== null && (
                 <span className="f5-online">
-                  <b>{formatCount(pulse.playersOnline)}</b> players online ({ONLINE_WINDOW_LABEL})
+                  {rich(
+                    t,
+                    "<b>{count}</b> players online ({window})",
+                    { b: (c) => <b>{c}</b> },
+                    { count: formatCount(pulse.playersOnline), window: t(ONLINE_WINDOW_LABEL) },
+                  )}
                 </span>
               )}
             </div>
             <h1 id="f5-title">
-              Every drop,
-              <br />
-              <em>the moment it lands.</em>
+              {rich(t, "Every drop,<br/><em>the moment it lands.</em>", {
+                br: () => <br />,
+                em: (c) => <em>{c}</em>,
+              })}
             </h1>
             <p className="f5-lede">
-              DropTracker is the all-in-one loot and achievement tracker for Old School RuneScape. One
-              RuneLite plugin feeds real-time Discord notifications, live leaderboards and clan events.
+              {t(
+                "DropTracker is the all-in-one loot and achievement tracker for Old School RuneScape. One RuneLite plugin feeds real-time Discord notifications, live leaderboards and clan events.",
+              )}
             </p>
             <div className="f5-search">
               <HeroSearch />
             </div>
             <div className="hp-cta">
               <Link className="hp-btn hp-btn-primary" href="/docs/getting-started">
-                Get started
+                {t("Get started")}
               </Link>
               <Link className="hp-btn" href="/leaderboards">
-                View leaderboards
+                {t("View leaderboards")}
               </Link>
             </div>
           </div>
@@ -418,13 +428,13 @@ export default async function F5Page() {
       {/* --- Right now: fresh drops as models, then the feed and the boards ----- */}
       <section className="hp-section" aria-labelledby="f5-now">
         <header className="hp-section-head" data-reveal>
-          <p className="hp-kicker">Happening now</p>
-          <h2 id="f5-now">This page is live.</h2>
+          <p className="hp-kicker">{t("Happening now")}</p>
+          <h2 id="f5-now">{t("This page is live.")}</h2>
           <p>
             {liveCards > 0
-              ? "These are the newest 10M+ drops tracked on DropTracker, as the items themselves. "
-              : "The items every clan channel waits for. "}
-            The feed and leaderboards beneath update as drops come in. No refresh needed.
+              ? t("These are the newest 10M+ drops tracked on DropTracker, as the items themselves.")
+              : t("The items every clan channel waits for.")}{" "}
+            {t("The feed and leaderboards beneath update as drops come in. No refresh needed.")}
           </p>
         </header>
 
@@ -441,24 +451,25 @@ export default async function F5Page() {
       {/* --- What you get: one drop, followed from the kill to Discord ---------- */}
       <section className="hp-section" aria-labelledby="f5-product">
         <header className="hp-section-head" data-reveal>
-          <p className="hp-kicker">What you get</p>
-          <h2 id="f5-product">Install one plugin. The rest happens by itself.</h2>
+          <p className="hp-kicker">{t("What you get")}</p>
+          <h2 id="f5-product">{t("Install one plugin. The rest happens by itself.")}</h2>
           <p>
-            No forms to fill in and no screenshots to paste. The plugin spots your drop, we value
-            and verify it, and everything updates within seconds.
+            {t(
+              "No forms to fill in and no screenshots to paste. The plugin spots your drop, we value and verify it, and everything updates within seconds.",
+            )}
           </p>
         </header>
 
         <ModelViews
           className="hp-grid hp-grid-product"
-          watch={[showcaseItem?.slug, ...tracked.map((t) => t.model?.slug)].join(",")}
+          watch={[showcaseItem?.slug, ...tracked.map((entry) => entry.model?.slug)].join(",")}
         >
           <div className="hp-stack">
             <ol className="f5-flow" data-reveal>
               <li className="f5-flow-step">
                 <span className="f5-flow-n">1</span>
                 <div className="f5-flow-body">
-                  <h3>The drop lands in game</h3>
+                  <h3>{t("The drop lands in game")}</h3>
                   {showcaseItem && (
                     <Link
                       href={entityPath("items", showcaseItem.itemId, showcaseItem.name)}
@@ -484,7 +495,7 @@ export default async function F5Page() {
                             <em>{formatGp(showcaseDrop.drop.value)} gp</em>
                           </>
                         ) : (
-                          <span>The plugin sees it the moment it hits the floor.</span>
+                          <span>{t("The plugin sees it the moment it hits the floor.")}</span>
                         )}
                       </span>
                     </Link>
@@ -494,17 +505,18 @@ export default async function F5Page() {
               <li className="f5-flow-step">
                 <span className="f5-flow-n">2</span>
                 <div className="f5-flow-body">
-                  <h3>We value and verify it</h3>
+                  <h3>{t("We value and verify it")}</h3>
                   <p>
-                    Priced at the live Grand Exchange rate. Anything over 1M is checked against the
-                    OSRS Wiki to confirm it can really come from that source.
+                    {t(
+                      "Priced at the live Grand Exchange rate. Anything over 1M is checked against the OSRS Wiki to confirm it can really come from that source.",
+                    )}
                   </p>
                 </div>
               </li>
               <li className="f5-flow-step">
                 <span className="f5-flow-n">3</span>
                 <div className="f5-flow-body">
-                  <h3>Your Discord hears about it</h3>
+                  <h3>{t("Your Discord hears about it")}</h3>
                   <DiscordPreview seed={announced.latest} seedCard={announced.card} month={month} />
                 </div>
               </li>
@@ -513,8 +525,8 @@ export default async function F5Page() {
             <ul className="hp-points" data-reveal>
               {DISCORD_POINTS.map((point) => (
                 <li key={point.title}>
-                  <b>{point.title}</b>
-                  <span>{point.body}</span>
+                  <b>{t(point.title)}</b>
+                  <span>{t(point.body)}</span>
                 </li>
               ))}
             </ul>
@@ -523,23 +535,23 @@ export default async function F5Page() {
           <div className="hp-stack">
             <section className="hp-panel" aria-labelledby="f5-tracked-title" data-reveal>
               <header className="hp-panel-head">
-                <h3 id="f5-tracked-title">Everything your account does</h3>
+                <h3 id="f5-tracked-title">{t("Everything your account does")}</h3>
               </header>
               <ul className="f5-tracked">
-                {tracked.map((t) => (
-                  <li key={t.name} data-hover>
+                {tracked.map((entry) => (
+                  <li key={entry.name} data-hover>
                     <span
                       className="f5-tracked-view"
-                      data-item={t.model ? `tracked-${t.model.slug}` : undefined}
-                      data-file={t.model?.file}
-                      data-kind={t.model?.creature ? "model" : undefined}
+                      data-item={entry.model ? `tracked-${entry.model.slug}` : undefined}
+                      data-file={entry.model?.file}
+                      data-kind={entry.model?.creature ? "model" : undefined}
                     >
-                      {t.model && (
-                        <img src={`/img/itemdb/${t.model.itemId}.png`} alt="" width={36} height={32} loading="lazy" />
+                      {entry.model && (
+                        <img src={`/img/itemdb/${entry.model.itemId}.png`} alt="" width={36} height={32} loading="lazy" />
                       )}
                     </span>
-                    <b>{t.name}</b>
-                    <span>{t.note}</span>
+                    <b>{t(entry.name)}</b>
+                    <span>{t(entry.note)}</span>
                   </li>
                 ))}
               </ul>
@@ -547,10 +559,12 @@ export default async function F5Page() {
 
             <section className="hp-panel" aria-labelledby="f5-events-title" data-reveal>
               <header className="hp-panel-head">
-                <h3 id="f5-events-title">Events that score themselves</h3>
+                <h3 id="f5-events-title">{t("Events that score themselves")}</h3>
                 <span className="hp-stream" data-state={running.length > 0 ? "open" : undefined}>
                   {running.length > 0 && <i aria-hidden />}
-                  {running.length > 0 ? `${running.length} public, running now` : "none public right now"}
+                  {running.length > 0
+                    ? t("{count} public, running now", { count: running.length })
+                    : t("none public right now")}
                 </span>
               </header>
 
@@ -564,8 +578,8 @@ export default async function F5Page() {
                           <b>{event.name}</b>
                         </Link>
                         <span>
-                          {EVENT_KIND_LABEL[event.kind]}
-                          {left && ` · ${left} left`}
+                          {t(EVENT_KIND_LABEL[event.kind])}
+                          {left && ` · ${t("{left} left", { left })}`}
                         </span>
                       </li>
                     );
@@ -574,11 +588,11 @@ export default async function F5Page() {
               ) : null}
 
               <p className="hp-panel-note">
-                Bingo, board-game races, loot sweeps and Skill or Boss of the Week, with teams,
-                sign-ups and prize pots built in. Tiles complete automatically from your
-                submissions, so nobody needs a spreadsheet.{" "}
+                {t(
+                  "Bingo, board-game races, loot sweeps and Skill or Boss of the Week, with teams, sign-ups and prize pots built in. Tiles complete automatically from your submissions, so nobody needs a spreadsheet.",
+                )}{" "}
                 <Link href="/events" className="hp-link">
-                  Browse events →
+                  {t("Browse events →")}
                 </Link>
               </p>
             </section>
@@ -589,11 +603,12 @@ export default async function F5Page() {
       {/* --- The month so far ---------------------------------------------------- */}
       <section className="hp-section" aria-labelledby="f5-month">
         <header className="hp-section-head" data-reveal>
-          <p className="hp-kicker">{month} so far</p>
-          <h2 id="f5-month">Where the loot is coming from.</h2>
+          <p className="hp-kicker">{t("{month} so far", { month })}</p>
+          <h2 id="f5-month">{t("Where the loot is coming from.")}</h2>
           <p>
-            Totals reset on the 1st of every month. These are the bosses paying out the most so
-            far, and the lootboards being drawn from it all.
+            {t(
+              "Totals reset on the 1st of every month. These are the bosses paying out the most so far, and the lootboards being drawn from it all.",
+            )}
           </p>
         </header>
 
@@ -601,8 +616,8 @@ export default async function F5Page() {
           <div className="hp-stack">
             <section className="hp-panel" aria-labelledby="f5-heat-title" data-reveal>
               <header className="hp-panel-head">
-                <h3 id="f5-heat-title">Richest bosses this month</h3>
-                <span className="hp-stream">all tracked accounts</span>
+                <h3 id="f5-heat-title">{t("Richest bosses this month")}</h3>
+                <span className="hp-stream">{t("all tracked accounts")}</span>
               </header>
               {heat.length > 0 ? (
                 <ol className="hp-heat f5-heat">
@@ -628,14 +643,17 @@ export default async function F5Page() {
                           />
                         </div>
                         <span className="hp-heat-sub">
-                          {formatCount(figures.drops)} drops · {formatCount(figures.players)} players
+                          {t("{drops} drops · {players} players", {
+                            drops: formatCount(figures.drops),
+                            players: formatCount(figures.players),
+                          })}
                         </span>
                       </div>
                     </li>
                   ))}
                 </ol>
               ) : (
-                <p className="hp-empty">Boss totals are being tallied. Check back in a minute.</p>
+                <p className="hp-empty">{t("Boss totals are being tallied. Check back in a minute.")}</p>
               )}
             </section>
 
@@ -647,12 +665,13 @@ export default async function F5Page() {
           <section className="hp-panel" aria-labelledby="f5-board-title" data-reveal>
             <header className="hp-panel-head">
               <h3 id="f5-board-title">Lootboards</h3>
-              <span className="hp-stream">redrawn every few minutes</span>
+              <span className="hp-stream">{t("redrawn every few minutes")}</span>
             </header>
             <LiveLootboard choices={lootboards} renderedAt={renderedAt} />
             <p className="hp-panel-note">
-              A lootboard is your clan&rsquo;s month in one image: top looters, best items and the
-              latest drops. We keep it up to date in a Discord channel of your choice.
+              {t(
+                "A lootboard is your clan\u2019s month in one image: top looters, best items and the latest drops. We keep it up to date in a Discord channel of your choice.",
+              )}
             </p>
           </section>
         </div>
@@ -662,11 +681,12 @@ export default async function F5Page() {
       {champions.length > 0 && (
         <section className="hp-section" aria-labelledby="f5-champions">
           <header className="hp-section-head" data-reveal>
-            <p className="hp-kicker">On the boards</p>
-            <h2 id="f5-champions">Real players, in what they are wearing right now.</h2>
+            <p className="hp-kicker">{t("On the boards")}</p>
+            <h2 id="f5-champions">{t("Real players, in what they are wearing right now.")}</h2>
             <p>
-              The plugin can upload your character as you play, so your profile shows the gear you
-              actually got the drop in.
+              {t(
+                "The plugin can upload your character as you play, so your profile shows the gear you actually got the drop in.",
+              )}
             </p>
           </header>
           <div data-reveal>
@@ -676,39 +696,31 @@ export default async function F5Page() {
       )}
 
       {/* --- By the numbers ---------------------------------------------------- */}
-      <section className="hp-band" aria-label="DropTracker by the numbers" data-reveal>
+      <section className="hp-band" aria-label={t("DropTracker by the numbers")} data-reveal>
         {/* dt before dd, as a <dl> requires — the stylesheet puts the figure on top. */}
         <dl className="hp-figures">
           {pulse && (
             <div>
-              <dt>
-                submissions processed <span>in the last 24 hours</span>
-              </dt>
+              <dt>{rich(t, "submissions processed <span>in the last 24 hours</span>", { span: (c) => <span>{c}</span> })}</dt>
               <dd>
                 <CountUp value={pulse.processed24h} formatted={formatCount(pulse.processed24h)} />
               </dd>
             </div>
           )}
           <div>
-            <dt>
-              bosses on the board <span>with loot in {month}</span>
-            </dt>
+            <dt>{rich(t, "bosses on the board <span>with loot in {month}</span>", { span: (c) => <span>{c}</span> }, { month })}</dt>
             <dd>
               <CountUp value={rankedBosses} formatted={formatCount(rankedBosses)} />
             </dd>
           </div>
           <div>
-            <dt>
-              players ranked <span>in {month}</span>
-            </dt>
+            <dt>{rich(t, "players ranked <span>in {month}</span>", { span: (c) => <span>{c}</span> }, { month })}</dt>
             <dd>
               <CountUp value={boards.month.players.ranked} formatted={formatCount(boards.month.players.ranked)} />
             </dd>
           </div>
           <div>
-            <dt>
-              clans competing <span>in {month}</span>
-            </dt>
+            <dt>{rich(t, "clans competing <span>in {month}</span>", { span: (c) => <span>{c}</span> }, { month })}</dt>
             <dd>
               <CountUp value={boards.month.clans.ranked} formatted={formatCount(boards.month.clans.ranked)} />
             </dd>
@@ -719,8 +731,8 @@ export default async function F5Page() {
       {/* --- Get started ------------------------------------------------------- */}
       <section className="hp-section" aria-labelledby="f5-start">
         <header className="hp-section-head" data-reveal>
-          <p className="hp-kicker">Get started</p>
-          <h2 id="f5-start">From install to your first tracked drop in minutes.</h2>
+          <p className="hp-kicker">{t("Get started")}</p>
+          <h2 id="f5-start">{t("From install to your first tracked drop in minutes.")}</h2>
         </header>
 
         <ol className="hp-steps" data-reveal>
@@ -729,10 +741,10 @@ export default async function F5Page() {
               <span className="hp-step-n" aria-hidden>
                 {i + 1}
               </span>
-              <h3>{step.title}</h3>
-              <p>{step.body}</p>
+              <h3>{t(step.title)}</h3>
+              <p>{t(step.body)}</p>
               <Link href={step.href} className="hp-more">
-                {step.link} →
+                {t(step.link)} →
               </Link>
             </li>
           ))}
@@ -742,16 +754,15 @@ export default async function F5Page() {
       {/* --- Supporters: the thank-you, and the ask ----------------------------- */}
       <section className="hp-section" aria-labelledby="f5-supporters">
         <header className="hp-section-head" data-reveal>
-          <p className="hp-kicker">Thank you</p>
-          <h2 id="f5-supporters">Kept running by the people who use it.</h2>
+          <p className="hp-kicker">{t("Thank you")}</p>
+          <h2 id="f5-supporters">{t("Kept running by the people who use it.")}</h2>
           <p>
-            {hasSupporters && "DropTracker is funded by the clans and players below. "}A
-            subscription keeps the servers running and unlocks premium features for your whole
-            clan.
+            {hasSupporters && `${t("DropTracker is funded by the clans and players below.")} `}
+            {t("A subscription keeps the servers running and unlocks premium features for your whole clan.")}
           </p>
           <div className="hp-cta">
             <Link className="hp-btn hp-btn-primary" href="/premium">
-              Become a supporter
+              {t("Become a supporter")}
             </Link>
           </div>
         </header>
@@ -763,9 +774,9 @@ export default async function F5Page() {
                 <EntityChip
                   href={entityPath("groups", g.id, g.name)}
                   name={g.name}
-                  subtitle={`${g.tier_name} · ${formatCount(g.member_count)} ${
-                    g.member_count === 1 ? "member" : "members"
-                  }`}
+                  subtitle={`${g.tier_name} · ${t.plural(g.member_count, "{count} member", "{count} members", {
+                    count: formatCount(g.member_count),
+                  })}`}
                   flair={g.flair?.style}
                   flairTitle={g.flair?.tier_name ?? g.tier_name}
                 />
@@ -793,17 +804,18 @@ export default async function F5Page() {
       {/* --- Close: status + call to action ------------------------------------- */}
       <section className="hp-close" aria-labelledby="f5-close-title" data-reveal>
         <div>
-          <h2 id="f5-close-title">Your next drop could be on this page.</h2>
+          <h2 id="f5-close-title">{t("Your next drop could be on this page.")}</h2>
           <p>
-            Install the plugin and you are tracked from the first kill. Sign in with Discord to claim
-            your account, then bring your clan along.
+            {t(
+              "Install the plugin and you are tracked from the first kill. Sign in with Discord to claim your account, then bring your clan along.",
+            )}
           </p>
           <div className="hp-cta">
             <Link className="hp-btn hp-btn-primary" href="/docs/getting-started">
-              Get started
+              {t("Get started")}
             </Link>
             <a className="hp-btn" href="/discord">
-              Join the Discord
+              {t("Join the Discord")}
             </a>
           </div>
         </div>
@@ -813,15 +825,15 @@ export default async function F5Page() {
             <i aria-hidden />
             <b>
               {pulse.state === "operational"
-                ? "All systems operational"
+                ? t("All systems operational")
                 : pulse.state === "degraded"
-                  ? "Running degraded"
-                  : "Intake is offline"}
+                  ? t("Running degraded")
+                  : t("Intake is offline")}
             </b>
             <span>
-              {formatCount(pulse.processed30m)} submissions in the last 30 minutes
+              {t("{count} submissions in the last 30 minutes", { count: formatCount(pulse.processed30m) })}
               {pulse.openIssues > 0 &&
-                ` · ${pulse.openIssues} known ${pulse.openIssues === 1 ? "issue" : "issues"}`}
+                ` · ${t.plural(pulse.openIssues, "{count} known issue", "{count} known issues")}`}
             </span>
           </p>
         )}

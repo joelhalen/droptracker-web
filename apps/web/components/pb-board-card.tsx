@@ -20,11 +20,13 @@ import { PbLoadout } from "@/components/pb-loadout";
 import { Badge, Card, RankMedal } from "@/components/ui";
 import { formatRelativeTime } from "@/lib/format";
 import { PbTime } from "@/components/pb-time";
+import { useT } from "@/lib/i18n/areas/players";
 
 /** Records set in the last 7 days get a "New" badge (matches RecordsShowcase). */
 const NEW_RECORD_WINDOW_S = 7 * 24 * 3600;
 
 export function BoardCard({ board, isGroupScoped }: { board: PbTeamBoard; isGroupScoped: boolean }) {
+  const t = useT();
   const now = Math.floor(Date.now() / 1000);
   const [openPb, setOpenPb] = useState<number | null>(null);
   return (
@@ -32,7 +34,7 @@ export function BoardCard({ board, isGroupScoped }: { board: PbTeamBoard; isGrou
       <div className="mb-3 flex items-baseline justify-between gap-2">
         <h3 className="text-osrs-gold font-semibold">{board.size_label}</h3>
         <span className="text-osrs-parchment-dark/60 shrink-0 text-xs">
-          {board.total_players.toLocaleString()} ranked
+          {t("{count} ranked", { count: board.total_players.toLocaleString() })}
         </span>
       </div>
       <ol className="space-y-1">
@@ -66,18 +68,18 @@ export function BoardCard({ board, isGroupScoped }: { board: PbTeamBoard; isGrou
                         {e.player_name}
                       </EntityLink>
                     </EntityHoverCard>
-                    {isNew && <Badge variant="gold">New</Badge>}
+                    {isNew && <Badge variant="gold">{t("New")}</Badge>}
                   </span>
                   <span className="text-osrs-parchment-dark/50 block truncate text-[11px]">
                     {isGroupScoped && e.global_rank != null && (
-                      <span title="Position on the global board">Global #{e.global_rank}</span>
+                      <span title={t("Position on the global board")}>{t("Global #{rank}", { rank: e.global_rank })}</span>
                     )}
                     {isGroupScoped &&
                       e.global_rank != null &&
                       e.date_ts != null &&
                       e.date_ts > 0 &&
                       " · "}
-                    {e.date_ts != null && e.date_ts > 0 && formatRelativeTime(e.date_ts)}
+                    {e.date_ts != null && e.date_ts > 0 && formatRelativeTime(e.date_ts, t)}
                   </span>
                 </span>
                 <span className="flex shrink-0 items-center gap-1.5">
@@ -96,8 +98,8 @@ export function BoardCard({ board, isGroupScoped }: { board: PbTeamBoard; isGrou
                       onClick={() => setOpenPb(isOpen ? null : gearId)}
                       title={
                         isOpen
-                          ? "Hide the gear worn for this time"
-                          : "Show the gear worn for this time"
+                          ? t("Hide the gear worn for this time")
+                          : t("Show the gear worn for this time")
                       }
                       className={`rounded px-1 text-[11px] whitespace-nowrap transition-colors ${
                         isOpen
@@ -105,14 +107,14 @@ export function BoardCard({ board, isGroupScoped }: { board: PbTeamBoard; isGrou
                           : "text-osrs-parchment-dark/50 hover:text-osrs-gold-bright"
                       }`}
                     >
-                      Gear {isOpen ? "▴" : "▾"}
+                      {t("Gear")} {isOpen ? "▴" : "▾"}
                     </button>
                   )}
                   {e.image_url && (
                     <ExternalLink
                       href={e.image_url}
-                      title="View proof screenshot"
-                      aria-label="View proof screenshot"
+                      title={t("View proof screenshot")}
+                      aria-label={t("View proof screenshot")}
                       className="text-osrs-parchment-dark/40 hover:text-osrs-gold-bright text-xs transition-colors"
                     >
                       📷

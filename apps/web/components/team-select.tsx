@@ -8,6 +8,7 @@
  * viewer's own entry is offered first.
  */
 import { useMemo } from "react";
+import { useT } from "@/lib/i18n/areas/events";
 
 type Ref = { id: number; name: string };
 
@@ -30,12 +31,13 @@ export function TeamSelect({
   label: string;
   className?: string;
 }) {
+  const t = useT();
   const sorted = useMemo(
     () =>
       [...teams].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" })),
     [teams],
   );
-  const viewer = viewerTeamId != null ? teams.find((t) => t.id === viewerTeamId) : undefined;
+  const viewer = viewerTeamId != null ? teams.find((team) => team.id === viewerTeamId) : undefined;
   return (
     <select
       aria-label={label}
@@ -44,12 +46,12 @@ export function TeamSelect({
       className={`border-osrs-bronze/40 bg-osrs-brown-dark/60 text-osrs-parchment focus:border-osrs-gold max-w-full rounded border px-2 py-1 text-xs outline-none ${className}`}
     >
       {allLabel != null && <option value="">{allLabel}</option>}
-      {viewer && <option value={viewer.id}>{viewer.name} (you)</option>}
+      {viewer && <option value={viewer.id}>{t("{name} (you)", { name: viewer.name })}</option>}
       {sorted
-        .filter((t) => t.id !== viewer?.id)
-        .map((t) => (
-          <option key={t.id} value={t.id}>
-            {t.name}
+        .filter((team) => team.id !== viewer?.id)
+        .map((team) => (
+          <option key={team.id} value={team.id}>
+            {team.name}
           </option>
         ))}
     </select>

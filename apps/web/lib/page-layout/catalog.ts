@@ -8,6 +8,8 @@
  * `disc/web_api/page_layouts_shared.py` is the authority on what can be
  * saved; keep the two in step.
  */
+// i18n-area: groups
+import { msg } from "@/lib/i18n";
 import type {
   BlockSurface,
   LayoutScope,
@@ -35,62 +37,62 @@ export type BlockDef = {
 };
 
 export const BLOCK_CATEGORIES: { key: BlockCategory; label: string }[] = [
-  { key: "basics", label: "Basics" },
-  { key: "clan", label: "Clan" },
-  { key: "profile", label: "Profile" },
-  { key: "loot", label: "Loot" },
-  { key: "records", label: "Records" },
-  { key: "community", label: "Community" },
+  { key: "basics", label: msg("Basics") },
+  { key: "clan", label: msg("Clan") },
+  { key: "profile", label: msg("Profile") },
+  { key: "loot", label: msg("Loot") },
+  { key: "records", label: msg("Records") },
+  { key: "community", label: msg("Community") },
 ];
 
 export const BLOCK_DEFS: BlockDef[] = [
   // basics
-  { type: "markdown", label: "Text", description: "Headings, paragraphs and lists.", icon: "¶", category: "basics", scope: "both", surface: "plain", props: { body: "## About us\n\nTell visitors who you are.", align: "left" } },
-  { type: "image", label: "Image", description: "A banner, screenshot or logo.", icon: "🖼", category: "basics", scope: "both", surface: "plain", props: { url: null, alt: "", caption: "", fit: "cover", height: "md" } },
-  { type: "buttons", label: "Buttons", description: "Links to Discord, Wise Old Man or anywhere.", icon: "⬢", category: "basics", scope: "both", surface: "plain", props: { items: [{ label: "Join our Discord", href: "https://discord.gg/" }], style: "solid", align: "left" } },
-  { type: "divider", label: "Divider", description: "Space between sections.", icon: "—", category: "basics", scope: "both", surface: "plain", props: { size: "md", rule: true } },
+  { type: "markdown", label: msg("Text"), description: msg("Headings, paragraphs and lists."), icon: "¶", category: "basics", scope: "both", surface: "plain", props: { body: "## About us\n\nTell visitors who you are.", align: "left" } },
+  { type: "image", label: msg("Image"), description: msg("A banner, screenshot or logo."), icon: "🖼", category: "basics", scope: "both", surface: "plain", props: { url: null, alt: "", caption: "", fit: "cover", height: "md" } },
+  { type: "buttons", label: msg("Buttons"), description: msg("Links to Discord, Wise Old Man or anywhere."), icon: "⬢", category: "basics", scope: "both", surface: "plain", props: { items: [{ label: "Join our Discord", href: "https://discord.gg/" }], style: "solid", align: "left" } },
+  { type: "divider", label: msg("Divider"), description: msg("Space between sections."), icon: "—", category: "basics", scope: "both", surface: "plain", props: { size: "md", rule: true } },
   // clan
-  { type: "group_links", label: "Clan links", description: "Lootboard, Clan Log, PBs, Discord and more.", icon: "☷", category: "clan", scope: "group", surface: "plain", props: { items: ["lootboard", "stats", "clan_log", "personal_bests", "pvp", "points", "recaps", "events", "discord"], style: "outline", align: "left" }, single: true },
-  { type: "stats_row", label: "Stats", description: "Pick up to 8: members, loot, Clan Log, PvP, bank and more.", icon: "▦", category: "clan", scope: "group", surface: "plain", props: { stats: ["members", "rank", "monthly_loot", "top_player"], columns: "auto", tile_style: "auto" } },
-  { type: "events_list", label: "Events", description: "What's running now, and recent results.", icon: "🚩", category: "community", scope: "group", surface: "card", props: { show: "active_and_past", limit: 4 } },
-  { type: "clan_log", label: "Clan Log", description: "Collection log progress across the clan.", icon: "📖", category: "records", scope: "group", surface: "card", props: { view: "summary", show_categories: true, recent: 6, show_link: true } },
-  { type: "standouts", label: "Standouts", description: "Who led the clan in loot, XP, kills, pets and more.", icon: "🏅", category: "clan", scope: "group", surface: "card", props: { period: "month", categories: ["loot", "xp", "kills", "ehb", "clog_slots", "pets"], depth: 3, view: "cards", show_link: true } },
-  { type: "points_leaderboard", label: "Clan points", description: "Top members by clan points, for any time frame.", icon: "✦", category: "clan", scope: "group", surface: "card", props: { limit: 10, period: "month", switchable: false, periods: ["month", "all"], show_link: true } },
-  { type: "pvp_summary", label: "PvP", description: "Kills, PvP loot and top killers.", icon: "☠", category: "loot", scope: "group", surface: "card", props: { period: "month", limit: 5, show_recent: true, show_link: true } },
-  { type: "highlights", label: "Highlights", description: "Recent pets, log slots, PBs: you pick which.", icon: "✨", category: "loot", scope: "group", surface: "card", props: { types: ["pet", "clog", "pb"], limit: 8 } },
-  { type: "support_card", label: "Support card", description: "Lets members chip in toward your plan.", icon: "♥", category: "clan", scope: "group", surface: "plain", props: {}, single: true },
-  { type: "bank", label: "Clan bank", description: "Your bank balance and recent entries.", icon: "⛁", category: "clan", scope: "group", surface: "plain", props: {}, single: true },
-  { type: "member_roster", label: "Member list", description: "Your members, ranked or alphabetical.", icon: "👥", category: "clan", scope: "group", surface: "card", props: { limit: 50, sort: "monthly", layout: "cards", show_rank: true, sortable: true } },
+  { type: "group_links", label: msg("Clan links"), description: msg("Lootboard, Clan Log, PBs, Discord and more."), icon: "☷", category: "clan", scope: "group", surface: "plain", props: { items: ["lootboard", "stats", "clan_log", "personal_bests", "pvp", "points", "recaps", "events", "discord"], style: "outline", align: "left" }, single: true },
+  { type: "stats_row", label: msg("Stats"), description: msg("Pick up to 8: members, loot, Clan Log, PvP, bank and more."), icon: "▦", category: "clan", scope: "group", surface: "plain", props: { stats: ["members", "rank", "monthly_loot", "top_player"], columns: "auto", tile_style: "auto" } },
+  { type: "events_list", label: msg("Events"), description: msg("What's running now, and recent results."), icon: "🚩", category: "community", scope: "group", surface: "card", props: { show: "active_and_past", limit: 4 } },
+  { type: "clan_log", label: msg("Clan Log"), description: msg("Collection log progress across the clan."), icon: "📖", category: "records", scope: "group", surface: "card", props: { view: "summary", show_categories: true, recent: 6, show_link: true } },
+  { type: "standouts", label: msg("Standouts"), description: msg("Who led the clan in loot, XP, kills, pets and more."), icon: "🏅", category: "clan", scope: "group", surface: "card", props: { period: "month", categories: ["loot", "xp", "kills", "ehb", "clog_slots", "pets"], depth: 3, view: "cards", show_link: true } },
+  { type: "points_leaderboard", label: msg("Clan points"), description: msg("Top members by clan points, for any time frame."), icon: "✦", category: "clan", scope: "group", surface: "card", props: { limit: 10, period: "month", switchable: false, periods: ["month", "all"], show_link: true } },
+  { type: "pvp_summary", label: msg("PvP"), description: msg("Kills, PvP loot and top killers."), icon: "☠", category: "loot", scope: "group", surface: "card", props: { period: "month", limit: 5, show_recent: true, show_link: true } },
+  { type: "highlights", label: msg("Highlights"), description: msg("Recent pets, log slots, PBs: you pick which."), icon: "✨", category: "loot", scope: "group", surface: "card", props: { types: ["pet", "clog", "pb"], limit: 8 } },
+  { type: "support_card", label: msg("Support card"), description: msg("Lets members chip in toward your plan."), icon: "♥", category: "clan", scope: "group", surface: "plain", props: {}, single: true },
+  { type: "bank", label: msg("Clan bank"), description: msg("Your bank balance and recent entries."), icon: "⛁", category: "clan", scope: "group", surface: "plain", props: {}, single: true },
+  { type: "member_roster", label: msg("Member list"), description: msg("Your members, ranked or alphabetical."), icon: "👥", category: "clan", scope: "group", surface: "card", props: { limit: 50, sort: "monthly", layout: "cards", show_rank: true, sortable: true } },
   // loot
-  { type: "recent_drops", label: "Recent drops", description: "The latest tracked loot.", icon: "◈", category: "loot", scope: "group", surface: "plain", props: { limit: 10 } },
-  { type: "top_players", label: "Top players", description: "This month's biggest earners.", icon: "♛", category: "loot", scope: "group", surface: "card", props: { limit: 10 } },
-  { type: "boss_activity", label: "Most active bosses", description: "What the clan farms most.", icon: "⚔", category: "loot", scope: "group", surface: "card", props: { limit: 10 } },
-  { type: "leaderboard", label: "Loot leaderboard", description: "GP ranking for a day, week, month or all time.", icon: "☰", category: "loot", scope: "group", surface: "card", props: { limit: 10, period: "month", switchable: false, periods: ["month", "all"] } },
-  { type: "npc_board", label: "Boss leaderboard", description: "Loot ranking for one boss.", icon: "🐉", category: "loot", scope: "group", surface: "card", props: { npc_id: null, period: "month", limit: 10, switchable: false, periods: ["month", "all"] } },
-  { type: "lootboard", label: "Lootboard", description: "The lootboard image.", icon: "▤", category: "loot", scope: "group", surface: "card", props: { period: "month" } },
-  { type: "live_ticker", label: "Live drop feed", description: "Drops as they happen.", icon: "⚡", category: "loot", scope: "group", surface: "plain", props: {} },
+  { type: "recent_drops", label: msg("Recent drops"), description: msg("The latest tracked loot."), icon: "◈", category: "loot", scope: "group", surface: "plain", props: { limit: 10 } },
+  { type: "top_players", label: msg("Top players"), description: msg("This month's biggest earners."), icon: "♛", category: "loot", scope: "group", surface: "card", props: { limit: 10 } },
+  { type: "boss_activity", label: msg("Most active bosses"), description: msg("What the clan farms most."), icon: "⚔", category: "loot", scope: "group", surface: "card", props: { limit: 10 } },
+  { type: "leaderboard", label: msg("Loot leaderboard"), description: msg("GP ranking for a day, week, month or all time."), icon: "☰", category: "loot", scope: "group", surface: "card", props: { limit: 10, period: "month", switchable: false, periods: ["month", "all"] } },
+  { type: "npc_board", label: msg("Boss leaderboard"), description: msg("Loot ranking for one boss."), icon: "🐉", category: "loot", scope: "group", surface: "card", props: { npc_id: null, period: "month", limit: 10, switchable: false, periods: ["month", "all"] } },
+  { type: "lootboard", label: msg("Lootboard"), description: msg("The lootboard image."), icon: "▤", category: "loot", scope: "group", surface: "card", props: { period: "month" } },
+  { type: "live_ticker", label: msg("Live drop feed"), description: msg("Drops as they happen."), icon: "⚡", category: "loot", scope: "group", surface: "plain", props: {} },
   // records
-  { type: "records", label: "Clan records", description: "Fastest kills held by members.", icon: "⏱", category: "records", scope: "group", surface: "plain", props: { limit: 8 } },
-  { type: "pb_board", label: "PB board", description: "Ranked times for chosen bosses.", icon: "⏲", category: "records", scope: "group", surface: "card", props: { bosses: [], rows: 5, max_sizes: 3 } },
+  { type: "records", label: msg("Clan records"), description: msg("Fastest kills held by members."), icon: "⏱", category: "records", scope: "group", surface: "plain", props: { limit: 8 } },
+  { type: "pb_board", label: msg("PB board"), description: msg("Ranked times for chosen bosses."), icon: "⏲", category: "records", scope: "group", surface: "card", props: { bosses: [], rows: 5, max_sizes: 3 } },
   // community
-  { type: "announcements", label: "Announcements", description: "Your latest news posts.", icon: "📣", category: "community", scope: "group", surface: "card", props: { limit: 3 } },
-  { type: "event_standings", label: "Event standings", description: "Team scores for a running event.", icon: "🚩", category: "community", scope: "group", surface: "card", props: { event_id: null } },
-  { type: "wom_achievements", label: "Recent achievements", description: "Milestones from Wise Old Man.", icon: "🏆", category: "community", scope: "group", surface: "card", props: { limit: 10 } },
-  { type: "recap", label: "Recap card", description: "Your latest monthly recap.", icon: "🗓", category: "community", scope: "group", surface: "plain", props: { period: "month" } },
+  { type: "announcements", label: msg("Announcements"), description: msg("Your latest news posts."), icon: "📣", category: "community", scope: "group", surface: "card", props: { limit: 3 } },
+  { type: "event_standings", label: msg("Event standings"), description: msg("Team scores for a running event."), icon: "🚩", category: "community", scope: "group", surface: "card", props: { event_id: null } },
+  { type: "wom_achievements", label: msg("Recent achievements"), description: msg("Milestones from Wise Old Man."), icon: "🏆", category: "community", scope: "group", surface: "card", props: { limit: 10 } },
+  { type: "recap", label: msg("Recap card"), description: msg("Your latest monthly recap."), icon: "🗓", category: "community", scope: "group", surface: "plain", props: { period: "month" } },
   // player
-  { type: "player_links", label: "Profile links", description: "Collection log, achievements, recap.", icon: "☷", category: "profile", scope: "player", surface: "plain", props: { items: ["collection_log", "achievements", "recap"], style: "outline", align: "left" }, single: true },
-  { type: "player_showcase", label: "Character and account", description: "Your character, loot and account tabs.", icon: "🧍", category: "profile", scope: "player", surface: "plain", props: {}, single: true },
-  { type: "player_stats", label: "Stats", description: "Pick up to 8: loot, log slots, CAs, quests and more.", icon: "▦", category: "profile", scope: "player", surface: "plain", props: { stats: ["monthly_loot", "rank", "clan_points", "top_npc"], columns: "auto", tile_style: "auto" } },
-  { type: "player_clog", label: "Collection log", description: "Log progress, or the full browsable log.", icon: "📖", category: "records", scope: "player", surface: "card", props: { view: "summary" }, single: true },
-  { type: "player_ca", label: "Combat achievements", description: "Progress by tier, or every task.", icon: "🗡", category: "records", scope: "player", surface: "card", props: { view: "summary" }, single: true },
-  { type: "player_quests", label: "Quests and diaries", description: "Quest points and diary tiers.", icon: "📜", category: "records", scope: "player", surface: "card", props: {}, single: true },
-  { type: "player_highlights", label: "Highlights", description: "Recent pets, log slots, PBs: you pick which.", icon: "✨", category: "loot", scope: "player", surface: "card", props: { types: ["pet", "clog", "pb"], limit: 8 } },
-  { type: "personal_bests", label: "Personal bests", description: "Your fastest kill times.", icon: "⏱", category: "records", scope: "player", surface: "plain", props: { limit: 12 } },
-  { type: "top_bosses", label: "Top bosses", description: "Your most-killed bosses this month.", icon: "⚔", category: "loot", scope: "player", surface: "card", props: { limit: 10 } },
-  { type: "player_recent_drops", label: "Recent drops", description: "Your latest tracked loot.", icon: "◈", category: "loot", scope: "player", surface: "card", props: { limit: 10 } },
-  { type: "player_groups", label: "Groups", description: "The clans you're in.", icon: "⛨", category: "profile", scope: "player", surface: "plain", props: {}, single: true },
-  { type: "player_badges", label: "Badges", description: "Badges you've earned.", icon: "✪", category: "profile", scope: "player", surface: "plain", props: {}, single: true },
-  { type: "player_pvp", label: "PvP record", description: "Kills, deaths and loot from PvP.", icon: "☠", category: "profile", scope: "player", surface: "plain", props: {}, single: true },
+  { type: "player_links", label: msg("Profile links"), description: msg("Collection log, achievements, recap."), icon: "☷", category: "profile", scope: "player", surface: "plain", props: { items: ["collection_log", "achievements", "recap"], style: "outline", align: "left" }, single: true },
+  { type: "player_showcase", label: msg("Character and account"), description: msg("Your character, loot and account tabs."), icon: "🧍", category: "profile", scope: "player", surface: "plain", props: {}, single: true },
+  { type: "player_stats", label: msg("Stats"), description: msg("Pick up to 8: loot, log slots, CAs, quests and more."), icon: "▦", category: "profile", scope: "player", surface: "plain", props: { stats: ["monthly_loot", "rank", "clan_points", "top_npc"], columns: "auto", tile_style: "auto" } },
+  { type: "player_clog", label: msg("Collection log"), description: msg("Log progress, or the full browsable log."), icon: "📖", category: "records", scope: "player", surface: "card", props: { view: "summary" }, single: true },
+  { type: "player_ca", label: msg("Combat achievements"), description: msg("Progress by tier, or every task."), icon: "🗡", category: "records", scope: "player", surface: "card", props: { view: "summary" }, single: true },
+  { type: "player_quests", label: msg("Quests and diaries"), description: msg("Quest points and diary tiers."), icon: "📜", category: "records", scope: "player", surface: "card", props: {}, single: true },
+  { type: "player_highlights", label: msg("Highlights"), description: msg("Recent pets, log slots, PBs: you pick which."), icon: "✨", category: "loot", scope: "player", surface: "card", props: { types: ["pet", "clog", "pb"], limit: 8 } },
+  { type: "personal_bests", label: msg("Personal bests"), description: msg("Your fastest kill times."), icon: "⏱", category: "records", scope: "player", surface: "plain", props: { limit: 12 } },
+  { type: "top_bosses", label: msg("Top bosses"), description: msg("Your most-killed bosses this month."), icon: "⚔", category: "loot", scope: "player", surface: "card", props: { limit: 10 } },
+  { type: "player_recent_drops", label: msg("Recent drops"), description: msg("Your latest tracked loot."), icon: "◈", category: "loot", scope: "player", surface: "card", props: { limit: 10 } },
+  { type: "player_groups", label: msg("Groups"), description: msg("The clans you're in."), icon: "⛨", category: "profile", scope: "player", surface: "plain", props: {}, single: true },
+  { type: "player_badges", label: msg("Badges"), description: msg("Badges you've earned."), icon: "✪", category: "profile", scope: "player", surface: "plain", props: {}, single: true },
+  { type: "player_pvp", label: msg("PvP record"), description: msg("Kills, deaths and loot from PvP."), icon: "☠", category: "profile", scope: "player", surface: "plain", props: {}, single: true },
 ];
 
 export const BLOCK_DEF: Record<string, BlockDef> = Object.fromEntries(
@@ -196,11 +198,11 @@ export type LayoutTemplate = {
 };
 
 export const GROUP_TEMPLATES: LayoutTemplate[] = [
-  { key: "standard", label: "Standard", description: "The DropTracker page everyone starts with.", build: defaultGroupLayout },
+  { key: "standard", label: msg("Standard"), description: msg("The DropTracker page everyone starts with."), build: defaultGroupLayout },
   {
     key: "pvm",
-    label: "PvM clan",
-    description: "Records and boss boards up front, stone panels.",
+    label: msg("PvM clan"),
+    description: msg("Records and boss boards up front, stone panels."),
     build: () => ({
       version: 1,
       theme: { ...DEFAULT_THEME, preset: "wilderness", background: "stone", header_style: "centered" },
@@ -218,8 +220,8 @@ export const GROUP_TEMPLATES: LayoutTemplate[] = [
   },
   {
     key: "community",
-    label: "Social clan",
-    description: "A welcome scroll, news and your members.",
+    label: msg("Social clan"),
+    description: msg("A welcome scroll, news and your members."),
     build: () => ({
       version: 1,
       theme: { ...DEFAULT_THEME, preset: "dusk", header_style: "banner" },
@@ -237,8 +239,8 @@ export const GROUP_TEMPLATES: LayoutTemplate[] = [
   },
   {
     key: "minimal",
-    label: "Minimal",
-    description: "Just the essentials, lots of breathing room.",
+    label: msg("Minimal"),
+    description: msg("Just the essentials, lots of breathing room."),
     build: () => ({
       version: 1,
       theme: { ...DEFAULT_THEME, background: "plain", header_style: "centered" },
@@ -252,11 +254,11 @@ export const GROUP_TEMPLATES: LayoutTemplate[] = [
 ];
 
 export const PLAYER_TEMPLATES: LayoutTemplate[] = [
-  { key: "standard", label: "Standard", description: "The DropTracker profile everyone starts with.", build: defaultPlayerLayout },
+  { key: "standard", label: msg("Standard"), description: msg("The DropTracker profile everyone starts with."), build: defaultPlayerLayout },
   {
     key: "pvmer",
-    label: "PvMer",
-    description: "Personal bests first, on stone.",
+    label: msg("PvMer"),
+    description: msg("Personal bests first, on stone."),
     build: () => ({
       version: 1,
       theme: { ...DEFAULT_THEME, preset: "wilderness", background: "stone" },
@@ -272,8 +274,8 @@ export const PLAYER_TEMPLATES: LayoutTemplate[] = [
   },
   {
     key: "about-me",
-    label: "About me",
-    description: "A short bio on a scroll, then your stats.",
+    label: msg("About me"),
+    description: msg("A short bio on a scroll, then your stats."),
     build: () => ({
       version: 1,
       theme: { ...DEFAULT_THEME, preset: "dusk", header_style: "banner" },
@@ -295,11 +297,11 @@ export function templatesFor(scope: LayoutScope): LayoutTemplate[] {
 }
 
 export const SURFACE_LABELS: Record<BlockSurface, { label: string; hint: string }> = {
-  plain: { label: "None", hint: "Sits straight on the page." },
-  card: { label: "Card", hint: "The site's standard card." },
-  stone: { label: "Stone", hint: "OSRS interface panel." },
-  window: { label: "Window", hint: "OSRS window with a title bar." },
-  parchment: { label: "Parchment", hint: "Light paper with dark ink." },
-  scroll: { label: "Scroll", hint: "The rolled scroll from our docs." },
-  panel: { label: "Glass", hint: "Dark panel with a gold rim." },
+  plain: { label: msg("None"), hint: msg("Sits straight on the page.") },
+  card: { label: msg("Card"), hint: msg("The site's standard card.") },
+  stone: { label: msg("Stone"), hint: msg("OSRS interface panel.") },
+  window: { label: msg("Window"), hint: msg("OSRS window with a title bar.") },
+  parchment: { label: msg("Parchment"), hint: msg("Light paper with dark ink.") },
+  scroll: { label: msg("Scroll"), hint: msg("The rolled scroll from our docs.") },
+  panel: { label: msg("Glass"), hint: msg("Dark panel with a gold rim.") },
 };

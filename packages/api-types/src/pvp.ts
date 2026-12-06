@@ -20,10 +20,17 @@ const PvpMoneySchema = z.object({
 export const PVP_METRICS = ["loot", "kills", "deaths"] as const;
 export type PvpMetric = (typeof PVP_METRICS)[number];
 
+/**
+ * Identity marker so the web app's translation checker sees these labels
+ * (apps/web `@/lib/i18n` msg is not importable from this package). Returns
+ * the string unchanged; the UI renders the label through `t(label)`.
+ */
+const msg = <S extends string>(s: S) => s;
+
 export const PVP_METRIC_LABELS: Record<PvpMetric, string> = {
-  loot: "Loot taken",
-  kills: "Kills",
-  deaths: "Deaths",
+  loot: msg("Loot taken"),
+  kills: msg("Kills"),
+  deaths: msg("Deaths"),
 };
 
 export const PvpLeaderboardEntrySchema = z.object({

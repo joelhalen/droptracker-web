@@ -7,6 +7,8 @@ import { submitSuggestion } from "@/app/(site)/(public)/suggestions/actions";
 import { getErrorMessage } from "@/lib/errors";
 import { Alert, Button } from "@/components/ui";
 import { Markdown } from "@/components/markdown";
+import { msg } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/account";
 
 const TITLE_MAX = 100;
 const BODY_MAX = 4000;
@@ -14,13 +16,13 @@ const BODY_MAX = 4000;
 const TYPES: { value: SuggestionType; label: string; hint: string }[] = [
   {
     value: "suggestion",
-    label: "\u{1F4A1} Suggestion",
-    hint: "Posted to the #suggestions forum in our Discord for the community to discuss.",
+    label: msg("\u{1F4A1} Suggestion"),
+    hint: msg("Posted to the #suggestions forum in our Discord for the community to discuss."),
   },
   {
     value: "bug",
-    label: "\u{1F41B} Bug report",
-    hint: "Posted to the #bugs forum in our Discord so the team can triage it.",
+    label: msg("\u{1F41B} Bug report"),
+    hint: msg("Posted to the #bugs forum in our Discord so the team can triage it."),
   },
 ];
 
@@ -42,19 +44,20 @@ type ToolbarAction =
   | { kind: "link" };
 
 const TOOLBAR: { label: string; title: string; className?: string; action: ToolbarAction }[] = [
-  { label: "B", title: "Bold", className: "font-bold", action: { kind: "wrap", before: "**", after: "**", placeholder: "bold text" } },
-  { label: "I", title: "Italic", className: "italic", action: { kind: "wrap", before: "*", after: "*", placeholder: "italic text" } },
-  { label: "S", title: "Strikethrough", className: "line-through", action: { kind: "wrap", before: "~~", after: "~~", placeholder: "strikethrough" } },
-  { label: "H", title: "Heading", action: { kind: "prefix", prefix: "### ", placeholder: "Heading" } },
-  { label: "<>", title: "Inline code", className: "font-mono", action: { kind: "wrap", before: "`", after: "`", placeholder: "code" } },
-  { label: "```", title: "Code block", className: "font-mono", action: { kind: "wrap", before: "```\n", after: "\n```", placeholder: "code block" } },
-  { label: "\u{1F517}", title: "Link", action: { kind: "link" } },
-  { label: "\u{201D}", title: "Quote", className: "font-serif", action: { kind: "prefix", prefix: "> ", placeholder: "quote" } },
-  { label: "•", title: "Bulleted list", action: { kind: "prefix", prefix: "- ", placeholder: "list item" } },
-  { label: "1.", title: "Numbered list", action: { kind: "prefix", prefix: "1. ", placeholder: "list item" } },
+  { label: "B", title: msg("Bold"), className: "font-bold", action: { kind: "wrap", before: "**", after: "**", placeholder: "bold text" } },
+  { label: "I", title: msg("Italic"), className: "italic", action: { kind: "wrap", before: "*", after: "*", placeholder: "italic text" } },
+  { label: "S", title: msg("Strikethrough"), className: "line-through", action: { kind: "wrap", before: "~~", after: "~~", placeholder: "strikethrough" } },
+  { label: "H", title: msg("Heading"), action: { kind: "prefix", prefix: "### ", placeholder: "Heading" } },
+  { label: "<>", title: msg("Inline code"), className: "font-mono", action: { kind: "wrap", before: "`", after: "`", placeholder: "code" } },
+  { label: "```", title: msg("Code block"), className: "font-mono", action: { kind: "wrap", before: "```\n", after: "\n```", placeholder: "code block" } },
+  { label: "\u{1F517}", title: msg("Link"), action: { kind: "link" } },
+  { label: "\u{201D}", title: msg("Quote"), className: "font-serif", action: { kind: "prefix", prefix: "> ", placeholder: "quote" } },
+  { label: "•", title: msg("Bulleted list"), action: { kind: "prefix", prefix: "- ", placeholder: "list item" } },
+  { label: "1.", title: msg("Numbered list"), action: { kind: "prefix", prefix: "1. ", placeholder: "list item" } },
 ];
 
 export function SuggestionForm() {
+  const t = useT();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [tab, setTab] = useState<"write" | "preview">("write");
@@ -123,42 +126,45 @@ export function SuggestionForm() {
         const created = await submitSuggestion(form);
         router.push(`/suggestions/${created.id}`);
       } catch (err) {
-        setError(getErrorMessage(err, "Couldn't submit. Check your inputs and try again."));
+        setError(getErrorMessage(err, t("Couldn't submit. Check your inputs and try again.")));
       }
     });
   };
 
-  const activeHint = TYPES.find((t) => t.value === form.type)?.hint;
+  const activeHint = TYPES.find((option) => option.value === form.type)?.hint;
 
   return (
     <form onSubmit={onSubmit} className="space-y-4">
       <div>
-        <span className="mb-1 block text-sm font-medium">What are you submitting?</span>
+        <span className="mb-1 block text-sm font-medium">{t("What are you submitting?")}</span>
         <div className="flex gap-2">
-          {TYPES.map((t) => (
+          {TYPES.map((option) => (
             <button
-              key={t.value}
+              key={option.value}
               type="button"
-              onClick={() => setType(t.value)}
-              aria-pressed={form.type === t.value}
+              onClick={() => setType(option.value)}
+              aria-pressed={form.type === option.value}
               className={`rounded border px-4 py-2 text-sm transition-colors ${
-                form.type === t.value
+                form.type === option.value
                   ? "border-osrs-gold bg-osrs-gold/10 text-osrs-gold"
                   : "border-osrs-bronze/40 bg-osrs-brown-dark/40 hover:border-osrs-bronze"
               }`}
             >
-              {t.label}
+              {t(option.label)}
             </button>
           ))}
         </div>
-        {activeHint && <p className="text-osrs-parchment-dark/60 mt-1 text-xs">{activeHint}</p>}
+        {activeHint && <p className="text-osrs-parchment-dark/60 mt-1 text-xs">{t(activeHint)}</p>}
       </div>
 
       <label className="block">
         <span className="mb-1 flex items-baseline justify-between text-sm font-medium">
-          Title
+          {t("Title")}
           <span className="text-osrs-parchment-dark/50 text-xs font-normal">
-            {form.title.length}/{TITLE_MAX} — becomes the Discord thread name
+            {t("{length}/{max} — becomes the Discord thread name", {
+              length: form.title.length,
+              max: TITLE_MAX,
+            })}
           </span>
         </span>
         <input
@@ -167,7 +173,9 @@ export function SuggestionForm() {
           className={field}
           maxLength={TITLE_MAX}
           placeholder={
-            form.type === "bug" ? "e.g. Lootboard skips drops from seasonal worlds" : "e.g. Add a dark theme for lootboards"
+            form.type === "bug"
+              ? t("e.g. Lootboard skips drops from seasonal worlds")
+              : t("e.g. Add a dark theme for lootboards")
           }
           required
         />
@@ -176,23 +184,26 @@ export function SuggestionForm() {
       <div>
         <div className="mb-1 flex items-end justify-between">
           <div className="flex gap-1 text-sm">
-            {(["write", "preview"] as const).map((t) => (
+            {(["write", "preview"] as const).map((name) => (
               <button
-                key={t}
+                key={name}
                 type="button"
-                onClick={() => setTab(t)}
+                onClick={() => setTab(name)}
                 className={`rounded-t border-x border-t px-3 py-1 capitalize transition-colors ${
-                  tab === t
+                  tab === name
                     ? "border-osrs-bronze/40 bg-osrs-brown-dark/40 text-osrs-gold"
                     : "text-osrs-parchment-dark/60 border-transparent hover:text-osrs-parchment"
                 }`}
               >
-                {t}
+                {name === "write" ? t("Write") : t("Preview")}
               </button>
             ))}
           </div>
           <span className="text-osrs-parchment-dark/50 text-xs">
-            {form.body_md.length}/{BODY_MAX} — Markdown, shown as-is in Discord
+            {t("{length}/{max} — Markdown, shown as-is in Discord", {
+              length: form.body_md.length,
+              max: BODY_MAX,
+            })}
           </span>
         </div>
 
@@ -203,7 +214,7 @@ export function SuggestionForm() {
                 <button
                   key={b.title}
                   type="button"
-                  title={b.title}
+                  title={t(b.title)}
                   onClick={() => runToolbar(b.action)}
                   className={`hover:bg-osrs-bronze/30 min-w-8 rounded px-2 py-1 text-xs transition-colors ${b.className ?? ""}`}
                 >
@@ -217,7 +228,7 @@ export function SuggestionForm() {
               onChange={(e) => setForm((f) => ({ ...f, body_md: e.target.value }))}
               className="min-h-56 w-full resize-y bg-transparent px-3 py-2 font-mono text-sm outline-none"
               maxLength={BODY_MAX}
-              placeholder="Describe it in as much detail as you can — formatting carries over to Discord."
+              placeholder={t("Describe it in as much detail as you can — formatting carries over to Discord.")}
               required
             />
           </div>
@@ -226,7 +237,7 @@ export function SuggestionForm() {
             {form.body_md.trim() ? (
               <Markdown className="prose-sm">{form.body_md}</Markdown>
             ) : (
-              <p className="text-osrs-parchment-dark/50 text-sm italic">Nothing to preview yet.</p>
+              <p className="text-osrs-parchment-dark/50 text-sm italic">{t("Nothing to preview yet.")}</p>
             )}
           </div>
         )}
@@ -236,10 +247,10 @@ export function SuggestionForm() {
 
       <div className="flex items-center gap-3">
         <Button type="submit" disabled={!canSubmit} className="px-5">
-          {pending ? "Submitting…" : form.type === "bug" ? "Submit bug report" : "Submit suggestion"}
+          {pending ? t("Submitting…") : form.type === "bug" ? t("Submit bug report") : t("Submit suggestion")}
         </Button>
         <span className="text-osrs-parchment-dark/50 text-xs">
-          Posted with attribution — you&apos;ll be pinged on the Discord thread.
+          {t("Posted with attribution — you'll be pinged on the Discord thread.")}
         </span>
       </div>
     </form>

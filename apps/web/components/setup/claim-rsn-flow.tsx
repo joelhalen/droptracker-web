@@ -13,6 +13,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Alert, Button } from "@/components/ui";
 import { getErrorMessage } from "@/lib/errors";
+import { rich } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/groups";
 import type { ClaimPreview, ClaimResult, ClaimRsnClient, SetupEnv } from "./ports";
 
 const field =
@@ -38,6 +40,7 @@ export function ClaimRsnFlow({
   /** Tighter spacing for inline cards (dashboard / activity panels). */
   compact?: boolean;
 }) {
+  const t = useT();
   const [rsn, setRsn] = useState("");
   const [preview, setPreview] = useState<ClaimPreview | null>(null);
   const [checking, setChecking] = useState(false);
@@ -58,7 +61,7 @@ export function ClaimRsnFlow({
     }
     const mySeq = ++seq.current;
     setChecking(true);
-    const t = setTimeout(async () => {
+    const timer = setTimeout(async () => {
       try {
         const p = await client.preview(name, guildId ?? undefined);
         if (seq.current === mySeq) setPreview(p);
@@ -69,7 +72,7 @@ export function ClaimRsnFlow({
         if (seq.current === mySeq) setChecking(false);
       }
     }, 400);
-    return () => clearTimeout(t);
+    return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rsn, guildId]);
 
@@ -86,7 +89,7 @@ export function ClaimRsnFlow({
         onClaimed?.(res);
       }
     } catch (err) {
-      setError(getErrorMessage(err, "Couldn't claim that account. Please try again."));
+      setError(getErrorMessage(err, t("Couldn't claim that account. Please try again.")));
     } finally {
       setClaiming(false);
     }
@@ -98,11 +101,15 @@ export function ClaimRsnFlow({
       <div className={compact ? "space-y-2" : "space-y-3"}>
         <Alert variant="success">
           <span>
-            <strong>{result.player?.name}</strong> is now linked to your account.
+            {rich(t, "<b>{name}</b> is now linked to your account.", {
+              b: () => <strong>{result.player?.name}</strong>,
+            })}
             {result.group ? (
               <>
                 {" "}
-                You&apos;ve also been added to <strong>{result.group.name}</strong>.
+                {rich(t, "You've also been added to <b>{group}</b>.", {
+                  b: () => <strong>{result.group?.name}</strong>,
+                })}
               </>
             ) : null}
           </span>
@@ -117,30 +124,37 @@ export function ClaimRsnFlow({
   return (
     <div className={compact ? "space-y-2" : "space-y-3"}>
       <label className="block">
-        <span className="mb-1 block text-sm font-medium">RuneScape name</span>
+        <span className="mb-1 block text-sm font-medium">{t("RuneScape name")}</span>
         <input
           value={rsn}
           onChange={(e) => setRsn(e.target.value)}
-          placeholder="Exactly as it appears in-game"
+          placeholder={t("Exactly as it appears in-game")}
           maxLength={12}
           className={field}
         />
       </label>
 
-      {checking && <p className="text-osrs-parchment-dark/60 text-xs">Checking…</p>}
+      {checking && <p className="text-osrs-parchment-dark/60 text-xs">{t("Checking…")}</p>}
 
       {!checking && status === "not_found" && (
         <Alert variant="info">
           <span>
-            We haven&apos;t tracked <strong>{rsn.trim()}</strong> yet. Install the{" "}
-            <button
-              type="button"
-              className="text-osrs-gold-bright underline"
-              onClick={() => env.openLink(PLUGIN_URL)}
-            >
-              DropTracker RuneLite plugin
-            </button>{" "}
-            and receive some loot in-game, then come back and claim it.
+            {rich(
+              t,
+              "We haven't tracked <b>{rsn}</b> yet. Install the <a>DropTracker RuneLite plugin</a> and receive some loot in-game, then come back and claim it.",
+              {
+                b: () => <strong>{rsn.trim()}</strong>,
+                a: (c) => (
+                  <button
+                    type="button"
+                    className="text-osrs-gold-bright underline"
+                    onClick={() => env.openLink(PLUGIN_URL)}
+                  >
+                    {c}
+                  </button>
+                ),
+              },
+            )}
           </span>
         </Alert>
       )}
@@ -148,16 +162,22 @@ export function ClaimRsnFlow({
       {!checking && status === "claimed_by_other" && (
         <Alert variant="error">
           <span>
-            <strong>{shownName}</strong> is already claimed by another Discord account. If this is
-            your account,{" "}
-            <button
-              type="button"
-              className="text-osrs-gold-bright underline"
-              onClick={() => env.openLink(DISCORD_URL)}
-            >
-              open a support ticket in our Discord
-            </button>{" "}
-            and we&apos;ll sort it out.
+            {rich(
+              t,
+              "<b>{name}</b> is already claimed by another Discord account. If this is your account, <a>open a support ticket in our Discord</a> and we'll sort it out.",
+              {
+                b: () => <strong>{shownName}</strong>,
+                a: (c) => (
+                  <button
+                    type="button"
+                    className="text-osrs-gold-bright underline"
+                    onClick={() => env.openLink(DISCORD_URL)}
+                  >
+                    {c}
+                  </button>
+                ),
+              },
+            )}
           </span>
         </Alert>
       )}
@@ -168,30 +188,37 @@ export function ClaimRsnFlow({
       {!checking && status === "already_yours" && (
         <Alert variant="info">
           <span>
-            <strong>{shownName}</strong> is already linked to your account, so claiming it
-            again won&apos;t change anything. If your drops are tracked here but never post
-            in your clan&apos;s Discord, that isn&apos;t what claiming controls. Clan
-            channels post for the members of the clan&apos;s{" "}
-            <button
-              type="button"
-              className="text-osrs-gold-bright underline"
-              onClick={() => env.openLink(WOM_GROUPS_URL)}
-            >
-              Wise Old Man group
-            </button>
-            . Ask a clan leader to add <strong>{shownName}</strong> there. We re-sync every
-            hour, so posting starts within an hour of them adding you.
+            {rich(
+              t,
+              "<b>{name}</b> is already linked to your account, so claiming it again won't change anything. If your drops are tracked here but never post in your clan's Discord, that isn't what claiming controls. Clan channels post for the members of the clan's <a>Wise Old Man group</a>. Ask a clan leader to add <b>{name}</b> there. We re-sync every hour, so posting starts within an hour of them adding you.",
+              {
+                b: () => <strong>{shownName}</strong>,
+                a: (c) => (
+                  <button
+                    type="button"
+                    className="text-osrs-gold-bright underline"
+                    onClick={() => env.openLink(WOM_GROUPS_URL)}
+                  >
+                    {c}
+                  </button>
+                ),
+              },
+            )}
           </span>
         </Alert>
       )}
 
       {!checking && status === "claimable" && preview && (
         <p className="text-osrs-green text-sm">
-          Found <strong>{preview.player?.name}</strong>. It&apos;s unclaimed and ready to link.
+          {rich(t, "Found <b>{name}</b>. It's unclaimed and ready to link.", {
+            b: () => <strong>{preview.player?.name}</strong>,
+          })}
           {preview.group ? (
             <>
               {" "}
-              Claiming also joins you to <strong>{preview.group.name}</strong>.
+              {rich(t, "Claiming also joins you to <b>{group}</b>.", {
+                b: () => <strong>{preview.group?.name}</strong>,
+              })}
             </>
           ) : null}
         </p>
@@ -204,7 +231,7 @@ export function ClaimRsnFlow({
         onClick={onClaim}
         disabled={claiming || checking || !rsn.trim() || (status !== null && status !== "claimable")}
       >
-        {claiming ? "Claiming…" : "Claim this RSN"}
+        {claiming ? t("Claiming…") : t("Claim this RSN")}
       </Button>
     </div>
   );

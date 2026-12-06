@@ -10,6 +10,7 @@ import Link from "next/link";
 import type { Route } from "next";
 import type { ReactNode } from "react";
 import { HoverCard } from "@/components/hover-card";
+import { useT } from "@/lib/i18n/areas/common";
 
 export function HelpTip({
   title,
@@ -23,6 +24,7 @@ export function HelpTip({
   /** Optional docs page for the full story, e.g. "/docs/events-create#teams". */
   docsHref?: string;
 }) {
+  const t = useT();
   return (
     <HoverCard
       width={260}
@@ -35,14 +37,14 @@ export function HelpTip({
               href={docsHref as Route}
               className="text-osrs-gold hover:text-osrs-gold-bright mt-1.5 inline-block font-medium"
             >
-              Learn more →
+              {t("Learn more →")}
             </Link>
           )}
         </div>
       }
     >
       <span
-        aria-label={title ? `About ${title}` : "More information"}
+        aria-label={title ? t("About {title}", { title }) : t("More information")}
         className="border-osrs-bronze/50 text-osrs-parchment-dark/70 hover:border-osrs-gold hover:text-osrs-gold-bright ml-1.5 inline-flex size-4 cursor-help items-center justify-center rounded-full border text-[10px] font-semibold leading-none align-middle"
       >
         ?

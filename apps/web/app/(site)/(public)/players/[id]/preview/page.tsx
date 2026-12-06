@@ -11,9 +11,13 @@ import { defaultPlayerLayout } from "@/lib/page-layout/catalog";
 import { loadPlayerPageContext } from "@/lib/page-layout/load";
 import { PlayerPageView } from "@/components/page-layout/player-page-view";
 import { PreviewBridge } from "@/components/page-layout/preview-bridge";
+import { getT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Preview", robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Preview"), robots: { index: false, follow: false } };
+}
 
 export default async function PlayerLayoutPreview({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

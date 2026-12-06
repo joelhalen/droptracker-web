@@ -6,6 +6,9 @@
  * the two things both surfaces must agree on — are unit-testable.
  */
 import type { FileTransfer, FileTransferVersion } from "@droptracker/api-types";
+import { msg, type Translator } from "@/lib/i18n";
+
+// i18n-area: account
 
 /**
  * BFF download URL for one version.
@@ -48,9 +51,10 @@ export function daysUntilExpiry(expiresAt: number | null, nowSeconds: number): n
 }
 
 /** "29 days left" / "expires today" — the retention hint next to each row. */
-export function expiryLabel(expiresAt: number | null, nowSeconds: number): string {
+export function expiryLabel(expiresAt: number | null, nowSeconds: number, t?: Translator): string {
   const days = daysUntilExpiry(expiresAt, nowSeconds);
   if (days === null) return "";
-  if (days === 0) return "expires today";
+  if (days === 0) return t ? t(msg("expires today")) : "expires today";
+  if (t) return t.plural(days, "{count} day left", "{count} days left");
   return `${days} day${days === 1 ? "" : "s"} left`;
 }

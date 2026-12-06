@@ -1,5 +1,7 @@
 import type { PluginConfig, PluginSettingValue } from "@/lib/api/plugin-config";
 import { Alert, Badge, Card, EmptyState } from "@/components/ui";
+import { msg, rich, type Translator } from "@/lib/i18n";
+import { getT } from "@/lib/i18n/server";
 
 /** The plugin's own names for its settings (DropTrackerConfig). Unknown keys,
  *  from a newer plugin, fall back to the raw key. */
@@ -54,15 +56,15 @@ const LABELS: Record<string, string> = {
 };
 
 const ENV_LABELS: Record<string, string> = {
-  runelite_version: "RuneLite version",
-  resizable: "Resizable mode",
-  chatbox_transparent: "Transparent chatbox",
-  loot_tracker_enabled: "RuneLite Loot Tracker plugin on",
-  custom_api_endpoint: "Custom API endpoint set",
+  runelite_version: msg("RuneLite version"),
+  resizable: msg("Resizable mode"),
+  chatbox_transparent: msg("Transparent chatbox"),
+  loot_tracker_enabled: msg("RuneLite Loot Tracker plugin on"),
+  custom_api_endpoint: msg("Custom API endpoint set"),
 };
 
 const SECTION_NOTES: Record<string, string> = {
-  Hidden: "Not shown in the plugin panel. Older settings the plugin still reads.",
+  Hidden: msg("Not shown in the plugin panel. Older settings the plugin still reads."),
 };
 
 function label(key: string, labels = LABELS): string {
@@ -70,9 +72,9 @@ function label(key: string, labels = LABELS): string {
 }
 
 /** "ENHANCED" -> "Enhanced", 250000 -> "250,000", true -> "On". */
-function show(value: PluginSettingValue | undefined): string {
-  if (value === undefined || value === null) return "Not set";
-  if (typeof value === "boolean") return value ? "On" : "Off";
+function show(value: PluginSettingValue | undefined, t: Translator): string {
+  if (value === undefined || value === null) return t("Not set");
+  if (typeof value === "boolean") return value ? t("On") : t("Off");
   if (typeof value === "number") return value.toLocaleString("en-US");
   if (/^[A-Z0-9_]+$/.test(value)) {
     const words = value.toLowerCase().replace(/_/g, " ");
@@ -81,26 +83,29 @@ function show(value: PluginSettingValue | undefined): string {
   return value;
 }
 
-function when(iso: string | null): string {
-  if (!iso) return "unknown";
+function when(iso: string | null, t: Translator): string {
+  if (!iso) return t("unknown");
   const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "unknown";
+  if (Number.isNaN(date.getTime())) return t("unknown");
   return `${date.toISOString().slice(0, 16).replace("T", " ")} UTC`;
 }
 
-function ValueCell({ value }: { value: PluginSettingValue | undefined }) {
+function ValueCell({ value, t }: { value: PluginSettingValue | undefined; t: Translator }) {
   const tone =
     value === true ? "text-osrs-green" : value === false ? "text-osrs-red" : "text-osrs-gold-bright";
-  return <span className={`tabular-nums ${tone}`}>{show(value)}</span>;
+  return <span className={`tabular-nums ${tone}`}>{show(value, t)}</span>;
 }
 
-export function PluginConfigView({ data }: { data: PluginConfig }) {
+export async function PluginConfigView({ data }: { data: PluginConfig }) {
+  const t = await getT();
   const snap = data.snapshot;
   if (!snap) {
     return (
       <EmptyState
-        title="No settings reported yet"
-        hint="The plugin sends its settings after login from version 6.0.16. Ask the player to update the plugin and log in."
+        title={t("No settings reported yet")}
+        hint={t(
+          "The plugin sends its settings after login from version 6.0.16. Ask the player to update the plugin and log in.",
+        )}
       />
     );
   }
@@ -109,42 +114,46 @@ export function PluginConfigView({ data }: { data: PluginConfig }) {
   return (
     <div className="space-y-5">
       <Alert variant="info">
-        Reported by the player&apos;s plugin on {when(snap.captured_at)}. Settings marked{" "}
-        <Badge variant="bronze">changed</Badge> differ from the plugin&apos;s defaults.
+        {rich(
+          t,
+          "Reported by the player's plugin on {when}. Settings marked <badge>changed</badge> differ from the plugin's defaults.",
+          { badge: (c) => <Badge variant="bronze">{c}</Badge> },
+          { when: when(snap.captured_at, t) },
+        )}
       </Alert>
 
       <div className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
         <Card padding="p-3">
-          <div className="text-osrs-parchment-dark/60 text-xs">Plugin version</div>
-          <div className="text-osrs-gold-bright">{snap.plugin_version ?? "unknown"}</div>
+          <div className="text-osrs-parchment-dark/60 text-xs">{t("Plugin version")}</div>
+          <div className="text-osrs-gold-bright">{snap.plugin_version ?? t("unknown")}</div>
         </Card>
         <Card padding="p-3">
-          <div className="text-osrs-parchment-dark/60 text-xs">Sent through</div>
+          <div className="text-osrs-parchment-dark/60 text-xs">{t("Sent through")}</div>
           <div className="text-osrs-gold-bright">
-            {snap.transport === "api" ? "API" : snap.transport === "webhook" ? "Discord webhook" : "unknown"}
+            {snap.transport === "api" ? "API" : snap.transport === "webhook" ? t("Discord webhook") : t("unknown")}
           </div>
         </Card>
         <Card padding="p-3">
-          <div className="text-osrs-parchment-dark/60 text-xs">Changed from defaults</div>
-          <div className="text-osrs-gold-bright">{snap.customized.length} settings</div>
+          <div className="text-osrs-parchment-dark/60 text-xs">{t("Changed from defaults")}</div>
+          <div className="text-osrs-gold-bright">{t.plural(snap.customized.length, "{count} setting", "{count} settings")}</div>
         </Card>
         <Card padding="p-3">
-          <div className="text-osrs-parchment-dark/60 text-xs">Previous report</div>
+          <div className="text-osrs-parchment-dark/60 text-xs">{t("Previous report")}</div>
           <div className="text-osrs-gold-bright">
-            {snap.previous_captured_at ? when(snap.previous_captured_at) : "None"}
+            {snap.previous_captured_at ? when(snap.previous_captured_at, t) : t("None")}
           </div>
         </Card>
       </div>
 
       {snap.changed_since_previous.length > 0 && (
-        <Card header={<h2 className="text-osrs-gold font-semibold">Changed since the previous report</h2>}>
+        <Card header={<h2 className="text-osrs-gold font-semibold">{t("Changed since the previous report")}</h2>}>
           <ul className="space-y-1 text-sm">
             {snap.changed_since_previous.map((c) => (
               <li key={c.key} className="flex flex-wrap items-center justify-between gap-2">
                 <span>{label(c.key)}</span>
                 <span>
-                  <ValueCell value={c.from} /> <span className="text-osrs-parchment-dark/50">to</span>{" "}
-                  <ValueCell value={c.to} />
+                  <ValueCell value={c.from} t={t} /> <span className="text-osrs-parchment-dark/50">{t("to")}</span>{" "}
+                  <ValueCell value={c.to} t={t} />
                 </span>
               </li>
             ))}
@@ -160,7 +169,7 @@ export function PluginConfigView({ data }: { data: PluginConfig }) {
               <div>
                 <h2 className="text-osrs-gold font-semibold">{section}</h2>
                 {SECTION_NOTES[section] && (
-                  <p className="text-osrs-parchment-dark/60 text-xs">{SECTION_NOTES[section]}</p>
+                  <p className="text-osrs-parchment-dark/60 text-xs">{t(SECTION_NOTES[section])}</p>
                 )}
               </div>
             }
@@ -173,12 +182,12 @@ export function PluginConfigView({ data }: { data: PluginConfig }) {
                       <span title={key}>{label(key)}</span>
                       {customized.has(key) && (
                         <Badge variant="bronze" className="ml-2">
-                          changed
+                          {t("changed")}
                         </Badge>
                       )}
                     </td>
                     <td className="py-1.5 text-right">
-                      <ValueCell value={value} />
+                      <ValueCell value={value} t={t} />
                     </td>
                   </tr>
                 ))}
@@ -187,14 +196,14 @@ export function PluginConfigView({ data }: { data: PluginConfig }) {
           </Card>
         ))}
 
-        <Card header={<h2 className="text-osrs-gold font-semibold">Client</h2>}>
+        <Card header={<h2 className="text-osrs-gold font-semibold">{t("Client")}</h2>}>
           <table className="w-full text-sm">
             <tbody>
               {Object.entries(snap.env).map(([key, value]) => (
                 <tr key={key} className="border-osrs-bronze/10 border-t first:border-t-0">
-                  <td className="py-1.5 pr-3">{label(key, ENV_LABELS)}</td>
+                  <td className="py-1.5 pr-3">{ENV_LABELS[key] ? t(ENV_LABELS[key]) : key}</td>
                   <td className="py-1.5 text-right">
-                    <ValueCell value={value} />
+                    <ValueCell value={value} t={t} />
                   </td>
                 </tr>
               ))}

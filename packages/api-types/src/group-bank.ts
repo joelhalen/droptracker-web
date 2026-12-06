@@ -60,13 +60,17 @@ export type BankEntryStatus = (typeof BANK_ENTRY_STATUSES)[number];
 export const BANK_ENTRY_SOURCES = ["staff", "member", "discord", "coffer"] as const;
 export type BankEntrySource = (typeof BANK_ENTRY_SOURCES)[number];
 
+// Identity marker: apps/web's translation checker reads msg("…") as a
+// translatable label (apps/web/lib/i18n can't be imported from here).
+const msg = <S extends string>(s: S) => s;
+
 export const BANK_KIND_LABELS: Record<BankEntryKind, string> = {
-  donation: "Donation",
-  withdrawal: "Withdrawal",
-  payout: "Payout",
-  event_transfer: "Event transfer",
-  adjustment: "Adjustment",
-  holder_transfer: "Internal transfer",
+  donation: msg("Donation"),
+  withdrawal: msg("Withdrawal"),
+  payout: msg("Payout"),
+  event_transfer: msg("Event transfer"),
+  adjustment: msg("Adjustment"),
+  holder_transfer: msg("Internal transfer"),
 };
 
 export const GroupBankEntrySchema = z.object({

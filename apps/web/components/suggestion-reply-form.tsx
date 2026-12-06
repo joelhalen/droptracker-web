@@ -5,10 +5,12 @@ import { useRouter } from "next/navigation";
 import { submitReply } from "@/app/(site)/(public)/suggestions/actions";
 import { getErrorMessage } from "@/lib/errors";
 import { Alert, Button } from "@/components/ui";
+import { useT } from "@/lib/i18n/areas/account";
 
 const REPLY_MAX = 1800;
 
 export function SuggestionReplyForm({ suggestionId }: { suggestionId: number }) {
+  const t = useT();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [content, setContent] = useState("");
@@ -23,7 +25,7 @@ export function SuggestionReplyForm({ suggestionId }: { suggestionId: number }) 
         setContent("");
         router.refresh();
       } catch (err) {
-        setError(getErrorMessage(err, "Couldn't post the reply. Try again."));
+        setError(getErrorMessage(err, t("Couldn't post the reply. Try again.")));
       }
     });
   };
@@ -36,14 +38,14 @@ export function SuggestionReplyForm({ suggestionId }: { suggestionId: number }) 
           onChange={(e) => setContent(e.target.value)}
           className="min-h-24 w-full resize-y bg-transparent px-3 py-2 text-sm outline-none"
           maxLength={REPLY_MAX}
-          placeholder="Write a reply — Markdown works, and it's mirrored into the Discord thread."
+          placeholder={t("Write a reply — Markdown works, and it's mirrored into the Discord thread.")}
           required
         />
       </div>
       {error && <Alert variant="error">{error}</Alert>}
       <div className="flex items-center gap-3">
         <Button type="submit" disabled={pending || content.trim().length < 2}>
-          {pending ? "Posting…" : "Post reply"}
+          {pending ? t("Posting…") : t("Post reply")}
         </Button>
         <span className="text-osrs-parchment-dark/50 text-xs">
           {content.length}/{REPLY_MAX}

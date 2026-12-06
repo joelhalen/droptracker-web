@@ -9,6 +9,12 @@
 import type { EventSummary } from "@droptracker/api-types";
 import { COMPETITION_KIND_LABELS } from "@/lib/competition";
 import { sortEventsChronologically } from "@/lib/events";
+import { intlLocale, type Translator } from "@/lib/i18n";
+import { makeTranslator } from "@/lib/i18n/core";
+// i18n-area: events
+
+/** English fallback for the helpers below that take an optional translator. */
+const EN = makeTranslator("en", null);
 
 const DAY = 86_400;
 
@@ -50,21 +56,24 @@ export function timelineIsEmpty(b: TimelineBands): boolean {
 }
 
 /** Short type label for a timeline card chip. */
-export function eventTypeLabel(e: Pick<EventSummary, "kind" | "has_bingo">): string {
+export function eventTypeLabel(
+  e: Pick<EventSummary, "kind" | "has_bingo">,
+  t: Translator = EN,
+): string {
   switch (e.kind) {
     case "sotw":
     case "botw":
-      return COMPETITION_KIND_LABELS[e.kind];
+      return t(COMPETITION_KIND_LABELS[e.kind]);
     case "board_game":
-      return "Board game";
+      return t("Board game");
     case "conquest":
-      return "Conquest";
+      return t("Conquest");
     case "loot_sweep":
       return "Loot Sweep";
     case "bingo":
       return "Bingo";
     default:
-      return e.has_bingo ? "Bingo" : "Task race";
+      return e.has_bingo ? "Bingo" : t("Task race");
   }
 }
 
@@ -85,13 +94,14 @@ export function liveProgress(
 export function liveDayLabel(
   e: Pick<EventSummary, "starts_at" | "ends_at" | "activated_at">,
   nowSec: number,
+  t: Translator = EN,
 ): string | null {
   const start = e.starts_at ?? e.activated_at ?? null;
   const end = e.ends_at;
   if (start == null || end == null || end - start < 2 * DAY) return null;
   const total = Math.ceil((end - start) / DAY);
   const day = Math.min(total, Math.max(1, Math.floor((nowSec - start) / DAY) + 1));
-  return `Day ${day} of ${total}`;
+  return t("Day {day} of {total}", { day, total });
 }
 
 // ── Date strip ───────────────────────────────────────────────────────────────
@@ -227,12 +237,17 @@ export function localMidnight(t: number): number {
 export function groupByMonth(
   events: EventSummary[],
   at: (e: EventSummary) => number | null | undefined,
+  t: Translator = EN,
 ): { label: string; events: EventSummary[] }[] {
-  const fmt = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+  const fmt = new Intl.DateTimeFormat(intlLocale(t.locale), {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
   const groups: { label: string; events: EventSummary[] }[] = [];
   for (const e of events) {
-    const t = at(e);
-    const label = t != null ? fmt.format(new Date(t * 1000)) : "Date unknown";
+    const ts = at(e);
+    const label = ts != null ? fmt.format(new Date(ts * 1000)) : t("Date unknown");
     const last = groups[groups.length - 1];
     if (last && last.label === label) last.events.push(e);
     else groups.push({ label, events: [e] });

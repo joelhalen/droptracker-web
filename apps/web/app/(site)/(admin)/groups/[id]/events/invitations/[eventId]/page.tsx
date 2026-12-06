@@ -8,8 +8,13 @@ import { InvitationResponsePanel } from "@/components/event-invitation-response"
 import { EventWindow } from "@/components/local-time";
 import { Card } from "@/components/ui";
 import { rosterSizeText } from "@/lib/events";
+import { rich } from "@/lib/i18n";
+import { getT } from "@/lib/i18n/server";
 
-export const metadata: Metadata = { title: "Clan challenge" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Clan challenge") };
+}
 
 type Params = Promise<{ id: string; eventId: string }>;
 type Search = Promise<{ clan?: string }>;
@@ -37,6 +42,7 @@ export default async function ClanChallengePage({
   const groupId = Number(id);
   const eventId = Number(rawEventId);
   if (!Number.isFinite(groupId) || !Number.isFinite(eventId)) notFound();
+  const t = await getT();
 
   const user = await getUser();
   if (!user || !canManageEvents(user, groupId)) notFound();
@@ -74,7 +80,7 @@ export default async function ClanChallengePage({
   // web119a: a staff-hosted event has no host clan; staff sent the invite.
   const staffHosted = Boolean(event.staff_hosted);
   const hostName = staffHosted ? "The DropTracker" : (host?.group_name ?? null);
-  const perClan = staffHosted ? rosterSizeText(event.clan_roster_min, event.clan_roster_max) : null;
+  const perClan = staffHosted ? rosterSizeText(event.clan_roster_min, event.clan_roster_max, t) : null;
   const status = target?.status ?? thread.participant_status ?? "invited";
   // Only the invited side answers; the host is here to talk, not to accept on
   // somebody else's behalf.
@@ -84,26 +90,22 @@ export default async function ClanChallengePage({
     <div className="space-y-6">
       <header>
         <p className="text-osrs-parchment-dark/60 text-xs uppercase tracking-wide">
-          {staffHosted ? "Global event" : "Clan challenge"}
+          {staffHosted ? t("Global event") : t("Clan challenge")}
         </p>
         <h1 className="text-osrs-gold text-2xl font-semibold">{event.name}</h1>
         <p className="text-osrs-parchment-dark/70 mt-1 text-sm">
           {isHost ? (
-            <>
-              Your conversation with{" "}
-              <span className="font-medium">
-                {target?.group_name ?? `Clan ${targetClanId}`}
-              </span>{" "}
-              about this event.
-            </>
+            rich(t, "Your conversation with <b>{clan}</b> about this event.", {
+              b: (c) => <span className="font-medium">{c}</span>,
+            }, { clan: target?.group_name ?? t("Clan {id}", { id: targetClanId }) })
           ) : staffHosted ? (
-            <>The DropTracker invited your clan to a global clan-vs-clan event.</>
+            <>{t("The DropTracker invited your clan to a global clan-vs-clan event.")}</>
           ) : host?.group_name ? (
-            <>
-              <span className="font-medium">{host.group_name}</span> challenged your clan.
-            </>
+            rich(t, "<b>{clan}</b> challenged your clan.", {
+              b: (c) => <span className="font-medium">{c}</span>,
+            }, { clan: host.group_name })
           ) : (
-            <>Your clan has been challenged to this event.</>
+            <>{t("Your clan has been challenged to this event.")}</>
           )}
         </p>
       </header>
@@ -111,10 +113,10 @@ export default async function ClanChallengePage({
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
         <div className="space-y-6">
           <Card>
-            <h2 className="text-osrs-gold mb-3 text-sm font-semibold">The event</h2>
+            <h2 className="text-osrs-gold mb-3 text-sm font-semibold">{t("The event")}</h2>
             <dl className="space-y-2 text-sm">
               <div className="flex justify-between gap-3">
-                <dt className="text-osrs-parchment-dark/60">When</dt>
+                <dt className="text-osrs-parchment-dark/60">{t("When")}</dt>
                 <dd className="text-right">
                   <EventWindow
                     startsAt={event.starts_at}
@@ -124,17 +126,17 @@ export default async function ClanChallengePage({
                 </dd>
               </div>
               <div className="flex justify-between gap-3">
-                <dt className="text-osrs-parchment-dark/60">Status</dt>
+                <dt className="text-osrs-parchment-dark/60">{t("Status")}</dt>
                 <dd className="uppercase">{event.status}</dd>
               </div>
               {staffHosted ? (
                 <div className="flex justify-between gap-3">
-                  <dt className="text-osrs-parchment-dark/60">Players per clan</dt>
-                  <dd>{perClan ?? "no limit"}</dd>
+                  <dt className="text-osrs-parchment-dark/60">{t("Players per clan")}</dt>
+                  <dd>{perClan ?? t("no limit")}</dd>
                 </div>
               ) : (
                 <div className="flex justify-between gap-3">
-                  <dt className="text-osrs-parchment-dark/60">Clans</dt>
+                  <dt className="text-osrs-parchment-dark/60">{t("Clans")}</dt>
                   <dd>{participants.length || "—"}</dd>
                 </div>
               )}
@@ -148,7 +150,7 @@ export default async function ClanChallengePage({
               href={`/events/${eventId}` as Route}
               className="text-osrs-gold-bright mt-3 inline-block text-xs hover:underline"
             >
-              View the full event page →
+              {t("View the full event page →")}
             </Link>
           </Card>
 
@@ -170,12 +172,14 @@ export default async function ClanChallengePage({
           initialHasMore={page.has_more}
           heading={
             isHost
-              ? `Talk to ${target?.group_name ?? "this clan"}`
+              ? target?.group_name
+                ? t("Talk to {clan}", { clan: target.group_name })
+                : t("Talk to this clan")
               : staffHosted
-                ? "Talk to DropTracker staff"
+                ? t("Talk to DropTracker staff")
                 : host?.group_name
-                ? `Talk to ${host.group_name}`
-                : "Talk to the other clan"
+                ? t("Talk to {clan}", { clan: host.group_name })
+                : t("Talk to the other clan")
           }
         />
       </div>

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui";
+import { useT } from "@/lib/i18n/areas/account";
 import { TOOL_SECTIONS, type ToolListing, type ToolSection } from "@/lib/tools-directory";
 import { ListingEditor } from "./listing-editor";
 import { ToolCard } from "./tool-card";
@@ -17,6 +18,7 @@ export function ToolsDirectory({
   initialListings: ToolListing[];
   canAdmin: boolean;
 }) {
+  const t = useT();
   const [listings, setListings] = useState(initialListings);
   const [editing, setEditing] = useState<Editing>(null);
 
@@ -42,9 +44,9 @@ export function ToolsDirectory({
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
                 <h2 id={`tools-${section.id}`} className="text-osrs-gold text-xl font-bold">
-                  {section.title}
+                  {t(section.title)}
                 </h2>
-                <p className="text-osrs-parchment-dark/70 text-sm">{section.blurb}</p>
+                <p className="text-osrs-parchment-dark/70 text-sm">{t(section.blurb)}</p>
               </div>
               {canAdmin && !addingHere && (
                 <Button variant="ghost" size="xs" onClick={() => setEditing({ newIn: section.id })}>

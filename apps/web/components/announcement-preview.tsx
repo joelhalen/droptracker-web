@@ -1,6 +1,8 @@
 "use client";
 
 import { HiddenOnError, PreviewText } from "@/components/embed-editor";
+import type { Translator } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/groups";
 
 /**
  * Live previews for the announcement composer: the Discord post (styled like
@@ -20,17 +22,20 @@ export type AnnouncementEmbedDraft = {
   pings: string[];
 };
 
-function timeText(): string {
+function timeText(t: Translator): string {
   const now = new Date();
-  return `Today at ${now.getHours().toString().padStart(2, "0")}:${now
-    .getMinutes()
-    .toString()
-    .padStart(2, "0")}`;
+  return t("Today at {time}", {
+    time: `${now.getHours().toString().padStart(2, "0")}:${now
+      .getMinutes()
+      .toString()
+      .padStart(2, "0")}`,
+  });
 }
 
 export function AnnouncementDiscordPreview({ draft }: { draft: AnnouncementEmbedDraft }) {
   const stripColor = /^#[0-9a-fA-F]{6}$/.test(draft.color) ? draft.color : "#c8aa6e";
-  const when = timeText();
+  const t = useT();
+  const when = timeText(t);
   // Discord caps an embed description at 4096; the backend sends 4000.
   const body = draft.body.length > 4000 ? draft.body.slice(0, 4000) : draft.body;
 
@@ -68,13 +73,13 @@ export function AnnouncementDiscordPreview({ draft }: { draft: AnnouncementEmbed
                     draft.url.trim() ? "text-[#00a8fc] hover:underline" : "text-white"
                   }`}
                 >
-                  {draft.title.trim() || <span className="text-[#949ba4]">Title</span>}
+                  {draft.title.trim() || <span className="text-[#949ba4]">{t("Title")}</span>}
                 </div>
                 <div className="mt-1 text-sm leading-snug text-[#dbdee1]">
                   {body.trim() ? (
                     <PreviewText text={body} useSamples={false} />
                   ) : (
-                    <span className="text-[#949ba4]">Your announcement text</span>
+                    <span className="text-[#949ba4]">{t("Your announcement text")}</span>
                   )}
                 </div>
               </div>
@@ -123,6 +128,7 @@ export function AnnouncementInGamePreview({
   title: string;
   message: string;
 }) {
+  const t = useT();
   const text = `${groupName}: ${message || title || "…"}`;
   return (
     <div className="space-y-2">
@@ -143,7 +149,7 @@ export function AnnouncementInGamePreview({
           <div className="truncate text-[10px] tracking-wide text-[#3d9be9] uppercase">
             {groupName} announcement
           </div>
-          <div className="truncate font-bold text-[#efe6d2]">{title || "Title"}</div>
+          <div className="truncate font-bold text-[#efe6d2]">{title || t("Title")}</div>
         </div>
       </div>
       <div className="rounded bg-black/70 px-2 py-1.5 font-mono text-[12px] text-white">

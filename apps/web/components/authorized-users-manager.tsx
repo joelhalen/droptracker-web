@@ -24,17 +24,22 @@ import {
 import { getErrorMessage } from "@/lib/errors";
 import { Alert, Badge, Button, NameTile, RoleBadge } from "@/components/ui";
 import { GroupVerificationCodePanel } from "@/components/group-verification-code";
+import { rich, type Translator } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/groups";
 
-function displayName(u: AuthorizedUser): string {
-  return u.username || (u.discord_id ? `Discord user ${u.discord_id}` : `User #${u.user_id}`);
+function displayName(u: AuthorizedUser, t: Translator): string {
+  return (
+    u.username ||
+    (u.discord_id ? t("Discord user {id}", { id: u.discord_id }) : t("User #{id}", { id: u.user_id }))
+  );
 }
 
-function sourceHint(u: AuthorizedUser): string | null {
+function sourceHint(u: AuthorizedUser, t: Translator): string | null {
   const web = u.sources.includes("web");
   const discord = u.sources.includes("discord");
   if (web && discord) return null; // fully synced — nothing to flag
-  if (discord) return "Bot commands only — website access activates when they sign in here.";
-  return "Website only — no Discord account linked for bot commands.";
+  if (discord) return t("Bot commands only — website access activates when they sign in here.");
+  return t("Website only — no Discord account linked for bot commands.");
 }
 
 export function AuthorizedUsersManager({
@@ -48,6 +53,7 @@ export function AuthorizedUsersManager({
   initial: AuthorizedUsersResponse;
   viewerUserId: number;
 }) {
+  const t = useT();
   const [state, setState] = useState<AuthorizedUsersResponse>(initial);
   const [identifier, setIdentifier] = useState("");
   const [pending, startTransition] = useTransition();
@@ -93,16 +99,16 @@ export function AuthorizedUsersManager({
         setIdentifier("");
         return result;
       },
-      "Couldn't add that user. Check the name or Discord ID.",
-      "Admin added.",
+      t("Couldn't add that user. Check the name or Discord ID."),
+      t("Admin added."),
     );
   };
 
   const onRemove = (u: AuthorizedUser) => {
-    if (!window.confirm(`Remove ${displayName(u)} as an admin of this group?`)) return;
+    if (!window.confirm(t("Remove {name} as an admin of this group?", { name: displayName(u, t) }))) return;
     run(
       () => removeAuthorizedUser(groupId, { user_id: u.user_id, discord_id: u.discord_id }),
-      "Couldn't remove that user. Please try again.",
+      t("Couldn't remove that user. Please try again."),
     );
   };
 
@@ -116,17 +122,17 @@ export function AuthorizedUsersManager({
         setConfirmName("");
         return result;
       },
-      "Couldn't transfer ownership. Please try again.",
-      `${displayName(target)} now owns this group.`,
+      t("Couldn't transfer ownership. Please try again."),
+      t("{name} now owns this group.", { name: displayName(target, t) }),
     );
   };
 
   const onClaim = () => {
-    if (!window.confirm("Claim ownership of this group? Everyone here will be notified.")) return;
+    if (!window.confirm(t("Claim ownership of this group? Everyone here will be notified."))) return;
     run(
       () => claimOwnership(groupId),
-      "Couldn't claim this group. Please try again.",
-      "You now own this group.",
+      t("Couldn't claim this group. Please try again."),
+      t("You now own this group."),
     );
   };
 
@@ -135,33 +141,34 @@ export function AuthorizedUsersManager({
     if (
       !next &&
       !window.confirm(
-        "Turn off Discord-based admin access?\n\n" +
-          "Anyone who reaches this panel only through Discord's \"Manage Server\" " +
-          "permission will lose access immediately. We can't list who that is — " +
-          "Discord doesn't tell us — so add them below first if you're unsure.",
+        t("Turn off Discord-based admin access?") +
+          "\n\n" +
+          t(
+            "Anyone who reaches this panel only through Discord's \"Manage Server\" permission will lose access immediately. We can't list who that is — Discord doesn't tell us — so add them below first if you're unsure.",
+          ),
       )
     ) {
       return;
     }
     run(
       () => setAdminPolicy(groupId, next),
-      "Couldn't change that setting. Please try again.",
-      next ? "Discord managers can administer this group again." : "Discord-based access is off.",
+      t("Couldn't change that setting. Please try again."),
+      next ? t("Discord managers can administer this group again.") : t("Discord-based access is off."),
     );
   };
 
   const renderPerson = (u: AuthorizedUser, actions?: React.ReactNode) => {
-    const hint = sourceHint(u);
+    const hint = sourceHint(u, t);
     const isSelf = u.user_id != null && u.user_id === viewerUserId;
     return (
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2.5">
-          <NameTile name={displayName(u)} size="sm" />
+          <NameTile name={displayName(u, t)} size="sm" />
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="truncate text-sm font-medium">{displayName(u)}</span>
+              <span className="truncate text-sm font-medium">{displayName(u, t)}</span>
               <RoleBadge role={u.role} />
-              {isSelf && <Badge variant="neutral">you</Badge>}
+              {isSelf && <Badge variant="neutral">{t("you")}</Badge>}
             </div>
             {u.discord_id && u.username && (
               <div className="text-osrs-parchment-dark/50 text-xs">{u.discord_id}</div>
@@ -181,19 +188,20 @@ export function AuthorizedUsersManager({
 
       {/* ---- Owner ---------------------------------------------------- */}
       <section className="space-y-2">
-        <h2 className="text-osrs-gold text-sm font-semibold tracking-wide uppercase">Owner</h2>
+        <h2 className="text-osrs-gold text-sm font-semibold tracking-wide uppercase">{t("Owner")}</h2>
         <div className="border-osrs-gold/30 bg-osrs-gold/5 rounded border px-3 py-2.5">
           {ownerless ? (
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0">
-                <div className="text-sm font-medium">This group has no owner</div>
+                <div className="text-sm font-medium">{t("This group has no owner")}</div>
                 <p className="text-osrs-parchment-dark/70 mt-0.5 text-xs">
-                  We couldn&apos;t work out who originally created it. Any admin can claim the
-                  owner seat — the group is notified in Discord when someone does.
+                  {t(
+                    "We couldn't work out who originally created it. Any admin can claim the owner seat — the group is notified in Discord when someone does.",
+                  )}
                 </p>
               </div>
               <Button variant="primary" onClick={onClaim} disabled={pending}>
-                {pending ? "Working…" : "Claim ownership"}
+                {pending ? t("Working…") : t("Claim ownership")}
               </Button>
             </div>
           ) : owner ? (
@@ -209,19 +217,19 @@ export function AuthorizedUsersManager({
                   disabled={pending}
                   className="border-osrs-bronze/40 hover:border-osrs-gold rounded border px-3 py-1.5 text-xs disabled:opacity-50"
                 >
-                  Transfer ownership
+                  {t("Transfer ownership")}
                 </button>
               ) : undefined,
             )
           ) : (
             <p className="text-osrs-parchment-dark/70 text-sm">
-              Owned by a user who hasn&apos;t signed in to the website yet.
+              {t("Owned by a user who hasn't signed in to the website yet.")}
             </p>
           )}
         </div>
         {!ownerless && canManage && admins.length === 0 && (
           <p className="text-osrs-parchment-dark/60 text-xs">
-            Add an admin below before you can transfer ownership.
+            {t("Add an admin below before you can transfer ownership.")}
           </p>
         )}
       </section>
@@ -229,13 +237,14 @@ export function AuthorizedUsersManager({
       {/* ---- Transfer confirmation ------------------------------------ */}
       {transferTo && (
         <section className="border-osrs-bronze/40 bg-osrs-surface-1 space-y-3 rounded border p-4">
-          <h3 className="text-sm font-semibold">Transfer ownership</h3>
+          <h3 className="text-sm font-semibold">{t("Transfer ownership")}</h3>
           <p className="text-osrs-parchment-dark/80 text-sm">
-            The new owner takes over this list — who is an admin, and who owns the group next.
-            You stay on as an admin and keep every other permission.
+            {t(
+              "The new owner takes over this list — who is an admin, and who owns the group next. You stay on as an admin and keep every other permission.",
+            )}
           </p>
           <label className="block text-xs">
-            <span className="text-osrs-parchment-dark/70">New owner</span>
+            <span className="text-osrs-parchment-dark/70">{t("New owner")}</span>
             <select
               value={transferTo.user_id ?? ""}
               onChange={(e) =>
@@ -247,26 +256,33 @@ export function AuthorizedUsersManager({
             >
               {admins.map((a) => (
                 <option key={a.user_id ?? a.discord_id} value={a.user_id ?? ""}>
-                  {displayName(a)}
+                  {displayName(a, t)}
                 </option>
               ))}
             </select>
           </label>
           {transferTo.user_id == null && (
             <Alert variant="error">
-              {displayName(transferTo)} hasn&apos;t signed in to the website yet, so they
-              can&apos;t own the group. Ask them to sign in once with Discord first.
+              {t(
+                "{name} hasn't signed in to the website yet, so they can't own the group. Ask them to sign in once with Discord first.",
+                { name: displayName(transferTo, t) },
+              )}
             </Alert>
           )}
           <label className="block text-xs">
             <span className="text-osrs-parchment-dark/70">
-              Type <strong className="text-osrs-parchment">{groupName}</strong> to confirm
+              {rich(
+                t,
+                "Type <strong>{name}</strong> to confirm",
+                { strong: (c) => <strong className="text-osrs-parchment">{c}</strong> },
+                { name: groupName },
+              )}
             </span>
             <input
               value={confirmName}
               onChange={(e) => setConfirmName(e.target.value)}
               className="border-osrs-bronze/40 bg-osrs-surface-2 mt-1 block w-full max-w-sm rounded border px-3 py-2 text-sm"
-              aria-label="Group name confirmation"
+              aria-label={t("Group name confirmation")}
             />
           </label>
           <div className="flex gap-2">
@@ -275,7 +291,7 @@ export function AuthorizedUsersManager({
               onClick={onTransfer}
               disabled={pending || confirmName.trim() !== groupName || transferTo.user_id == null}
             >
-              {pending ? "Working…" : "Transfer ownership"}
+              {pending ? t("Working…") : t("Transfer ownership")}
             </Button>
             <button
               type="button"
@@ -286,7 +302,7 @@ export function AuthorizedUsersManager({
               disabled={pending}
               className="border-osrs-bronze/40 rounded border px-4 py-2 text-sm disabled:opacity-50"
             >
-              Cancel
+              {t("Cancel")}
             </button>
           </div>
         </section>
@@ -295,7 +311,7 @@ export function AuthorizedUsersManager({
       {/* ---- Admins ---------------------------------------------------- */}
       <section className="space-y-3">
         <h2 className="text-osrs-parchment-dark/80 text-sm font-semibold tracking-wide uppercase">
-          Admins
+          {t("Admins")}
         </h2>
 
         {canManage ? (
@@ -304,23 +320,23 @@ export function AuthorizedUsersManager({
               <input
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
-                placeholder="Discord ID or DropTracker username"
+                placeholder={t("Discord ID or DropTracker username")}
                 className="border-osrs-bronze/40 bg-osrs-surface-1 focus:border-osrs-gold w-72 max-w-full rounded border px-3 py-2 text-sm outline-none"
-                aria-label="Discord ID or DropTracker username"
+                aria-label={t("Discord ID or DropTracker username")}
               />
               <Button type="submit" variant="secondary" disabled={pending || !identifier.trim()}>
-                {pending ? "Working…" : "Add admin"}
+                {pending ? t("Working…") : t("Add admin")}
               </Button>
             </form>
             <p className="text-osrs-parchment-dark/60 -mt-1 text-xs">
-              Tip: a Discord ID is the long number from right-clicking someone in Discord with
-              Developer Mode on — it works even if they haven&apos;t signed in to the website yet.
+              {t(
+                "Tip: a Discord ID is the long number from right-clicking someone in Discord with Developer Mode on — it works even if they haven't signed in to the website yet.",
+              )}
             </p>
           </>
         ) : (
           <p className="text-osrs-parchment-dark/70 text-sm">
-            Only this group&apos;s owner can add or remove admins. Ask them if someone needs
-            access.
+            {t("Only this group's owner can add or remove admins. Ask them if someone needs access.")}
           </p>
         )}
 
@@ -336,7 +352,7 @@ export function AuthorizedUsersManager({
                     disabled={pending}
                     className="text-osrs-red hover:bg-osrs-red/10 rounded px-3 py-1.5 text-xs disabled:opacity-50"
                   >
-                    Remove
+                    {t("Remove")}
                   </button>
                 ) : undefined,
               )}
@@ -344,9 +360,9 @@ export function AuthorizedUsersManager({
           ))}
           {admins.length === 0 && (
             <li className="text-osrs-parchment-dark/60 px-3 py-4 text-sm">
-              No extra admins — only the owner
-              {state.discord_perms_grant_admin ? " and your Discord server's managers" : ""} can
-              administer this group.
+              {state.discord_perms_grant_admin
+                ? t("No extra admins — only the owner and your Discord server's managers can administer this group.")
+                : t("No extra admins — only the owner can administer this group.")}
             </li>
           )}
         </ul>
@@ -363,21 +379,20 @@ export function AuthorizedUsersManager({
       {/* ---- Discord policy -------------------------------------------- */}
       <section className="space-y-2">
         <h2 className="text-osrs-parchment-dark/80 text-sm font-semibold tracking-wide uppercase">
-          Discord permissions
+          {t("Discord permissions")}
         </h2>
         <div className="border-osrs-bronze/20 flex flex-wrap items-center justify-between gap-3 rounded border px-3 py-2.5">
           <div className="min-w-0 max-w-2xl">
             <div className="text-sm font-medium">
-              Discord &ldquo;Manage Server&rdquo; grants admin access
+              {t("Discord “Manage Server” grants admin access")}
               <Badge variant={state.discord_perms_grant_admin ? "green" : "neutral"} className="ml-2">
-                {state.discord_perms_grant_admin ? "On" : "Off"}
+                {state.discord_perms_grant_admin ? t("On") : t("Off")}
               </Badge>
             </div>
             <p className="text-osrs-parchment-dark/70 mt-0.5 text-xs">
-              While this is on, anyone with Manage Server in your linked Discord can administer
-              the group here without being listed above. Turn it off to make this list the only
-              way in — note that we can&apos;t show you who currently relies on it, because
-              Discord doesn&apos;t tell us.
+              {t(
+                "While this is on, anyone with Manage Server in your linked Discord can administer the group here without being listed above. Turn it off to make this list the only way in — note that we can't show you who currently relies on it, because Discord doesn't tell us.",
+              )}
             </p>
           </div>
           {canManage && (
@@ -387,7 +402,7 @@ export function AuthorizedUsersManager({
               disabled={pending}
               className="border-osrs-bronze/40 hover:border-osrs-gold rounded border px-3 py-1.5 text-xs whitespace-nowrap disabled:opacity-50"
             >
-              {state.discord_perms_grant_admin ? "Turn off" : "Turn on"}
+              {state.discord_perms_grant_admin ? t("Turn off") : t("Turn on")}
             </button>
           )}
         </div>

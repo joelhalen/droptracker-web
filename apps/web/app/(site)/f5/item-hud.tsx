@@ -13,6 +13,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { Route } from "next";
 import { formatRarity, formatRelativeTime } from "@/lib/format";
+import { rich } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/home";
 import type { ItemRef } from "./content";
 
 export type HudTarget = {
@@ -60,6 +62,7 @@ export function ItemHud({
   bossName: string;
   onClose: () => void;
 }) {
+  const t = useT();
   const { item } = target;
   const [facts, setFacts] = useState<ItemFacts | null | undefined>(undefined);
 
@@ -86,12 +89,12 @@ export function ItemHud({
   const rows: { label: string; value: string }[] = [];
   if (facts) {
     if (facts.rarity && facts.rarity > 0 && facts.rarity < 1) {
-      rows.push({ label: `Drop rate from ${bossName}`, value: formatRarity(facts.rarity) });
+      rows.push({ label: t("Drop rate from {boss}", { boss: bossName }), value: formatRarity(facts.rarity, t) });
     }
     if (facts.ge) rows.push({ label: "Grand Exchange", value: `${facts.ge} gp` });
     if (facts.monthDrops !== null && facts.monthDrops > 0) {
       rows.push({
-        label: "Tracked this month",
+        label: t("Tracked this month"),
         value: `${facts.monthDrops.toLocaleString("en-US")}${facts.monthLoot ? ` · ${facts.monthLoot} gp` : ""}`,
       });
     }
@@ -109,7 +112,7 @@ export function ItemHud({
         <img src={`/img/itemdb/${item.itemId}.png`} alt="" width={36} height={32} />
         <div>
           <b>{item.name}</b>
-          <span>{item.pet ? `Pet · ${bossName}` : `Unique · ${bossName}`}</span>
+          <span>{item.pet ? t("Pet · {boss}", { boss: bossName }) : t("Unique · {boss}", { boss: bossName })}</span>
         </div>
       </header>
 
@@ -128,18 +131,23 @@ export function ItemHud({
           ))}
         </dl>
       ) : (
-        <p className="f5-hud-none">No tracked figures for this one yet.</p>
+        <p className="f5-hud-none">{t("No tracked figures for this one yet.")}</p>
       )}
 
       {facts?.last && (
         <p className="f5-hud-last">
-          Last to <b>{facts.last.player}</b> · {formatRelativeTime(facts.last.ts)}
+          {rich(
+            t,
+            "Last to <b>{player}</b> · {when}",
+            { b: (c) => <b>{c}</b> },
+            { player: facts.last.player, when: formatRelativeTime(facts.last.ts, t) },
+          )}
         </p>
       )}
 
       {/* Reachable by touch, where the card is the only way to the item page. */}
       <Link href={target.href as Route} className="f5-hud-more">
-        Item page →
+        {t("Item page →")}
       </Link>
     </div>
   );

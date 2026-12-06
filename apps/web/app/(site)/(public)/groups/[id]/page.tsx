@@ -7,6 +7,7 @@ import { defaultGroupLayout } from "@/lib/page-layout/catalog";
 import { loadGroupPageContext } from "@/lib/page-layout/load";
 import { EntityDisambiguation } from "@/components/entity-disambiguation";
 import { GroupPageView } from "@/components/page-layout/group-page-view";
+import { getT } from "@/lib/i18n/server";
 
 export const revalidate = 30;
 
@@ -14,8 +15,9 @@ type Params = Promise<{ id: string }>;
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { id } = await params;
+  const t = await getT();
   const ref = await resolveRef("group", id).catch(() => null);
-  if (!ref || ref.ambiguous) return { title: "Group" };
+  if (!ref || ref.ambiguous) return { title: t("Group") };
   try {
     const group = await api.group(ref.id);
     return {
@@ -23,7 +25,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
       alternates: entityCanonical("groups", group.id, group.canonical_slug),
     };
   } catch {
-    return { title: "Group" };
+    return { title: t("Group") };
   }
 }
 

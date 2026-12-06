@@ -12,7 +12,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { formatEheHours, partialPoints, teamColorMap } from "@/lib/events";
-import { isLargeField, teamNoun, TOP_TEAMS, topWithPinned } from "@/lib/event-scale";
+import { isLargeField, TOP_TEAMS, topWithPinned } from "@/lib/event-scale";
+import { useT } from "@/lib/i18n/areas/events";
 
 type StandingsTeam = {
   id: number;
@@ -49,12 +50,12 @@ export function EventStandingsStrip({
   solo?: boolean;
 }) {
   const [showAll, setShowAll] = useState(false);
+  const t = useT();
   if (teams.length === 0) return null;
-  const noun = teamNoun(solo);
   const teamColor = teamColorMap(teams);
   // Plain text, not the EHE HoverCard: the whole chip is a link, and a
   // tooltip trigger nested in it would fight the tap.
-  const hasEhe = teams.some((t) => t.ehb_hours !== undefined);
+  const hasEhe = teams.some((team) => team.ehb_hours !== undefined);
   const standings = [...teams].sort((a, b) =>
     showPoints || !hasEhe ? b.score - a.score : (b.ehb_hours ?? 0) - (a.ehb_hours ?? 0),
   );
@@ -70,14 +71,15 @@ export function EventStandingsStrip({
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {shown.map(({ item: t, rank, pinned }) => {
-        const isViewer = viewerTeamId != null && t.id === viewerTeamId;
-        const what = solo
-          ? "their drops and task progress"
-          : "roster, contributions and task progress";
-        const label = isViewer
-          ? `Open your ${noun.one} page — ${what}`
-          : `Open ${t.name} — ${what}`;
+      {shown.map(({ item: team, rank, pinned }) => {
+        const isViewer = viewerTeamId != null && team.id === viewerTeamId;
+        const label = solo
+          ? isViewer
+            ? t("Open your player page — their drops and task progress")
+            : t("Open {name} — their drops and task progress", { name: team.name })
+          : isViewer
+            ? t("Open your team page — roster, contributions and task progress")
+            : t("Open {name} — roster, contributions and task progress", { name: team.name });
         const className = `border-osrs-bronze/30 bg-osrs-brown-dark/40 hover:border-osrs-gold/50 inline-flex items-center gap-1.5 rounded border px-2 py-1 text-xs transition-colors ${
           isViewer ? "border-osrs-gold/45" : ""
         } ${pinned ? "border-dashed" : ""}`;
@@ -86,7 +88,7 @@ export function EventStandingsStrip({
             <span className="text-osrs-parchment-dark/50 tabular-nums">#{rank}</span>
             <span
               className="inline-block size-2 shrink-0 rounded-full"
-              style={{ backgroundColor: teamColor.get(t.id) }}
+              style={{ backgroundColor: teamColor.get(team.id) }}
               aria-hidden
             />
             <span
@@ -94,11 +96,11 @@ export function EventStandingsStrip({
                 isViewer ? "text-osrs-gold-bright font-medium" : "text-osrs-parchment-dark/85"
               }
             >
-              {t.name}
+              {team.name}
             </span>
-            {isViewer && <span className="text-osrs-gold/70">(yours)</span>}
-            {showPoints && <StripScore team={t} />}
-            {t.ehb_hours !== undefined && (
+            {isViewer && <span className="text-osrs-gold/70">{t("(yours)")}</span>}
+            {showPoints && <StripScore team={team} />}
+            {team.ehb_hours !== undefined && (
               <span
                 className={`tabular-nums ${
                   showPoints ? "text-osrs-parchment-dark/55" : "text-osrs-gold"
@@ -109,7 +111,7 @@ export function EventStandingsStrip({
                     ·
                   </span>
                 )}
-                {formatEheHours(t.ehb_hours, (t.ehb_estimated_hours ?? 0) > 0)}{" "}
+                {formatEheHours(team.ehb_hours, (team.ehb_estimated_hours ?? 0) > 0, t)}{" "}
                 <span className="text-[10px]">EHE</span>
               </span>
             )}
@@ -117,9 +119,9 @@ export function EventStandingsStrip({
         );
         return onOpenTeam ? (
           <button
-            key={t.id}
+            key={team.id}
             type="button"
-            onClick={() => onOpenTeam(t.id)}
+            onClick={() => onOpenTeam(team.id)}
             title={label}
             className={className}
           >
@@ -127,8 +129,8 @@ export function EventStandingsStrip({
           </button>
         ) : (
           <Link
-            key={t.id}
-            href={`/events/${eventId}/teams/${t.id}`}
+            key={team.id}
+            href={`/events/${eventId}/teams/${team.id}`}
             title={label}
             className={className}
           >
@@ -144,8 +146,16 @@ export function EventStandingsStrip({
           className="text-osrs-gold/80 hover:text-osrs-gold-bright px-1 text-xs"
         >
           {showAll
-            ? "Show fewer"
-            : `+${hidden.toLocaleString()} more · show all ${standings.length.toLocaleString()} ${noun.many}`}
+            ? t("Show fewer")
+            : solo
+              ? t("+{hidden} more · show all {total} players", {
+                  hidden: hidden.toLocaleString(),
+                  total: standings.length.toLocaleString(),
+                })
+              : t("+{hidden} more · show all {total} teams", {
+                  hidden: hidden.toLocaleString(),
+                  total: standings.length.toLocaleString(),
+                })}
         </button>
       )}
     </div>
@@ -155,7 +165,8 @@ export function EventStandingsStrip({
 /** The chip's score, with projected partial points (web169a): a tooltip when
  * they are folded in, a dimmer `+N` beside it when shown separately. */
 function StripScore({ team }: { team: StandingsTeam }) {
-  const partial = partialPoints(team);
+  const t = useT();
+  const partial = partialPoints(team, t);
   return (
     <span className="text-osrs-gold tabular-nums" title={partial?.title}>
       {team.score.toLocaleString()}

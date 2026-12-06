@@ -16,18 +16,20 @@ import { getErrorMessage } from "@/lib/errors";
 import { MAX_LEADERBOARD_QUERY, normalizeQuery } from "@/lib/points-leaderboard";
 import { EntityHoverCard } from "@/components/entity-hover-card";
 import { formatRelativeTime } from "@/lib/format";
+import { msg, type Translator } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/groups";
 import { Alert, Badge, Button, EmptyState, EntityChip } from "@/components/ui";
 
 /** "5 hr" / "34 min" / "45 sec": the manual refresh is once per 24 hours. */
-function formatCooldown(seconds: number): string {
-  if (seconds <= 60) return `${Math.max(seconds, 1)} sec`;
-  if (seconds < 3600) return `${Math.ceil(seconds / 60)} min`;
-  return `${Math.ceil(seconds / 3600)} hr`;
+function formatCooldown(seconds: number, t: Translator): string {
+  if (seconds <= 60) return t("{n} sec", { n: Math.max(seconds, 1) });
+  if (seconds < 3600) return t("{n} min", { n: Math.ceil(seconds / 60) });
+  return t("{n} hr", { n: Math.ceil(seconds / 3600) });
 }
 
-const SYNC_CONFIRM =
-  "Your member list updates automatically (every 12 hours, or every 6 for subscribed groups).\n\n" +
-  "You can request an instant refresh from WiseOldMan once every 24 hours. Use it now?";
+const SYNC_CONFIRM = msg(
+  "Your member list updates automatically (every 12 hours, or every 6 for subscribed groups).\n\nYou can request an instant refresh from WiseOldMan once every 24 hours. Use it now?",
+);
 
 const SEARCH_DEBOUNCE_MS = 300;
 
@@ -60,6 +62,7 @@ function MembersSearch({
   initialQuery: string;
   status?: GroupMemberStatusFilter;
 }) {
+  const t = useT();
   const router = useRouter();
   const [value, setValue] = useState(initialQuery);
   const [pending, startTransition] = useTransition();
@@ -124,8 +127,8 @@ function MembersSearch({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         maxLength={MAX_LEADERBOARD_QUERY}
-        placeholder="Search members…"
-        aria-label="Search members by player name"
+        placeholder={t("Search members…")}
+        aria-label={t("Search members by player name")}
         autoComplete="off"
         spellCheck={false}
         className={`bg-osrs-brown-dark/60 border-osrs-bronze/30 text-osrs-parchment placeholder:text-osrs-parchment-dark/40 focus:ring-osrs-gold/60 w-full rounded border py-2 pl-8 pr-8 text-sm focus:outline-none focus:ring-1 [&::-webkit-search-cancel-button]:hidden ${
@@ -140,7 +143,7 @@ function MembersSearch({
             setValue("");
             go("");
           }}
-          aria-label="Clear search"
+          aria-label={t("Clear search")}
           className="text-osrs-parchment-dark/50 hover:text-osrs-gold-bright absolute right-2 top-1/2 -translate-y-1/2 px-1 text-base leading-none"
         >
           ×
@@ -166,42 +169,43 @@ function StatusFilters({
   status?: GroupMemberStatusFilter;
   summary: GroupMembersSummary;
 }) {
+  const t = useT();
   const chips: { label: string; count: number; value?: GroupMemberStatusFilter; title: string }[] = [
-    { label: "All", count: summary.total, title: "Everyone on the roster" },
+    { label: t("All"), count: summary.total, title: t("Everyone on the roster") },
     {
-      label: "Discord linked",
+      label: t("Discord linked"),
       count: summary.discord_linked,
       value: "linked",
-      title: "The account is claimed by someone who signed in to The DropTracker with Discord",
+      title: t("The account is claimed by someone who signed in to The DropTracker with Discord"),
     },
     {
-      label: "Not linked",
+      label: t("Not linked"),
       count: summary.total - summary.discord_linked,
       value: "not_linked",
-      title: "Nobody has claimed this account yet",
+      title: t("Nobody has claimed this account yet"),
     },
     {
-      label: "Uses the plugin",
+      label: t("Uses the plugin"),
       count: summary.plugin,
       value: "plugin",
-      title: "The plugin has sent something for this account at some point",
+      title: t("The plugin has sent something for this account at some point"),
     },
     {
-      label: "Active in 30 days",
+      label: t("Active in 30 days"),
       count: summary.plugin_active,
       value: "plugin_active",
-      title: "The plugin sent something in the last 30 days",
+      title: t("The plugin sent something in the last 30 days"),
     },
     {
-      label: "No plugin",
+      label: t("No plugin"),
       count: summary.total - summary.plugin,
       value: "no_plugin",
-      title: "No plugin data for this account yet",
+      title: t("No plugin data for this account yet"),
     },
   ];
   return (
     <div className="space-y-2">
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Filter members">
+      <div className="flex flex-wrap gap-2" role="group" aria-label={t("Filter members")}>
         {chips.map((chip) => {
           const active = (chip.value ?? undefined) === status;
           return (
@@ -223,45 +227,51 @@ function StatusFilters({
         })}
       </div>
       <p className="text-osrs-parchment-dark/60 text-xs">
-        {summary.linked_and_plugin} of {summary.total} members have linked Discord and use the
-        plugin.
+        {t("{count} of {total} members have linked Discord and use the plugin.", {
+          count: summary.linked_and_plugin,
+          total: summary.total,
+        })}
       </p>
     </div>
   );
 }
 
 const PLUGIN_LABEL: Record<GroupMember["plugin"], string> = {
-  active: "Active",
-  inactive: "Inactive",
-  never: "Not seen",
+  active: msg("Active"),
+  inactive: msg("Inactive"),
+  never: msg("Not seen"),
 };
 
 function PluginCell({ groupId, member }: { groupId: number; member: GroupMember }) {
+  const t = useT();
   const seen = member.plugin_last_seen_ts
-    ? `Last seen ${formatRelativeTime(member.plugin_last_seen_ts)}${
-        member.plugin_version ? `, v${member.plugin_version}` : ""
-      }`
+    ? member.plugin_version
+      ? t("Last seen {when}, v{version}", {
+          when: formatRelativeTime(member.plugin_last_seen_ts, t),
+          version: member.plugin_version,
+        })
+      : t("Last seen {when}", { when: formatRelativeTime(member.plugin_last_seen_ts, t) })
     : member.plugin === "inactive"
-      ? "Used the plugin before October 2026"
-      : "No plugin data yet";
+      ? t("Used the plugin before October 2026")
+      : t("No plugin data yet");
   return (
     <div className="flex flex-col items-end gap-0.5">
       <Badge
         variant={member.plugin === "active" ? "green" : member.plugin === "inactive" ? "bronze" : "neutral"}
       >
-        {PLUGIN_LABEL[member.plugin]}
+        {t(PLUGIN_LABEL[member.plugin])}
       </Badge>
       <span className="text-osrs-parchment-dark/60 text-[11px]" title={seen}>
-        {member.plugin_last_seen_ts ? formatRelativeTime(member.plugin_last_seen_ts) : null}
+        {member.plugin_last_seen_ts ? formatRelativeTime(member.plugin_last_seen_ts, t) : null}
         {member.plugin !== "never" && (
           <>
             {member.plugin_last_seen_ts ? " · " : null}
             <Link
               href={`/groups/${groupId}/members/${member.id}/plugin-config` as Route}
               className="hover:text-osrs-gold-bright underline-offset-2 hover:underline"
-              title="How this player's DropTracker plugin is set up"
+              title={t("How this player's DropTracker plugin is set up")}
             >
-              Settings
+              {t("Settings")}
             </Link>
           </>
         )}
@@ -292,6 +302,7 @@ export function MembersManager({
   /** Whole-roster counts; null from API builds before ticket 521. */
   summary?: GroupMembersSummary | null;
 }) {
+  const t = useT();
   const [rows, setRows] = useState(members);
   const [pending, startTransition] = useTransition();
   const [sync, setSync] = useState<WomSyncResult | null>(null);
@@ -306,13 +317,13 @@ export function MembersManager({
 
   const onSync = () => {
     // One manual refresh a day, so make sure the admin means it.
-    if (!window.confirm(SYNC_CONFIRM)) return;
+    if (!window.confirm(t(SYNC_CONFIRM))) return;
     startTransition(async () => {
       setError(null);
       try {
         setSync(await syncWom(groupId));
       } catch (err) {
-        setError(getErrorMessage(err, "WOM sync failed. Please try again."));
+        setError(getErrorMessage(err, t("WOM sync failed. Please try again.")));
       }
     });
   };
@@ -326,7 +337,7 @@ export function MembersManager({
         await setHidden(groupId, playerId, hidden);
       } catch (err) {
         setRows((prev) => prev.map((m) => (m.id === playerId ? { ...m, hidden: !hidden } : m)));
-        setError(getErrorMessage(err, "Couldn't update visibility. Please try again."));
+        setError(getErrorMessage(err, t("Couldn't update visibility. Please try again.")));
       }
     });
   };
@@ -338,8 +349,8 @@ export function MembersManager({
           <MembersSearch groupId={groupId} initialQuery={query} status={status} />
           <span className="text-osrs-parchment-dark/70 text-sm">
             {query || status
-              ? `${total} match${total === 1 ? "" : "es"}`
-              : `${total} member${total === 1 ? "" : "s"}`}
+              ? t.plural(total, "{count} match", "{count} matches")
+              : t.plural(total, "{count} member", "{count} members")}
           </span>
         </div>
         <div className="flex items-center gap-3">
@@ -349,17 +360,22 @@ export function MembersManager({
               // would read as "your roster is already up to date" — the exact
               // wrong conclusion. Say why nothing happened and when to retry.
               <span className="text-osrs-parchment-dark/70 text-xs">
-                Today&apos;s manual refresh is used. Next one in{" "}
-                {formatCooldown(sync.cooldown_remaining_seconds)}
+                {t("Today's manual refresh is used. Next one in {time}", {
+                  time: formatCooldown(sync.cooldown_remaining_seconds, t),
+                })}
               </span>
             ) : (
               <span className="text-osrs-green text-xs">
-                Synced: +{sync.added} / −{sync.removed} ({sync.total} total)
-                {sync.skipped_removals && " — partial roster from WOM, no members removed"}
+                {t("Synced: +{added} / −{removed} ({total} total)", {
+                  added: sync.added,
+                  removed: sync.removed,
+                  total: sync.total,
+                })}
+                {sync.skipped_removals && ` ${t("— partial roster from WOM, no members removed")}`}
               </span>
             ))}
           <Button variant="secondary" size="sm" onClick={onSync} disabled={pending}>
-            {pending ? "Working…" : "Refresh from WOM"}
+            {pending ? t("Working…") : t("Refresh from WOM")}
           </Button>
         </div>
       </div>
@@ -375,12 +391,12 @@ export function MembersManager({
           <table className="w-full border-collapse text-sm">
             <thead>
               <tr className="text-osrs-gold/80 text-left">
-                <th className="px-3 py-2">Player</th>
-                <th className="px-3 py-2">Rank</th>
-                <th className="px-3 py-2 text-right">Loot</th>
+                <th className="px-3 py-2">{t("Player")}</th>
+                <th className="px-3 py-2">{t("Rank")}</th>
+                <th className="px-3 py-2 text-right">{t("Loot")}</th>
                 <th className="px-3 py-2">Discord</th>
-                <th className="px-3 py-2 text-right">Plugin</th>
-                <th className="px-3 py-2 text-right">Visibility</th>
+                <th className="px-3 py-2 text-right">{t("Plugin")}</th>
+                <th className="px-3 py-2 text-right">{t("Visibility")}</th>
               </tr>
             </thead>
             <tbody>
@@ -411,9 +427,9 @@ export function MembersManager({
                   </td>
                   <td className="px-3 py-2">
                     {m.discord_linked ? (
-                      <Badge variant="sky">Linked</Badge>
+                      <Badge variant="sky">{t("Linked")}</Badge>
                     ) : (
-                      <span className="text-osrs-parchment-dark/50 text-xs">Not linked</span>
+                      <span className="text-osrs-parchment-dark/50 text-xs">{t("Not linked")}</span>
                     )}
                   </td>
                   <td className="px-3 py-2 text-right">
@@ -430,7 +446,7 @@ export function MembersManager({
                           : "bg-osrs-green/20 text-osrs-green"
                       } disabled:opacity-50`}
                     >
-                      {m.hidden ? "Hidden" : "Visible"}
+                      {m.hidden ? t("Hidden") : t("Visible")}
                     </button>
                   </td>
                 </tr>
@@ -440,15 +456,19 @@ export function MembersManager({
         </div>
       ) : query ? (
         <EmptyState
-          title="No matching members"
-          hint={`Nobody in this group has "${query}" in their name${status ? " and matches this filter" : ""}.`}
+          title={t("No matching members")}
+          hint={
+            status
+              ? t('Nobody in this group has "{query}" in their name and matches this filter.', { query })
+              : t('Nobody in this group has "{query}" in their name.', { query })
+          }
         />
       ) : status ? (
-        <EmptyState title="No matching members" hint="Nobody on the roster matches this filter." />
+        <EmptyState title={t("No matching members")} hint={t("Nobody on the roster matches this filter.")} />
       ) : (
         <EmptyState
-          title="No members yet"
-          hint="Run a WOM sync to pull in your clan's members."
+          title={t("No members yet")}
+          hint={t("Run a WOM sync to pull in your clan's members.")}
         />
       )}
 
@@ -459,20 +479,20 @@ export function MembersManager({
               href={membersHref(groupId, { q: query, status, page: page - 1 }) as Route}
               className="hover:text-osrs-gold-bright"
             >
-              ← Previous
+              {t("← Previous")}
             </Link>
           ) : (
             <span />
           )}
           <span className="text-osrs-parchment-dark/70">
-            Page {page} of {totalPages}
+            {t("Page {page} of {total}", { page, total: totalPages })}
           </span>
           {page < totalPages ? (
             <Link
               href={membersHref(groupId, { q: query, status, page: page + 1 }) as Route}
               className="hover:text-osrs-gold-bright"
             >
-              Next →
+              {t("Next →")}
             </Link>
           ) : (
             <span />

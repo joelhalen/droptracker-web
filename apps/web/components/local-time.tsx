@@ -15,6 +15,8 @@ import { useEffect, useState } from "react";
 import type { EventScheduleState } from "@droptracker/api-types";
 import { scheduleStatusAt } from "@/lib/event-schedule";
 import { draftStartState } from "@/lib/events";
+import { intlLocale, rich, type Translator } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/common";
 
 /** True only after hydration — gates browser-timezone rendering. */
 function useMounted(): boolean {
@@ -61,15 +63,22 @@ export function viewerOffsetLabel(): string {
   return parts.find((p) => p.type === "timeZoneName")?.value ?? "";
 }
 
-/** "in 3 days" / "5 hours ago" for the largest sensible unit. */
-export function relativeLabel(unix: number, nowMs = Date.now()): string {
+/** "in 3 days" / "5 hours ago" for the largest sensible unit. `locale` defaults
+ * to the browser's. */
+export function relativeLabel(unix: number, nowMs = Date.now(), locale?: string): string {
   const diffSec = unix - Math.floor(nowMs / 1000);
   const abs = Math.abs(diffSec);
-  const rtf = new Intl.RelativeTimeFormat(undefined, { numeric: "always" });
+  const rtf = new Intl.RelativeTimeFormat(locale, { numeric: "always" });
   if (abs < 60) return rtf.format(diffSec, "second");
   if (abs < 3600) return rtf.format(Math.trunc(diffSec / 60), "minute");
   if (abs < 172800) return rtf.format(Math.trunc(diffSec / 3600), "hour");
   return rtf.format(Math.trunc(diffSec / 86400), "day");
+}
+
+/** The relative-time locale for a translator: the browser's on the English site
+ * (as before), the site language otherwise, so the phrase around it matches. */
+function relLocale(t: Translator): string | undefined {
+  return t.locale === "en" ? undefined : intlLocale(t.locale);
 }
 
 /**
@@ -86,6 +95,7 @@ export function LocalTime({
   mode?: "date" | "datetime" | "time";
   className?: string;
 }) {
+  const t = useT();
   const mounted = useMounted();
   if (unix == null) return <span className={className}>—</span>;
   const opts = mode === "date" ? DATE_OPTS : mode === "time" ? TIME_OPTS : DATETIME_OPTS;
@@ -93,7 +103,9 @@ export function LocalTime({
   return (
     <time
       dateTime={new Date(unix * 1000).toISOString()}
-      title={mounted ? `${utcFull} · shown in ${viewerZone()}` : utcFull}
+      title={
+        mounted ? t("{time} · shown in {zone}", { time: utcFull, zone: viewerZone() }) : utcFull
+      }
       className={className}
       suppressHydrationWarning
     >
@@ -119,14 +131,20 @@ export function EventWindow({
   status?: "draft" | "active" | "past";
   className?: string;
 }) {
+  const t = useT();
   const mounted = useMounted();
   const now = Math.floor(Date.now() / 1000);
+  const rl = relLocale(t);
   let hint: string | null = null;
   if (mounted) {
-    if (status === "past" && endsAt) hint = `ended ${relativeLabel(endsAt, now * 1000)}`;
-    else if (startsAt && startsAt > now) hint = `starts ${relativeLabel(startsAt, now * 1000)}`;
-    else if (endsAt && endsAt > now) hint = `ends ${relativeLabel(endsAt, now * 1000)}`;
-    else if (endsAt && endsAt <= now) hint = `ended ${relativeLabel(endsAt, now * 1000)}`;
+    if (status === "past" && endsAt)
+      hint = t("ended {when}", { when: relativeLabel(endsAt, now * 1000, rl) });
+    else if (startsAt && startsAt > now)
+      hint = t("starts {when}", { when: relativeLabel(startsAt, now * 1000, rl) });
+    else if (endsAt && endsAt > now)
+      hint = t("ends {when}", { when: relativeLabel(endsAt, now * 1000, rl) });
+    else if (endsAt && endsAt <= now)
+      hint = t("ended {when}", { when: relativeLabel(endsAt, now * 1000, rl) });
   }
   return (
     <span className={className} suppressHydrationWarning>
@@ -136,15 +154,11 @@ export function EventWindow({
           <LocalTime unix={startsAt} /> – <LocalTime unix={endsAt} />
         </>
       ) : startsAt != null ? (
-        <>
-          <LocalTime unix={startsAt} /> · no end date
-        </>
+        rich(t, "<time/> · no end date", { time: () => <LocalTime unix={startsAt} /> })
       ) : endsAt != null ? (
-        <>
-          Until <LocalTime unix={endsAt} />
-        </>
+        rich(t, "Until <time/>", { time: () => <LocalTime unix={endsAt} /> })
       ) : (
-        "No dates set"
+        t("No dates set")
       )}
       {hint && <span className="opacity-80"> · {hint}</span>}
     </span>
@@ -165,6 +179,7 @@ export function DraftStartNote({
   startsAt: number | null | undefined;
   className?: string;
 }) {
+  const t = useT();
   const mounted = useMounted();
   const state = draftStartState(
     { status: "draft", starts_at: startsAt ?? null },
@@ -172,22 +187,23 @@ export function DraftStartNote({
   );
   if (state === "manual") {
     return (
-      <span className={className}>No start date yet, so it won&apos;t start on its own</span>
+      <span className={className}>{t("No start date yet, so it won't start on its own")}</span>
     );
   }
   if (state === "overdue") {
     return (
       <span className={className} suppressHydrationWarning>
-        Start time passed (<LocalTime unix={startsAt} />). It goes live as soon as setup is
-        finished.
+        {rich(t, "Start time passed (<time/>). It goes live as soon as setup is finished.", {
+          time: () => <LocalTime unix={startsAt} />,
+        })}
       </span>
     );
   }
   return (
     <span className={className} suppressHydrationWarning>
-      Starts automatically <LocalTime unix={startsAt} />
+      {rich(t, "Starts automatically <time/>", { time: () => <LocalTime unix={startsAt} /> })}
       {mounted && startsAt != null && (
-        <span className="opacity-80"> · {relativeLabel(startsAt)}</span>
+        <span className="opacity-80"> · {relativeLabel(startsAt, undefined, relLocale(t))}</span>
       )}
     </span>
   );
@@ -236,6 +252,7 @@ export function ScoringWindowBadge({
   status?: "draft" | "active" | "past";
   className?: string;
 }) {
+  const t = useT();
   const mounted = useMounted();
   const nowMs = useSlowTick(status === "active" && (schedule?.windows.length ?? 0) > 0);
   if (!schedule || status !== "active") return null;
@@ -258,26 +275,31 @@ export function ScoringWindowBadge({
     >
       {open ? (
         <>
-          <span>● Scoring live</span>
+          <span>{t("● Scoring live")}</span>
           {current && (
             <span className="opacity-80">
-              {mounted ? `— window closes ${relativeLabel(current.ends_at, nowMs)}` : "— in a window"}
+              {mounted
+                ? t("— window closes {when}", {
+                    when: relativeLabel(current.ends_at, nowMs, relLocale(t)),
+                  })
+                : t("— in a window")}
             </span>
           )}
         </>
       ) : (
         <>
-          <span>⏸ Scoring paused</span>
+          <span>{t("⏸ Scoring paused")}</span>
           <span className="opacity-80">
-            {next ? (
-              <>
-                {"— next window opens "}
-                {fmt(next.starts_at, WEEKDAY_OPTS, !mounted)}
-                {mounted && ` (${relativeLabel(next.starts_at, nowMs)})`}
-              </>
-            ) : (
-              "— no scoring windows left"
-            )}
+            {next
+              ? mounted
+                ? t("— next window opens {time} ({when})", {
+                    time: fmt(next.starts_at, WEEKDAY_OPTS, !mounted),
+                    when: relativeLabel(next.starts_at, nowMs, relLocale(t)),
+                  })
+                : t("— next window opens {time}", {
+                    time: fmt(next.starts_at, WEEKDAY_OPTS, !mounted),
+                  })
+              : t("— no scoring windows left")}
           </span>
         </>
       )}
@@ -292,6 +314,7 @@ export function ScoringWindowBadge({
  * Empty until hydration (the viewer's zone is browser-only).
  */
 export function UtcClockNote({ time, className }: { time: string; className?: string }) {
+  const t = useT();
   const mounted = useMounted();
   const local = (() => {
     const [rawHh, rawMm] = time.split(":");
@@ -306,7 +329,7 @@ export function UtcClockNote({ time, className }: { time: string; className?: st
   })();
   return (
     <span className={className} suppressHydrationWarning>
-      {mounted && local ? `${time} UTC is ${local} your time` : ""}
+      {mounted && local ? t("{time} UTC is {local} your time", { time, local }) : ""}
     </span>
   );
 }
@@ -316,11 +339,15 @@ export function UtcClockNote({ time, className }: { time: string; className?: st
  * entered in. Empty until hydration (the zone is only knowable in-browser).
  */
 export function TimezoneNote({ className }: { className?: string }) {
+  const t = useT();
   const mounted = useMounted();
   return (
     <span className={className} suppressHydrationWarning>
       {mounted
-        ? `Times are entered in your timezone — ${viewerZone()} (${viewerOffsetLabel()}). Participants see them converted to their own timezone.`
+        ? t(
+            "Times are entered in your timezone — {zone} ({offset}). Participants see them converted to their own timezone.",
+            { zone: viewerZone(), offset: viewerOffsetLabel() },
+          )
         : ""}
     </span>
   );
@@ -338,6 +365,7 @@ export function DateTile({
   unix: number | null | undefined;
   tone?: "default" | "live" | "upcoming" | "muted";
 }) {
+  const t = useT();
   const mounted = useMounted();
   const ring = {
     default: "border-osrs-bronze/40 bg-osrs-surface-2",
@@ -349,9 +377,9 @@ export function DateTile({
     return (
       <span
         className="border-osrs-bronze/40 text-osrs-parchment-dark/50 flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-lg border border-dashed text-[10px] font-semibold tracking-wider"
-        title="No date set yet"
+        title={t("No date set yet")}
       >
-        TBD
+        {t("TBD")}
       </span>
     );
   }
@@ -381,12 +409,13 @@ export function DateTile({
 /** "ends in 3 days" / "starts in 5 hours" / "ended 2 days ago", after
  * hydration only (it depends on the viewer's clock). Renders nothing before. */
 export function RelativeTime({ unix, prefix }: { unix: number | null | undefined; prefix?: string }) {
+  const t = useT();
   const mounted = useMounted();
   if (!mounted || unix == null) return null;
   return (
     <span suppressHydrationWarning>
       {prefix ? `${prefix} ` : ""}
-      {relativeLabel(unix)}
+      {relativeLabel(unix, undefined, relLocale(t))}
     </span>
   );
 }

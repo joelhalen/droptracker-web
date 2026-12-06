@@ -29,6 +29,8 @@ import {
   rejectEventCompletion,
   revokeEventCompletion,
 } from "@/app/(site)/(admin)/groups/[id]/events/actions";
+import { useT } from "@/lib/i18n/areas/events";
+import { msg } from "@/lib/i18n";
 
 const field =
   "border-osrs-bronze/40 bg-osrs-brown-dark/40 focus:border-osrs-gold rounded border px-3 py-2 text-sm outline-none";
@@ -39,6 +41,22 @@ const STATUS_FILTERS = ["pending", "all", "auto", "confirmed", "manual", "reject
 type StatusFilter = (typeof STATUS_FILTERS)[number];
 /** Ledger rows an admin can still unwind. */
 const REVOCABLE = new Set(["auto", "confirmed", "manual"]);
+/** Filter chips and row badges: the status values the ledger uses. */
+const STATUS_LABELS: Record<string, string> = {
+  pending: msg("pending"),
+  all: msg("all"),
+  auto: msg("auto"),
+  confirmed: msg("confirmed"),
+  manual: msg("manual"),
+  rejected: msg("rejected"),
+  revoked: msg("revoked"),
+};
+/** "Couldn't <verb> #id — <reason>", one whole sentence per verb. */
+const ACTION_FAILED: Record<string, string> = {
+  confirm: msg("Couldn't confirm #{id} — {reason}"),
+  reject: msg("Couldn't reject #{id} — {reason}"),
+  revoke: msg("Couldn't revoke #{id} — {reason}"),
+};
 // The unpaged ledger read returns at most this many rows (newest first) —
 // GET /events/<id>/completions caps it server-side.
 const LEDGER_CAP = 500;
@@ -58,6 +76,7 @@ export function EventReview({
   /** Board games label tasks by tile and aim awards at each team's tile. */
   eventKind?: string;
 }) {
+  const t = useT();
   const router = useRouter();
   const isBoardGame = eventKind === "board_game";
   // Board games: the layout (tile → task) and where every team stands. Read
@@ -81,16 +100,16 @@ export function EventReview({
   // A landing clones the tile's task into a per-team instance with the same
   // label. The award picker lists the originals only (the server lands an
   // award on the team's live instance); the ledger filter names the team.
-  const teamNames = useMemo(() => new Map(teams.map((t) => [t.id, t.name])), [teams]);
+  const teamNames = useMemo(() => new Map(teams.map((team) => [team.id, team.name])), [teams]);
   const awardTasks = useMemo(
-    () => (isBoardGame ? tasks.filter((t) => !boardInstanceInfo(t)) : tasks),
+    () => (isBoardGame ? tasks.filter((task) => !boardInstanceInfo(task)) : tasks),
     [isBoardGame, tasks],
   );
-  const filterLabel = (t: EventTask) => {
-    const tag = tileTags?.get(t.id);
-    const inst = isBoardGame ? boardInstanceInfo(t) : null;
+  const filterLabel = (task: EventTask) => {
+    const tag = tileTags?.get(task.id);
+    const inst = isBoardGame ? boardInstanceInfo(task) : null;
     const team = inst?.teamId != null ? teamNames.get(inst.teamId) : undefined;
-    return `${tag ? `${tag} · ` : ""}${t.label}${team ? ` (${team})` : ""}`;
+    return `${tag ? `${tag} · ` : ""}${task.label}${team ? ` (${team})` : ""}`;
   };
   const [status, setStatus] = useState<StatusFilter>("pending");
   const [teamFilter, setTeamFilter] = useState(0);
@@ -135,12 +154,12 @@ export function EventReview({
         setRows(data);
       } catch (err) {
         if (seq !== reqRef.current) return;
-        setError(getErrorMessage(err, "Couldn't load the completion ledger."));
+        setError(getErrorMessage(err, t("Couldn't load the completion ledger.")));
       } finally {
         if (seq === reqRef.current) setLoading(false);
       }
     },
-    [groupId, eventId, status, teamFilter, taskFilter],
+    [groupId, eventId, status, teamFilter, taskFilter, t],
   );
 
   useEffect(() => {
@@ -190,7 +209,12 @@ export function EventReview({
       try {
         await run();
       } catch (err) {
-        setError(`Couldn't ${verb} #${row.id} — ${getErrorMessage(err, "please try again.")}`);
+        setError(
+          t(ACTION_FAILED[verb] ?? ACTION_FAILED.confirm!, {
+            id: row.id,
+            reason: getErrorMessage(err, t("please try again.")),
+          }),
+        );
         setRows((prev) => (prev === null ? prev : restoreOptimisticRow(prev, row, at)));
       } finally {
         setBusy((prev) => {
@@ -208,7 +232,9 @@ export function EventReview({
       if (result.score_change) {
         setReceipt({
           from: "confirm",
-          title: `Confirmed #${row.id}${row.task_label ? `: ${row.task_label}` : ""}`,
+          title: row.task_label
+            ? t("Confirmed #{id}: {task}", { id: row.id, task: row.task_label })
+            : t("Confirmed #{id}", { id: row.id }),
           change: result.score_change,
         });
       }
@@ -248,17 +274,24 @@ export function EventReview({
           result.skipped.push(...part.skipped);
         }
         if (result.skipped.length) {
+          const list = result.skipped
+            .slice(0, 3)
+            .map((s) => `#${s.id} (${s.reason})`)
+            .join(", ");
+          const vars = { done: result.confirmed.length, total: ids.length, list };
           setError(
-            `Confirmed ${result.confirmed.length} of ${ids.length}; skipped ` +
-              result.skipped
-                .slice(0, 3)
-                .map((s) => `#${s.id} (${s.reason})`)
-                .join(", ") +
-              (result.skipped.length > 3 ? ` and ${result.skipped.length - 3} more.` : "."),
+            result.skipped.length > 3
+              ? t("Confirmed {done} of {total}; skipped {list} and {count} more.", {
+                  ...vars,
+                  count: result.skipped.length - 3,
+                })
+              : t("Confirmed {done} of {total}; skipped {list}.", vars),
           );
         }
       } catch (err) {
-        setError(getErrorMessage(err, "Batch confirm failed. The list below is re-read from the server."));
+        setError(
+          getErrorMessage(err, t("Batch confirm failed. The list below is re-read from the server.")),
+        );
       } finally {
         // One reconciling read per batch — not one per row — and it must not
         // wipe the skipped-rows summary just reported above.
@@ -294,13 +327,13 @@ export function EventReview({
     part: "",
     note: "",
   });
-  const awardTask = tasks.find((t) => t.id === award.taskId);
+  const awardTask = tasks.find((task) => task.id === award.taskId);
   // Board games: the task on the chosen team's tile, as the original the
   // picker lists (an instance maps back through source_task_id).
   const teamPos = board?.positions.find((p) => p.team_id === award.teamId);
   const tileTask = teamPos?.current_task ?? null;
   const tileSourceId = tileTask
-    ? (boardInstanceInfo(tasks.find((t) => t.id === tileTask.id) ?? { config: null })
+    ? (boardInstanceInfo(tasks.find((task) => task.id === tileTask.id) ?? { config: null })
         ?.sourceTaskId ?? tileTask.id)
     : null;
   const offTile =
@@ -308,7 +341,7 @@ export function EventReview({
   const isRace = awardTask?.type === "competition";
   const raceIsBoss = isRace && awardTask ? taskConfig(awardTask).metric_kind === "boss" : false;
   const roster = useMemo(
-    () => teams.find((t) => t.id === award.teamId)?.members ?? [],
+    () => teams.find((team) => team.id === award.teamId)?.members ?? [],
     [teams, award.teamId],
   );
   const typedPlayer = award.player.trim().toLowerCase();
@@ -317,7 +350,7 @@ export function EventReview({
     : undefined;
   const playerInvalid = typedPlayer !== "" && !awardPlayer;
   const partOptions = useMemo(() => {
-    const task = tasks.find((t) => t.id === award.taskId);
+    const task = tasks.find((candidate) => candidate.id === award.taskId);
     if (!task) return [];
     const opts: { value: string; label: string }[] = [];
     if (task.type === "competition") {
@@ -340,8 +373,11 @@ export function EventReview({
       groups.forEach((g, gi) =>
         g.items.forEach((it, ii) => {
           const where = multi && g.label ? `${g.label}: ` : "";
-          const pts = it.points != null ? ` (${it.points} pts)` : "";
-          opts.push({ value: `sweep:${gi}:${ii}`, label: `${where}${it.item_name}${pts}` });
+          const name =
+            it.points != null
+              ? t("{name} ({points} pts)", { name: it.item_name, points: it.points })
+              : it.item_name;
+          opts.push({ value: `sweep:${gi}:${ii}`, label: `${where}${name}` });
         }),
       );
       return opts;
@@ -352,17 +388,22 @@ export function EventReview({
       const scope = p.npcs?.length ? ` — ${p.npcs.join(", ")}` : "";
       opts.push({
         value: `path:${idx}`,
-        label: `Path: ${p.label ?? `${(p.need ?? 1).toLocaleString()} ${unit}`}${scope}`,
+        label: t("Path: {path}", {
+          path: `${p.label ?? `${(p.need ?? 1).toLocaleString()} ${unit}`}${scope}`,
+        }),
       });
     }
     for (const it of taskConfigItems(task)) {
       opts.push({
         value: `item:${it.item_name}`,
-        label: it.points != null ? `${it.item_name} (${it.points} pts)` : it.item_name,
+        label:
+          it.points != null
+            ? t("{name} ({points} pts)", { name: it.item_name, points: it.points })
+            : it.item_name,
       });
     }
     return opts;
-  }, [tasks, award.taskId]);
+  }, [tasks, award.taskId, t]);
   const onAward = (e: React.FormEvent) => {
     e.preventDefault();
     if (!award.taskId || !award.teamId || playerInvalid) return;
@@ -395,14 +436,14 @@ export function EventReview({
         void loadBoard();
         setReceipt(
           result.score_change
-            ? { from: "award", title: "Award applied", change: result.score_change }
+            ? { from: "award", title: t("Award applied"), change: result.score_change }
             : null,
         );
         // The awarded row is server-shaped (id, status, labels), so this one
         // reads it back rather than guessing at it.
         await reload();
       } catch (err) {
-        setError(getErrorMessage(err, "Couldn't award that completion."));
+        setError(getErrorMessage(err, t("Couldn't award that completion.")));
       } finally {
         setAwarding(false);
       }
@@ -414,7 +455,7 @@ export function EventReview({
   return (
     <section>
       <h3 className="heading-rule text-osrs-gold mb-4 flex items-center gap-2 pb-1 text-lg font-semibold">
-        Review
+        {t("Review")}
         {status === "pending" && pendingCount > 0 && (
           <span className="bg-osrs-red/80 text-osrs-parchment rounded-full px-2 py-0.5 text-xs font-bold">
             {pendingCount}
@@ -442,7 +483,7 @@ export function EventReview({
                 : "text-osrs-parchment-dark/60 hover:text-osrs-gold-bright"
             }`}
           >
-            {s}
+            {t(STATUS_LABELS[s] ?? s)}
           </button>
         ))}
         <span className="ml-auto flex items-center gap-3">
@@ -452,16 +493,18 @@ export function EventReview({
               disabled={bulkBusy}
               className="text-osrs-gold-bright text-xs hover:underline disabled:opacity-50"
             >
-              {bulkBusy ? "Confirming…" : `Confirm all (${pendingCount})`}
+              {bulkBusy ? t("Confirming…") : t("Confirm all ({count})", { count: pendingCount })}
             </button>
           )}
           <button
             onClick={onRefresh}
             disabled={loading}
-            title="Re-read the ledger and re-sync the rest of this page (task progress, standings)"
+            title={t(
+              "Re-read the ledger and re-sync the rest of this page (task progress, standings)",
+            )}
             className="text-osrs-parchment-dark/60 hover:text-osrs-gold-bright text-xs disabled:opacity-50"
           >
-            {loading ? "Refreshing…" : "Refresh"}
+            {loading ? t("Refreshing…") : t("Refresh")}
           </button>
         </span>
       </div>
@@ -472,13 +515,13 @@ export function EventReview({
             <select
               value={teamFilter}
               onChange={(e) => setTeamFilter(Number(e.target.value))}
-              title="Only show this team's rows"
+              title={t("Only show this team's rows")}
               className={filterField}
             >
-              <option value={0}>All teams</option>
-              {teams.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
+              <option value={0}>{t("All teams")}</option>
+              {teams.map((team) => (
+                <option key={team.id} value={team.id}>
+                  {team.name}
                 </option>
               ))}
             </select>
@@ -487,13 +530,13 @@ export function EventReview({
             <select
               value={taskFilter}
               onChange={(e) => setTaskFilter(Number(e.target.value))}
-              title="Only show this task's rows"
+              title={t("Only show this task's rows")}
               className={filterField}
             >
-              <option value={0}>All tasks</option>
-              {tasks.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {filterLabel(t)}
+              <option value={0}>{t("All tasks")}</option>
+              {tasks.map((task) => (
+                <option key={task.id} value={task.id}>
+                  {filterLabel(task)}
                 </option>
               ))}
             </select>
@@ -506,7 +549,7 @@ export function EventReview({
               }}
               className="text-osrs-parchment-dark/60 hover:text-osrs-gold-bright text-xs"
             >
-              Clear filters
+              {t("Clear filters")}
             </button>
           )}
         </div>
@@ -514,13 +557,15 @@ export function EventReview({
 
       {rows !== null && rows.length >= LEDGER_CAP && (
         <p className="text-osrs-gold/80 text-xs">
-          Showing the newest {LEDGER_CAP} entries only. To find older ones, use the Audit tab — it
-          pages through the full history and filters by date, player and team.
+          {t(
+            "Showing the newest {count} entries only. To find older ones, use the Audit tab — it pages through the full history and filters by date, player and team.",
+            { count: LEDGER_CAP },
+          )}
         </p>
       )}
 
       {rows === null ? (
-        <p className="text-osrs-parchment-dark/60 text-sm">Loading ledger…</p>
+        <p className="text-osrs-parchment-dark/60 text-sm">{t("Loading ledger…")}</p>
       ) : rows.length ? (
         <ul className={`divide-osrs-bronze/20 divide-y ${loading ? "opacity-60" : ""}`}>
           {rows.map((c) => (
@@ -529,13 +574,13 @@ export function EventReview({
                 <a href={c.proof_url} target="_blank" rel="noreferrer" className="shrink-0">
                   <img
                     src={c.proof_url}
-                    alt="proof"
+                    alt={t("proof")}
                     className="border-osrs-bronze/30 size-10 rounded border object-cover"
                   />
                 </a>
               ) : (
                 <span className="border-osrs-bronze/20 text-osrs-parchment-dark/40 flex size-10 shrink-0 items-center justify-center rounded border text-[10px]">
-                  no img
+                  {t("no img")}
                 </span>
               )}
               <span className="min-w-0 flex-1">
@@ -545,7 +590,7 @@ export function EventReview({
                       {tileTags.get(c.task_id)}
                     </span>
                   )}
-                  {c.task_label ?? `Task #${c.task_id}`}
+                  {c.task_label ?? t("Task #{id}", { id: c.task_id })}
                   {c.matched_target && (
                     <span className="text-osrs-parchment-dark/70"> — {c.matched_target}</span>
                   )}
@@ -557,7 +602,9 @@ export function EventReview({
                   {c.note ? ` · “${c.note}”` : ""}
                 </span>
               </span>
-              <span className="text-osrs-parchment-dark/50 shrink-0 text-xs uppercase">{c.status}</span>
+              <span className="text-osrs-parchment-dark/50 shrink-0 text-xs uppercase">
+                {t(STATUS_LABELS[c.status] ?? c.status)}
+              </span>
               {c.status === "pending" ? (
                 <span className="flex shrink-0 gap-1">
                   <button
@@ -565,14 +612,14 @@ export function EventReview({
                     disabled={busy.has(c.id)}
                     className="bg-osrs-bronze text-osrs-parchment hover:bg-osrs-gold hover:text-osrs-brown-dark rounded px-2 py-1 text-xs disabled:opacity-50"
                   >
-                    Confirm
+                    {t("Confirm")}
                   </button>
                   <button
                     onClick={() => onReject(c)}
                     disabled={busy.has(c.id)}
                     className="text-osrs-red hover:bg-osrs-red/10 rounded px-2 py-1 text-xs disabled:opacity-50"
                   >
-                    Reject
+                    {t("Reject")}
                   </button>
                 </span>
               ) : REVOCABLE.has(c.status) ? (
@@ -581,7 +628,7 @@ export function EventReview({
                   disabled={busy.has(c.id)}
                   className="text-osrs-red hover:bg-osrs-red/10 shrink-0 rounded px-2 py-1 text-xs disabled:opacity-50"
                 >
-                  Revoke
+                  {t("Revoke")}
                 </button>
               ) : null}
             </li>
@@ -589,13 +636,13 @@ export function EventReview({
         </ul>
       ) : (
         <EmptyState
-          title={status === "pending" ? "Nothing awaiting review" : "No ledger entries"}
+          title={status === "pending" ? t("Nothing awaiting review") : t("No ledger entries")}
           hint={
             teamFilter > 0 || taskFilter > 0
-              ? "Nothing matches the team/task filter — clear it to see the rest of the ledger."
+              ? t("Nothing matches the team/task filter — clear it to see the rest of the ledger.")
               : status === "pending"
-                ? "Completions that require confirmation will appear here."
-                : "Try another status filter."
+                ? t("Completions that require confirmation will appear here.")
+                : t("Try another status filter.")
           }
         />
       )}
@@ -609,7 +656,7 @@ export function EventReview({
             setAward((a) => ({ ...a, taskId: taskId ?? 0, part: "", credit: "gained" }))
           }
           tags={tileTags}
-          placeholder={isBoardGame ? "Manual award: task or tile #…" : "Manual award: task…"}
+          placeholder={isBoardGame ? t("Manual award: task or tile #…") : t("Manual award: task…")}
         />
         <select
           value={award.teamId}
@@ -621,7 +668,7 @@ export function EventReview({
               const pos = board?.positions.find((p) => p.team_id === teamId);
               const cur = pos?.current_task;
               const src = cur
-                ? (boardInstanceInfo(tasks.find((t) => t.id === cur.id) ?? { config: null })
+                ? (boardInstanceInfo(tasks.find((task) => task.id === cur.id) ?? { config: null })
                     ?.sourceTaskId ?? cur.id)
                 : null;
               return {
@@ -634,10 +681,10 @@ export function EventReview({
           }}
           className={field}
         >
-          <option value={0}>Team…</option>
-          {teams.map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.name}
+          <option value={0}>{t("Team…")}</option>
+          {teams.map((team) => (
+            <option key={team.id} value={team.id}>
+              {team.name}
             </option>
           ))}
         </select>
@@ -645,11 +692,11 @@ export function EventReview({
           value={award.player}
           onChange={(e) => setAward((a) => ({ ...a, player: e.target.value }))}
           list={`award-roster-${eventId}`}
-          placeholder={isRace ? "Player (required)" : "Player (optional)"}
+          placeholder={isRace ? t("Player (required)") : t("Player (optional)")}
           title={
             isRace
-              ? "Race standings are per player — choose who this is for"
-              : "Credit one player on the team (leave empty for the team as a whole)"
+              ? t("Race standings are per player — choose who this is for")
+              : t("Credit one player on the team (leave empty for the team as a whole)")
           }
           disabled={!award.teamId}
           aria-invalid={playerInvalid || undefined}
@@ -666,11 +713,11 @@ export function EventReview({
             onChange={(e) =>
               setAward((a) => ({ ...a, credit: e.target.value as "gained" | "bonus", part: "" }))
             }
-            title="What this award adds to the player's standing"
+            title={t("What this award adds to the player's standing")}
             className={field}
           >
-            <option value="gained">{raceIsBoss ? "Add kills" : "Add XP"}</option>
-            <option value="bonus">Add bonus points</option>
+            <option value="gained">{raceIsBoss ? t("Add kills") : t("Add XP")}</option>
+            <option value="bonus">{t("Add bonus points")}</option>
           </select>
         ) : (
         <select
@@ -678,25 +725,25 @@ export function EventReview({
           onChange={(e) =>
             setAward((a) => ({ ...a, mode: e.target.value as "complete" | "progress" }))
           }
-          title="Complete the task outright, or add a quantity toward its goal"
+          title={t("Complete the task outright, or add a quantity toward its goal")}
           className={field}
         >
-          <option value="complete">Mark complete</option>
-          <option value="progress">Add progress</option>
+          <option value="complete">{t("Mark complete")}</option>
+          <option value="progress">{t("Add progress")}</option>
         </select>
         )}
         <QuantityInput
           min={1}
           value={award.quantity}
           onChange={(quantity) => setAward((a) => ({ ...a, quantity }))}
-          title={isRace ? "Amount added (kills, XP or points)" : "Quantity added toward the goal"}
+          title={isRace ? t("Amount added (kills, XP or points)") : t("Quantity added toward the goal")}
           disabled={!isRace && award.mode === "complete"}
           className={`${field} disabled:opacity-40`}
         />
         <input
           value={award.note}
           onChange={(e) => setAward((a) => ({ ...a, note: e.target.value }))}
-          placeholder="Note (why it's awarded manually)"
+          placeholder={t("Note (why it's awarded manually)")}
           maxLength={255}
           className={field}
         />
@@ -707,16 +754,20 @@ export function EventReview({
           }
           className="bg-osrs-bronze text-osrs-parchment hover:bg-osrs-gold hover:text-osrs-brown-dark rounded px-3 py-2 text-sm font-medium disabled:opacity-50"
         >
-          {awarding ? "Awarding…" : "Award"}
+          {awarding ? t("Awarding…") : t("Award")}
         </button>
         </div>
         {isBoardGame && teamPos && (
           <p className="text-osrs-parchment-dark/70 text-xs">
-            {teamPos.team_name} is on tile #{teamPos.tile_idx}
             {tileTask ? (
               <>
-                : {tileTask.label} ({tileTask.progress.toLocaleString()}/
-                {tileTask.target.toLocaleString()})
+                {t("{team} is on tile #{tile}: {task} ({progress}/{target})", {
+                  team: teamPos.team_name,
+                  tile: teamPos.tile_idx,
+                  task: tileTask.label,
+                  progress: tileTask.progress.toLocaleString(),
+                  target: tileTask.target.toLocaleString(),
+                })}
                 {tileSourceId !== award.taskId && tileSourceId != null && (
                   <>
                     {" "}
@@ -725,25 +776,32 @@ export function EventReview({
                       onClick={() => setAward((a) => ({ ...a, taskId: tileSourceId, part: "" }))}
                       className="text-osrs-gold-bright hover:underline"
                     >
-                      Use this task
+                      {t("Use this task")}
                     </button>
                   </>
                 )}
               </>
             ) : (
-              ", with no task to complete right now."
+              t("{team} is on tile #{tile}, with no task to complete right now.", {
+                team: teamPos.team_name,
+                tile: teamPos.tile_idx,
+              })
             )}
           </p>
         )}
         {offTile && (
           <p className="text-osrs-gold/90 text-xs">
-            This isn&apos;t the task on {teamPos?.team_name}&apos;s tile. The award still scores,
-            but it won&apos;t move their piece.
+            {t(
+              "This isn't the task on {team}'s tile. The award still scores, but it won't move their piece.",
+              { team: teamPos?.team_name ?? "" },
+            )}
           </p>
         )}
         {playerInvalid && (
           <p className="text-osrs-red text-xs">
-            “{award.player.trim()}” isn’t on this team’s roster — pick a name from the list.
+            {t("“{name}” isn’t on this team’s roster — pick a name from the list.", {
+              name: award.player.trim(),
+            })}
           </p>
         )}
         {partOptions.length > 0 &&
@@ -751,11 +809,11 @@ export function EventReview({
           <select
             value={award.part}
             onChange={(e) => setAward((a) => ({ ...a, part: e.target.value }))}
-            title="Which part of the task this award credits"
+            title={t("Which part of the task this award credits")}
             className={`${field} sm:max-w-md`}
           >
             <option value="">
-              {isRace ? "No specific boss" : "Whole task (no specific item/part)"}
+              {isRace ? t("No specific boss") : t("Whole task (no specific item/part)")}
             </option>
             {partOptions.map((o) => (
               <option key={o.value} value={o.value}>
@@ -766,7 +824,7 @@ export function EventReview({
         )}
         {!isRace && partOptions.length > 0 && award.mode === "complete" && (
           <p className="text-osrs-parchment-dark/50 text-xs">
-            To credit a specific item or path of this task, switch to “Add progress”.
+            {t("To credit a specific item or path of this task, switch to “Add progress”.")}
           </p>
         )}
       </form>

@@ -54,6 +54,8 @@ import { messageKindForKey } from "@/lib/message-kinds";
 import { PetListField } from "@/components/pet-list-field";
 import { SettingsBlock, SettingsSectionShell, SettingsSubheading } from "@/components/settings-section";
 import type { DiscordChannel, LootboardStyle } from "@/lib/api";
+import { useT } from "@/lib/i18n/areas/groups";
+import { rich } from "@/lib/i18n";
 
 type ConfigValue = string | number | boolean | null;
 type ConfigMap = Record<string, ConfigValue>;
@@ -178,6 +180,7 @@ export function ConfigEditor({
   panelsWithContent?: Partial<Record<SettingsPanelId, boolean>>;
   extras: ConfigEditorExtras;
 }) {
+  const t = useT();
   const normalized = useMemo(() => normalize(initial), [initial]);
   const [baseline, setBaseline] = useState<ConfigMap>(normalized);
   const [values, setValues] = useState<ConfigMap>(normalized);
@@ -447,12 +450,16 @@ export function ConfigEditor({
           setStaleDeploy(true);
           setError(
             kept
-              ? `${STALE_DEPLOYMENT_MESSAGE} Your ${dirtyCount} unsaved change${dirtyCount === 1 ? "" : "s"} will be restored automatically.`
-              : STALE_DEPLOYMENT_MESSAGE,
+              ? `${t(STALE_DEPLOYMENT_MESSAGE)} ${t.plural(
+                  dirtyCount,
+                  "Your {count} unsaved change will be restored automatically.",
+                  "Your {count} unsaved changes will be restored automatically.",
+                )}`
+              : t(STALE_DEPLOYMENT_MESSAGE),
           );
           return;
         }
-        setError(getErrorMessage(err, "Couldn't save configuration. Please try again."));
+        setError(getErrorMessage(err, t("Couldn't save configuration. Please try again.")));
       }
     });
   };
@@ -491,8 +498,8 @@ export function ConfigEditor({
       type="search"
       value={filter}
       onChange={(e) => setFilter(e.target.value)}
-      placeholder="Find a setting…"
-      aria-label="Find a setting"
+      placeholder={t("Find a setting…")}
+      aria-label={t("Find a setting")}
       className="w-full"
     />
   );
@@ -500,20 +507,28 @@ export function ConfigEditor({
   const viewControls = (
     <div className="space-y-1.5">
       <ViewSwitch
-        label="Show advanced settings"
+        label={t("Show advanced settings")}
         hint={
           showAdvanced
-            ? "Every setting is showing."
+            ? t("Every setting is showing.")
             : view.hiddenAdvanced > 0
-              ? `${view.hiddenAdvanced} rarely used setting${view.hiddenAdvanced === 1 ? " is" : "s are"} hidden. Search finds them too.`
-              : "Rarely used settings are hidden until you change them."
+              ? t.plural(
+                  view.hiddenAdvanced,
+                  "{count} rarely used setting is hidden. Search finds them too.",
+                  "{count} rarely used settings are hidden. Search finds them too.",
+                )
+              : t("Rarely used settings are hidden until you change them.")
         }
         checked={showAdvanced}
         onChange={toggleShowAdvanced}
       />
       <ViewSwitch
-        label="Only what you've changed"
-        hint={`${changedTotal} setting${changedTotal === 1 ? " differs" : "s differ"} from what a new group starts with.`}
+        label={t("Only what you've changed")}
+        hint={t.plural(
+          changedTotal,
+          "{count} setting differs from what a new group starts with.",
+          "{count} settings differ from what a new group starts with.",
+        )}
         checked={changedOnly}
         onChange={() => setChangedOnly((v) => !v)}
       />
@@ -536,7 +551,7 @@ export function ConfigEditor({
             className="text-osrs-gold-bright hover:underline"
             onClick={() => setSectionExpanded(section.id, true)}
           >
-            Show {hiddenAdvanced} advanced setting{hiddenAdvanced === 1 ? "" : "s"}
+            {t.plural(hiddenAdvanced, "Show {count} advanced setting", "Show {count} advanced settings")}
           </button>
         )}
         {showLess && (
@@ -545,21 +560,27 @@ export function ConfigEditor({
             className="text-osrs-parchment-dark/70 hover:text-osrs-gold-bright"
             onClick={() => setSectionExpanded(section.id, false)}
           >
-            Hide advanced settings
+            {t("Hide advanced settings")}
           </button>
         )}
         {note > 0 ? (
           <span className="text-osrs-parchment-dark/70 ml-auto">
-            Restored {note} setting{note === 1 ? "" : "s"} to the defaults. Save to keep it, or Discard changes.
+            {t.plural(
+              note,
+              "Restored {count} setting to the defaults. Save to keep it, or Discard changes.",
+              "Restored {count} settings to the defaults. Save to keep it, or Discard changes.",
+            )}
           </span>
         ) : restorable > 0 ? (
           <button
             type="button"
             className="text-osrs-parchment-dark/70 hover:text-osrs-gold-bright ml-auto"
-            title="Puts this section's changed settings back to what a new group starts with. Nothing is saved until you press Save."
+            title={t(
+              "Puts this section's changed settings back to what a new group starts with. Nothing is saved until you press Save.",
+            )}
             onClick={() => restoreSection(section.id)}
           >
-            Restore defaults ({restorable})
+            {t("Restore defaults ({count})", { count: restorable })}
           </button>
         ) : null}
       </div>
@@ -574,7 +595,7 @@ export function ConfigEditor({
   ) =>
     fieldBlocks(fields).map((block, i) => (
       <SettingsBlock key={block.group ?? "_"} first={startIndex + i === 0}>
-        {block.group && <SettingsSubheading>{block.group}</SettingsSubheading>}
+        {block.group && <SettingsSubheading>{t(block.group)}</SettingsSubheading>}
         {calloutFor(sectionId, block.group)}
         <FieldGrid
           fields={block.fields}
@@ -598,7 +619,7 @@ export function ConfigEditor({
 
     if (section.kind === "panel") {
       return (
-        <SettingsSectionShell key={section.id} id={id} label={section.label} blurb={section.blurb}>
+        <SettingsSectionShell key={section.id} id={id} label={t(section.label)} blurb={section.blurb ? t(section.blurb) : section.blurb}>
           {extras[section.id as SettingsPanelId]}
         </SettingsSectionShell>
       );
@@ -606,12 +627,13 @@ export function ConfigEditor({
 
     if (section.kind === "seasonal") {
       return (
-        <SettingsSectionShell key={section.id} id={id} label={section.label} blurb={section.blurb} badge={badge}>
+        <SettingsSectionShell key={section.id} id={id} label={t(section.label)} blurb={section.blurb ? t(section.blurb) : section.blurb} badge={badge}>
           {!seasonalActive && (
             <div className="mb-4">
               <Alert variant="info">
-                Seasonal processing is currently disabled globally — these settings will take
-                effect again when the next seasonal game mode goes live.
+                {t(
+                  "Seasonal processing is currently disabled globally — these settings will take effect again when the next seasonal game mode goes live.",
+                )}
               </Alert>
             </div>
           )}
@@ -627,7 +649,7 @@ export function ConfigEditor({
     const bottom = inserts.filter((i) => i.position === "bottom");
     const blockCount = fieldBlocks(fields).length;
     return (
-      <SettingsSectionShell key={section.id} id={id} label={section.label} blurb={section.blurb} badge={badge}>
+      <SettingsSectionShell key={section.id} id={id} label={t(section.label)} blurb={section.blurb ? t(section.blurb) : section.blurb} badge={badge}>
         {/* Once, where the routing lives — nine sections carry a channel
             picker now, and every picker already offers manual id entry. */}
         {section.id === "channels" && <ChannelListDelayHint className="mb-4" />}
@@ -653,11 +675,11 @@ export function ConfigEditor({
         <div className="sticky top-24 space-y-4">
           {filterBox}
           {viewControls}
-          <nav className="space-y-3 text-sm" aria-label="Settings sections">
+          <nav className="space-y-3 text-sm" aria-label={t("Settings sections")}>
             {groups.map((group) => (
               <div key={group.nav}>
                 <div className="text-osrs-parchment-dark/50 mb-1 px-3 text-[10px] font-semibold tracking-wide uppercase">
-                  {group.nav}
+                  {t(group.nav)}
                 </div>
                 <div className="space-y-0.5">
                   {group.sections.map(({ section }) => {
@@ -678,7 +700,7 @@ export function ConfigEditor({
                             : "text-osrs-parchment-dark/80 hover:bg-osrs-surface-2"
                         }`}
                       >
-                        <span className="truncate">{section.label}</span>
+                        <span className="truncate">{t(section.label)}</span>
                         {count ? <UnsavedBadge count={count} /> : null}
                       </a>
                     );
@@ -700,16 +722,16 @@ export function ConfigEditor({
           <Card padding="p-6">
             {changedOnly && !filter.trim() ? (
               <EmptyState
-                title="Nothing changed yet"
-                hint="Every setting is still at what a new group starts with."
+                title={t("Nothing changed yet")}
+                hint={t("Every setting is still at what a new group starts with.")}
               />
             ) : (
               <EmptyState
-                title={`No settings match “${filter.trim()}”`}
+                title={t("No settings match “{filter}”", { filter: filter.trim() })}
                 hint={
                   changedOnly
-                    ? "Only settings you've changed are showing. Turn that off to search everything."
-                    : "Try another word — settings match on their name, description and section."
+                    ? t("Only settings you've changed are showing. Turn that off to search everything.")
+                    : t("Try another word — settings match on their name, description and section.")
                 }
               />
             )}
@@ -722,7 +744,7 @@ export function ConfigEditor({
                   setChangedOnly(false);
                 }}
               >
-                Show all settings
+                {t("Show all settings")}
               </Button>
             </div>
           </Card>
@@ -733,8 +755,11 @@ export function ConfigEditor({
         <div className="save-bar glass border-osrs-bronze/30 sticky bottom-0 -mx-1 space-y-2 rounded-lg border px-4 py-3 shadow-lg">
           {restoredCount > 0 && (
             <Alert variant="info">
-              Restored {restoredCount} unsaved change{restoredCount === 1 ? "" : "s"} from before the site updated —
-              review them and save.
+              {t.plural(
+                restoredCount,
+                "Restored {count} unsaved change from before the site updated — review them and save.",
+                "Restored {count} unsaved changes from before the site updated — review them and save.",
+              )}
             </Alert>
           )}
           {error && (
@@ -746,7 +771,7 @@ export function ConfigEditor({
                   onClick={() => window.location.reload()}
                   className="bg-osrs-red/20 hover:bg-osrs-red/30 ml-2 rounded px-2 py-0.5 font-medium underline underline-offset-2"
                 >
-                  Reload now
+                  {t("Reload now")}
                 </button>
               )}
             </Alert>
@@ -761,7 +786,11 @@ export function ConfigEditor({
               disabled={!dirtyCount || pending || staleDeploy}
               className="rounded-lg"
             >
-              {pending ? "Saving…" : `Save ${dirtyCount || ""} change${dirtyCount === 1 ? "" : "s"}`.trim()}
+              {pending
+                ? t("Saving…")
+                : dirtyCount
+                  ? t.plural(dirtyCount, "Save {count} change", "Save {count} changes")
+                  : t("Save changes")}
             </Button>
             {dirtyCount > 0 && !pending && (
               <button
@@ -769,29 +798,29 @@ export function ConfigEditor({
                 onClick={onReset}
                 className="text-osrs-parchment-dark/70 hover:text-osrs-gold-bright text-sm"
               >
-                Discard changes
+                {t("Discard changes")}
               </button>
             )}
-            {saved && <span className="text-osrs-green text-sm">Saved.</span>}
+            {saved && <span className="text-osrs-green text-sm">{t("Saved.")}</span>}
             {/* No sidebar below lg: the jump menu rides in the bar that is
                 always on screen instead. */}
             <div className="ml-auto lg:hidden">
               <Select
                 value=""
-                aria-label="Jump to section"
+                aria-label={t("Jump to section")}
                 onChange={(e) => {
                   if (e.target.value) scrollToSection(e.target.value as SettingsSectionId);
                 }}
                 className="max-w-[12rem]"
               >
-                <option value="">Jump to…</option>
+                <option value="">{t("Jump to…")}</option>
                 {groups.map((group) => (
-                  <optgroup key={group.nav} label={group.nav}>
+                  <optgroup key={group.nav} label={t(group.nav)}>
                     {group.sections.map(({ section }) => {
                       const count = changedBySection[section.id];
                       return (
                         <option key={section.id} value={section.id}>
-                          {section.label}
+                          {t(section.label)}
                           {count ? ` (${count})` : ""}
                         </option>
                       );
@@ -851,10 +880,11 @@ function ViewSwitch({
 }
 
 function UnsavedBadge({ count }: { count: number }) {
+  const t = useT();
   return (
     <span
       className="bg-osrs-gold text-osrs-brown-dark rounded-full px-1.5 py-0.5 text-[10px] font-semibold"
-      title={`${count} unsaved change${count === 1 ? "" : "s"}`}
+      title={t.plural(count, "{count} unsaved change", "{count} unsaved changes")}
     >
       {count}
     </span>
@@ -980,6 +1010,7 @@ function ToggleField({
   locked?: boolean;
   groupId: number;
 }) {
+  const t = useT();
   const pendingNote = comingSoonNote(field);
   return (
     <button
@@ -993,11 +1024,11 @@ function ToggleField({
     >
       <span className="min-w-0">
         <span className="block text-sm font-medium">
-          {field.label}
+          {t(field.label)}
           {locked ? <span className="text-osrs-parchment-dark/50 ml-1 text-xs">🔒 Premium</span> : null}
           {pendingNote ? <ComingSoonBadge /> : null}
         </span>
-        <span className="text-osrs-parchment-dark/60 mt-0.5 block text-xs">{field.help}</span>
+        <span className="text-osrs-parchment-dark/60 mt-0.5 block text-xs">{t(field.help)}</span>
         {pendingNote ? <ComingSoonHint note={pendingNote} /> : null}
         {locked ? <LockedFieldHint groupId={groupId} /> : null}
       </span>
@@ -1038,6 +1069,7 @@ function InputField({
   groupId: number;
   deathAsEmbed?: boolean;
 }) {
+  const t = useT();
   const disabled = locked;
   const pendingNote = comingSoonNote(field);
   // A checkbox list labels each of its own boxes, and labels can't nest.
@@ -1048,11 +1080,11 @@ function InputField({
   return (
     <Wrapper className={`block ${disabled ? "opacity-60" : ""}`}>
       <span className="block text-sm font-medium">
-        {field.label}
+        {t(field.label)}
         {locked ? <span className="text-osrs-parchment-dark/50 ml-1 text-xs">🔒 Premium</span> : null}
         {pendingNote ? <ComingSoonBadge /> : null}
       </span>
-      <span className="text-osrs-parchment-dark/60 mb-1 block text-xs">{field.help}</span>
+      <span className="text-osrs-parchment-dark/60 mb-1 block text-xs">{t(field.help)}</span>
       {pendingNote ? <ComingSoonHint note={pendingNote} /> : null}
       {locked ? <LockedFieldHint groupId={groupId} /> : null}
       {field.type === "select" ? (
@@ -1064,7 +1096,7 @@ function InputField({
         >
           {field.options?.map((o) => (
             <option key={o.value} value={o.value}>
-              {o.label}
+              {t(o.label)}
             </option>
           ))}
         </Select>
@@ -1086,7 +1118,7 @@ function InputField({
           value={Number(value ?? field.default ?? 0)}
           emptyAs={field.min ?? 0}
           unit={field.unit}
-          hint={`Empty saves as ${field.min ?? 0}`}
+          hint={t("Empty saves as {value}", { value: field.min ?? 0 })}
           onChange={onChange}
           disabled={disabled}
           className={controlClass("md", "default", "w-full disabled:cursor-not-allowed")}
@@ -1169,7 +1201,7 @@ function InputField({
           disabled={disabled}
           maxLength={field.maxLength}
           className="w-full disabled:cursor-not-allowed"
-          placeholder={field.type === "csv" ? "comma,separated" : ""}
+          placeholder={field.type === "csv" ? t("comma,separated") : ""}
         />
       )}
       {field.templateTokens ? (
@@ -1196,27 +1228,38 @@ function TemplatePreview({
   template: string;
   fallback: string;
 }) {
+  const t = useT();
   const source = template.trim() === "" ? fallback : template;
-  const missing = tokens.filter((t) => t.required && !source.includes(t.token));
+  const missing = tokens.filter((tok) => tok.required && !source.includes(tok.token));
   let rendered = source;
-  for (const t of tokens) rendered = rendered.split(t.token).join(t.sample);
-  for (const t of missing) rendered = `${rendered.trimEnd()} ${t.sample}`.trim();
+  for (const tok of tokens) rendered = rendered.split(tok.token).join(tok.sample);
+  for (const tok of missing) rendered = `${rendered.trimEnd()} ${tok.sample}`.trim();
   rendered = rendered.slice(0, 100);
 
   return (
     <div className="mt-1 space-y-1">
       <div className="text-osrs-parchment-dark/60 text-xs">
-        Preview: <span className="text-osrs-gold-bright font-mono">{rendered || "\u00a0"}</span>
+        {rich(
+          t,
+          "Preview: <preview/>",
+          { preview: () => <span className="text-osrs-gold-bright font-mono">{rendered || "\u00a0"}</span> },
+        )}
       </div>
       {missing.length > 0 ? (
         <div className="text-osrs-parchment-dark/70 text-xs">
-          <span className="text-osrs-gold-bright">Heads up:</span> your template has no{" "}
-          {missing.map((t) => (
-            <code key={t.token} className="font-mono">
-              {t.token}
-            </code>
-          ))}
-          , so the number is added on the end. Put the placeholder where you want it to control the position.
+          {rich(
+            t,
+            "<b>Heads up:</b> your template has no <tokens/>, so the number is added on the end. Put the placeholder where you want it to control the position.",
+            {
+              b: (c) => <span className="text-osrs-gold-bright">{c}</span>,
+              tokens: () =>
+                missing.map((tok) => (
+                  <code key={tok.token} className="font-mono">
+                    {tok.token}
+                  </code>
+                )),
+            },
+          )}
         </div>
       ) : null}
     </div>
@@ -1240,6 +1283,7 @@ function PasswordInput({
   onChange: (v: string) => void;
   disabled?: boolean;
 }) {
+  const t = useT();
   const [revealed, setRevealed] = useState(false);
   return (
     <div className="relative">
@@ -1260,9 +1304,9 @@ function PasswordInput({
         onClick={() => setRevealed((r) => !r)}
         disabled={disabled}
         className="text-osrs-parchment-dark/60 hover:text-osrs-parchment-dark absolute inset-y-0 right-2 my-auto text-xs disabled:cursor-not-allowed"
-        aria-label={revealed ? "Hide value" : "Show value"}
+        aria-label={revealed ? t("Hide value") : t("Show value")}
       >
-        {revealed ? "Hide" : "Show"}
+        {revealed ? t("Hide") : t("Show")}
       </button>
     </div>
   );
@@ -1278,36 +1322,44 @@ function PasswordInput({
  * the old invite link is gone.
  */
 function HallOfFameBotCallout({ groupId }: { groupId: number }) {
+  const t = useT();
+  const strong = (c: ReactNode) => <strong>{c}</strong>;
   return (
     <div className="border-osrs-gold/30 bg-osrs-brown-dark/40 mb-4 rounded-lg border p-4">
       <p className="text-osrs-gold-bright text-sm font-medium">
-        Still have the old Hall of Fame bot? You can remove it
+        {t("Still have the old Hall of Fame bot? You can remove it")}
       </p>
       <p className="text-osrs-parchment-dark/80 mt-1 text-xs leading-relaxed">
-        The main DropTracker bot now posts Hall of Fame leaderboards itself. If{" "}
-        <strong>DropTracker Hall of Fame</strong> (the separate bot) is still in your server, kick
-        it — the main bot will clean up the messages it left behind and rebuild the board within
-        about 10 minutes. No invite, and no second bot, is needed any more.
+        {rich(
+          t,
+          "The main DropTracker bot now posts Hall of Fame leaderboards itself. If <b>DropTracker Hall of Fame</b> (the separate bot) is still in your server, kick it — the main bot will clean up the messages it left behind and rebuild the board within about 10 minutes. No invite, and no second bot, is needed any more.",
+          { b: strong },
+        )}
       </p>
       <p className="text-osrs-parchment-dark/80 mt-2 text-xs leading-relaxed">
-        The main bot needs <strong>View Channel</strong>, <strong>Send Messages</strong>,{" "}
-        <strong>Embed Links</strong> and <strong>Read Message History</strong> in the Hall of Fame
-        channel you pick below. Granting it <strong>Manage Messages</strong> as well lets it delete
-        the retired bot&apos;s old leaderboards for you; without that they stay until someone
-        removes them by hand. If the channel is private, add the bot (or its role) to the
-        channel&apos;s permissions.
+        {rich(
+          t,
+          "The main bot needs <b>View Channel</b>, <b>Send Messages</b>, <b>Embed Links</b> and <b>Read Message History</b> in the Hall of Fame channel you pick below. Granting it <b>Manage Messages</b> as well lets it delete the retired bot's old leaderboards for you; without that they stay until someone removes them by hand. If the channel is private, add the bot (or its role) to the channel's permissions.",
+          { b: strong },
+        )}
       </p>
       <p className="text-osrs-parchment-dark/60 mt-2 text-xs">
-        Never had the separate bot? Nothing to do — leaderboards are rebuilt automatically and can
-        take up to ~10 minutes to first appear.
+        {t(
+          "Never had the separate bot? Nothing to do — leaderboards are rebuilt automatically and can take up to ~10 minutes to first appear.",
+        )}
       </p>
       <p className="text-osrs-parchment-dark/80 mt-2 text-xs">
-        Want to change what each boss message shows, like the highest kill count, top looters or
-        icons?{" "}
-        <Link href={`/groups/${groupId}/hall-of-fame` as Route} className="text-osrs-gold-bright underline">
-          Design your Hall of Fame layout
-        </Link>
-        .
+        {rich(
+          t,
+          "Want to change what each boss message shows, like the highest kill count, top looters or icons? <a>Design your Hall of Fame layout</a>.",
+          {
+            a: (c) => (
+              <Link href={`/groups/${groupId}/hall-of-fame` as Route} className="text-osrs-gold-bright underline">
+                {c}
+              </Link>
+            ),
+          },
+        )}
       </p>
     </div>
   );
@@ -1327,28 +1379,31 @@ function BroadcastRosterCallout({
   state: BroadcastRosterPrompt;
   onEnable: () => void;
 }) {
+  const t = useT();
   if (state === "pending") {
     return (
       <div className="border-osrs-gold/30 bg-osrs-brown-dark/40 mb-4 rounded-lg border p-4">
-        <p className="text-osrs-gold-bright text-sm font-medium">Auto-add will turn on when you save</p>
+        <p className="text-osrs-gold-bright text-sm font-medium">{t("Auto-add will turn on when you save")}</p>
         <p className="text-osrs-parchment-dark/80 mt-1 text-xs leading-relaxed">
-          After saving, everyone in your WiseOldMan group gets a DropTracker profile within about an
-          hour, and their broadcasts start being tracked.
+          {t(
+            "After saving, everyone in your WiseOldMan group gets a DropTracker profile within about an hour, and their broadcasts start being tracked.",
+          )}
         </p>
       </div>
     );
   }
   return (
     <div className="border-osrs-gold/30 bg-osrs-brown-dark/40 mb-4 rounded-lg border p-4">
-      <p className="text-osrs-gold-bright text-sm font-medium">Turn on Auto-add WiseOldMan members too</p>
+      <p className="text-osrs-gold-bright text-sm font-medium">{t("Turn on Auto-add WiseOldMan members too")}</p>
       <p className="text-osrs-parchment-dark/80 mt-1 text-xs leading-relaxed">
-        Broadcasts can only be tracked for players who already have a DropTracker profile in your
-        group. Clanmates who don&apos;t use the plugin usually don&apos;t have one, so their drops are
-        skipped. <strong>Auto-add WiseOldMan members</strong> creates a profile for everyone in your
-        WiseOldMan group.
+        {rich(
+          t,
+          "Broadcasts can only be tracked for players who already have a DropTracker profile in your group. Clanmates who don't use the plugin usually don't have one, so their drops are skipped. <b>Auto-add WiseOldMan members</b> creates a profile for everyone in your WiseOldMan group.",
+          { b: (c) => <strong>{c}</strong> },
+        )}
       </p>
       <Button type="button" size="sm" className="mt-3" onClick={onEnable}>
-        Turn on Auto-add
+        {t("Turn on Auto-add")}
       </Button>
     </div>
   );
@@ -1363,33 +1418,52 @@ function VoiceCounterCollisionCallout({
   channelName: string | null;
   counters: readonly VoiceCounter[];
 }) {
+  const t = useT();
   // The bot renames in VOICE_COUNTERS order, so the last one here wins.
   const winner = counters[counters.length - 1];
   if (!winner) return null;
   const losers = counters.slice(0, -1);
   const join = (items: string[]) =>
-    items.length <= 1 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+    items.length <= 1
+      ? items.join("")
+      : t("{list} and {last}", { list: items.slice(0, -1).join(", "), last: items[items.length - 1] });
+  const labels = counters.map((c) => t(c.label));
+  const tags = {
+    b: (c: ReactNode) => <strong>{c}</strong>,
+    code: (c: ReactNode) => <code className="font-mono">{c}</code>,
+  };
+  const vars = {
+    labels: join(labels),
+    channel: channelName ? `#${channelName}` : channelId,
+    shows: t(winner.shows),
+    others: join(losers.map((c) => t(c.shows))),
+  };
   return (
     <div className="border-osrs-red/40 bg-osrs-red/10 mb-4 rounded-lg border p-4">
       <p className="text-osrs-red text-sm font-medium">
-        {counters.length === 2 ? "Two" : "Several"} voice counters point at the same channel
+        {counters.length === 2
+          ? t("Two voice counters point at the same channel")
+          : t("Several voice counters point at the same channel")}
       </p>
       <p className="text-osrs-parchment-dark/80 mt-1 text-xs leading-relaxed">
-        {counters.map((c, i) => (
-          <span key={c.key}>
-            {i > 0 ? (i === counters.length - 1 ? " and " : ", ") : null}
-            <strong>{c.label}</strong>
-          </span>
-        ))}{" "}
-        are {counters.length === 2 ? "both" : "all"} set to{" "}
-        <code className="font-mono">{channelName ? `#${channelName}` : channelId}</code>. A channel
-        can only have one name, and the {winner.shows} is written last — so that channel will show
-        the {winner.shows} and your <strong>{join(losers.map((c) => c.shows))} will never appear</strong>.
+        {counters.length === 2
+          ? rich(
+              t,
+              "<b>{labels}</b> are both set to <code>{channel}</code>. A channel can only have one name, and the {shows} is written last — so that channel will show the {shows} and your <b>{others} will never appear</b>.",
+              tags,
+              vars,
+            )
+          : rich(
+              t,
+              "<b>{labels}</b> are all set to <code>{channel}</code>. A channel can only have one name, and the {shows} is written last — so that channel will show the {shows} and your <b>{others} will never appear</b>.",
+              tags,
+              vars,
+            )}
       </p>
       <p className="text-osrs-parchment-dark/80 mt-2 text-xs leading-relaxed">
-        Make a separate voice channel for each counter, or clear the ones you don&apos;t want.
-        Leaving them as they are is not an error the bot can report — the other names are simply
-        overwritten every ten minutes.
+        {t(
+          "Make a separate voice channel for each counter, or clear the ones you don't want. Leaving them as they are is not an error the bot can report — the other names are simply overwritten every ten minutes.",
+        )}
       </p>
     </div>
   );
@@ -1404,25 +1478,28 @@ function VoiceCounterCollisionCallout({
    working when the release lands. */
 
 function ComingSoonBadge() {
+  const t = useT();
   return (
-    <Badge variant="sky" className="ml-2 align-middle" title="Not live yet">
+    <Badge variant="sky" className="ml-2 align-middle" title={t("Not live yet")}>
       <span aria-hidden>⏳</span>
-      Coming soon
+      {t("Coming soon")}
     </Badge>
   );
 }
 
 function ComingSoonHint({ note }: { note: string }) {
-  return <span className="mt-1 block text-xs text-sky-400/90">{note}</span>;
+  const t = useT();
+  return <span className="mt-1 block text-xs text-sky-400/90">{t(note)}</span>;
 }
 
 function LockedFieldHint({ groupId }: { groupId: number }) {
+  const t = useT();
   return (
     <a
       href={`/groups/${groupId}/subscription`}
       className="text-osrs-gold-bright mt-1 block text-xs hover:underline"
     >
-      Upgrade subscription to unlock →
+      {t("Upgrade subscription to unlock →")}
     </a>
   );
 }

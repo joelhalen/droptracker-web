@@ -67,6 +67,8 @@ import { ConquestView } from "@/components/conquest-view";
 import { openExternal } from "@/lib/activity/discord-sdk";
 import { isCompetitionKind, isTeamRace } from "@/lib/competition";
 import type { ConquestMap, EventClanPoints, EventPrizePot } from "@droptracker/api-types";
+import { useT } from "@/lib/i18n/areas/activity";
+import { msg } from "@/lib/i18n";
 
 const STATUS_STYLES: Record<string, string> = {
   draft: "text-osrs-parchment-dark/60",
@@ -87,6 +89,7 @@ export function EventView({
   guildId: string | null;
   onBack?: (() => void) | null;
 }) {
+  const t = useT();
   const nav = useActivityNav();
   const { sessionToken, user } = useActivityAuth();
   const [event, setEvent] = useState<EventDetail | null>(null);
@@ -197,7 +200,7 @@ export function EventView({
           setRefreshKey((k) => k + 1);
         }
       } catch {
-        if (!isRefresh) setError("Couldn't load this event.");
+        if (!isRefresh) setError(msg("Couldn't load this event."));
       }
     },
     [eventId, sessionToken],
@@ -373,7 +376,7 @@ export function EventView({
   if (error) {
     return (
       <div className="flex min-h-screen items-center justify-center px-6 text-center">
-        <p className="text-osrs-parchment-dark/80 text-sm">{error}</p>
+        <p className="text-osrs-parchment-dark/80 text-sm">{t(error)}</p>
       </div>
     );
   }
@@ -391,7 +394,7 @@ export function EventView({
   // Only for defaulting the "Top team" shortcut — the standings strip does its
   // own ranking and colouring.
   const standings = [...event.teams].sort((a, b) => b.score - a.score);
-  const teamRefs = event.teams.map((t) => ({ id: t.id, name: t.name, color: t.color }));
+  const teamRefs = event.teams.map((team) => ({ id: team.id, name: team.name, color: team.color }));
   // Free-for-all: a team per entrant; the shared boards go compact and say "players".
   const solo = event.formation_mode === "solo";
   // SOTW/BOTW: the race board replaces the standings strip and task list. An
@@ -416,7 +419,14 @@ export function EventView({
           )}
           <h1 className="text-osrs-gold text-xl font-bold">{event.name}</h1>
           <span className={`text-xs capitalize ${STATUS_STYLES[event.status] ?? ""}`}>
-            ● {event.status === "draft" ? "upcoming" : event.status}
+            ●{" "}
+            {event.status === "draft"
+              ? t("upcoming")
+              : event.status === "active"
+                ? t("active")
+                : event.status === "past"
+                  ? t("past")
+                  : event.status}
           </span>
         </div>
         <p className="text-osrs-parchment-dark/60 text-xs">
@@ -427,7 +437,7 @@ export function EventView({
         {event.schedule && (
           <p className="flex flex-wrap items-center gap-1.5 text-xs">
             <span className="text-osrs-parchment-dark/50 min-w-0 truncate">
-              ⏱ {event.schedule.summary ?? "Recurring schedule"}
+              ⏱ {event.schedule.summary ?? t("Recurring schedule")}
             </span>
             <ScoringWindowBadge schedule={event.schedule} status={event.status} />
           </p>
@@ -436,9 +446,9 @@ export function EventView({
         {isRace && event.competition && (
           <p className="flex flex-wrap items-center gap-1.5 text-xs">
             <span className="text-osrs-parchment">
-              {event.kind === "sotw" ? "⚔️ Skill of the Week" : "⚔️ Boss of the Week"}
+              {event.kind === "sotw" ? t("⚔️ Skill of the Week") : t("⚔️ Boss of the Week")}
               {event.competition.metric.display ? ` — ${event.competition.metric.display}` : ""}
-              {teamRace ? " · in teams" : ""}
+              {teamRace ? ` · ${t("in teams")}` : ""}
             </span>
             {event.competition.wom ? (
               <button
@@ -447,12 +457,12 @@ export function EventView({
                 className="border-osrs-bronze/40 text-osrs-parchment-dark/70 hover:text-osrs-gold-bright rounded border px-1.5 py-px"
               >
                 {event.competition.source_mode === "created"
-                  ? "Created on WiseOldMan ↗"
-                  : "Mirrors WiseOldMan ↗"}
+                  ? t("Created on WiseOldMan ↗")
+                  : t("Mirrors WiseOldMan ↗")}
               </button>
             ) : (
               <span className="border-osrs-bronze/40 text-osrs-parchment-dark/60 rounded border px-1.5 py-px">
-                Hosted on DropTracker
+                {t("Hosted on DropTracker")}
               </span>
             )}
           </p>
@@ -462,13 +472,14 @@ export function EventView({
         )}
         {event.status === "draft" && (
           <p className="border-osrs-gold/30 bg-osrs-gold/10 text-osrs-parchment-dark/90 rounded border px-2.5 py-1.5 text-xs">
-            This event hasn&apos;t started yet — this is a preview. Sign up now and you&apos;ll be
-            ready the moment it goes live.
+            {t(
+              "This event hasn't started yet — this is a preview. Sign up now and you'll be ready the moment it goes live.",
+            )}
           </p>
         )}
         {user && (
           <p className="text-osrs-parchment-dark/50 text-xs">
-            Viewing as {user.global_name ?? user.username}
+            {t("Viewing as {name}", { name: user.global_name ?? user.username })}
           </p>
         )}
       </header>
@@ -492,9 +503,9 @@ export function EventView({
           onClick={() => nav.push({ name: "event-players", id: eventId })}
           className="border-osrs-bronze/30 bg-osrs-surface-1/70 hover:border-osrs-gold/60 rounded-lg border px-3 py-2 text-left transition-colors"
         >
-          <span className="text-osrs-parchment block text-[13px] font-semibold">🏆 Players</span>
+          <span className="text-osrs-parchment block text-[13px] font-semibold">🏆 {t("Players")}</span>
           <span className="text-osrs-parchment-dark/55 block text-[11px]">
-            {isRace ? "Every player on the race board" : "Podium, points & loot earned"}
+            {isRace ? t("Every player on the race board") : t("Podium, points & loot earned")}
           </span>
         </button>
         {showTeams && standings.length > 0 && (
@@ -503,9 +514,9 @@ export function EventView({
             onClick={() => nav.push({ name: "event-teams", id: eventId })}
             className="border-osrs-bronze/30 bg-osrs-surface-1/70 hover:border-osrs-gold/60 rounded-lg border px-3 py-2 text-left transition-colors"
           >
-            <span className="text-osrs-parchment block text-[13px] font-semibold">👥 Teams</span>
+            <span className="text-osrs-parchment block text-[13px] font-semibold">👥 {t("Teams")}</span>
             <span className="text-osrs-parchment-dark/55 block text-[11px]">
-              {isRace ? "Team standings & top players" : "Standings, loot & top contributors"}
+              {isRace ? t("Team standings & top players") : t("Standings, loot & top contributors")}
             </span>
           </button>
         )}
@@ -522,10 +533,10 @@ export function EventView({
             className="border-osrs-bronze/30 bg-osrs-surface-1/70 hover:border-osrs-gold/60 rounded-lg border px-3 py-2 text-left transition-colors"
           >
             <span className="text-osrs-parchment block text-[13px] font-semibold">
-              🛡️ {event.viewer?.team_id ? "My team" : "Top team"}
+              🛡️ {event.viewer?.team_id ? t("My team") : t("Top team")}
             </span>
             <span className="text-osrs-parchment-dark/55 block text-[11px]">
-              {isRace ? "Roster & who has gained" : "Roster, items earned & progress"}
+              {isRace ? t("Roster & who has gained") : t("Roster, items earned & progress")}
             </span>
           </button>
         )}
@@ -547,10 +558,14 @@ export function EventView({
           </span>
           <span className="min-w-0 flex-1">
             <span className="text-osrs-parchment block text-[13px] font-semibold">
-              {pendingCount} completion{pendingCount === 1 ? "" : "s"} awaiting review
+              {t.plural(
+                pendingCount,
+                "{count} completion awaiting review",
+                "{count} completions awaiting review",
+              )}
             </span>
             <span className="text-osrs-parchment-dark/55 block text-[11.5px]">
-              Confirm or reject them before they count toward scores.
+              {t("Confirm or reject them before they count toward scores.")}
             </span>
           </span>
           <span className="bg-osrs-red/80 text-osrs-parchment shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums">
@@ -561,11 +576,12 @@ export function EventView({
 
       {event.status !== "past" && (
         <div className="border-osrs-bronze/20 bg-osrs-brown-dark/30 rounded border p-3">
-          <h2 className="text-osrs-gold mb-2 text-sm font-semibold">Participate</h2>
+          <h2 className="text-osrs-gold mb-2 text-sm font-semibold">{t("Participate")}</h2>
           {wholeClanRace ? (
             <p className="text-osrs-parchment-dark/70 text-sm">
-              Every clan member is entered automatically — just play. Gains track live from the
-              plugin and the WiseOldMan hiscores.
+              {t(
+                "Every clan member is entered automatically — just play. Gains track live from the plugin and the WiseOldMan hiscores.",
+              )}
             </p>
           ) : sessionToken ? (
             <EventJoinPanel
@@ -578,7 +594,7 @@ export function EventView({
             />
           ) : (
             <p className="text-osrs-parchment-dark/60 text-sm">
-              Approve the Discord sign-in prompt when launching the activity to join this event.
+              {t("Approve the Discord sign-in prompt when launching the activity to join this event.")}
             </p>
           )}
         </div>
@@ -599,7 +615,7 @@ export function EventView({
       {isBoardGame && board && (
         <div>
           <h2 className="heading-rule text-osrs-gold mb-2 pb-1 text-base font-semibold">
-            Game board
+            {t("Game board")}
           </h2>
           <EventBoardView
             key={`gameboard-${refreshKey}`}
@@ -617,7 +633,7 @@ export function EventView({
       {isConquest && conquest && (
         <div>
           <h2 className="heading-rule text-osrs-gold mb-2 pb-1 text-base font-semibold">
-            Conquest map
+            {t("Conquest map")}
           </h2>
           <ConquestView
             key={`conquest-${refreshKey}`}
@@ -676,7 +692,7 @@ export function EventView({
           troops on the map (the site shows no task list for it either). */}
       {!isLootSweep && !isRace && !isConquest && event.tasks.length > 0 && (
         <div>
-          <h2 className="heading-rule text-osrs-gold mb-2 pb-1 text-base font-semibold">Tasks</h2>
+          <h2 className="heading-rule text-osrs-gold mb-2 pb-1 text-base font-semibold">{t("Tasks")}</h2>
           <EventTaskBoard
             key={`tasks-${refreshKey}`}
             tasks={event.tasks}
@@ -699,12 +715,12 @@ export function EventView({
       {event.status !== "draft" && (event.teams.length > 0 || event.tasks.length > 0) && (
         <section>
           <h2 className="heading-rule text-osrs-gold mb-2 pb-1 text-base font-semibold">
-            {isRace ? "Bonus history" : "Completion history"}
+            {isRace ? t("Bonus history") : t("Completion history")}
           </h2>
           <EventCompletionHistory
             eventId={event.id}
-            teams={event.teams.map((t) => ({ id: t.id, name: t.name }))}
-            taskTypes={event.tasks.map((t) => t.type)}
+            teams={event.teams.map((team) => ({ id: team.id, name: team.name }))}
+            taskTypes={event.tasks.map((task) => task.type)}
             fetchHistory={fetchHistory}
             openLink={openLink}
           />

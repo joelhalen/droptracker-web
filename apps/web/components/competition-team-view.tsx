@@ -14,6 +14,7 @@ import type {
 } from "@droptracker/api-types";
 import { isTeamRace, metricSummary, teamScoreText, TEAM_SCORING_LABELS } from "@/lib/competition";
 import { CompetitionStandings } from "@/components/competition-standings";
+import { useT } from "@/lib/i18n/areas/events";
 
 export function CompetitionTeamView({
   detail,
@@ -35,17 +36,18 @@ export function CompetitionTeamView({
   fetchBoard?: () => Promise<EventCompetitionBoard | null>;
   fetchPlayer?: (playerId: number) => Promise<CompetitionPlayerDetail | null>;
 }) {
+  const t = useT();
   const { event, team, members } = detail;
   const competition = board.competition;
-  const teamRow = board.teams?.find((t) => t.team_id === team.id) ?? null;
+  const teamRow = board.teams?.find((row) => row.team_id === team.id) ?? null;
   const onBoard = new Set(
     board.standings.filter((r) => r.team_id === team.id && r.player_id != null).map((r) => r.player_id),
   );
   const idle = members.filter((m) => !onBoard.has(m.player_id));
-  const summary = metricSummary(competition);
+  const summary = metricSummary(competition, t);
   const scoreLine = teamRow
-    ? (teamRow.score_text ?? teamScoreText(teamRow.score, competition))
-    : teamScoreText(team.score, competition);
+    ? (teamRow.score_text ?? teamScoreText(teamRow.score, competition, t))
+    : teamScoreText(team.score, competition, t);
 
   return (
     <div className="space-y-6">
@@ -80,24 +82,28 @@ export function CompetitionTeamView({
       </div>
 
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Stat label="Rank" value={`#${teamRow?.rank ?? team.rank}`} sub={`of ${team.team_count}`} />
         <Stat
-          label={isTeamRace(competition) ? TEAM_SCORING_LABELS[competition.team_scoring] : "Score"}
+          label={t("Rank")}
+          value={`#${teamRow?.rank ?? team.rank}`}
+          sub={t("of {total}", { total: team.team_count })}
+        />
+        <Stat
+          label={isTeamRace(competition) ? t(TEAM_SCORING_LABELS[competition.team_scoring]) : t("Score")}
           value={scoreLine}
         />
         <Stat
-          label="Members"
+          label={t("Members")}
           value={String(teamRow?.members ?? team.member_count)}
-          sub={teamRow ? `${teamRow.active} gained so far` : undefined}
+          sub={teamRow ? t("{count} gained so far", { count: teamRow.active }) : undefined}
         />
         <Stat
-          label="Top player"
+          label={t("Top player")}
           value={teamRow?.top_player?.player_name ?? "—"}
         />
       </dl>
 
       <section className="space-y-3">
-        <h2 className="heading-rule text-osrs-gold pb-1 text-lg font-semibold">Players</h2>
+        <h2 className="heading-rule text-osrs-gold pb-1 text-lg font-semibold">{t("Players")}</h2>
         <CompetitionStandings
           eventId={event.id}
           initial={board}
@@ -112,7 +118,7 @@ export function CompetitionTeamView({
         />
         {idle.length > 0 && (
           <p className="text-osrs-parchment-dark/60 text-sm">
-            <span className="text-osrs-parchment-dark/80">Not on the board yet:</span>{" "}
+            <span className="text-osrs-parchment-dark/80">{t("Not on the board yet:")}</span>{" "}
             {idle.map((m, i) => (
               <span key={m.player_id}>
                 {i > 0 && ", "}

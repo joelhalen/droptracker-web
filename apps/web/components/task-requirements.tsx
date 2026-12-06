@@ -27,6 +27,8 @@ import {
   type TaskRequirements,
 } from "@droptracker/api-types";
 import { tileIconUrl } from "@/components/bingo-tile";
+import type { Translator } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/events";
 
 /** Loads a task's requirement list. Injected by the Activity (bearer token);
  * the website defaults to the same-origin cookie BFF. */
@@ -86,17 +88,18 @@ function load(
  * 39 stacked name rows is a scroll, not a list. */
 const GRID_THRESHOLD = 6;
 
-function itemTitle(item: TaskRequirementItem): string {
+function itemTitle(item: TaskRequirementItem, t: Translator): string {
   const parts = [item.name];
   if (item.required > 1) parts.push(`×${item.required.toLocaleString()}`);
-  if (item.points != null) parts.push(`${item.points} pts`);
+  if (item.points != null) parts.push(t("{points} pts", { points: item.points }));
   return parts.join(" · ");
 }
 
 /** One qualifying entry as an icon with its name on hover. */
 function RequirementIcon({ item }: { item: TaskRequirementItem }) {
+  const t = useT();
   const url = item.icon ? tileIconUrl(item.icon) : null;
-  const title = itemTitle(item);
+  const title = itemTitle(item, t);
   return (
     <span
       className="border-osrs-bronze/25 bg-osrs-brown-dark/50 relative flex size-8 items-center justify-center rounded border"
@@ -136,6 +139,7 @@ function RequirementIcon({ item }: { item: TaskRequirementItem }) {
 
 /** One qualifying entry as an icon + name row (short lists). */
 function RequirementRow({ item }: { item: TaskRequirementItem }) {
+  const t = useT();
   const url = item.icon ? tileIconUrl(item.icon) : null;
   return (
     <div className="flex items-center gap-2 py-0.5">
@@ -155,13 +159,14 @@ function RequirementRow({ item }: { item: TaskRequirementItem }) {
         </span>
       )}
       {item.points != null && (
-        <span className="text-osrs-gold/80 shrink-0 text-xs tabular-nums">{item.points} pts</span>
+        <span className="text-osrs-gold/80 shrink-0 text-xs tabular-nums">{t("{points} pts", { points: item.points })}</span>
       )}
     </div>
   );
 }
 
 function RequirementGroupView({ group }: { group: TaskRequirementGroup }) {
+  const t = useT();
   const [showNames, setShowNames] = useState(false);
   const asGrid = group.items.length > GRID_THRESHOLD;
   return (
@@ -169,10 +174,10 @@ function RequirementGroupView({ group }: { group: TaskRequirementGroup }) {
       {(group.label || group.items.length > 1) && (
         <div className="flex items-baseline justify-between gap-2">
           <span className="text-osrs-gold-bright/70 text-[10px] font-semibold uppercase">
-            {group.label ?? "Requires"}
+            {group.label ?? t("Requires")}
           </span>
           <span className="text-osrs-parchment-dark/45 text-[10px]">
-            {group.items.length} {group.items.length === 1 ? "option" : "options"}
+            {t.plural(group.items.length, "{count} option", "{count} options")}
             {group.unit ? ` · ${group.need.toLocaleString()} ${group.unit}` : ""}
           </span>
         </div>
@@ -189,11 +194,11 @@ function RequirementGroupView({ group }: { group: TaskRequirementGroup }) {
             onClick={() => setShowNames((v) => !v)}
             className="text-osrs-parchment-dark/55 hover:text-osrs-gold-bright self-start text-[10px] underline decoration-dotted underline-offset-2"
           >
-            {showNames ? "Hide names" : "Show all names"}
+            {showNames ? t("Hide names") : t("Show all names")}
           </button>
           {showNames && (
             <p className="text-osrs-parchment-dark/70 text-[11px] leading-relaxed">
-              {group.items.map((i) => itemTitle(i)).join(" · ")}
+              {group.items.map((i) => itemTitle(i, t)).join(" · ")}
             </p>
           )}
         </>
@@ -251,6 +256,7 @@ export function TaskRequirementsContent({
   /** Drop the summary line — the host already prints the goal. */
   compact?: boolean;
 }) {
+  const t = useT();
   const seed = data ?? peekTaskRequirements(eventId, taskId) ?? null;
   const [req, setReq] = useState<TaskRequirements | null>(seed);
   const [state, setState] = useState<"loading" | "ready" | "error">(seed ? "ready" : "loading");
@@ -284,12 +290,12 @@ export function TaskRequirementsContent({
   }, [eventId, taskId, data, fetchRequirements]);
 
   if (state === "loading") {
-    return <p className="text-osrs-parchment-dark/45 text-xs">Loading requirements…</p>;
+    return <p className="text-osrs-parchment-dark/45 text-xs">{t("Loading requirements…")}</p>;
   }
   if (state === "error" || !req) {
     return (
       <p className="text-osrs-parchment-dark/45 text-xs">
-        Couldn’t load what counts for this task.
+        {t("Couldn’t load what counts for this task.")}
       </p>
     );
   }
@@ -312,7 +318,7 @@ export function TaskRequirementsContent({
         <div key={i} className="grid gap-1">
           {i > 0 && (
             <span className="text-osrs-gold-bright/70 text-center text-[10px] font-bold uppercase">
-              — or —
+              {t("— or —")}
             </span>
           )}
           <div className="border-osrs-bronze/20 grid gap-1 rounded border p-2">
@@ -360,6 +366,7 @@ export function TaskRequirementsDisclosure({
   fetchRequirements?: RequirementsFetcher;
   defaultOpen?: boolean;
 }) {
+  const t = useT();
   const [open, setOpen] = useState(defaultOpen);
   return (
     <details
@@ -368,7 +375,8 @@ export function TaskRequirementsDisclosure({
       className="border-osrs-bronze/20 rounded border px-2 py-1.5"
     >
       <summary className="text-osrs-parchment-dark/70 hover:text-osrs-gold-bright cursor-pointer text-xs select-none">
-        What counts{itemCountHint ? ` · ${itemCountHint}` : ""}
+        {t("What counts")}
+        {itemCountHint ? ` · ${itemCountHint}` : ""}
       </summary>
       <div className="mt-2">
         {open && (

@@ -25,6 +25,8 @@ import {
   saveEventBoardSettings,
 } from "@/app/(site)/(admin)/groups/[id]/events/actions";
 import { getErrorMessage } from "@/lib/errors";
+import { msg } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/events";
 import { Alert, Button } from "@/components/ui";
 import { ItemDbIcon } from "@/components/item-db-icon";
 
@@ -53,22 +55,30 @@ type ItemRow = {
 
 /** How an item is aimed — the same vocabulary the board's use form applies. */
 const TARGETING_LABELS: Record<string, string> = {
-  self: "Your own team",
-  team: "Aimed at a rival",
-  tile: "Placed on a tile",
-  value: "You pick a number",
+  self: msg("Your own team"),
+  team: msg("Aimed at a rival"),
+  tile: msg("Placed on a tile"),
+  value: msg("You pick a number"),
 };
 
 /** Grouping for the item table. Players think in these categories (and the
  * cooldown is shared across a whole category), so the config should too. */
 const TYPE_ORDER = ["movement", "offensive", "defensive", "economy", "utility"] as const;
 
+const TYPE_LABELS: Record<string, string> = {
+  movement: msg("Movement"),
+  offensive: msg("Offensive"),
+  defensive: msg("Defensive"),
+  economy: msg("Economy"),
+  utility: msg("Utility"),
+};
+
 const TYPE_BLURB: Record<string, string> = {
-  movement: "Move further, or control how far you move.",
-  offensive: "Used against a rival team. A shield or ward can absorb these.",
-  defensive: "Protect your team, or undo something done to it.",
-  economy: "Coins — earn more, or take them from rivals.",
-  utility: "Change the task you're working on.",
+  movement: msg("Move further, or control how far you move."),
+  offensive: msg("Used against a rival team. A shield or ward can absorb these."),
+  defensive: msg("Protect your team, or undo something done to it."),
+  economy: msg("Coins — earn more, or take them from rivals."),
+  utility: msg("Change the task you're working on."),
 };
 
 const numStr = (v: number | null | undefined): string => (v == null ? "" : String(v));
@@ -132,6 +142,7 @@ export function EventBoardShopConfig({
   groupId: number | null;
   eventId: number;
 }) {
+  const t = useT();
   const [loading, setLoading] = useState(true);
   const [rows, setRows] = useState<ItemRow[]>([]);
   const [refreshMode, setRefreshMode] = useState<"none" | "turns" | "hours" | "days">("none");
@@ -155,7 +166,7 @@ export function EventBoardShopConfig({
         setError(null);
       })
       .catch((err) => {
-        if (live) setError(getErrorMessage(err, "Couldn't load the shop configuration."));
+        if (live) setError(getErrorMessage(err, t("Couldn't load the shop configuration.")));
       })
       .finally(() => {
         if (live) setLoading(false);
@@ -163,6 +174,7 @@ export function EventBoardShopConfig({
     return () => {
       live = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- t only labels the error fallback
   }, [groupId, eventId]);
 
   const updateRow = (id: number, patch: Partial<ItemRow>) => {
@@ -174,11 +186,15 @@ export function EventBoardShopConfig({
     // Validate the numeric fields before touching the network.
     for (const r of rows) {
       if (badNonNeg(r.price_override))
-        return setError(`${r.name}: price must be a non-negative number.`);
+        return setError(t("{name}: price must be a non-negative number.", { name: r.name }));
       if (badNonNeg(r.stock_per_refresh))
-        return setError(`${r.name}: stock per refresh must be a non-negative number.`);
+        return setError(
+          t("{name}: stock per refresh must be a non-negative number.", { name: r.name }),
+        );
       if (badNonNeg(r.per_team_cap))
-        return setError(`${r.name}: per-team cap must be a non-negative number.`);
+        return setError(
+          t("{name}: per-team cap must be a non-negative number.", { name: r.name }),
+        );
     }
     const interval = refreshMode === "none" ? 0 : Math.max(1, Number(refreshInterval) || 1);
 
@@ -211,7 +227,7 @@ export function EventBoardShopConfig({
       setRefreshRandom(Boolean(config.refresh_random));
       setSaved(true);
     } catch (err) {
-      setError(getErrorMessage(err, "Couldn't save the shop configuration."));
+      setError(getErrorMessage(err, t("Couldn't save the shop configuration.")));
     } finally {
       setSaving(false);
     }
@@ -220,31 +236,31 @@ export function EventBoardShopConfig({
   if (loading) {
     return (
       <fieldset className="border-osrs-bronze/20 rounded border p-3">
-        <legend className="text-osrs-gold px-1 text-sm font-semibold">Shop configuration</legend>
-        <p className="text-osrs-parchment-dark/60 text-sm">Loading…</p>
+        <legend className="text-osrs-gold px-1 text-sm font-semibold">{t("Shop configuration")}</legend>
+        <p className="text-osrs-parchment-dark/60 text-sm">{t("Loading…")}</p>
       </fieldset>
     );
   }
 
   return (
     <fieldset className="border-osrs-bronze/20 space-y-3 rounded border p-3">
-      <legend className="text-osrs-gold px-1 text-sm font-semibold">Shop configuration</legend>
+      <legend className="text-osrs-gold px-1 text-sm font-semibold">{t("Shop configuration")}</legend>
       <p className="text-osrs-parchment-dark/60 text-xs">
-        Choose which power-ups appear in this event&apos;s shop and tune their price and limits.
-        Blank price uses the catalog default; blank stock is unlimited; blank cap is uncapped.
-        Turn the shop itself on or off in Board settings.
+        {t(
+          "Choose which power-ups appear in this event's shop and tune their price and limits. Blank price uses the catalog default; blank stock is unlimited; blank cap is uncapped. Turn the shop itself on or off in Board settings.",
+        )}
       </p>
       {error && <Alert variant="error">{error}</Alert>}
 
       {/* Refresh cadence (global). */}
       <div className="border-osrs-bronze/20 space-y-2 rounded border p-3">
-        <h4 className="text-osrs-gold text-xs font-semibold">Restock cadence</h4>
+        <h4 className="text-osrs-gold text-xs font-semibold">{t("Restock cadence")}</h4>
         <p className="text-osrs-parchment-dark/60 text-[11px]">
-          How often limited stock replenishes. Leave on “Never” for a fixed, one-time stock.
+          {t("How often limited stock replenishes. Leave on “Never” for a fixed, one-time stock.")}
         </p>
         <div className="flex flex-wrap items-end gap-3">
           <label className="block text-sm">
-            <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">Refresh</span>
+            <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">{t("Refresh")}</span>
             <select
               value={refreshMode}
               onChange={(e) => {
@@ -253,16 +269,20 @@ export function EventBoardShopConfig({
               }}
               className={`${field} w-40`}
             >
-              <option value="none">Never</option>
-              <option value="turns">Every N turns</option>
-              <option value="hours">Every N hours</option>
-              <option value="days">Every N days</option>
+              <option value="none">{t("Never")}</option>
+              <option value="turns">{t("Every N turns")}</option>
+              <option value="hours">{t("Every N hours")}</option>
+              <option value="days">{t("Every N days")}</option>
             </select>
           </label>
           {refreshMode !== "none" && (
             <label className="block text-sm">
               <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
-                Interval ({refreshMode})
+                {refreshMode === "turns"
+                  ? t("Interval (turns)")
+                  : refreshMode === "hours"
+                    ? t("Interval (hours)")
+                    : t("Interval (days)")}
               </span>
               <input
                 type="number"
@@ -286,7 +306,7 @@ export function EventBoardShopConfig({
                   setRefreshRandom(e.target.checked);
                 }}
               />
-              Restock at a random time (harder to game)
+              {t("Restock at a random time (harder to game)")}
             </label>
           )}
         </div>
@@ -294,7 +314,7 @@ export function EventBoardShopConfig({
 
       {/* Per-item overrides. */}
       <div className="flex items-center justify-between">
-        <h4 className="text-osrs-gold text-xs font-semibold">Items</h4>
+        <h4 className="text-osrs-gold text-xs font-semibold">{t("Items")}</h4>
         <label className="text-osrs-parchment-dark/70 flex cursor-pointer items-center gap-1.5 text-xs">
           <input
             type="checkbox"
@@ -302,24 +322,24 @@ export function EventBoardShopConfig({
             onChange={(e) => setShowAdvanced(e.target.checked)}
             className="size-3.5"
           />
-          Show advanced limits
+          {t("Show advanced limits")}
         </label>
       </div>
 
       {rows.length === 0 ? (
-        <p className="text-osrs-parchment-dark/60 text-sm">No catalog items are available.</p>
+        <p className="text-osrs-parchment-dark/60 text-sm">{t("No catalog items are available.")}</p>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full min-w-[34rem] text-sm">
             <thead>
               <tr className="text-osrs-parchment-dark/60 text-left text-xs">
-                <th className="py-1.5 pr-3 font-normal">Item &amp; what it does</th>
-                <th className="px-2 py-1.5 text-center font-normal">On</th>
-                <th className="px-2 py-1.5 text-right font-normal">Price</th>
+                <th className="py-1.5 pr-3 font-normal">{t("Item & what it does")}</th>
+                <th className="px-2 py-1.5 text-center font-normal">{t("On")}</th>
+                <th className="px-2 py-1.5 text-right font-normal">{t("Price")}</th>
                 {showAdvanced && (
                   <>
-                    <th className="px-2 py-1.5 text-right font-normal">Stock / refresh</th>
-                    <th className="px-2 py-1.5 text-right font-normal">Per-team cap</th>
+                    <th className="px-2 py-1.5 text-right font-normal">{t("Stock / refresh")}</th>
+                    <th className="px-2 py-1.5 text-right font-normal">{t("Per-team cap")}</th>
                   </>
                 )}
               </tr>
@@ -331,20 +351,26 @@ export function EventBoardShopConfig({
                 <tr>
                   <td colSpan={showAdvanced ? 5 : 3} className="pt-3 pb-1">
                     <span className="text-osrs-gold-bright/80 text-[11px] font-semibold uppercase">
-                      {type}
+                      {TYPE_LABELS[type] ? t(TYPE_LABELS[type]) : type}
                     </span>
                     {TYPE_BLURB[type] && (
                       <span className="text-osrs-parchment-dark/50 ml-2 text-[11px]">
-                        {TYPE_BLURB[type]}
+                        {t(TYPE_BLURB[type])}
                       </span>
                     )}
                     {group[0]?.type_cooldown_turns != null && (
                       <span
                         className="text-osrs-parchment-dark/40 ml-2 text-[11px]"
-                        title="After using any item of this type, a team must wait this many turns before using another one of the same type"
+                        title={t(
+                          "After using any item of this type, a team must wait this many turns before using another one of the same type",
+                        )}
                       >
-                        · one every {group[0].type_cooldown_turns} turn
-                        {group[0].type_cooldown_turns === 1 ? "" : "s"}
+                        ·{" "}
+                        {t.plural(
+                          group[0].type_cooldown_turns,
+                          "one every {count} turn",
+                          "one every {count} turns",
+                        )}
                       </span>
                     )}
                   </td>
@@ -358,15 +384,17 @@ export function EventBoardShopConfig({
                           <span className="text-osrs-parchment">{r.name}</span>
                           {r.targeting && TARGETING_LABELS[r.targeting] && (
                             <span className="border-osrs-bronze/40 text-osrs-parchment-dark/60 ml-1.5 rounded border px-1 text-[10px]">
-                              {TARGETING_LABELS[r.targeting]}
+                              {t(TARGETING_LABELS[r.targeting])}
                             </span>
                           )}
                           {r.tile_bound && (
                             <span
                               className="border-osrs-bronze/40 text-osrs-parchment-dark/60 ml-1 rounded border px-1 text-[10px]"
-                              title="Sits on a board tile and affects any team whose move crosses it — including the team that placed it"
+                              title={t(
+                                "Sits on a board tile and affects any team whose move crosses it — including the team that placed it",
+                              )}
                             >
-                              trap
+                              {t("trap")}
                             </span>
                           )}
                           {/* The whole point: what the organiser is switching
@@ -375,7 +403,7 @@ export function EventBoardShopConfig({
                               catalog prose. */}
                           <span className="text-osrs-parchment-dark/65 mt-0.5 block text-[11px] leading-snug">
                             {r.effect_summary || r.description || (
-                              <span className="italic">No description available.</span>
+                              <span className="italic">{t("No description available.")}</span>
                             )}
                           </span>
                         </span>
@@ -387,7 +415,7 @@ export function EventBoardShopConfig({
                         checked={r.enabled}
                         onChange={(e) => updateRow(r.shop_item_id, { enabled: e.target.checked })}
                         className="mt-0.5 size-4"
-                        aria-label={`Enable ${r.name}`}
+                        aria-label={t("Enable {name}", { name: r.name })}
                       />
                     </td>
                     <td className="px-2 py-1.5 text-right align-top">
@@ -400,7 +428,7 @@ export function EventBoardShopConfig({
                           updateRow(r.shop_item_id, { price_override: e.target.value })
                         }
                         className={`${field} w-24 text-right`}
-                        aria-label={`${r.name} price override`}
+                        aria-label={t("{name} price override", { name: r.name })}
                       />
                     </td>
                     {showAdvanced && (
@@ -415,7 +443,7 @@ export function EventBoardShopConfig({
                               updateRow(r.shop_item_id, { stock_per_refresh: e.target.value })
                             }
                             className={`${field} w-20 text-right`}
-                            aria-label={`${r.name} stock per refresh`}
+                            aria-label={t("{name} stock per refresh", { name: r.name })}
                           />
                         </td>
                         <td className="px-2 py-1.5 text-right align-top">
@@ -429,12 +457,12 @@ export function EventBoardShopConfig({
                                 updateRow(r.shop_item_id, { per_team_cap: e.target.value })
                               }
                               className={`${field} w-16 text-right`}
-                              aria-label={`${r.name} per-team cap`}
+                              aria-label={t("{name} per-team cap", { name: r.name })}
                             />
                             <button
                               type="button"
                               onClick={() => updateRow(r.shop_item_id, { per_team_cap: "1" })}
-                              title="Limit to one purchase per team for the whole event"
+                              title={t("Limit to one purchase per team for the whole event")}
                               className="border-osrs-bronze/40 text-osrs-parchment-dark/70 hover:border-osrs-gold hover:text-osrs-gold-bright rounded border px-1.5 py-0.5 text-[10px]"
                             >
                               1×
@@ -453,9 +481,9 @@ export function EventBoardShopConfig({
 
       <div className="flex items-center gap-3">
         <Button variant="secondary" size="sm" onClick={onSave} disabled={saving}>
-          {saving ? "Saving…" : "Save shop config"}
+          {saving ? t("Saving…") : t("Save shop config")}
         </Button>
-        {saved && <span className="text-osrs-gold text-xs">Saved.</span>}
+        {saved && <span className="text-osrs-gold text-xs">{t("Saved.")}</span>}
       </div>
     </fieldset>
   );

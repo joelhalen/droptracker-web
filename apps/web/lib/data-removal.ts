@@ -1,4 +1,13 @@
 import type { DataRemovalRequest } from "@droptracker/api-types";
+import { intlLocale, msg, type Translator } from "@/lib/i18n";
+import { interpolate, type Vars } from "@/lib/i18n/core";
+
+// i18n-area: account
+
+/** Translate when a translator is given; otherwise the English, filled in. */
+function say(t: Translator | undefined, english: string, vars?: Vars): string {
+  return t ? t(english, vars) : interpolate(english, vars);
+}
 
 /**
  * Pure helpers for the data-removal panels (components/data-removal.tsx),
@@ -17,33 +26,50 @@ const DATE = new Intl.DateTimeFormat("en-US", {
   timeZone: "UTC",
 });
 
-export function formatUtc(unixSeconds: number | null): string {
-  return unixSeconds ? `${DATE.format(new Date(unixSeconds * 1000))} UTC` : "";
+export function formatUtc(unixSeconds: number | null, t?: Translator): string {
+  if (!unixSeconds) return "";
+  const date = new Date(unixSeconds * 1000);
+  if (!t) return `${DATE.format(date)} UTC`;
+  const formatted = new Intl.DateTimeFormat(intlLocale(t.locale), {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "UTC",
+  }).format(date);
+  return t("{date} UTC", { date: formatted });
 }
 
 /** One line describing where a request stands. Pure, so it is unit-tested. */
-export function removalStatusText(req: DataRemovalRequest): string {
+export function removalStatusText(req: DataRemovalRequest, t?: Translator): string {
   switch (req.status) {
     case "awaiting_verification":
-      return "Waiting for you to verify with our staff in your support ticket.";
+      return say(t, msg("Waiting for you to verify with our staff in your support ticket."));
     case "scheduled":
-      return `Approved. Your data will be removed on ${formatUtc(req.purge_after)}. You can still cancel until then.`;
+      return say(
+        t,
+        msg("Approved. Your data will be removed on {date}. You can still cancel until then."),
+        { date: formatUtc(req.purge_after, t) },
+      );
     case "completed":
       return req.restorable_until
-        ? `Removed. Changed your mind? You can undo this until ${formatUtc(req.restorable_until)}.`
-        : "Removed.";
+        ? say(t, msg("Removed. Changed your mind? You can undo this until {date}."), {
+            date: formatUtc(req.restorable_until, t),
+          })
+        : say(t, msg("Removed."));
     case "cancelled":
-      return "Cancelled. Nothing was removed.";
+      return say(t, msg("Cancelled. Nothing was removed."));
     case "rejected":
-      return "Not approved. Nothing was removed. See your support ticket for why.";
+      return say(t, msg("Not approved. Nothing was removed. See your support ticket for why."));
     case "failed":
-      return "Something went wrong while removing this. Our staff have been told.";
+      return say(t, msg("Something went wrong while removing this. Our staff have been told."));
     case "restore_requested":
-      return "Undo requested. Your data will be restored within the hour.";
+      return say(t, msg("Undo requested. Your data will be restored within the hour."));
     case "restored":
-      return "Restored. The removal was undone (screenshots could not be brought back).";
+      return say(
+        t,
+        msg("Restored. The removal was undone (screenshots could not be brought back)."),
+      );
     case "restore_failed":
-      return "Something went wrong while restoring this. Our staff have been told.";
+      return say(t, msg("Something went wrong while restoring this. Our staff have been told."));
   }
 }
 
@@ -59,5 +85,5 @@ export function isOpenRemoval(req: DataRemovalRequest | undefined | null): boole
 
 /** What the request's cancel button does right now. */
 export function cancelLabel(req: DataRemovalRequest): string {
-  return req.status === "completed" ? "Undo removal" : "Cancel request";
+  return req.status === "completed" ? msg("Undo removal") : msg("Cancel request");
 }

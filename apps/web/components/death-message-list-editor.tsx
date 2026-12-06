@@ -25,9 +25,19 @@ import type { PlaceholderDoc } from "@/lib/death-placeholders";
 import { MESSAGE_KINDS, type MessageKindProfile } from "@/lib/message-kinds";
 import { formatInline } from "@/components/components-v2-preview";
 import { Button, Input } from "@/components/ui";
+import { msg } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/groups";
 
 /** Above this many rows the list gets a filter box and a "Remove all" button. */
 const LONG_LIST_THRESHOLD = 10;
+
+/** The empty-list note per kind: a whole sentence each, so Dutch can inflect the noun. */
+const NO_CUSTOM_MESSAGES: Record<MemberMessageType, string> = {
+  death: msg("No custom messages. The bot uses its default death message."),
+  clog: msg("No custom messages. The bot uses its default collection log message."),
+  drop: msg("No custom messages. The bot uses its default drop message."),
+  pb: msg("No custom messages. The bot uses its default personal best message."),
+};
 
 function parseMessages(value: string): string[] {
   if (!value) return [];
@@ -75,6 +85,7 @@ export function DeathMessageListEditor({
   disabled?: boolean;
   kind?: MemberMessageType;
 }) {
+  const t = useT();
   const profile = MESSAGE_KINDS[kind];
   const messages = useMemo(() => parseMessages(value), [value]);
   const [previewIndex, setPreviewIndex] = useState(0);
@@ -83,7 +94,7 @@ export function DeathMessageListEditor({
 
   const commit = (list: string[]) => onChange(list.length ? JSON.stringify(list) : "");
 
-  const issue = messageListIssue(value);
+  const issue = messageListIssue(value, t);
   const unknown = unknownTokens(messages, profile.placeholders);
 
   const previewMessage = messages[Math.min(previewIndex, Math.max(messages.length - 1, 0))];
@@ -105,7 +116,7 @@ export function DeathMessageListEditor({
     try {
       await navigator.clipboard.writeText(token);
       setCopied(token);
-      setTimeout(() => setCopied((t) => (t === token ? null : t)), 1200);
+      setTimeout(() => setCopied((c) => (c === token ? null : c)), 1200);
     } catch {
       /* clipboard unavailable — the token text is still visible to copy by hand */
     }
@@ -121,8 +132,8 @@ export function DeathMessageListEditor({
             onChange={(e) => setFilter(e.target.value)}
             disabled={disabled}
             className="w-full disabled:cursor-not-allowed"
-            placeholder={`Filter ${messages.length} messages`}
-            aria-label="Filter messages"
+            placeholder={t("Filter {count} messages", { count: messages.length })}
+            aria-label={t("Filter messages")}
           />
           <Button
             type="button"
@@ -130,14 +141,14 @@ export function DeathMessageListEditor({
             size="xs"
             className="shrink-0"
             onClick={() => {
-              if (!window.confirm(`Remove all ${messages.length} messages?`)) return;
+              if (!window.confirm(t("Remove all {count} messages?", { count: messages.length }))) return;
               commit([]);
               setFilter("");
               setPreviewIndex(0);
             }}
             disabled={disabled}
           >
-            Remove all
+            {t("Remove all")}
           </Button>
         </div>
       )}
@@ -152,7 +163,7 @@ export function DeathMessageListEditor({
               onFocus={() => setPreviewIndex(i)}
               disabled={disabled}
               className="w-full disabled:cursor-not-allowed"
-              placeholder={profile.example}
+              placeholder={t(profile.example)}
             />
             <button
               type="button"
@@ -162,7 +173,7 @@ export function DeathMessageListEditor({
               }}
               disabled={disabled}
               className="text-osrs-parchment-dark/60 hover:text-osrs-parchment shrink-0 px-1 text-sm disabled:cursor-not-allowed"
-              aria-label={`Remove message ${i + 1}`}
+              aria-label={t("Remove message {n}", { n: i + 1 })}
             >
               ✕
             </button>
@@ -170,11 +181,11 @@ export function DeathMessageListEditor({
         ))}
         {messages.length === 0 && (
           <p className="text-osrs-parchment-dark/60 text-xs italic">
-            No custom messages. The bot uses its default {profile.noun} message.
+            {t(NO_CUSTOM_MESSAGES[kind])}
           </p>
         )}
         {messages.length > 0 && visible.length === 0 && (
-          <p className="text-osrs-parchment-dark/60 text-xs italic">No messages match that filter.</p>
+          <p className="text-osrs-parchment-dark/60 text-xs italic">{t("No messages match that filter.")}</p>
         )}
       </div>
 
@@ -190,7 +201,7 @@ export function DeathMessageListEditor({
           }}
           disabled={disabled || messages.length >= MESSAGE_LIST_MAX_ENTRIES}
         >
-          + Add message
+          {t("+ Add message")}
         </Button>
         <Button
           type="button"
@@ -199,11 +210,11 @@ export function DeathMessageListEditor({
           onClick={addSuggested}
           disabled={disabled || messages.length >= MESSAGE_LIST_MAX_ENTRIES}
         >
-          Add suggested messages
+          {t("Add suggested messages")}
         </Button>
         {messages.length >= MESSAGE_LIST_MAX_ENTRIES && (
           <span className="text-osrs-parchment-dark/60 self-center text-xs">
-            Limit of {MESSAGE_LIST_MAX_ENTRIES} messages reached.
+            {t("Limit of {max} messages reached.", { max: MESSAGE_LIST_MAX_ENTRIES })}
           </span>
         )}
       </div>
@@ -211,8 +222,12 @@ export function DeathMessageListEditor({
       {issue && <p className="text-xs text-red-400">{issue}</p>}
       {!issue && unknown.length > 0 && (
         <p className="text-xs text-amber-400">
-          Unknown placeholder{unknown.length > 1 ? "s" : ""} {unknown.join(", ")} — these will
-          appear as-is in the message.
+          {t.plural(
+            unknown.length,
+            "Unknown placeholder {tokens} — it will appear as-is in the message.",
+            "Unknown placeholders {tokens} — these will appear as-is in the message.",
+            { tokens: unknown.join(", ") },
+          )}
         </p>
       )}
 
@@ -224,10 +239,10 @@ export function DeathMessageListEditor({
             type="button"
             onClick={() => copyToken(d.token)}
             disabled={disabled}
-            title={d.help}
+            title={t(d.help)}
             className="border-osrs-bronze/30 text-osrs-parchment-dark/80 hover:text-osrs-parchment hover:border-osrs-bronze/60 rounded border px-1.5 py-0.5 font-mono text-[11px] disabled:cursor-not-allowed"
           >
-            {copied === d.token ? "Copied!" : d.token}
+            {copied === d.token ? t("Copied!") : d.token}
           </button>
         ))}
       </div>
@@ -260,6 +275,7 @@ function DeathMessagePreview({
   asEmbedDescription: boolean;
   onRoll?: () => void;
 }) {
+  const t = useT();
   // Content is plain text in Discord, so the link-form tokens preview with
   // their plain-value counterparts — exactly what the bot substitutes.
   const contentLine = asEmbedDescription
@@ -273,16 +289,18 @@ function DeathMessagePreview({
     <div>
       <div className="mb-1 flex items-center justify-between">
         <span className="text-osrs-parchment-dark/60 text-xs">
-          Example — message {asEmbedDescription ? "inside the embed" : "above the embed"}
+          {asEmbedDescription
+            ? t("Example — message inside the embed")
+            : t("Example — message above the embed")}
         </span>
         {onRoll && (
           <button
             type="button"
             onClick={onRoll}
             className="text-osrs-parchment-dark/60 hover:text-osrs-parchment text-xs"
-            title="Preview another random message"
+            title={t("Preview another random message")}
           >
-            🎲 Roll another
+            {t("🎲 Roll another")}
           </button>
         )}
       </div>
@@ -297,7 +315,7 @@ function DeathMessagePreview({
               <span className="rounded bg-[#5865f2] px-1 text-[10px] font-semibold text-white">
                 APP
               </span>
-              <span className="text-xs text-[#949ba4]">Today</span>
+              <span className="text-xs text-[#949ba4]">{t("Today")}</span>
             </div>
             <div className="mt-0.5 text-sm text-[#dbdee1]">{formatInline(contentLine, "dm-c")}</div>
             <div

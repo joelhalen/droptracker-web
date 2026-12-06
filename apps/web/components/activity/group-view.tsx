@@ -33,17 +33,20 @@ import {
   GroupPointsTab,
 } from "@/components/activity/group-tabs";
 import { RecapPanel } from "@/components/activity/recap-panel";
+import { useT } from "@/lib/i18n/areas/activity";
+import { msg } from "@/lib/i18n";
 
 const TABS: { key: GroupTab; label: string }[] = [
-  { key: "overview", label: "Overview" },
-  { key: "lootboard", label: "Lootboard" },
-  { key: "clan-log", label: "Clan Log" },
-  { key: "pbs", label: "Personal bests" },
-  { key: "points", label: "Points" },
-  { key: "recaps", label: "Recaps" },
+  { key: "overview", label: msg("Overview") },
+  { key: "lootboard", label: msg("Lootboard") },
+  { key: "clan-log", label: msg("Clan Log") },
+  { key: "pbs", label: msg("Personal bests") },
+  { key: "points", label: msg("Points") },
+  { key: "recaps", label: msg("Recaps") },
 ];
 
 export function GroupView({ id, tab: initialTab }: { id: number; tab?: GroupTab }) {
+  const t = useT();
   const nav = useActivityNav();
   const [profile, setProfile] = useState<GroupProfile | null>(null);
   const [failed, setFailed] = useState<"missing" | "error" | null>(null);
@@ -68,15 +71,17 @@ export function GroupView({ id, tab: initialTab }: { id: number; tab?: GroupTab 
   if (failed) {
     return (
       <div>
-        <BackBar title="Group" onBack={nav.pop} />
-        <ErrorNote>{failed === "missing" ? "This group doesn't exist." : "Couldn't load this group."}</ErrorNote>
+        <BackBar title={t("Group")} onBack={nav.pop} />
+        <ErrorNote>
+          {failed === "missing" ? t("This group doesn't exist.") : t("Couldn't load this group.")}
+        </ErrorNote>
       </div>
     );
   }
   if (!profile) {
     return (
       <div>
-        <BackBar title="Group" onBack={nav.pop} />
+        <BackBar title={t("Group")} onBack={nav.pop} />
         <LoadingBlock rows={5} />
       </div>
     );
@@ -112,7 +117,7 @@ export function GroupView({ id, tab: initialTab }: { id: number; tab?: GroupTab 
               onClick={() => void openExternal(profile.discord_url!)}
               className="bg-osrs-bronze hover:bg-osrs-gold hover:text-osrs-brown-dark rounded-lg px-3 py-1.5 text-[12.5px] font-medium"
             >
-              Join Discord
+              {t("Join Discord")}
             </button>
           </div>
         )}
@@ -120,21 +125,21 @@ export function GroupView({ id, tab: initialTab }: { id: number; tab?: GroupTab 
 
       <nav
         className="border-osrs-bronze/25 -mx-1 mt-3 flex gap-1 overflow-x-auto border-b px-1"
-        aria-label="Group sections"
+        aria-label={t("Group sections")}
       >
-        {TABS.filter((t) => t.key !== "points" || profile.points_enabled !== false).map((t) => (
+        {TABS.filter((tb) => tb.key !== "points" || profile.points_enabled !== false).map((tb) => (
           <button
-            key={t.key}
+            key={tb.key}
             type="button"
-            onClick={() => setTab(t.key)}
-            aria-current={tab === t.key}
+            onClick={() => setTab(tb.key)}
+            aria-current={tab === tb.key}
             className={`shrink-0 border-b-2 px-3 py-2 text-[12.5px] whitespace-nowrap transition-colors ${
-              tab === t.key
+              tab === tb.key
                 ? "border-osrs-gold text-osrs-gold-bright font-semibold"
                 : "text-osrs-parchment-dark/65 hover:text-osrs-gold-bright border-transparent"
             }`}
           >
-            {t.label}
+            {t(tb.label)}
           </button>
         ))}
       </nav>
@@ -149,7 +154,7 @@ export function GroupView({ id, tab: initialTab }: { id: number; tab?: GroupTab 
       </div>
 
       <ExternalButton href={`${SITE_ORIGIN}/groups/${profile.id}`}>
-        Open this group on droptracker.io
+        {t("Open this group on droptracker.io")}
       </ExternalButton>
     </div>
   );
@@ -162,19 +167,20 @@ function GroupOverview({
   profile: GroupProfile;
   onTab: (tab: GroupTab) => void;
 }) {
+  const t = useT();
   const records = profile.records ?? [];
   const topPlayers = profile.top_players ?? [];
   const bosses = profile.top_bosses ?? [];
   return (
     <div>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <StatTile label="Members" value={profile.member_count.toLocaleString()} />
+        <StatTile label={t("Members")} value={profile.member_count.toLocaleString()} />
         <StatTile
-          label="Global rank"
+          label={t("Global rank")}
           value={profile.global_rank ? `#${profile.global_rank.toLocaleString()}` : "—"}
         />
         <StatTile
-          label="Monthly loot"
+          label={t("Monthly loot")}
           value={
             profile.monthly_loot ? (
               <CountUp value={gpAmount(profile.monthly_loot)} formatted={gpText(profile.monthly_loot)} />
@@ -184,7 +190,7 @@ function GroupOverview({
           }
         />
         <div className="bg-osrs-surface-2/70 rounded-lg px-4 py-3">
-          <div className="text-osrs-parchment-dark/60 text-xs tracking-wide uppercase">Top player</div>
+          <div className="text-osrs-parchment-dark/60 text-xs tracking-wide uppercase">{t("Top player")}</div>
           {profile.top_player ? (
             <EntityChip
               entity={{ kind: "player", id: profile.top_player.id, name: profile.top_player.name }}
@@ -203,13 +209,13 @@ function GroupOverview({
       {records.length > 0 && (
         <div>
           <div className="flex items-baseline justify-between gap-2">
-            <SectionHeading>Clan records</SectionHeading>
+            <SectionHeading>{t("Clan records")}</SectionHeading>
             <button
               type="button"
               onClick={() => onTab("pbs")}
               className="text-osrs-parchment-dark/70 hover:text-osrs-gold-bright shrink-0 text-[12px]"
             >
-              All personal bests →
+              {t("All personal bests →")}
             </button>
           </div>
           <RecordsShowcase records={records} />
@@ -218,33 +224,33 @@ function GroupOverview({
 
       <div className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-6">
         <div>
-          <SectionHeading>Top players this month</SectionHeading>
+          <SectionHeading>{t("Top players this month")}</SectionHeading>
           <Card padding="p-3.5">
             {topPlayers.length > 0 ? (
               <TopPlayersList players={topPlayers} />
             ) : (
-              <EmptyNote>Member rankings appear once loot starts coming in.</EmptyNote>
+              <EmptyNote>{t("Member rankings appear once loot starts coming in.")}</EmptyNote>
             )}
           </Card>
         </div>
         <div>
-          <SectionHeading>Most active bosses</SectionHeading>
+          <SectionHeading>{t("Most active bosses")}</SectionHeading>
           <Card padding="p-3.5">
             {bosses.length > 0 ? (
               <BossActivityList bosses={bosses} />
             ) : (
-              <EmptyNote>The clan&apos;s most-farmed bosses will show up here.</EmptyNote>
+              <EmptyNote>{t("The clan's most-farmed bosses will show up here.")}</EmptyNote>
             )}
           </Card>
         </div>
       </div>
 
-      <SectionHeading>Recent submissions</SectionHeading>
+      <SectionHeading>{t("Recent submissions")}</SectionHeading>
       <Card padding="p-3">
         <SubmissionList
           submissions={profile.recent_submissions}
           showPlayer
-          emptyHint="Tracked loot for this clan will appear here."
+          emptyHint={t("Tracked loot for this clan will appear here.")}
         />
       </Card>
     </div>

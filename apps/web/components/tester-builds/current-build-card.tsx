@@ -16,6 +16,7 @@ import {
   matchesHubRelease,
   versionLabel,
 } from "@/lib/tester-builds";
+import { getT } from "@/lib/i18n/server";
 import { CommitLink, When } from "./build-bits";
 
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {
@@ -27,7 +28,7 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
   );
 }
 
-export function CurrentBuildCard({
+export async function CurrentBuildCard({
   build,
   statusLine,
 }: {
@@ -35,23 +36,24 @@ export function CurrentBuildCard({
   /** "You have this build." and friends; null when there is nothing to say. */
   statusLine: string | null;
 }) {
+  const t = await getT();
   return (
     <Card className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 space-y-3">
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="gold" size="lg">
-              {versionLabel(build.version)}
+              {versionLabel(build.version, undefined, t)}
             </Badge>
             {build.runelite_version && (
               <span className="text-osrs-parchment-dark/80 text-sm">
-                for RuneLite {build.runelite_version}
+                {t("for RuneLite {version}", { version: build.runelite_version })}
               </span>
             )}
           </div>
           <dl className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
-            <Fact label="Built">
-              <When unix={build.built_at} />
+            <Fact label={t("Built")}>
+              <When unix={build.built_at} empty={t("Unknown")} />
               {build.built_at != null && (
                 <>
                   {" "}
@@ -60,23 +62,23 @@ export function CurrentBuildCard({
               )}
             </Fact>
             {(build.short || build.commit) && (
-              <Fact label="Commit">
+              <Fact label={t("Commit")}>
                 <CommitLink repoUrl={build.repo_url} commit={build.commit} short={build.short} />
               </Fact>
             )}
-            <Fact label="Size">{formatBytes(build.size_bytes)}</Fact>
+            <Fact label={t("Size")}>{formatBytes(build.size_bytes)}</Fact>
           </dl>
         </div>
 
         <div className="flex flex-col items-start gap-1.5 sm:items-end">
           <a href={downloadPath} className={buttonVariants({ variant: "primary", size: "lg" })}>
-            Download
+            {t("Download")}
           </a>
           {statusLine && <p className="text-osrs-parchment-dark/70 text-xs">{statusLine}</p>}
         </div>
       </div>
 
-      {matchesHubRelease(build) && <Alert variant="info">{HUB_RELEASE_MATCH_LINE}</Alert>}
+      {matchesHubRelease(build) && <Alert variant="info">{t(HUB_RELEASE_MATCH_LINE)}</Alert>}
 
       {build.sha256 && (
         <p className="text-osrs-parchment-dark/50 text-xs break-all">

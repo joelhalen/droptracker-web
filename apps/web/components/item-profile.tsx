@@ -1,3 +1,5 @@
+"use client";
+
 /**
  * An item's page body: GE value, lifetime and monthly totals, who received it
  * recently, which NPCs drop it, and its top receivers.
@@ -11,8 +13,11 @@ import { RecentDropsList, TopPlayersList } from "@/components/entity-activity";
 import { EntityLink, ExternalLink } from "@/components/entity-link";
 import { Card, EmptyState, StatTile } from "@/components/ui";
 import { formatRarity } from "@/lib/format";
+import { rich } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/players";
 
 export function ItemProfile({ item }: { item: ItemDetail }) {
+  const t = useT();
   const building = item.stats_status === "building";
 
   return (
@@ -30,10 +35,12 @@ export function ItemProfile({ item }: { item: ItemDetail }) {
             <p className="text-osrs-parchment-dark/70 text-sm">
               {item.ge_value ? (
                 <>
-                  GE value{" "}
-                  <span className="text-osrs-green font-semibold">
-                    {item.ge_value.value_formatted} gp
-                  </span>
+                  {rich(
+                    t,
+                    "GE value <b>{value} gp</b>",
+                    { b: (c) => <span className="text-osrs-green font-semibold">{c}</span> },
+                    { value: item.ge_value.value_formatted },
+                  )}
                   {" · "}
                 </>
               ) : null}
@@ -47,36 +54,39 @@ export function ItemProfile({ item }: { item: ItemDetail }) {
 
       {building ? (
         <p className="text-osrs-parchment-dark/60 border-osrs-bronze/30 bg-osrs-surface-2/50 rounded border px-3 py-2 text-xs">
-          Lifetime stats for this item are being computed. Check back in a minute.
+          {t("Lifetime stats for this item are being computed. Check back in a minute.")}
         </p>
       ) : (
         item.lifetime && (
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <StatTile
-              label="Times received"
+              label={t("Times received")}
               value={item.lifetime.drop_count.toLocaleString()}
-              hint="all time"
+              hint={t("all time")}
             />
             <StatTile
-              label="Total value"
+              label={t("Total value")}
               value={item.lifetime.loot.value_formatted}
               hint={
                 item.lifetime.quantity !== item.lifetime.drop_count
-                  ? `${item.lifetime.quantity.toLocaleString()} total quantity`
-                  : "all time"
+                  ? t("{count} total quantity", { count: item.lifetime.quantity.toLocaleString() })
+                  : t("all time")
               }
             />
             <StatTile
-              label="Unique receivers"
+              label={t("Unique receivers")}
               value={item.lifetime.unique_players.toLocaleString()}
-              hint="all time"
+              hint={t("all time")}
             />
             <StatTile
-              label="This month"
+              label={t("This month")}
               value={item.month?.loot.value_formatted ?? "—"}
               hint={
                 item.month
-                  ? `${item.month.drop_count.toLocaleString()} drops · ${item.month.unique_players.toLocaleString()} players`
+                  ? t("{drops} drops · {players} players", {
+                      drops: item.month.drop_count.toLocaleString(),
+                      players: item.month.unique_players.toLocaleString(),
+                    })
                   : undefined
               }
             />
@@ -87,7 +97,7 @@ export function ItemProfile({ item }: { item: ItemDetail }) {
       <div className="grid gap-6 xl:grid-cols-3">
         <div className="min-w-0 space-y-6 xl:col-span-2">
           <Card>
-            <h2 className="text-osrs-gold mb-3 text-lg font-semibold">Recently received by</h2>
+            <h2 className="text-osrs-gold mb-3 text-lg font-semibold">{t("Recently received by")}</h2>
             <RecentDropsList
               rows={item.recent_drops.map((d) => ({
                 drop_id: d.drop_id,
@@ -105,11 +115,11 @@ export function ItemProfile({ item }: { item: ItemDetail }) {
           </Card>
 
           <Card>
-            <h2 className="text-osrs-gold mb-3 text-lg font-semibold">Dropped by</h2>
+            <h2 className="text-osrs-gold mb-3 text-lg font-semibold">{t("Dropped by")}</h2>
             {item.sources.npcs.length === 0 ? (
               <EmptyState
-                title="No known drop sources"
-                hint="This item isn't in any NPC drop table we track."
+                title={t("No known drop sources")}
+                hint={t("This item isn't in any NPC drop table we track.")}
               />
             ) : (
               <>
@@ -133,17 +143,17 @@ export function ItemProfile({ item }: { item: ItemDetail }) {
                       <span
                         className="text-osrs-parchment-dark/80 shrink-0 text-sm tabular-nums"
                         title={
-                          n.rarity < 1 ? `${(n.rarity * 100).toPrecision(3)}% per roll` : undefined
+                          n.rarity < 1 ? t("{pct}% per roll", { pct: (n.rarity * 100).toPrecision(3) }) : undefined
                         }
                       >
-                        {formatRarity(n.rarity)}
+                        {formatRarity(n.rarity, t)}
                       </span>
                     </li>
                   ))}
                 </ul>
                 {item.sources.total > item.sources.npcs.length && (
                   <p className="text-osrs-parchment-dark/50 mt-2 text-xs">
-                    +{(item.sources.total - item.sources.npcs.length).toLocaleString()} more sources
+                    {t("+{count} more sources", { count: (item.sources.total - item.sources.npcs.length).toLocaleString() })}
                   </p>
                 )}
               </>
@@ -153,9 +163,9 @@ export function ItemProfile({ item }: { item: ItemDetail }) {
 
         <div className="min-w-0">
           <Card>
-            <h2 className="text-osrs-gold mb-3 text-lg font-semibold">Top receivers</h2>
+            <h2 className="text-osrs-gold mb-3 text-lg font-semibold">{t("Top receivers")}</h2>
             {building ? (
-              <EmptyState title="Computing…" hint="Top receivers appear once stats finish building." />
+              <EmptyState title={t("Computing…")} hint={t("Top receivers appear once stats finish building.")} />
             ) : (
               <TopPlayersList rows={item.top_receivers} />
             )}

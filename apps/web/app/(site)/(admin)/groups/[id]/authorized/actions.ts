@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { RankRoleConfigSchema, type RankRoleConfig } from "@droptracker/api-types";
 import { api, ApiError } from "@/lib/api";
 import { getUser, canAdminGroup, isGroupOwner } from "@/lib/auth";
+import { getT } from "@/lib/i18n/server";
 
 /**
  * Roster mutations are OWNER-only (web86a). Before the split every authorized
@@ -14,7 +15,8 @@ import { getUser, canAdminGroup, isGroupOwner } from "@/lib/auth";
 async function assertOwner(groupId: number) {
   const user = await getUser();
   if (!user || !isGroupOwner(user, groupId)) {
-    throw new Error("Only this group's owner can change who administers it.");
+    const t = await getT();
+    throw new Error(t("Only this group's owner can change who administers it."));
   }
 }
 
@@ -22,7 +24,8 @@ async function assertOwner(groupId: number) {
 async function assertAdmin(groupId: number) {
   const user = await getUser();
   if (!user || !canAdminGroup(user, groupId)) {
-    throw new Error("Forbidden: you do not administer this group.");
+    const t = await getT();
+    throw new Error(t("Forbidden: you do not administer this group."));
   }
 }
 

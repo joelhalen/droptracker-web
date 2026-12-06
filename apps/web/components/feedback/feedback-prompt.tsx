@@ -36,6 +36,7 @@ import {
 } from "@/lib/feedback";
 import { useMe } from "@/lib/use-me";
 import { useInBuilderPreview } from "@/lib/page-layout/preview-frame";
+import { useT } from "@/lib/i18n/areas/common";
 import { FeedbackDetails, GroupPicker, RatingRow } from "./feedback-form";
 
 /** Pages where the card would get in the way. */
@@ -127,6 +128,7 @@ function FeedbackCard({
   startGroupId: number | null;
   onGone: () => void;
 }) {
+  const t = useT();
   const [draft, setDraft] = useState<FeedbackDraft>(() => blankDraft(startGroupId));
   const [phase, setPhase] = useState<"ask" | "sending" | "thanks">("ask");
   const [error, setError] = useState<string | null>(null);
@@ -147,8 +149,8 @@ function FeedbackCard({
 
   useEffect(() => {
     if (phase !== "thanks") return;
-    const t = setTimeout(onGone, 4000);
-    return () => clearTimeout(t);
+    const timer = setTimeout(onGone, 4000);
+    return () => clearTimeout(timer);
   }, [phase, onGone]);
 
   const send = async (): Promise<boolean> => {
@@ -158,7 +160,7 @@ function FeedbackCard({
     setError(null);
     const res = await submitFeedback(answer).catch(() => ({
       ok: false as const,
-      error: "Couldn't send that. Please try again.",
+      error: t("Couldn't send that. Please try again."),
     }));
     if (!res.ok) {
       setPhase("ask");
@@ -199,7 +201,7 @@ function FeedbackCard({
     >
       {phase === "thanks" ? (
         <div className="flex items-start justify-between gap-3">
-          <p className="text-osrs-gold text-sm font-semibold">Thanks. We read every one of these.</p>
+          <p className="text-osrs-gold text-sm font-semibold">{t("Thanks. We read every one of these.")}</p>
           <CloseX onClick={onGone} />
         </div>
       ) : (
@@ -207,10 +209,10 @@ function FeedbackCard({
           <div className="mb-3 flex items-start justify-between gap-3">
             <div>
               <p className="text-osrs-parchment-dark/60 text-[11px] font-semibold tracking-wide uppercase">
-                Quick question
+                {t("Quick question")}
               </p>
               <h2 id={titleId} className="text-osrs-gold mt-0.5 text-base leading-snug font-semibold">
-                How would you rate The DropTracker?
+                {t("How would you rate The DropTracker?")}
               </h2>
             </div>
             <CloseX onClick={() => close(false)} />
@@ -240,20 +242,20 @@ function FeedbackCard({
                   disabled={phase === "sending" || gap !== null}
                   onClick={() => void send()}
                 >
-                  {phase === "sending" ? "Sending..." : "Send feedback"}
+                  {phase === "sending" ? t("Sending...") : t("Send feedback")}
                 </Button>
-                {gap && <p className="text-osrs-parchment-dark/70 text-center text-xs">{gapMessage(gap)}</p>}
+                {gap && <p className="text-osrs-parchment-dark/70 text-center text-xs">{gapMessage(gap, t)}</p>}
               </>
             )}
           </div>
 
           <div className="text-osrs-parchment-dark/60 mt-3 flex justify-center gap-3 text-xs">
             <button type="button" className="hover:text-osrs-gold-bright" onClick={() => close(false)}>
-              Not now
+              {t("Not now")}
             </button>
             <span aria-hidden>·</span>
             <button type="button" className="hover:text-osrs-gold-bright" onClick={() => close(true)}>
-              Don&apos;t ask again
+              {t("Don't ask again")}
             </button>
           </div>
         </>
@@ -263,10 +265,11 @@ function FeedbackCard({
 }
 
 function CloseX({ onClick }: { onClick: () => void }) {
+  const t = useT();
   return (
     <button
       type="button"
-      aria-label="Close"
+      aria-label={t("Close")}
       onClick={onClick}
       className="text-osrs-parchment-dark/60 hover:text-osrs-gold-bright -m-1 shrink-0 p-1"
     >

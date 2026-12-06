@@ -9,6 +9,7 @@
 import { useState, type ReactNode } from "react";
 import { SearchInput } from "@/components/event-member-list";
 import { rsnIncludes } from "@/lib/rsn";
+import { useT } from "@/lib/i18n/areas/common";
 
 export type PagedCard = {
   key: string | number;
@@ -21,8 +22,8 @@ export function PagedCardList({
   cards,
   pageSize = 20,
   className,
-  noun = "teams",
-  searchPlaceholder = "Search…",
+  noun: nounProp,
+  searchPlaceholder: searchPlaceholderProp,
   pinKey,
 }: {
   cards: PagedCard[];
@@ -35,6 +36,9 @@ export function PagedCardList({
   /** The viewer's own card: shown first when it would fall past the page. */
   pinKey?: string | number | null;
 }) {
+  const t = useT();
+  const noun = nounProp ?? t("teams");
+  const searchPlaceholder = searchPlaceholderProp ?? t("Search…");
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(pageSize);
   const q = query.trim();
@@ -62,14 +66,22 @@ export function PagedCardList({
           </div>
           <span className="text-osrs-parchment-dark/55 text-xs tabular-nums">
             {q
-              ? `${matches.length.toLocaleString()} of ${cards.length.toLocaleString()} ${noun}`
-              : `Showing ${shown.length.toLocaleString()} of ${cards.length.toLocaleString()} ${noun}`}
+              ? t("{matches} of {total} {noun}", {
+                  matches: matches.length.toLocaleString(),
+                  total: cards.length.toLocaleString(),
+                  noun,
+                })
+              : t("Showing {shown} of {total} {noun}", {
+                  shown: shown.length.toLocaleString(),
+                  total: cards.length.toLocaleString(),
+                  noun,
+                })}
           </span>
         </div>
       )}
       {pinned && <div className={className}>{pinned.node}</div>}
       {matches.length === 0 ? (
-        <p className="text-osrs-parchment-dark/55 text-sm">Nothing matches “{q}”.</p>
+        <p className="text-osrs-parchment-dark/55 text-sm">{t("Nothing matches “{q}”.", { q })}</p>
       ) : (
         <div className={className}>
           {shown.map((c) => (
@@ -86,10 +98,10 @@ export function PagedCardList({
             onClick={() => setLimit((n) => n + pageSize)}
             className="border-osrs-bronze/40 hover:border-osrs-gold/60 text-osrs-gold rounded border px-3 py-1.5 text-sm"
           >
-            Show {Math.min(pageSize, left).toLocaleString()} more
+            {t("Show {count} more", { count: Math.min(pageSize, left).toLocaleString() })}
           </button>
           <span className="text-osrs-parchment-dark/50 text-xs">
-            {left.toLocaleString()} more {noun}
+            {t("{count} more {noun}", { count: left.toLocaleString(), noun })}
           </span>
         </div>
       )}

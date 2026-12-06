@@ -21,15 +21,17 @@ import {
 } from "@/app/(site)/(admin)/groups/[id]/embeds/footer-actions";
 import { resolveFooter } from "@/lib/notification-footers";
 import { Alert, Button, Card, Input, Select } from "@/components/ui";
+import { msg, rich } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/groups";
 
 type Choice = { mode: FooterMode; text: string };
 /** "inherit" = no row for the type: it follows the choice above it. */
 type TypeChoice = { mode: FooterMode | "inherit"; text: string };
 
 const MODE_LABELS: Record<FooterMode, string> = {
-  default: "DropTracker footer",
-  none: "No footer",
-  custom: "Your own text",
+  default: msg("DropTracker footer"),
+  none: msg("No footer"),
+  custom: msg("Your own text"),
 };
 
 function toChoice(c: FooterChoice | null | undefined): Choice {
@@ -47,18 +49,19 @@ function ChoiceEditor({
   inheritLabel?: string;
   label: string;
 }) {
+  const t = useT();
   return (
     <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center">
       <Select
         value={value.mode}
-        aria-label={`${label} footer`}
+        aria-label={t("{label} footer", { label })}
         onChange={(e) => onChange({ ...value, mode: e.target.value as TypeChoice["mode"] })}
         className="sm:w-48 sm:shrink-0"
       >
         {inheritLabel && <option value="inherit">{inheritLabel}</option>}
         {(Object.keys(MODE_LABELS) as FooterMode[]).map((m) => (
           <option key={m} value={m}>
-            {MODE_LABELS[m]}
+            {t(MODE_LABELS[m])}
           </option>
         ))}
       </Select>
@@ -69,8 +72,8 @@ function ChoiceEditor({
           maxLength={FOOTER_TEXT_MAX}
           onChange={(e) => onChange({ ...value, text: e.target.value })}
           className="w-full min-w-0"
-          placeholder="Your clan name | your-site.com"
-          aria-label={`${label} footer text`}
+          placeholder={t("Your clan name | your-site.com")}
+          aria-label={t("{label} footer text", { label })}
         />
       )}
     </div>
@@ -84,12 +87,13 @@ export function FooterEditor({
   groupId: number;
   initial: NotificationFooters;
 }) {
+  const t = useT();
   const [saved, setSaved] = useState(initial);
   const [all, setAll] = useState<Choice>(() => toChoice(initial.all));
   const [types, setTypes] = useState<Partial<Record<FooterType, TypeChoice>>>(
     () =>
       Object.fromEntries(
-        Object.entries(initial.types).map(([t, c]) => [t, toChoice(c)]),
+        Object.entries(initial.types).map(([type, c]) => [type, toChoice(c)]),
       ) as Partial<Record<FooterType, TypeChoice>>,
   );
   const [perType, setPerType] = useState(() => Object.keys(initial.types).length > 0);
@@ -98,13 +102,13 @@ export function FooterEditor({
   const [pending, startTransition] = useTransition();
 
   const ours = saved.default_footer ?? "";
-  const typeChoice = (t: FooterType): TypeChoice => types[t] ?? { mode: "inherit", text: "" };
+  const typeChoice = (type: FooterType): TypeChoice => types[type] ?? { mode: "inherit", text: "" };
 
   const load = (data: NotificationFooters) => {
     setSaved(data);
     setAll(toChoice(data.all));
     setTypes(
-      Object.fromEntries(Object.entries(data.types).map(([t, c]) => [t, toChoice(c)])) as Partial<
+      Object.fromEntries(Object.entries(data.types).map(([type, c]) => [type, toChoice(c)])) as Partial<
         Record<FooterType, TypeChoice>
       >,
     );
@@ -119,23 +123,23 @@ export function FooterEditor({
     types: Object.fromEntries(
       Object.entries(types)
         .filter(([, c]) => perType && c && c.mode !== "inherit")
-        .map(([t, c]) => [t, { mode: c!.mode as FooterMode, text: c!.text }]),
+        .map(([type, c]) => [type, { mode: c!.mode as FooterMode, text: c!.text }]),
     ),
   };
 
   const save = () => {
     const blank = [
-      ...(all.mode === "custom" && !all.text.trim() ? ["every notification"] : []),
+      ...(all.mode === "custom" && !all.text.trim() ? [t("every notification")] : []),
       ...(perType
         ? Object.entries(types)
             .filter(([, c]) => c?.mode === "custom" && !c.text.trim())
-            .map(([t]) => FOOTER_TYPE_LABELS[t as FooterType])
+            .map(([type]) => t(FOOTER_TYPE_LABELS[type as FooterType]))
         : []),
     ];
     if (blank.length) {
       setMessage({
         tone: "error",
-        text: `Enter footer text for ${blank.join(", ")}, or choose No footer.`,
+        text: t("Enter footer text for {types}, or choose No footer.", { types: blank.join(", ") }),
       });
       return;
     }
@@ -149,12 +153,12 @@ export function FooterEditor({
         return;
       }
       load(res.data);
-      setMessage({ tone: "success", text: "Saved. New notifications use it within a minute." });
+      setMessage({ tone: "success", text: t("Saved. New notifications use it within a minute.") });
     });
   };
 
   const reset = () => {
-    if (!window.confirm("Go back to the DropTracker footer on every notification?")) return;
+    if (!window.confirm(t("Go back to the DropTracker footer on every notification?"))) return;
     startTransition(async () => {
       const res = await resetNotificationFootersAction(groupId);
       if (!res.ok) {
@@ -163,7 +167,7 @@ export function FooterEditor({
       }
       load(res.data);
       setPerType(false);
-      setMessage({ tone: "success", text: "Back to the DropTracker footer." });
+      setMessage({ tone: "success", text: t("Back to the DropTracker footer.") });
     });
   };
 
@@ -175,25 +179,29 @@ export function FooterEditor({
 
       <Card padding="p-5" className="space-y-3">
         <div>
-          <h3 className="text-osrs-gold text-sm font-semibold">Every notification</h3>
+          <h3 className="text-osrs-gold text-sm font-semibold">{t("Every notification")}</h3>
           <p className="text-osrs-parchment-dark/60 mt-1 text-xs">
-            The small line under each embed the bot posts. By default it reads &quot;{ours}&quot;.
-            You can remove it or use your own text.
+            {t(
+              "The small line under each embed the bot posts. By default it reads \"{footer}\". You can remove it or use your own text.",
+              { footer: ours },
+            )}
           </p>
         </div>
         <ChoiceEditor
           value={all}
-          label="Every notification"
+          label={t("Every notification")}
           onChange={(next) => {
             setAll({ mode: next.mode === "inherit" ? "default" : next.mode, text: next.text });
             setDirty(true);
           }}
         />
         <p className="text-osrs-parchment-dark/50 text-xs">
-          Placeholders work too.{" "}
-          <code className="text-osrs-gold-bright">{"{player_name_plain}"}</code> works everywhere;
-          others, like <code className="text-osrs-gold-bright">{"{npc_name}"}</code>, fill in only
-          on the notifications that have them and are left blank on the rest.
+          {rich(
+            t,
+            "Placeholders work too. <code>{token1}</code> works everywhere; others, like <code>{token2}</code>, fill in only on the notifications that have them and are left blank on the rest.",
+            { code: (c) => <code className="text-osrs-gold-bright">{c}</code> },
+            { token1: "{player_name_plain}", token2: "{npc_name}" },
+          )}
         </p>
       </Card>
 
@@ -208,31 +216,31 @@ export function FooterEditor({
             }}
             className="accent-osrs-gold"
           />
-          Set a different footer for some notification types
+          {t("Set a different footer for some notification types")}
         </label>
         {perType && (
           <div className="divide-osrs-bronze/20 divide-y">
-            {saved.footer_types.map((t) => {
-              const fallback = saved.fallback_types[t] as FooterType | undefined;
-              const sent = resolveFooter(draftFooters, t);
+            {saved.footer_types.map((type) => {
+              const fallback = saved.fallback_types[type] as FooterType | undefined;
+              const sent = resolveFooter(draftFooters, type);
               return (
-                <div key={t} className="grid grid-cols-1 gap-2 py-3 md:grid-cols-[12rem_1fr]">
+                <div key={type} className="grid grid-cols-1 gap-2 py-3 md:grid-cols-[12rem_1fr]">
                   <div>
-                    <div className="text-osrs-parchment text-sm">{FOOTER_TYPE_LABELS[t]}</div>
+                    <div className="text-osrs-parchment text-sm">{t(FOOTER_TYPE_LABELS[type])}</div>
                     <div className="text-osrs-parchment-dark/50 truncate text-xs">
-                      {sent === null ? "No footer" : sent}
+                      {sent === null ? t("No footer") : sent}
                     </div>
                   </div>
                   <ChoiceEditor
-                    value={typeChoice(t)}
-                    label={FOOTER_TYPE_LABELS[t]}
+                    value={typeChoice(type)}
+                    label={t(FOOTER_TYPE_LABELS[type])}
                     inheritLabel={
                       fallback
-                        ? `Same as ${FOOTER_TYPE_LABELS[fallback]}`
-                        : "Same as every notification"
+                        ? t("Same as {type}", { type: t(FOOTER_TYPE_LABELS[fallback]) })
+                        : t("Same as every notification")
                     }
                     onChange={(next) => {
-                      setTypes((m) => ({ ...m, [t]: next }));
+                      setTypes((m) => ({ ...m, [type]: next }));
                       setDirty(true);
                     }}
                   />
@@ -245,14 +253,14 @@ export function FooterEditor({
 
       <div className="flex flex-wrap items-center gap-3">
         <Button variant="secondary" type="button" onClick={save} disabled={pending || !dirty}>
-          {pending ? "Saving…" : "Save footer"}
+          {pending ? t("Saving…") : t("Save footer")}
         </Button>
         {hasSaved && (
           <Button variant="ghost" type="button" onClick={reset} disabled={pending}>
-            Use the DropTracker footer everywhere
+            {t("Use the DropTracker footer everywhere")}
           </Button>
         )}
-        {dirty && <span className="text-osrs-parchment-dark/60 text-xs">Unsaved changes</span>}
+        {dirty && <span className="text-osrs-parchment-dark/60 text-xs">{t("Unsaved changes")}</span>}
       </div>
     </div>
   );

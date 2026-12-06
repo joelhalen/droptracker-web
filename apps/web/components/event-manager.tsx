@@ -91,21 +91,39 @@ import { useDetailCrumb } from "@/components/tab-nav";
 import { EventGeneralSetup, GENERAL_TAB_LEAVE_MESSAGE } from "@/components/event-general-setup";
 import { boardTileTags } from "@/lib/board-tasks";
 import type { BoardLayoutSummary, BoardPinRequest } from "@/lib/board-tasks";
+import { intlLocale, msg, rich } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/events";
 
 const field =
   "border-osrs-bronze/40 bg-osrs-brown-dark/40 focus:border-osrs-gold rounded border px-3 py-2 text-sm outline-none";
 
 /** Team leadership (web48a) roster badges, styled as on the public team page. */
 const ROLE_BADGE: Record<EventTeamRole, { label: string; className: string }> = {
-  leader: { label: "👑 Leader", className: "border-osrs-gold/40 bg-osrs-gold/15 text-osrs-gold" },
+  leader: { label: msg("👑 Leader"), className: "border-osrs-gold/40 bg-osrs-gold/15 text-osrs-gold" },
   co_leader: {
-    label: "⭐ Co-leader",
+    label: msg("⭐ Co-leader"),
     className: "border-osrs-bronze/40 bg-osrs-bronze/15 text-osrs-parchment-dark/80",
   },
 };
 
+const STATUS_LABEL: Record<EventDetail["status"], string> = {
+  draft: msg("draft"),
+  active: msg("active"),
+  past: msg("past"),
+};
+
+/** The header's short formation-mode wording. */
+const FORMATION_SHORT: Record<string, string> = {
+  self_join: msg("self join"),
+  auto_assign: msg("auto assign"),
+  signup_pool: msg("signup pool"),
+  admin_assign: msg("admin assign"),
+  solo: msg("solo"),
+};
+
 /** Colored draft/active/past chip (explicit lifecycle, Task 21). */
 function StatusChip({ status }: { status: EventDetail["status"] }) {
+  const t = useT();
   const styles: Record<EventDetail["status"], string> = {
     draft: "bg-osrs-bronze/20 text-osrs-parchment-dark/80",
     active: "bg-green-500/15 text-green-400",
@@ -115,7 +133,7 @@ function StatusChip({ status }: { status: EventDetail["status"] }) {
     <span
       className={`${styles[status]} rounded px-1.5 py-0.5 text-xs font-medium uppercase tracking-wide`}
     >
-      {status}
+      {t(STATUS_LABEL[status])}
     </span>
   );
 }
@@ -124,16 +142,16 @@ function StatusChip({ status }: { status: EventDetail["status"] }) {
  * one endless scroll — including the Discord settings that lived on their own
  * page — now sits behind one tab bar under the always-visible header. */
 const MANAGER_TABS = [
-  { key: "general", label: "General" },
-  { key: "competition", label: "Competition" },
-  { key: "tasks", label: "Tasks" },
-  { key: "teams", label: "Teams" },
-  { key: "board", label: "Board" },
-  { key: "prizes", label: "Prize Pot" },
-  { key: "points", label: "Clan Points" },
-  { key: "discord", label: "Discord" },
-  { key: "review", label: "Review" },
-  { key: "audit", label: "Audit" },
+  { key: "general", label: msg("General") },
+  { key: "competition", label: msg("Competition") },
+  { key: "tasks", label: msg("Tasks") },
+  { key: "teams", label: msg("Teams") },
+  { key: "board", label: msg("Board") },
+  { key: "prizes", label: msg("Prize Pot") },
+  { key: "points", label: msg("Clan Points") },
+  { key: "discord", label: msg("Discord") },
+  { key: "review", label: msg("Review") },
+  { key: "audit", label: msg("Audit") },
 ] as const;
 type ManagerTab = (typeof MANAGER_TABS)[number]["key"];
 
@@ -150,8 +168,9 @@ const READINESS_TARGET_TAB: Record<string, ManagerTab | undefined> = {
 /* The Discord panel is only hidden (not unmounted) when its tab loses focus,
  * so a draft survives a tab switch — but it's still unsaved, and it dies with
  * the page. Say exactly that rather than implying the edits are already gone. */
-const DISCORD_TAB_LEAVE_MESSAGE =
-  "Your Discord settings have unsaved changes. They stay on the tab for now, but they won't take effect — and will be lost when you leave this page — unless you save them. Switch tabs anyway?";
+const DISCORD_TAB_LEAVE_MESSAGE = msg(
+  "Your Discord settings have unsaved changes. They stay on the tab for now, but they won't take effect — and will be lost when you leave this page — unless you save them. Switch tabs anyway?",
+);
 
 /** The activation pre-flight result: a green "ready" note, or the list of
  * blockers each with a "Fix →" link to the manager section that resolves it. */
@@ -164,6 +183,7 @@ function ReadinessPanel({
   onGoto: (target: string) => void;
   onDismiss: () => void;
 }) {
+  const t = useT();
   // web119a: heads-ups that don't block the start (a clan under the roster
   // minimum is left out when the event begins).
   const warnings = readiness.warnings?.length ? (
@@ -179,15 +199,14 @@ function ReadinessPanel({
     return (
       <>
       <div className="rounded border border-green-600/40 bg-green-900/10 p-3 text-sm">
-        <p className="font-semibold text-green-400">✓ Ready to start</p>
+        <p className="font-semibold text-green-400">{t("✓ Ready to start")}</p>
         <p className="text-osrs-parchment-dark/70">
           {readiness.auto_start && readiness.starts_at != null ? (
-            <>
-              All checks pass — this event will auto-activate at{" "}
-              <LocalTime unix={readiness.starts_at} />.
-            </>
+            rich(t, "All checks pass — this event will auto-activate at <time/>.", {
+              time: () => <LocalTime unix={readiness.starts_at!} />,
+            })
           ) : (
-            "All checks pass — you can activate it now."
+            t("All checks pass — you can activate it now.")
           )}
         </p>
       </div>
@@ -200,18 +219,23 @@ function ReadinessPanel({
     <div className="border-osrs-red/40 bg-osrs-red/5 space-y-2 rounded border p-3 text-sm">
       <div className="flex items-start justify-between gap-3">
         <p className="text-osrs-red font-semibold">
-          Not ready yet — {readiness.blockers.length}{" "}
-          {readiness.blockers.length === 1 ? "thing" : "things"} to fix
           {readiness.auto_start && readiness.starts_at != null
-            ? " before it's due to start"
-            : ""}
-          :
+            ? t.plural(
+                readiness.blockers.length,
+                "Not ready yet — {count} thing to fix before it's due to start:",
+                "Not ready yet — {count} things to fix before it's due to start:",
+              )
+            : t.plural(
+                readiness.blockers.length,
+                "Not ready yet — {count} thing to fix:",
+                "Not ready yet — {count} things to fix:",
+              )}
         </p>
         <button
           onClick={onDismiss}
           className="text-osrs-parchment-dark/50 hover:text-osrs-gold-bright shrink-0 text-xs"
         >
-          Dismiss
+          {t("Dismiss")}
         </button>
       </div>
       <ul className="space-y-1.5">
@@ -223,7 +247,12 @@ function ReadinessPanel({
                 onClick={() => onGoto(b.target)}
                 className="text-osrs-gold-bright shrink-0 whitespace-nowrap text-xs hover:underline"
               >
-                Fix in {MANAGER_TABS.find((t) => t.key === READINESS_TARGET_TAB[b.target])?.label} →
+                {t("Fix in {tab} →", {
+                  tab: t(
+                    MANAGER_TABS.find((tabDef) => tabDef.key === READINESS_TARGET_TAB[b.target])
+                      ?.label ?? "",
+                  ),
+                })}
               </button>
             )}
           </li>
@@ -243,6 +272,7 @@ export function EventManager({
   groupId: number | null;
   event: EventDetail;
 }) {
+  const t = useT();
   const [event, setEvent] = useState(initialEvent);
   const [tasks, setTasks] = useState<EventTask[]>(initialEvent.tasks);
   const [teams, setTeams] = useState<EventTeam[]>(initialEvent.teams);
@@ -293,8 +323,8 @@ export function EventManager({
 
   const selectTab = (next: ManagerTab) => {
     if (next === tab) return;
-    if (tab === "discord" && !confirmDiscard(discordDirty, DISCORD_TAB_LEAVE_MESSAGE)) return;
-    if (tab === "general" && !confirmDiscard(generalDirty, GENERAL_TAB_LEAVE_MESSAGE)) return;
+    if (tab === "discord" && !confirmDiscard(discordDirty, t(DISCORD_TAB_LEAVE_MESSAGE))) return;
+    if (tab === "general" && !confirmDiscard(generalDirty, t(GENERAL_TAB_LEAVE_MESSAGE))) return;
     setTab(next);
   };
 
@@ -347,7 +377,7 @@ export function EventManager({
       try {
         setReadiness(await checkEventReadiness(groupId, event.id));
       } catch (err) {
-        setError(getErrorMessage(err, "Couldn't check readiness. Please try again."));
+        setError(getErrorMessage(err, t("Couldn't check readiness. Please try again.")));
       }
     });
   };
@@ -359,7 +389,7 @@ export function EventManager({
       try {
         applyDetail(unwrapActionResult(await endEvent(groupId, event.id)).detail);
       } catch (err) {
-        setError(getErrorMessage(err, "Couldn't end the event. Please try again."));
+        setError(getErrorMessage(err, t("Couldn't end the event. Please try again.")));
       }
     });
   };
@@ -404,7 +434,7 @@ export function EventManager({
           }),
         );
       } catch (err) {
-        setError(getErrorMessage(err, "Couldn't add the player. Please try again."));
+        setError(getErrorMessage(err, t("Couldn't add the player. Please try again.")));
       }
     });
   };
@@ -454,7 +484,7 @@ export function EventManager({
           }),
         );
       } catch (err) {
-        setError(getErrorMessage(err, "Couldn't remove the player. Please try again."));
+        setError(getErrorMessage(err, t("Couldn't remove the player. Please try again.")));
       }
     });
   };
@@ -470,7 +500,7 @@ export function EventManager({
         else await removeTeamLeadership(event.id, teamId, playerId);
         setTeams((prev) => withTeamRole(prev, teamId, playerId, role));
       } catch (err) {
-        setError(getErrorMessage(err, "Couldn't update the team's leader. Please try again."));
+        setError(getErrorMessage(err, t("Couldn't update the team's leader. Please try again.")));
       }
     });
   };
@@ -510,7 +540,7 @@ export function EventManager({
     setPopulateResult(null);
     const n = populateCount.trim() ? Number(populateCount.trim()) : undefined;
     if (n !== undefined && (!Number.isInteger(n) || n <= 0)) {
-      setError("Count must be a positive whole number.");
+      setError(t("Count must be a positive whole number."));
       return;
     }
     startTransition(async () => {
@@ -520,7 +550,7 @@ export function EventManager({
         // Refresh the whole manager state so team rosters/counts reflect the adds.
         applyDetail(await reloadGroupEvent(groupId, event.id));
       } catch (err) {
-        setError(getErrorMessage(err, "Couldn't populate the event. Please try again."));
+        setError(getErrorMessage(err, t("Couldn't populate the event. Please try again.")));
       }
     });
   };
@@ -566,23 +596,23 @@ export function EventManager({
   }, [isClanVsClan, groupId, event.id, event.staff_hosted]);
 
   /** Per-task manual-review toggle (PRD D3). */
-  const onToggleTaskReview = (t: EventTask) => {
-    const next = !t.requires_confirmation;
+  const onToggleTaskReview = (task: EventTask) => {
+    const next = !task.requires_confirmation;
     setTasks((prev) =>
-      prev.map((x) => (x.id === t.id ? { ...x, requires_confirmation: next } : x)),
+      prev.map((x) => (x.id === task.id ? { ...x, requires_confirmation: next } : x)),
     );
     setError(null);
     startTransition(async () => {
       try {
-        const res = await updateEventTask(groupId, event.id, t.id, {
+        const res = await updateEventTask(groupId, event.id, task.id, {
           requires_confirmation: next,
         });
         if (!res.ok) throw new Error(res.error);
       } catch (err) {
         setTasks((prev) =>
-          prev.map((x) => (x.id === t.id ? { ...x, requires_confirmation: !next } : x)),
+          prev.map((x) => (x.id === task.id ? { ...x, requires_confirmation: !next } : x)),
         );
-        setError(getErrorMessage(err, "Couldn't update the task. Please try again."));
+        setError(getErrorMessage(err, t("Couldn't update the task. Please try again.")));
       }
     });
   };
@@ -612,7 +642,7 @@ export function EventManager({
         await removeEventTask(groupId, event.id, taskId, retro);
       } catch (err) {
         setTasks(prevTasks);
-        setError(getErrorMessage(err, "Couldn't remove the task. Please try again."));
+        setError(getErrorMessage(err, t("Couldn't remove the task. Please try again.")));
       }
     });
   };
@@ -621,7 +651,7 @@ export function EventManager({
     e.preventDefault();
     if (!teamName.trim()) return;
     if (isClanVsClan && teamGroupId === "") {
-      setError("Pick which clan this team represents.");
+      setError(t("Pick which clan this team represents."));
       return;
     }
     setError(null);
@@ -645,7 +675,7 @@ export function EventManager({
         setTeamName("");
         setTeamGroupId("");
       } catch (err) {
-        setError(getErrorMessage(err, "Couldn't add the team. Please try again."));
+        setError(getErrorMessage(err, t("Couldn't add the team. Please try again.")));
       }
     });
   };
@@ -662,7 +692,7 @@ export function EventManager({
         await updateEventTeam(groupId, event.id, teamId, { name: next });
       } catch (err) {
         setTeams(prev);
-        setError(getErrorMessage(err, "Couldn't rename the team. Please try again."));
+        setError(getErrorMessage(err, t("Couldn't rename the team. Please try again.")));
       }
     });
   };
@@ -677,7 +707,7 @@ export function EventManager({
         await updateEventTeam(groupId, event.id, teamId, { color });
       } catch (err) {
         setTeams(prev);
-        setError(getErrorMessage(err, "Couldn't recolor the team. Please try again."));
+        setError(getErrorMessage(err, t("Couldn't recolor the team. Please try again.")));
       }
     });
   };
@@ -699,7 +729,7 @@ export function EventManager({
         await updateEventTeam(groupId, event.id, teamId, { short_tag });
       } catch (err) {
         setTeams(prev);
-        setError(getErrorMessage(err, "Couldn't set the chat tag. Please try again."));
+        setError(getErrorMessage(err, t("Couldn't set the chat tag. Please try again.")));
       }
     });
   };
@@ -714,7 +744,7 @@ export function EventManager({
         await deleteEventTeam(groupId, event.id, teamId);
       } catch (err) {
         setTeams(prev);
-        setError(getErrorMessage(err, "Couldn't delete the team. Please try again."));
+        setError(getErrorMessage(err, t("Couldn't delete the team. Please try again.")));
       }
     });
   };
@@ -728,35 +758,37 @@ export function EventManager({
                 href={(groupId == null ? "/admin/events" : `/groups/${groupId}/events`) as Route}
                 className="text-osrs-parchment-dark/60 text-sm hover:text-osrs-gold-bright"
               >
-                ← Back to events
+                {t("← Back to events")}
               </Link>
               <div className="mt-1 flex items-center gap-2">
                 <h2 className="text-osrs-gold text-xl font-bold">{event.name}</h2>
                 <StatusChip status={event.status} />
                 {groupId == null && (
                   <span className="bg-osrs-gold/15 text-osrs-gold rounded px-1.5 py-0.5 text-xs">
-                    Global
+                    {t("Global")}
                   </span>
                 )}
                 {isClanVsClan && (
                   <span className="bg-osrs-gold/15 text-osrs-gold rounded px-1.5 py-0.5 text-xs">
-                    {EVENT_MODE_LABELS.clan_vs_clan}
+                    {t(EVENT_MODE_LABELS.clan_vs_clan)}
                   </span>
                 )}
                 {event.visibility === "private" && (
                   <span
                     className="bg-osrs-bronze/25 text-osrs-parchment-dark/80 rounded px-1.5 py-0.5 text-xs"
-                    title="Only participating members and admins can see this event"
+                    title={t("Only participating members and admins can see this event")}
                   >
-                    Private
+                    {t("Private")}
                   </span>
                 )}
               </div>
               <span className="text-osrs-parchment-dark/60 text-sm">
-                {event.formation_mode.replace(/_/g, " ")}
-                {event.join_requires_code ? " · join code set" : ""}
+                {FORMATION_SHORT[event.formation_mode]
+                  ? t(FORMATION_SHORT[event.formation_mode]!)
+                  : event.formation_mode.replace(/_/g, " ")}
+                {event.join_requires_code ? ` · ${t("join code set")}` : ""}
                 {" · "}
-                {SUBMISSION_POLICY_LABELS[event.submission_policy].toLowerCase()}
+                {t(SUBMISSION_POLICY_LABELS[event.submission_policy]).toLowerCase()}
               </span>
             </div>
             <div className="flex items-center gap-4">
@@ -768,32 +800,32 @@ export function EventManager({
                       : `/groups/${groupId}/events/new?event=${event.id}`) as Route
                   }
                   className="text-osrs-parchment-dark/70 hover:text-osrs-gold-bright text-sm"
-                  title="Walk through the remaining setup step by step"
+                  title={t("Walk through the remaining setup step by step")}
                 >
-                  Guided setup
+                  {t("Guided setup")}
                 </Link>
               )}
               <button
                 onClick={() => selectTab("general")}
                 className="text-osrs-parchment-dark/70 hover:text-osrs-gold-bright text-sm"
-                title="Name, dates, sign-ups, review rules and privacy"
+                title={t("Name, dates, sign-ups, review rules and privacy")}
               >
-                Edit details
+                {t("Edit details")}
               </button>
               {groupId != null && event.status !== "draft" && (
                 <Link
                   href={`/groups/${groupId}/events/${event.id}/effort` as Route}
                   className="text-osrs-parchment-dark/70 hover:text-osrs-gold-bright text-sm"
-                  title="Who's actually putting time into this event's bosses — and who has gone quiet"
+                  title={t("Who's actually putting time into this event's bosses — and who has gone quiet")}
                 >
-                  Effort report
+                  {t("Effort report")}
                 </Link>
               )}
               <Link
                 href={`/events/${event.id}` as Route}
                 className="text-osrs-gold-bright text-sm hover:underline"
               >
-                View public page →
+                {t("View public page →")}
               </Link>
             </div>
           </div>
@@ -803,53 +835,45 @@ export function EventManager({
             <span className="text-osrs-parchment-dark/70">
               {event.status === "draft" &&
                 (event.starts_at ? (
-                  <>
-                    Scheduled to start <LocalTime unix={event.starts_at} /> — it goes live on its
-                    own then, if it passes the checks. Sign-ups are already open: share the event
-                    link now.
-                  </>
+                  rich(
+                    t,
+                    "Scheduled to start <time/> — it goes live on its own then, if it passes the checks. Sign-ups are already open: share the event link now.",
+                    { time: () => <LocalTime unix={event.starts_at!} /> },
+                  )
                 ) : (
-                  "Draft — not scheduled; activate it manually when it's ready"
+                  t("Draft — not scheduled; activate it manually when it's ready")
                 ))}
-              {event.status === "active" && (
-                <>
-                  Live
-                  {event.activated_at && (
-                    <>
-                      {" since "}
-                      <LocalTime unix={event.activated_at} />
-                    </>
-                  )}
-                  {event.ends_at ? (
-                    <>
-                      {" · ends "}
-                      <LocalTime unix={event.ends_at} />
-                    </>
-                  ) : (
-                    " · no scheduled end"
-                  )}
-                </>
-              )}
-              {event.status === "past" && (
-                <>
-                  Ended
-                  {event.ended_at && (
-                    <>
-                      {" "}
-                      <LocalTime unix={event.ended_at} />
-                    </>
-                  )}
-                </>
-              )}
+              {event.status === "active" &&
+                (() => {
+                  const times = {
+                    since: () => <LocalTime unix={event.activated_at!} />,
+                    ends: () => <LocalTime unix={event.ends_at!} />,
+                  };
+                  if (event.activated_at) {
+                    return event.ends_at
+                      ? rich(t, "Live since <since/> · ends <ends/>", times)
+                      : rich(t, "Live since <since/> · no scheduled end", times);
+                  }
+                  return event.ends_at
+                    ? rich(t, "Live · ends <ends/>", times)
+                    : t("Live · no scheduled end");
+                })()}
+              {event.status === "past" &&
+                (event.ended_at
+                  ? rich(t, "Ended <time/>", { time: () => <LocalTime unix={event.ended_at!} /> })
+                  : t("Ended"))}
               {/* Recurring schedule (web82a): the event's dates above are its
                   overall life; this is when scoring is actually open inside
                   them, so both lines have to be visible at once. */}
               {event.schedule && (
                 <span className="mt-1 block text-xs">
                   <span className="text-osrs-parchment-dark/70">
-                    ⏱ {event.schedule.summary ?? "Runs on a recurring schedule"} ·{" "}
-                    {event.schedule.window_count} scoring window
-                    {event.schedule.window_count === 1 ? "" : "s"}
+                    ⏱ {event.schedule.summary ?? t("Runs on a recurring schedule")} ·{" "}
+                    {t.plural(
+                      event.schedule.window_count,
+                      "{count} scoring window",
+                      "{count} scoring windows",
+                    )}
                   </span>{" "}
                   <ScoringWindowBadge schedule={event.schedule} status={event.status} />
                 </span>
@@ -859,8 +883,8 @@ export function EventManager({
               {event.status === "draft" && (
                 <span className="text-osrs-parchment-dark/50 mt-1 block text-xs">
                   {event.visibility === "private"
-                    ? "Private — the link only opens for your group and event admins."
-                    : "Off the public events list until it starts, but the link opens for anyone — safe to share in Discord."}
+                    ? t("Private — the link only opens for your group and event admins.")
+                    : t("Off the public events list until it starts, but the link opens for anyone — safe to share in Discord.")}
                 </span>
               )}
             </span>
@@ -872,14 +896,17 @@ export function EventManager({
                     disabled={pending}
                     className="border-osrs-bronze/40 text-osrs-parchment-dark/80 hover:text-osrs-gold-bright hover:border-osrs-gold/40 rounded border px-3 py-1.5 text-sm font-medium disabled:opacity-50"
                   >
-                    {pending ? "Checking…" : "Check readiness"}
+                    {pending ? t("Checking…") : t("Check readiness")}
                   </button>
                   {scheduledDraft ? (
                     confirmingStartNow ? (
                       <>
                         <span className="text-osrs-parchment-dark/70 text-xs">
-                          Start now instead of <LocalTime unix={event.starts_at!} />? Scoring and
-                          the start announcement begin immediately.
+                          {rich(
+                            t,
+                            "Start now instead of <time/>? Scoring and the start announcement begin immediately.",
+                            { time: () => <LocalTime unix={event.starts_at!} /> },
+                          )}
                         </span>
                         <Button
                           variant="primary"
@@ -887,14 +914,14 @@ export function EventManager({
                           onClick={() => onActivate(true)}
                           disabled={pending}
                         >
-                          {pending ? "Starting…" : "Yes, start now"}
+                          {pending ? t("Starting…") : t("Yes, start now")}
                         </Button>
                         <button
                           onClick={() => setConfirmingStartNow(false)}
                           disabled={pending}
                           className="text-osrs-parchment-dark/60 hover:text-osrs-gold-bright text-sm"
                         >
-                          Cancel
+                          {t("Cancel")}
                         </button>
                       </>
                     ) : (
@@ -902,14 +929,14 @@ export function EventManager({
                         onClick={() => setConfirmingStartNow(true)}
                         disabled={pending}
                         className="border-osrs-bronze/40 text-osrs-parchment-dark/80 hover:text-osrs-gold-bright hover:border-osrs-gold/40 rounded border px-3 py-1.5 text-sm font-medium disabled:opacity-50"
-                        title="It starts on its own at the scheduled time — use this only to begin early"
+                        title={t("It starts on its own at the scheduled time — use this only to begin early")}
                       >
-                        Start now instead
+                        {t("Start now instead")}
                       </button>
                     )
                   ) : (
                     <Button variant="primary" size="sm" onClick={() => onActivate()} disabled={pending}>
-                      {pending ? "Activating…" : "Activate"}
+                      {pending ? t("Activating…") : t("Activate")}
                     </Button>
                   )}
                 </>
@@ -918,21 +945,21 @@ export function EventManager({
                 (confirmingEnd ? (
                   <>
                     <span className="text-osrs-parchment-dark/70 text-xs">
-                      End the event now? This can&apos;t be undone.
+                      {t("End the event now? This can't be undone.")}
                     </span>
                     <button
                       onClick={onEnd}
                       disabled={pending}
                       className="bg-osrs-red/80 text-osrs-parchment hover:bg-osrs-red rounded px-3 py-1.5 text-sm font-semibold disabled:opacity-50"
                     >
-                      {pending ? "Ending…" : "Yes, end it"}
+                      {pending ? t("Ending…") : t("Yes, end it")}
                     </button>
                     <button
                       onClick={() => setConfirmingEnd(false)}
                       disabled={pending}
                       className="text-osrs-parchment-dark/60 hover:text-osrs-gold-bright text-sm"
                     >
-                      Cancel
+                      {t("Cancel")}
                     </button>
                   </>
                 ) : (
@@ -941,7 +968,7 @@ export function EventManager({
                     disabled={pending}
                     className="border-osrs-red/50 text-osrs-red hover:bg-osrs-red/10 rounded border px-3 py-1.5 text-sm font-medium disabled:opacity-50"
                   >
-                    End event
+                    {t("End event")}
                   </button>
                 ))}
             </span>
@@ -970,9 +997,12 @@ export function EventManager({
               live event must be ended first, enforced by the backend too). */}
           <div className="border-osrs-red/30 flex flex-wrap items-center justify-between gap-2 rounded border border-dashed p-3">
             <div className="text-osrs-parchment-dark/70 text-xs">
-              <span className="text-osrs-red/90 font-medium">Danger zone</span> — permanently
-              delete this event and all of its tasks, teams, rosters and history.
-              {event.status === "active" && " End the event before it can be deleted."}
+              {rich(
+                t,
+                "<b>Danger zone</b> — permanently delete this event and all of its tasks, teams, rosters and history.",
+                { b: (c) => <span className="text-osrs-red/90 font-medium">{c}</span> },
+              )}
+              {event.status === "active" && ` ${t("End the event before it can be deleted.")}`}
             </div>
             <button
               type="button"
@@ -980,12 +1010,12 @@ export function EventManager({
               disabled={pending || event.status === "active"}
               title={
                 event.status === "active"
-                  ? "End the event before deleting it"
-                  : "Permanently delete this event"
+                  ? t("End the event before deleting it")
+                  : t("Permanently delete this event")
               }
               className="border-osrs-red/50 text-osrs-red hover:bg-osrs-red/10 rounded border px-3 py-1.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-40"
             >
-              Delete event
+              {t("Delete event")}
             </button>
           </div>
         </div>
@@ -998,19 +1028,23 @@ export function EventManager({
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
           role="dialog"
           aria-modal="true"
-          aria-label="Confirm event deletion"
+          aria-label={t("Confirm event deletion")}
         >
           <div className="bg-osrs-brown border-osrs-bronze/40 w-full max-w-md space-y-3 rounded-lg border p-5 shadow-xl">
-            <h3 className="text-osrs-gold text-lg font-bold">Delete this event?</h3>
+            <h3 className="text-osrs-gold text-lg font-bold">{t("Delete this event?")}</h3>
             <p className="text-osrs-parchment-dark/80 text-sm">
-              This permanently removes{" "}
-              <strong className="text-osrs-parchment">{event.name}</strong> and everything in it
-              — tasks, teams, rosters, and all progress &amp; completion history. This{" "}
-              <em>cannot be undone</em>.
+              {rich(
+                t,
+                "This permanently removes <name/> and everything in it — tasks, teams, rosters, and all progress & completion history. This <em>cannot be undone</em>.",
+                {
+                  name: () => <strong className="text-osrs-parchment">{event.name}</strong>,
+                  em: (c) => <em>{c}</em>,
+                },
+              )}
             </p>
             <label className="block text-sm">
               <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
-                Type the event name to confirm
+                {t("Type the event name to confirm")}
               </span>
               <input
                 autoFocus
@@ -1027,7 +1061,7 @@ export function EventManager({
                 disabled={pending}
                 className="text-osrs-parchment-dark/60 hover:text-osrs-gold-bright text-sm"
               >
-                Cancel
+                {t("Cancel")}
               </button>
               <button
                 type="button"
@@ -1038,7 +1072,7 @@ export function EventManager({
                 }
                 className="bg-osrs-red/80 text-osrs-parchment hover:bg-osrs-red rounded px-3 py-1.5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-40"
               >
-                {pending ? "Deleting…" : "Delete permanently"}
+                {pending ? t("Deleting…") : t("Delete permanently")}
               </button>
             </div>
           </div>
@@ -1050,12 +1084,12 @@ export function EventManager({
           be mistaken for the group-dashboard nav further up the page. */}
       <div className="bg-osrs-brown-dark/30 rounded-t-lg px-2 pt-1.5">
         <p className="text-osrs-parchment-dark/50 px-1 text-[11px] font-semibold uppercase tracking-wide">
-          Event settings
+          {t("Event settings")}
         </p>
         <div
           className="border-osrs-bronze/25 flex flex-wrap gap-1 border-b pb-px"
           role="tablist"
-          aria-label="Event settings sections"
+          aria-label={t("Event settings sections")}
         >
           {MANAGER_TABS.filter(
             // Loot Sweep has no designable board (its board is auto-built from
@@ -1071,30 +1105,30 @@ export function EventManager({
               (isCompetitionKind(event.kind)
                 ? !["tasks", "board"].includes(t.key)
                 : t.key !== "competition"),
-          ).map((t) => (
+          ).map((tabDef) => (
             <button
-              key={t.key}
+              key={tabDef.key}
               type="button"
               role="tab"
-              aria-selected={tab === t.key}
-              onClick={() => selectTab(t.key)}
+              aria-selected={tab === tabDef.key}
+              onClick={() => selectTab(tabDef.key)}
               className={`-mb-px rounded-t px-3 py-2 text-sm font-medium ${
-                tab === t.key
+                tab === tabDef.key
                   ? "border-osrs-bronze/25 bg-osrs-brown-dark/40 text-osrs-gold border border-b-transparent"
                   : "text-osrs-parchment-dark/60 hover:text-osrs-gold-bright"
               }`}
             >
-              {t.key === "board" && event.kind === "board_game"
-                ? "Game board"
-                : t.key === "board" && event.kind === "conquest"
-                  ? "Map"
-                : t.key === "teams" && individualRace
-                  ? "Participants"
-                  : t.label}
+              {tabDef.key === "board" && event.kind === "board_game"
+                ? t("Game board")
+                : tabDef.key === "board" && event.kind === "conquest"
+                  ? t("Map")
+                : tabDef.key === "teams" && individualRace
+                  ? t("Participants")
+                  : t(tabDef.label)}
               {/* Unsaved-work marker, so a switched-away Discord draft is
                   visible from any tab. */}
-              {((t.key === "discord" && discordDirty) || (t.key === "general" && generalDirty)) && (
-                <span className="text-osrs-gold-bright ml-1" title="Unsaved changes">
+              {((tabDef.key === "discord" && discordDirty) || (tabDef.key === "general" && generalDirty)) && (
+                <span className="text-osrs-gold-bright ml-1" title={t("Unsaved changes")}>
                   ●
                 </span>
               )}
@@ -1119,7 +1153,7 @@ export function EventManager({
         <section className={tab === "competition" ? "" : "hidden"}>
           <div className="mb-4 flex items-center justify-between">
             <h3 className="heading-rule text-osrs-gold pb-1 text-lg font-semibold">
-              Competition
+              {t("Competition")}
             </h3>
             {event.status === "draft" && (
               <Button
@@ -1141,13 +1175,13 @@ export function EventManager({
                       setCompetitionInput(competitionBlockToInput(res.event.competition));
                     } catch (err) {
                       setError(
-                        getErrorMessage(err, "Couldn't save the competition settings."),
+                        getErrorMessage(err, t("Couldn't save the competition settings.")),
                       );
                     }
                   })
                 }
               >
-                {pending ? "Saving…" : "Save competition settings"}
+                {pending ? t("Saving…") : t("Save competition settings")}
               </Button>
             )}
           </div>
@@ -1170,7 +1204,7 @@ export function EventManager({
               } catch (err) {
                 return {
                   ok: false,
-                  message: getErrorMessage(err, "Couldn't save the competition settings."),
+                  message: getErrorMessage(err, t("Couldn't save the competition settings.")),
                 };
               }
             }}
@@ -1186,12 +1220,12 @@ export function EventManager({
       {/* Tasks */}
       <section className={tab === "tasks" ? "" : "hidden"}>
         <div className="mb-4 flex items-center justify-between">
-          <h3 className="heading-rule text-osrs-gold pb-1 text-lg font-semibold">Tasks</h3>
+          <h3 className="heading-rule text-osrs-gold pb-1 text-lg font-semibold">{t("Tasks")}</h3>
           <span className="flex items-center gap-2">
             {/* web68a: ended events are frozen records — no structural edits. */}
             {structuralFrozen && (
               <span className="text-osrs-parchment-dark/50 text-xs">
-                Event ended — tasks are locked.
+                {t("Event ended — tasks are locked.")}
               </span>
             )}
             {!generatorOpen && !structuralFrozen && event.kind !== "loot_sweep" && !isCompetitionKind(event.kind) && (
@@ -1202,9 +1236,9 @@ export function EventManager({
                   setTaskFormFor(null);
                 }}
                 className="border-osrs-gold/50 text-osrs-gold hover:border-osrs-gold hover:text-osrs-gold-bright rounded border px-3 py-1.5 text-sm font-medium"
-                title="Build a balanced set of tasks sized to your event"
+                title={t("Build a balanced set of tasks sized to your event")}
               >
-                Fill for me
+                {t("Fill for me")}
               </button>
             )}
             {!libraryOpen && !structuralFrozen && (
@@ -1215,9 +1249,9 @@ export function EventManager({
                   setTaskFormFor(null);
                 }}
                 className="border-osrs-bronze/40 text-osrs-parchment-dark/80 hover:border-osrs-gold hover:text-osrs-gold-bright rounded border px-3 py-1.5 text-sm font-medium"
-                title="Copy a preset, a task another clan shared publicly, or one of your clan's private saves"
+                title={t("Copy a preset, a task another clan shared publicly, or one of your clan's private saves")}
               >
-                From library
+                {t("From library")}
               </button>
             )}
             {taskFormFor !== -1 && !structuralFrozen && (
@@ -1230,7 +1264,7 @@ export function EventManager({
                   setGeneratorOpen(false);
                 }}
               >
-                New task
+                {t("New task")}
               </Button>
             )}
           </span>
@@ -1262,7 +1296,7 @@ export function EventManager({
             {boardLayout?.editable && boardLayout.slots.length > 0 && (
               <label className="mb-3 flex flex-wrap items-center gap-2 text-sm">
                 <span className="text-osrs-parchment-dark/80">
-                  {boardLayout.kind === "board" ? "Place on tile" : "Place on the board"}
+                  {boardLayout.kind === "board" ? t("Place on tile") : t("Place on the board")}
                 </span>
                 <select
                   value={newTaskSlot ?? ""}
@@ -1271,13 +1305,17 @@ export function EventManager({
                   }
                   className="border-osrs-bronze/40 bg-osrs-brown-dark/40 focus:border-osrs-gold max-w-full rounded border px-2 py-1.5 text-sm outline-none"
                 >
-                  <option value="">Not on the board yet</option>
+                  <option value="">{t("Not on the board yet")}</option>
                   {boardLayout.slots.map((sl) => {
-                    const holder = sl.taskId != null ? tasks.find((t) => t.id === sl.taskId) : null;
+                    const holder = sl.taskId != null ? tasks.find((x) => x.id === sl.taskId) : null;
                     return (
                       <option key={sl.idx} value={sl.idx}>
                         {sl.name}
-                        {holder ? `: replaces ${holder.label}` : sl.empty ? " (empty)" : ""}
+                        {holder
+                          ? t(": replaces {task}", { task: holder.label })
+                          : sl.empty
+                            ? t(" (empty)")
+                            : ""}
                       </option>
                     );
                   })}
@@ -1317,92 +1355,94 @@ export function EventManager({
 
         {tasks.length ? (
           <ul className="divide-osrs-bronze/20 divide-y">
-            {visibleTasks.map((t) =>
-              taskFormFor === t.id ? (
-                <li key={t.id} className="py-2.5">
+            {visibleTasks.map((task) =>
+              taskFormFor === task.id ? (
+                <li key={task.id} className="py-2.5">
                   <EventTaskFormWithAi
                     groupId={groupId}
                     eventId={event.id}
-                    initial={t}
+                    initial={task}
                     liveEvent={liveTaskEvent}
                     eventTasks={tasks}
                     repeatAllowed={(event.kind ?? "standard") === "standard"}
                     onSaved={(updated) => {
-                      setTasks((prev) => prev.map((x) => (x.id === t.id ? updated : x)));
+                      setTasks((prev) => prev.map((x) => (x.id === task.id ? updated : x)));
                       setTaskFormFor(null);
                     }}
                     onCancel={() => setTaskFormFor(null)}
                   />
                 </li>
               ) : (
-                <li key={t.id} className="py-2.5 text-sm">
+                <li key={task.id} className="py-2.5 text-sm">
                   <div className="flex items-center justify-between">
                     <span>
                       <span className="text-osrs-parchment-dark/50 mr-2 text-xs uppercase">
-                        {TASK_TYPE_LABELS[t.type]}
+                        {t(TASK_TYPE_LABELS[task.type])}
                       </span>
-                      {slotTags?.get(t.id) && (
+                      {slotTags?.get(task.id) && (
                         <span
                           className="text-osrs-gold mr-1.5 font-semibold"
-                          title="The board tile(s) this task is pinned to"
+                          title={t("The board tile(s) this task is pinned to")}
                         >
-                          {slotTags.get(t.id)}
+                          {slotTags.get(task.id)}
                         </span>
                       )}
-                      {t.label}
-                      {taskGoal(t) && (
-                        <span className="text-osrs-parchment-dark/60"> — {taskGoal(t)}</span>
+                      {task.label}
+                      {taskGoal(task, t) && (
+                        <span className="text-osrs-parchment-dark/60"> — {taskGoal(task, t)}</span>
                       )}
-                      {t.points > 0 && (
-                        <span className="text-osrs-gold-bright ml-2 text-xs">{t.points} pts</span>
+                      {task.points > 0 && (
+                        <span className="text-osrs-gold-bright ml-2 text-xs">
+                          {t("{points} pts", { points: task.points })}
+                        </span>
                       )}
                       {(() => {
-                        const repeat = taskRepeat(t, event.kind);
+                        const repeat = taskRepeat(task, event.kind);
                         return repeat ? (
                           <span className="text-osrs-parchment-dark/60 ml-2 text-xs">
-                            {repeatBadge(repeat)}
+                            {repeatBadge(repeat, t)}
                           </span>
                         ) : null;
                       })()}
-                      {t.visibility === "private" && (
+                      {task.visibility === "private" && (
                         <span
                           className="border-osrs-bronze/40 text-osrs-parchment-dark/70 ml-2 rounded border px-1 text-[10px] uppercase"
-                          title="Library copy saved privately — other clans can't reuse this task"
+                          title={t("Library copy saved privately — other clans can't reuse this task")}
                         >
-                          private
+                          {t("private")}
                         </span>
                       )}
                     </span>
                     <span className="flex shrink-0 items-center gap-2">
                       <label
                         className="text-osrs-parchment-dark/60 flex cursor-pointer items-center gap-1 text-xs"
-                        title="Completions of this task queue for admin review"
+                        title={t("Completions of this task queue for admin review")}
                       >
                         <input
                           type="checkbox"
-                          checked={t.requires_confirmation}
-                          onChange={() => onToggleTaskReview(t)}
+                          checked={task.requires_confirmation}
+                          onChange={() => onToggleTaskReview(task)}
                           disabled={pending || structuralFrozen}
                           className="size-3.5"
                         />
-                        review
+                        {t("review")}
                       </label>
                       <button
                         onClick={() => {
-                          setTaskFormFor(t.id);
+                          setTaskFormFor(task.id);
                           setConfirmRemoveTask(null);
                         }}
                         disabled={structuralFrozen}
                         className="text-osrs-parchment-dark/70 hover:bg-osrs-bronze/15 rounded px-2 py-1 text-xs disabled:opacity-50"
                       >
-                        Edit
+                        {t("Edit")}
                       </button>
                       <button
-                        onClick={() => setConfirmRemoveTask(t.id)}
+                        onClick={() => setConfirmRemoveTask(task.id)}
                         disabled={pending || structuralFrozen}
                         className="text-osrs-red hover:bg-osrs-red/10 rounded px-2 py-1 text-xs disabled:opacity-50"
                       >
-                        Remove
+                        {t("Remove")}
                       </button>
                     </span>
                   </div>
@@ -1411,49 +1451,53 @@ export function EventManager({
                       goal, so an organiser had no way to check a task short
                       of reopening the editor. Fetches only when opened. */}
                   <div className="mt-2">
-                    <TaskRequirementsDisclosure eventId={event.id} taskId={t.id} />
+                    <TaskRequirementsDisclosure eventId={event.id} taskId={task.id} />
                   </div>
-                  {confirmRemoveTask === t.id && (
+                  {confirmRemoveTask === task.id && (
                     <div className="border-osrs-red/30 bg-osrs-red/5 mt-2 rounded border p-2 text-xs">
                       <p className="text-osrs-parchment-dark/80">
-                        Remove <span className="font-medium">{t.label}</span>? Progress and
-                        completions for this task are erased
                         {event.has_bingo
-                          ? "; any board cell it fills stays on the board, unbound, ready to be given a new task in the designer"
-                          : ""}
-                        . This can&apos;t be undone.
+                          ? rich(
+                              t,
+                              "Remove <task/>? Progress and completions for this task are erased; any board cell it fills stays on the board, unbound, ready to be given a new task in the designer. This can't be undone.",
+                              { task: () => <span className="font-medium">{task.label}</span> },
+                            )
+                          : rich(
+                              t,
+                              "Remove <task/>? Progress and completions for this task are erased. This can't be undone.",
+                              { task: () => <span className="font-medium">{task.label}</span> },
+                            )}
                       </p>
-                      {taskHasScoredProgress(t.id) ? (
+                      {taskHasScoredProgress(task.id) ? (
                         /* web68a: teams already scored this task — the person
                            removing it decides what happens to those points. */
                         <>
                           <p className="text-osrs-parchment-dark/70 mt-1">
-                            Teams have already earned points from this task. Take those points back,
-                            or let the scores stand?
+                            {t("Teams have already earned points from this task. Take those points back, or let the scores stand?")}
                           </p>
                           <div className="mt-2 flex flex-wrap gap-2">
                             <button
                               type="button"
-                              onClick={() => onRemoveTask(t.id, "revoke")}
+                              onClick={() => onRemoveTask(task.id, "revoke")}
                               disabled={pending}
                               className="bg-osrs-red/80 hover:bg-osrs-red text-osrs-parchment rounded px-3 py-1 text-xs font-medium disabled:opacity-50"
                             >
-                              Remove &amp; revoke points
+                              {t("Remove & revoke points")}
                             </button>
                             <button
                               type="button"
-                              onClick={() => onRemoveTask(t.id, "keep_scores")}
+                              onClick={() => onRemoveTask(task.id, "keep_scores")}
                               disabled={pending}
                               className="border-osrs-red/50 text-osrs-red hover:bg-osrs-red/10 rounded border px-3 py-1 text-xs font-medium disabled:opacity-50"
                             >
-                              Remove, keep scores
+                              {t("Remove, keep scores")}
                             </button>
                             <button
                               type="button"
                               onClick={() => setConfirmRemoveTask(null)}
                               className="text-osrs-parchment-dark/70 hover:text-osrs-parchment rounded px-2 py-1 text-xs"
                             >
-                              Cancel
+                              {t("Cancel")}
                             </button>
                           </div>
                         </>
@@ -1461,18 +1505,18 @@ export function EventManager({
                         <div className="mt-2 flex gap-2">
                           <button
                             type="button"
-                            onClick={() => onRemoveTask(t.id)}
+                            onClick={() => onRemoveTask(task.id)}
                             disabled={pending}
                             className="bg-osrs-red/80 hover:bg-osrs-red text-osrs-parchment rounded px-3 py-1 text-xs font-medium disabled:opacity-50"
                           >
-                            Remove task
+                            {t("Remove task")}
                           </button>
                           <button
                             type="button"
                             onClick={() => setConfirmRemoveTask(null)}
                             className="text-osrs-parchment-dark/70 hover:text-osrs-parchment rounded px-2 py-1 text-xs"
                           >
-                            Cancel
+                            {t("Cancel")}
                           </button>
                         </div>
                       )}
@@ -1483,18 +1527,18 @@ export function EventManager({
             )}
             {!visibleTasks.length && (
               <li className="text-osrs-parchment-dark/60 py-3 text-sm">
-                No task matches this search.{" "}
+                {t("No task matches this search.")}{" "}
                 <button
                   onClick={() => setTaskFilter(EMPTY_TASK_FILTER)}
                   className="text-osrs-gold-bright hover:underline"
                 >
-                  Show all {tasks.length}
+                  {t("Show all {count}", { count: tasks.length })}
                 </button>
               </li>
             )}
           </ul>
         ) : (
-          <EmptyState title="No tasks yet" />
+          <EmptyState title={t("No tasks yet")} />
         )}
       </section>
 
@@ -1502,12 +1546,12 @@ export function EventManager({
           rollup at a glance (same numbers the public pages render live). */}
       {tasks.length > 0 && teams.length > 0 && (
         <section className={tab === "tasks" ? "" : "hidden"}>
-          <h3 className="heading-rule text-osrs-gold mb-4 pb-1 text-lg font-semibold">Progress</h3>
+          <h3 className="heading-rule text-osrs-gold mb-4 pb-1 text-lg font-semibold">{t("Progress")}</h3>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[28rem] text-sm">
               <thead>
                 <tr className="text-osrs-parchment-dark/60 text-left text-xs">
-                  <th className="py-1.5 pr-3 font-normal">Task</th>
+                  <th className="py-1.5 pr-3 font-normal">{t("Task")}</th>
                   {teams.map((tm) => (
                     <th key={tm.id} className="px-3 py-1.5 text-right font-normal">
                       {tm.name}
@@ -1576,29 +1620,24 @@ export function EventManager({
       {/* Teams (an individual race's single roster shows as "Participants") */}
       <section className={tab === "teams" ? "" : "hidden"}>
         <h3 className="heading-rule text-osrs-gold mb-4 pb-1 text-lg font-semibold">
-          {individualRace ? "Participants" : "Teams"}
+          {individualRace ? t("Participants") : t("Teams")}
         </h3>
         {individualRace && (
           <p className="text-osrs-parchment/70 mb-3 max-w-2xl text-sm">
             {event.competition?.participation === "signup"
-              ? "Players who sign up land here. Add or remove anyone by hand, and post the sign-up button to Discord below."
-              : "Every clan member is entered automatically when the race starts, and the roster follows the clan. Add someone by hand here — for example a player who belongs to more than one participating clan."}{" "}
-            To race in teams instead, switch the format on the Competition tab
-            while the event is a draft.
+              ? t("Players who sign up land here. Add or remove anyone by hand, and post the sign-up button to Discord below.")
+              : t("Every clan member is entered automatically when the race starts, and the roster follows the clan. Add someone by hand here — for example a player who belongs to more than one participating clan.")}{" "}
+            {t("To race in teams instead, switch the format on the Competition tab while the event is a draft.")}
           </p>
         )}
         {event.staff_hosted && (
           <p className="text-osrs-parchment/70 mb-3 text-sm">
-            Each clan gets one team when it accepts, and its leaders pick who plays from their
-            sign-ups. You can still add or move players here.
+            {t("Each clan gets one team when it accepts, and its leaders pick who plays from their sign-ups. You can still add or move players here.")}
           </p>
         )}
         {isClanVsClan && !event.staff_hosted && event.status === "draft" && (
           <p className="text-osrs-parchment/70 mb-3 text-sm">
-            Teams are optional. Leave them empty and, when the event starts, it
-            runs whole clan vs whole clan — anyone in each clan competes for it.
-            Add teams only if you want to split a clan into named squads (then
-            every clan needs at least one).
+            {t("Teams are optional. Leave them empty and, when the event starts, it runs whole clan vs whole clan — anyone in each clan competes for it. Add teams only if you want to split a clan into named squads (then every clan needs at least one).")}
           </p>
         )}
         {!individualRace && (
@@ -1609,12 +1648,12 @@ export function EventManager({
               onChange={(e) => setTeamGroupId(e.target.value ? Number(e.target.value) : "")}
               className={`${field} min-w-[10rem]`}
             >
-              <option value="">Clan…</option>
+              <option value="">{t("Clan…")}</option>
               {participants
                 .filter((p) => p.status === "accepted")
                 .map((p) => (
                   <option key={p.group_id} value={p.group_id}>
-                    {p.group_name ?? `Clan ${p.group_id}`}
+                    {p.group_name ?? t("Clan {id}", { id: p.group_id })}
                   </option>
                 ))}
             </select>
@@ -1622,17 +1661,17 @@ export function EventManager({
           <input
             value={teamName}
             onChange={(e) => setTeamName(e.target.value)}
-            placeholder="Team name"
+            placeholder={t("Team name")}
             disabled={structuralFrozen}
             className={`${field} min-w-[10rem] flex-1 disabled:opacity-50`}
           />
           <button
             type="submit"
             disabled={pending || !teamName.trim() || structuralFrozen}
-            title={structuralFrozen ? "Event ended — teams are locked." : undefined}
+            title={structuralFrozen ? t("Event ended — teams are locked.") : undefined}
             className="bg-osrs-bronze text-osrs-parchment hover:bg-osrs-gold hover:text-osrs-brown-dark rounded px-3 py-2 text-sm font-medium disabled:opacity-50"
           >
-            Add team
+            {t("Add team")}
           </button>
         </form>
         )}
@@ -1641,28 +1680,27 @@ export function EventManager({
             members, balanced across teams. Never moves or removes anyone. */}
         {teams.length > 0 && (
           <div className="border-osrs-bronze/20 bg-osrs-brown-dark/20 mb-4 rounded border border-dashed p-3">
-            <p className="text-osrs-gold-bright text-sm font-medium">Randomly populate (testing)</p>
+            <p className="text-osrs-gold-bright text-sm font-medium">{t("Randomly populate (testing)")}</p>
             <p className="text-osrs-parchment-dark/60 mt-0.5 mb-2 text-xs">
-              Fills the teams above with randomly chosen active members, spread evenly. For
-              quickly loading an event before a large-scale test.
+              {t("Fills the teams above with randomly chosen active members, spread evenly. For quickly loading an event before a large-scale test.")}
             </p>
             <div className="flex flex-wrap items-center gap-2">
               <select
                 value={populateSource}
                 onChange={(e) => setPopulateSource(e.target.value as "group" | "global")}
                 className={`${field} min-w-[11rem]`}
-                aria-label="Member source"
+                aria-label={t("Member source")}
               >
-                {groupId != null && <option value="group">This event&apos;s group members</option>}
-                <option value="global">All members (global)</option>
+                {groupId != null && <option value="group">{t("This event's group members")}</option>}
+                <option value="global">{t("All members (global)")}</option>
               </select>
               <input
                 value={populateCount}
                 onChange={(e) => setPopulateCount(e.target.value)}
                 inputMode="numeric"
-                placeholder="Max to add (optional)"
+                placeholder={t("Max to add (optional)")}
                 className={`${field} w-40`}
-                aria-label="Maximum members to add"
+                aria-label={t("Maximum members to add")}
               />
               <button
                 type="button"
@@ -1670,11 +1708,11 @@ export function EventManager({
                 disabled={pending}
                 className="border-osrs-bronze/40 text-osrs-parchment-dark/80 hover:border-osrs-gold hover:text-osrs-gold-bright rounded border px-3 py-2 text-sm disabled:opacity-50"
               >
-                {pending ? "Populating…" : "Populate"}
+                {pending ? t("Populating…") : t("Populate")}
               </button>
               {populateResult && (
                 <span className="text-osrs-green text-xs">
-                  Added {populateResult.added} member{populateResult.added === 1 ? "" : "s"}.
+                  {t.plural(populateResult.added, "Added {count} member.", "Added {count} members.")}
                 </span>
               )}
             </div>
@@ -1707,7 +1745,7 @@ export function EventManager({
                 onTag={onTagTeam}
                 onDelete={onDeleteTeam}
                 {...(event.competition && isCompetitionKind(event.kind)
-                  ? { scoreText: teamScoreText(team.score, event.competition) }
+                  ? { scoreText: teamScoreText(team.score, event.competition, t) }
                   : {})}
                 allowDelete={!individualRace}
               />
@@ -1715,7 +1753,7 @@ export function EventManager({
             })()}
           </ul>
         ) : (
-          <EmptyState title="No teams yet" />
+          <EmptyState title={t("No teams yet")} />
         )}
       </section>
 
@@ -1724,13 +1762,13 @@ export function EventManager({
           designable board — its icon board is built from the set tasks. */}
       {event.kind === "loot_sweep" ? null : event.kind === "conquest" ? (
         <section className={tab === "board" ? "" : "hidden"}>
-          <h3 className="heading-rule text-osrs-gold mb-4 pb-1 text-lg font-semibold">Map</h3>
+          <h3 className="heading-rule text-osrs-gold mb-4 pb-1 text-lg font-semibold">{t("Map")}</h3>
           <ConquestDesigner groupId={groupId} event={event} tasks={tasks} onDetail={applyDetail} />
         </section>
       ) : event.kind === "board_game" ? (
         <section className={tab === "board" ? "" : "hidden"}>
           <h3 className="heading-rule text-osrs-gold mb-4 pb-1 text-lg font-semibold">
-            Game board
+            {t("Game board")}
           </h3>
           <EventBoardDesigner
             groupId={groupId}
@@ -1756,7 +1794,7 @@ export function EventManager({
         </section>
       ) : (
         <section className={tab === "board" ? "" : "hidden"}>
-          <h3 className="heading-rule text-osrs-gold mb-4 pb-1 text-lg font-semibold">Board</h3>
+          <h3 className="heading-rule text-osrs-gold mb-4 pb-1 text-lg font-semibold">{t("Board")}</h3>
           <EventBingoDesigner
             groupId={groupId}
             event={event}
@@ -1787,7 +1825,7 @@ export function EventManager({
 
       {/* Prize pot: buy-ins, donations, distribution config (web52a). */}
       <section className={tab === "prizes" ? "" : "hidden"}>
-        <h3 className="heading-rule text-osrs-gold mb-4 pb-1 text-lg font-semibold">Prize Pot</h3>
+        <h3 className="heading-rule text-osrs-gold mb-4 pb-1 text-lg font-semibold">{t("Prize Pot")}</h3>
         <PrizePotManager
           groupId={groupId}
           event={event}
@@ -1801,7 +1839,7 @@ export function EventManager({
       {groupId != null && (
         <section className={tab === "points" ? "" : "hidden"}>
           <h3 className="heading-rule text-osrs-gold mb-4 pb-1 text-lg font-semibold">
-            Clan Points
+            {t("Clan Points")}
           </h3>
           <EventClanPointsManager groupId={groupId} event={event} />
         </section>
@@ -1833,7 +1871,7 @@ export function EventManager({
 
       {/* Full event audit log — every point + admin action, filterable (web57a) */}
       <section className={tab === "audit" ? "" : "hidden"}>
-        <h3 className="heading-rule text-osrs-gold mb-4 pb-1 text-lg font-semibold">Audit log</h3>
+        <h3 className="heading-rule text-osrs-gold mb-4 pb-1 text-lg font-semibold">{t("Audit log")}</h3>
         <EventAuditLog groupId={groupId} eventId={event.id} />
       </section>
     </div>
@@ -1886,6 +1924,7 @@ function TeamRoster({
   onTag: (teamId: number, shortTag: string | null) => void;
   onDelete: (teamId: number) => void;
 }) {
+  const t = useT();
   const members = team.members ?? [];
   const [editing, setEditing] = useState(false);
   const [draftName, setDraftName] = useState(team.name);
@@ -1897,7 +1936,7 @@ function TeamRoster({
   const clanLabel =
     team.group_id != null
       ? (participants.find((p) => p.group_id === team.group_id)?.group_name ??
-        `Clan ${team.group_id}`)
+        t("Clan {id}", { id: team.group_id }))
       : null;
 
   const searchPlayers = (q: string) => {
@@ -1930,7 +1969,7 @@ function TeamRoster({
             disabled={pending || !draftName.trim()}
             className="bg-osrs-bronze text-osrs-parchment hover:bg-osrs-gold hover:text-osrs-brown-dark rounded px-3 py-1.5 text-xs font-medium disabled:opacity-50"
           >
-            Save
+            {t("Save")}
           </button>
           <button
             type="button"
@@ -1940,7 +1979,7 @@ function TeamRoster({
             }}
             className="text-osrs-parchment-dark/70 hover:text-osrs-parchment rounded px-2 py-1.5 text-xs"
           >
-            Cancel
+            {t("Cancel")}
           </button>
         </form>
       ) : (
@@ -1953,8 +1992,8 @@ function TeamRoster({
                 setConfirmDelete(false);
               }}
               disabled={pending}
-              title="Team color"
-              aria-label={`Change ${team.name}'s color`}
+              title={t("Team color")}
+              aria-label={t("Change {team}'s color", { team: team.name })}
               className="border-osrs-bronze/40 hover:border-osrs-gold inline-block size-3.5 shrink-0 cursor-pointer rounded-full border disabled:opacity-50"
               style={{ backgroundColor: accentColor }}
             />
@@ -1972,8 +2011,8 @@ function TeamRoster({
                   setConfirmDelete(false);
                 }}
                 disabled={pending}
-                title="Tag shown beside this team's players in game clan chat"
-                aria-label={`Change ${team.name}'s clan chat tag`}
+                title={t("Tag shown beside this team's players in game clan chat")}
+                aria-label={t("Change {team}'s clan chat tag", { team: team.name })}
                 className="border-osrs-bronze/40 hover:border-osrs-gold cursor-pointer rounded border px-1 py-0.5 font-mono text-[0.65rem] leading-none disabled:opacity-50"
                 style={{ color: accentColor }}
               >
@@ -1983,7 +2022,9 @@ function TeamRoster({
           </span>
           <div className="flex items-center gap-1">
             <span className="text-osrs-parchment-dark/60 mr-1 text-xs">
-              {members.length} players · {scoreText ?? `${team.score} pts`}
+              {t.plural(members.length, "{count} player · {score}", "{count} players · {score}", {
+                score: scoreText ?? t("{points} pts", { points: team.score }),
+              })}
             </span>
             <button
               type="button"
@@ -1995,7 +2036,7 @@ function TeamRoster({
               disabled={pending}
               className="text-osrs-parchment-dark/70 hover:text-osrs-gold-bright rounded px-2 py-1 text-xs disabled:opacity-50"
             >
-              Rename
+              {t("Rename")}
             </button>
             {allowDelete && (
               <button
@@ -2004,7 +2045,7 @@ function TeamRoster({
                 disabled={pending}
                 className="text-osrs-red hover:bg-osrs-red/10 rounded px-2 py-1 text-xs disabled:opacity-50"
               >
-                Delete
+                {t("Delete")}
               </button>
             )}
           </div>
@@ -2023,7 +2064,7 @@ function TeamRoster({
               }}
               disabled={pending}
               title={c}
-              aria-label={`Set color ${c}`}
+              aria-label={t("Set color {color}", { color: c })}
               className={`size-5 cursor-pointer rounded-full border transition-transform hover:scale-110 disabled:opacity-50 ${
                 team.color === c ? "border-osrs-gold border-2" : "border-osrs-bronze/40"
               }`}
@@ -2032,7 +2073,7 @@ function TeamRoster({
           ))}
           <label
             className="border-osrs-bronze/40 hover:border-osrs-gold relative size-5 cursor-pointer overflow-hidden rounded-full border bg-[conic-gradient(red,yellow,lime,cyan,blue,magenta,red)]"
-            title="Custom color"
+            title={t("Custom color")}
           >
             <input
               type="color"
@@ -2043,7 +2084,7 @@ function TeamRoster({
               }}
               disabled={pending}
               className="absolute inset-0 cursor-pointer opacity-0"
-              aria-label="Pick a custom color"
+              aria-label={t("Pick a custom color")}
             />
           </label>
           {team.color != null && (
@@ -2056,7 +2097,7 @@ function TeamRoster({
               disabled={pending}
               className="text-osrs-parchment-dark/70 hover:text-osrs-parchment ml-1 rounded px-2 py-0.5 text-xs disabled:opacity-50"
             >
-              Reset to default
+              {t("Reset to default")}
             </button>
           )}
         </div>
@@ -2074,11 +2115,10 @@ function TeamRoster({
           className="border-osrs-bronze/30 mt-2 rounded border p-2 text-xs"
         >
           <label className="text-osrs-parchment-dark/80 block" htmlFor={`tag-${team.id}`}>
-            Clan chat tag
+            {t("Clan chat tag")}
           </label>
           <p className="text-osrs-parchment-dark/50 mt-0.5 mb-1.5">
-            Players running the plugin see this beside their teammates&apos; names in game
-            during the event. Leave it empty to use the tag derived from the team name.
+            {t("Players running the plugin see this beside their teammates' names in game during the event. Leave it empty to use the tag derived from the team name.")}
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <input
@@ -2099,7 +2139,7 @@ function TeamRoster({
             >
               [{(draftTag.trim() || team.chat_tag) ?? ""}]{" "}
               <span className="text-osrs-parchment-dark/70">
-                {members[0]?.player_name ?? "Player"}: hey
+                {t("{name}: hey", { name: members[0]?.player_name ?? t("Player") })}
               </span>
             </span>
             <button
@@ -2107,7 +2147,7 @@ function TeamRoster({
               disabled={pending}
               className="bg-osrs-bronze text-osrs-parchment hover:bg-osrs-gold hover:text-osrs-brown-dark rounded px-3 py-1 font-medium disabled:opacity-50"
             >
-              Save
+              {t("Save")}
             </button>
             {team.short_tag != null && (
               <button
@@ -2119,7 +2159,7 @@ function TeamRoster({
                 disabled={pending}
                 className="text-osrs-parchment-dark/70 hover:text-osrs-parchment rounded px-2 py-1 disabled:opacity-50"
               >
-                Reset to default
+                {t("Reset to default")}
               </button>
             )}
           </div>
@@ -2129,16 +2169,17 @@ function TeamRoster({
       {confirmDelete && !editing && (
         <div className="border-osrs-red/30 bg-osrs-red/5 mt-2 rounded border p-2 text-xs">
           <p className="text-osrs-parchment-dark/80">
-            Delete <span className="font-medium">{team.name}</span>?
-            {members.length > 0 || team.score > 0 ? (
-              <>
-                {" "}
-                This removes {members.length} member{members.length === 1 ? "" : "s"} and erases the
-                team&apos;s {team.score} pts of progress. This can&apos;t be undone.
-              </>
-            ) : (
-              <> This can&apos;t be undone.</>
-            )}
+            {rich(t, "Delete <team/>?", {
+              team: () => <span className="font-medium">{team.name}</span>,
+            })}{" "}
+            {members.length > 0 || team.score > 0
+              ? t.plural(
+                  members.length,
+                  "This removes {count} member and erases the team's {points} pts of progress. This can't be undone.",
+                  "This removes {count} members and erases the team's {points} pts of progress. This can't be undone.",
+                  { points: team.score },
+                )
+              : t("This can't be undone.")}
           </p>
           <div className="mt-2 flex gap-2">
             <button
@@ -2150,14 +2191,14 @@ function TeamRoster({
               disabled={pending}
               className="bg-osrs-red/80 hover:bg-osrs-red text-osrs-parchment rounded px-3 py-1 text-xs font-medium disabled:opacity-50"
             >
-              Delete team
+              {t("Delete team")}
             </button>
             <button
               type="button"
               onClick={() => setConfirmDelete(false)}
               className="text-osrs-parchment-dark/70 hover:text-osrs-parchment rounded px-2 py-1 text-xs"
             >
-              Cancel
+              {t("Cancel")}
             </button>
           </div>
         </div>
@@ -2168,7 +2209,7 @@ function TeamRoster({
         members.length > 0 &&
         !teamHasLeadership(members) && (
           <p className="text-osrs-gold/80 mt-2 text-xs">
-            No leader yet. Until you pick one, only event admins can use the shop for this team.
+            {t("No leader yet. Until you pick one, only event admins can use the shop for this team.")}
           </p>
         )}
 
@@ -2191,21 +2232,23 @@ function TeamRoster({
                     {m.guest && (
                       <span
                         className="border-osrs-bronze/40 text-osrs-parchment-dark/70 ml-2 rounded border px-1 py-px text-[10px] uppercase"
-                        title="Added from outside this event's clans"
+                        title={t("Added from outside this event's clans")}
                       >
-                        guest
+                        {t("guest")}
                       </span>
                     )}
                     {role && (
                       <span
                         className={`ml-2 rounded border px-1.5 py-px text-[10px] font-semibold ${ROLE_BADGE[role].className}`}
                       >
-                        {ROLE_BADGE[role].label}
+                        {t(ROLE_BADGE[role].label)}
                       </span>
                     )}
                     {m.joined_at && (
                       <span className="text-osrs-parchment-dark/40 ml-2 text-xs">
-                        joined {new Date(m.joined_at * 1000).toLocaleDateString()}
+                        {t("joined {date}", {
+                          date: new Date(m.joined_at * 1000).toLocaleDateString(intlLocale(t.locale)),
+                        })}
                       </span>
                     )}
                   </span>
@@ -2217,7 +2260,7 @@ function TeamRoster({
                         disabled={pending}
                         className="text-osrs-parchment-dark/70 hover:text-osrs-gold-bright rounded px-2 py-1 text-xs disabled:opacity-50"
                       >
-                        Make leader
+                        {t("Make leader")}
                       </button>
                     )}
                     {leadership?.editable && leadership.coLeaders && role == null && (
@@ -2227,7 +2270,7 @@ function TeamRoster({
                         disabled={pending}
                         className="text-osrs-parchment-dark/70 hover:text-osrs-gold-bright rounded px-2 py-1 text-xs disabled:opacity-50"
                       >
-                        Make co-leader
+                        {t("Make co-leader")}
                       </button>
                     )}
                     {leadership?.editable && role != null && (
@@ -2237,7 +2280,7 @@ function TeamRoster({
                         disabled={pending}
                         className="text-osrs-parchment-dark/70 hover:text-osrs-gold-bright rounded px-2 py-1 text-xs disabled:opacity-50"
                       >
-                        Remove role
+                        {t("Remove role")}
                       </button>
                     )}
                     <button
@@ -2245,7 +2288,7 @@ function TeamRoster({
                       disabled={pending}
                       className="text-osrs-red hover:bg-osrs-red/10 rounded px-2 py-1 text-xs disabled:opacity-50"
                     >
-                      Remove
+                      {t("Remove")}
                     </button>
                   </span>
                 </li>
@@ -2259,8 +2302,8 @@ function TeamRoster({
         <PlayerAddInput
           placeholder={
             groupId == null
-              ? "Add players — type a name, or paste a list…"
-              : "Add players: type a name, or paste a list. Anyone outside the clan joins as a guest."
+              ? t("Add players — type a name, or paste a list…")
+              : t("Add players: type a name, or paste a list. Anyone outside the clan joins as a guest.")
           }
           existingIds={members.map((m) => m.player_id)}
           disabled={pending}

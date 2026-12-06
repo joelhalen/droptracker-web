@@ -8,6 +8,8 @@
 import { fieldInputClass, Input, Select, Textarea } from "@/components/ui";
 import { QuantityInput } from "@/components/quantity-input";
 import { SITE_TOKENS } from "@/lib/site-tokens";
+import { msg } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/groups";
 import { PbBossSelect } from "./pb-boss-select";
 
 export type Block = Record<string, unknown>;
@@ -34,31 +36,39 @@ export const BLOCK_CATALOG: Array<{
   description: string;
   make: () => Block;
 }> = [
-  { type: "hero", label: "Hero", icon: "✦", description: "Big heading, tagline and clan image.", make: () => ({ type: "hero", heading: "Our clan" }) },
-  { type: "markdown", label: "Text", icon: "¶", description: "Free-form text with Markdown formatting.", make: () => ({ type: "markdown", body: "Write something…" }) },
-  { type: "stats_row", label: "Stat tiles", icon: "▦", description: "Members, monthly loot, rank at a glance.", make: () => ({ type: "stats_row", stats: ["members", "monthly_loot", "rank"] }) },
-  { type: "top_players", label: "Top players", icon: "♛", description: "Your biggest earners this month.", make: () => ({ type: "top_players", period: "month", limit: 10 }) },
-  { type: "records", label: "Clan records", icon: "⏱", description: "Fastest kill times and their holders.", make: () => ({ type: "records" }) },
-  { type: "boss_activity", label: "Boss activity", icon: "⚔", description: "Your most-farmed bosses.", make: () => ({ type: "boss_activity", limit: 8 }) },
-  { type: "recent_drops", label: "Recent drops", icon: "◈", description: "Latest tracked drops and achievements.", make: () => ({ type: "recent_drops", limit: 10 }) },
-  { type: "lootboard", label: "Lootboard", icon: "▤", description: "The full monthly lootboard canvas.", make: () => ({ type: "lootboard", period: "month" }) },
-  { type: "leaderboard", label: "Leaderboard", icon: "☰", description: "Live monthly GP leaderboard.", make: () => ({ type: "leaderboard", limit: 10 }) },
-  { type: "pb_board", label: "PB board", icon: "⏲", description: "Personal-best times for a boss.", make: () => ({ type: "pb_board" }) },
-  { type: "npc_board", label: "Boss board", icon: "🐉", description: "Per-boss loot rankings.", make: () => ({ type: "npc_board", npc_id: 0, period: "month", limit: 10 }) },
-  { type: "wom_achievements", label: "Achievements", icon: "🏆", description: "Recent Wise Old Man milestones.", make: () => ({ type: "wom_achievements", limit: 10 }) },
-  { type: "member_roster", label: "Member roster", icon: "👥", description: "Your public member list (opt-in).", make: () => ({ type: "member_roster", limit: 25 }) },
-  { type: "event_standings", label: "Event standings", icon: "🚩", description: "Team scores for a running event.", make: () => ({ type: "event_standings" }) },
-  { type: "recap", label: "Recap card", icon: "🗓", description: "The latest monthly recap poster.", make: () => ({ type: "recap", period: "month" }) },
-  { type: "announcements", label: "Announcements", icon: "📣", description: "Your published announcements.", make: () => ({ type: "announcements", limit: 3 }) },
-  { type: "live_ticker", label: "Live ticker", icon: "⚡", description: "Real-time drop feed for your clan.", make: () => ({ type: "live_ticker" }) },
-  { type: "buttons", label: "Buttons", icon: "⬢", description: "Link buttons (Discord, WOM, anything).", make: () => ({ type: "buttons", items: [{ label: "Join our Discord", href: "https://" }] }) },
-  { type: "image", label: "Image", icon: "🖼", description: "A banner or screenshot.", make: () => ({ type: "image", url: "" }) },
-  { type: "divider", label: "Divider", icon: "—", description: "Spacing with an optional rule.", make: () => ({ type: "divider", size: "md", rule: true }) },
-  { type: "custom_html", label: "Custom HTML", icon: "‹›", description: "Power-user markup (sanitized on save).", make: () => ({ type: "custom_html", source: "", html: "" }) },
+  { type: "hero", label: msg("Hero"), icon: "✦", description: msg("Big heading, tagline and clan image."), make: () => ({ type: "hero", heading: "Our clan" }) },
+  { type: "markdown", label: msg("Text"), icon: "¶", description: msg("Free-form text with Markdown formatting."), make: () => ({ type: "markdown", body: "Write something…" }) },
+  { type: "stats_row", label: msg("Stat tiles"), icon: "▦", description: msg("Members, monthly loot, rank at a glance."), make: () => ({ type: "stats_row", stats: ["members", "monthly_loot", "rank"] }) },
+  { type: "top_players", label: msg("Top players"), icon: "♛", description: msg("Your biggest earners this month."), make: () => ({ type: "top_players", period: "month", limit: 10 }) },
+  { type: "records", label: msg("Clan records"), icon: "⏱", description: msg("Fastest kill times and their holders."), make: () => ({ type: "records" }) },
+  { type: "boss_activity", label: msg("Boss activity"), icon: "⚔", description: msg("Your most-farmed bosses."), make: () => ({ type: "boss_activity", limit: 8 }) },
+  { type: "recent_drops", label: msg("Recent drops"), icon: "◈", description: msg("Latest tracked drops and achievements."), make: () => ({ type: "recent_drops", limit: 10 }) },
+  { type: "lootboard", label: msg("Lootboard"), icon: "▤", description: msg("The full monthly lootboard canvas."), make: () => ({ type: "lootboard", period: "month" }) },
+  { type: "leaderboard", label: msg("Leaderboard"), icon: "☰", description: msg("Live monthly GP leaderboard."), make: () => ({ type: "leaderboard", limit: 10 }) },
+  { type: "pb_board", label: msg("PB board"), icon: "⏲", description: msg("Personal-best times for a boss."), make: () => ({ type: "pb_board" }) },
+  { type: "npc_board", label: msg("Boss board"), icon: "🐉", description: msg("Per-boss loot rankings."), make: () => ({ type: "npc_board", npc_id: 0, period: "month", limit: 10 }) },
+  { type: "wom_achievements", label: msg("Achievements"), icon: "🏆", description: msg("Recent Wise Old Man milestones."), make: () => ({ type: "wom_achievements", limit: 10 }) },
+  { type: "member_roster", label: msg("Member roster"), icon: "👥", description: msg("Your public member list (opt-in)."), make: () => ({ type: "member_roster", limit: 25 }) },
+  { type: "event_standings", label: msg("Event standings"), icon: "🚩", description: msg("Team scores for a running event."), make: () => ({ type: "event_standings" }) },
+  { type: "recap", label: msg("Recap card"), icon: "🗓", description: msg("The latest monthly recap poster."), make: () => ({ type: "recap", period: "month" }) },
+  { type: "announcements", label: msg("Announcements"), icon: "📣", description: msg("Your published announcements."), make: () => ({ type: "announcements", limit: 3 }) },
+  { type: "live_ticker", label: msg("Live ticker"), icon: "⚡", description: msg("Real-time drop feed for your clan."), make: () => ({ type: "live_ticker" }) },
+  { type: "buttons", label: msg("Buttons"), icon: "⬢", description: msg("Link buttons (Discord, WOM, anything)."), make: () => ({ type: "buttons", items: [{ label: "Join our Discord", href: "https://" }] }) },
+  { type: "image", label: msg("Image"), icon: "🖼", description: msg("A banner or screenshot."), make: () => ({ type: "image", url: "" }) },
+  { type: "divider", label: msg("Divider"), icon: "—", description: msg("Spacing with an optional rule."), make: () => ({ type: "divider", size: "md", rule: true }) },
+  { type: "custom_html", label: msg("Custom HTML"), icon: "‹›", description: msg("Power-user markup (sanitized on save)."), make: () => ({ type: "custom_html", source: "", html: "" }) },
 ];
 
 export const BLOCK_META: Record<string, { label: string; icon: string; description: string }> =
   Object.fromEntries(BLOCK_CATALOG.map((b) => [b.type, b]));
+
+/** Checkbox labels for the stat tiles block. */
+const STAT_LABELS: Record<string, string> = {
+  members: msg("members"),
+  monthly_loot: msg("monthly loot"),
+  rank: msg("rank"),
+  top_player: msg("top player"),
+};
 
 let blockSeq = 0;
 export function newBlockId(): string {
@@ -69,20 +79,22 @@ export function newBlockId(): string {
 /** Collapsible list of the group-data placeholders authors can paste into
  *  text and custom HTML. */
 function TokenReference() {
+  const t = useT();
   return (
     <details className="border-osrs-bronze/30 mt-2 rounded border p-2">
       <summary className="text-osrs-parchment-dark/80 cursor-pointer text-xs font-medium">
-        Insert live clan data ({SITE_TOKENS.length} placeholders)
+        {t("Insert live clan data ({count} placeholders)", { count: SITE_TOKENS.length })}
       </summary>
       <p className="text-osrs-parchment-dark/60 mt-2 text-[11px]">
-        Paste any of these into your content and it is replaced with your
-        clan&apos;s live values when the page renders.
+        {t(
+          "Paste any of these into your content and it is replaced with your clan's live values when the page renders.",
+        )}
       </p>
       <ul className="mt-2 space-y-1">
-        {SITE_TOKENS.map((t) => (
-          <li key={t.token} className="flex items-baseline justify-between gap-2 text-[11px]">
-            <code className="text-osrs-gold-bright">{t.token}</code>
-            <span className="text-osrs-parchment-dark/60 text-right">{t.label}</span>
+        {SITE_TOKENS.map((tok) => (
+          <li key={tok.token} className="flex items-baseline justify-between gap-2 text-[11px]">
+            <code className="text-osrs-gold-bright">{tok.token}</code>
+            <span className="text-osrs-parchment-dark/60 text-right">{t(tok.label)}</span>
           </li>
         ))}
       </ul>
@@ -99,6 +111,7 @@ export function BlockForm({
   onChange: (b: Block) => void;
   groupId: number;
 }) {
+  const t = useT();
   const set = (key: string, value: unknown) => onChange({ ...block, [key]: value });
   const type = block.type as string;
 
@@ -106,21 +119,21 @@ export function BlockForm({
     case "hero":
       return (
         <div className="grid gap-2 sm:grid-cols-2">
-          <Field label="Heading">
+          <Field label={t("Heading")}>
             <Input
               value={(block.heading as string) ?? ""}
               maxLength={80}
               onChange={(e) => set("heading", e.target.value)}
             />
           </Field>
-          <Field label="Tagline (optional)">
+          <Field label={t("Tagline (optional)")}>
             <Input
               value={(block.tagline as string) ?? ""}
               maxLength={200}
               onChange={(e) => set("tagline", e.target.value || undefined)}
             />
           </Field>
-          <Field label="Image URL (optional; defaults to the group icon)">
+          <Field label={t("Image URL (optional; defaults to the group icon)")}>
             <Input
               value={(block.image_url as string) ?? ""}
               maxLength={300}
@@ -132,7 +145,7 @@ export function BlockForm({
     case "markdown":
       return (
         <div>
-          <Field label="Markdown">
+          <Field label={t("Markdown")}>
             <Textarea
               className="min-h-32 font-mono text-xs"
               value={(block.body as string) ?? ""}
@@ -156,7 +169,7 @@ export function BlockForm({
           {(["members", "monthly_loot", "rank", "top_player"] as const).map((k) => (
             <label key={k} className="flex items-center gap-1.5">
               <input type="checkbox" checked={chosen.has(k)} onChange={() => toggle(k)} />
-              {k.replace("_", " ")}
+              {t(STAT_LABELS[k] ?? k.replace("_", " "))}
             </label>
           ))}
         </div>
@@ -169,7 +182,7 @@ export function BlockForm({
     case "announcements":
     case "wom_achievements":
       return (
-        <Field label="How many entries">
+        <Field label={t("How many entries")}>
           <QuantityInput
             className={numField}
             min={3}
@@ -182,21 +195,21 @@ export function BlockForm({
     case "image":
       return (
         <div className="grid gap-2 sm:grid-cols-2">
-          <Field label="Image URL">
+          <Field label={t("Image URL")}>
             <Input
               value={(block.url as string) ?? ""}
               maxLength={300}
               onChange={(e) => set("url", e.target.value)}
             />
           </Field>
-          <Field label="Alt text">
+          <Field label={t("Alt text")}>
             <Input
               value={(block.alt as string) ?? ""}
               maxLength={200}
               onChange={(e) => set("alt", e.target.value || undefined)}
             />
           </Field>
-          <Field label="Caption (optional)">
+          <Field label={t("Caption (optional)")}>
             <Input
               value={(block.caption as string) ?? ""}
               maxLength={300}
@@ -217,7 +230,7 @@ export function BlockForm({
             <div key={i} className="flex flex-wrap items-center gap-2">
               <Input
                 className="w-40"
-                placeholder="Label"
+                placeholder={t("Label")}
                 maxLength={40}
                 value={item.label}
                 onChange={(e) => update(i, "label", e.target.value)}
@@ -244,7 +257,7 @@ export function BlockForm({
               className="text-osrs-gold text-sm underline"
               onClick={() => set("items", [...items, { label: "", href: "https://" }])}
             >
-              + add button
+              {t("+ add button")}
             </button>
           )}
         </div>
@@ -252,26 +265,26 @@ export function BlockForm({
     }
     case "lootboard":
       return (
-        <Field label="Period">
+        <Field label={t("Period")}>
           <Select
             value={(block.period as string) ?? "month"}
             onChange={(e) => set("period", e.target.value)}
           >
-            <option value="month">This month</option>
-            <option value="week">This week</option>
-            <option value="all">All time</option>
+            <option value="month">{t("This month")}</option>
+            <option value="week">{t("This week")}</option>
+            <option value="all">{t("All time")}</option>
           </Select>
         </Field>
       );
     case "recap":
       return (
-        <Field label="Period">
+        <Field label={t("Period")}>
           <Select
             value={(block.period as string) ?? "month"}
             onChange={(e) => set("period", e.target.value)}
           >
-            <option value="month">Latest monthly recap</option>
-            <option value="year">Latest yearly recap</option>
+            <option value="month">{t("Latest monthly recap")}</option>
+            <option value="year">{t("Latest yearly recap")}</option>
           </Select>
         </Field>
       );
@@ -291,7 +304,7 @@ export function BlockForm({
       return (
         <div className="space-y-2">
           <div className="flex flex-wrap items-end gap-3">
-            <Field label="Members shown">
+            <Field label={t("Members shown")}>
               <QuantityInput
                 className={numField}
                 min={5}
@@ -300,23 +313,23 @@ export function BlockForm({
                 onChange={(limit) => set("limit", limit)}
               />
             </Field>
-            <Field label="Default sort">
+            <Field label={t("Default sort")}>
               <Select
                 value={(block.sort as string) ?? "monthly"}
                 onChange={(e) => set("sort", e.target.value)}
               >
-                <option value="monthly">Loot this month</option>
-                <option value="all_time">Loot all time</option>
-                <option value="name">Name (A–Z)</option>
+                <option value="monthly">{t("Loot this month")}</option>
+                <option value="all_time">{t("Loot all time")}</option>
+                <option value="name">{t("Name (A–Z)")}</option>
               </Select>
             </Field>
-            <Field label="Layout">
+            <Field label={t("Layout")}>
               <Select
                 value={(block.layout as string) ?? "cards"}
                 onChange={(e) => set("layout", e.target.value)}
               >
-                <option value="cards">Cards</option>
-                <option value="table">Table</option>
+                <option value="cards">{t("Cards")}</option>
+                <option value="table">{t("Table")}</option>
               </Select>
             </Field>
           </div>
@@ -326,7 +339,7 @@ export function BlockForm({
               checked={(block.show_rank as boolean) ?? true}
               onChange={(e) => set("show_rank", e.target.checked)}
             />
-            Show clan rank (by loot this month)
+            {t("Show clan rank (by loot this month)")}
           </label>
           <label className="flex items-center gap-1.5 text-sm">
             <input
@@ -334,16 +347,16 @@ export function BlockForm({
               checked={(block.sortable as boolean) ?? true}
               onChange={(e) => set("sortable", e.target.checked)}
             />
-            Let visitors re-sort the list
+            {t("Let visitors re-sort the list")}
           </label>
           <p className="text-osrs-parchment-dark/60 text-[11px]">
-            Requires the public member roster toggle in Appearance.
+            {t("Requires the public member roster toggle in Appearance.")}
           </p>
         </div>
       );
     case "event_standings":
       return (
-        <Field label="Event id (blank = your newest active event)">
+        <Field label={t("Event id (blank = your newest active event)")}>
           <Input
             type="number"
             className="w-40"
@@ -357,7 +370,7 @@ export function BlockForm({
     case "npc_board":
       return (
         <div className="flex flex-wrap items-end gap-3">
-          <Field label="Boss NPC id">
+          <Field label={t("Boss NPC id")}>
             <Input
               type="number"
               className="w-32"
@@ -365,16 +378,16 @@ export function BlockForm({
               onChange={(e) => set("npc_id", Number(e.target.value) || 0)}
             />
           </Field>
-          <Field label="Period">
+          <Field label={t("Period")}>
             <Select
               value={(block.period as string) ?? "month"}
               onChange={(e) => set("period", e.target.value)}
             >
-              <option value="month">This month</option>
-              <option value="all">All time</option>
+              <option value="month">{t("This month")}</option>
+              <option value="all">{t("All time")}</option>
             </Select>
           </Field>
-          <Field label="Entries">
+          <Field label={t("Entries")}>
             <QuantityInput
               className={numField}
               min={3}
@@ -388,14 +401,14 @@ export function BlockForm({
     case "divider":
       return (
         <div className="flex items-center gap-4 text-sm">
-          <Field label="Size">
+          <Field label={t("Size")}>
             <Select
               value={(block.size as string) ?? "md"}
               onChange={(e) => set("size", e.target.value)}
             >
-              <option value="sm">Small</option>
-              <option value="md">Medium</option>
-              <option value="lg">Large</option>
+              <option value="sm">{t("Small")}</option>
+              <option value="md">{t("Medium")}</option>
+              <option value="lg">{t("Large")}</option>
             </Select>
           </Field>
           <label className="mt-5 flex items-center gap-1.5">
@@ -404,14 +417,14 @@ export function BlockForm({
               checked={(block.rule as boolean) ?? true}
               onChange={(e) => set("rule", e.target.checked)}
             />
-            show line
+            {t("show line")}
           </label>
         </div>
       );
     case "custom_html":
       return (
         <div>
-          <Field label="HTML source (sanitized on save — scripts, forms and styles are stripped)">
+          <Field label={t("HTML source (sanitized on save — scripts, forms and styles are stripped)")}>
             <Textarea
               className="min-h-40 font-mono text-xs"
               value={(block.source as string) ?? ""}
@@ -419,8 +432,9 @@ export function BlockForm({
             />
           </Field>
           <p className="text-osrs-parchment-dark/60 mt-1 text-xs">
-            Allowed: headings, text, lists, tables, images and https links. The saved result is
-            what renders — use the draft preview to see it exactly.
+            {t(
+              "Allowed: headings, text, lists, tables, images and https links. The saved result is what renders — use the draft preview to see it exactly.",
+            )}
           </p>
           <TokenReference />
         </div>
@@ -428,7 +442,7 @@ export function BlockForm({
     default:
       return (
         <p className="text-osrs-parchment-dark/60 text-xs">
-          This block type has no editable settings here yet.
+          {t("This block type has no editable settings here yet.")}
         </p>
       );
   }

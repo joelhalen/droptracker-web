@@ -27,6 +27,8 @@ import { lowestTierWithEntitlement } from "@/lib/entitlements";
 import { Alert, Button, buttonVariants, Card, Input, Select, Textarea } from "@/components/ui";
 import { Field, type Block } from "./block-forms";
 import { PageEditor } from "./page-editor";
+import { msg } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/groups";
 import {
   claimSiteAction,
   createSitePageAction,
@@ -43,23 +45,23 @@ import {
 const MODE_OPTIONS: Array<{ value: SiteMode; label: string; help: string }> = [
   {
     value: "group_page",
-    label: "Our DropTracker page",
-    help: "Visitors land on your group page, in the design you made in Page design.",
+    label: msg("Our DropTracker page"),
+    help: msg("Visitors land on your group page, in the design you made in Page design."),
   },
   {
     value: "redirect",
-    label: "Redirect somewhere else",
-    help: "Your Discord invite, forum, or any https:// link.",
+    label: msg("Redirect somewhere else"),
+    help: msg("Your Discord invite, forum, or any https:// link."),
   },
 ];
 
 const PALETTE_EDIT_KEYS: Array<{ key: string; label: string }> = [
-  { key: "--dt-gold", label: "Accent" },
-  { key: "--dt-gold-bright", label: "Accent bright" },
-  { key: "--dt-text", label: "Text" },
-  { key: "--dt-surface-0", label: "Background" },
-  { key: "--dt-surface-1", label: "Panels" },
-  { key: "--dt-bronze", label: "Borders/buttons" },
+  { key: "--dt-gold", label: msg("Accent") },
+  { key: "--dt-gold-bright", label: msg("Accent bright") },
+  { key: "--dt-text", label: msg("Text") },
+  { key: "--dt-surface-0", label: msg("Background") },
+  { key: "--dt-surface-1", label: msg("Panels") },
+  { key: "--dt-bronze", label: msg("Borders/buttons") },
 ];
 
 /** The color the picker should show when no override is saved: the active
@@ -87,6 +89,7 @@ export function SiteBuilder({
   /** Names the plan in the upgrade prompt. */
   tiers?: SubscriptionTier[];
 }) {
+  const t = useT();
   const [site, setSite] = useState<SiteAdmin | null>(initialSite);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -135,16 +138,23 @@ export function SiteBuilder({
     });
   }
 
-  const planName = lowestTierWithEntitlement(tiers, "custom_site")?.name ?? "a higher";
+  const planName = lowestTierWithEntitlement(tiers, "custom_site")?.name ?? null;
   const upsell = (
     <Card className="border-osrs-gold/30">
-      <h2 className="text-osrs-gold text-lg font-semibold">A short address for your clan</h2>
+      <h2 className="text-osrs-gold text-lg font-semibold">{t("A short address for your clan")}</h2>
       <p className="text-osrs-parchment-dark/80 mt-2 max-w-2xl text-sm">
-        A {meta.sites_domain} address that sends visitors to your group page or any link you choose,
-        alongside a fully custom group page. Both come with the {planName} plan and above.
+        {planName
+          ? t(
+              "A {domain} address that sends visitors to your group page or any link you choose, alongside a fully custom group page. Both come with the {plan} plan and above.",
+              { domain: meta.sites_domain, plan: planName },
+            )
+          : t(
+              "A {domain} address that sends visitors to your group page or any link you choose, alongside a fully custom group page. Both come with a higher plan.",
+              { domain: meta.sites_domain },
+            )}
       </p>
       <a href={`/groups/${groupId}/subscription`} className={buttonVariants({ variant: "secondary", className: "mt-4" })}>
-        View plans
+        {t("View plans")}
       </a>
     </Card>
   );
@@ -154,10 +164,12 @@ export function SiteBuilder({
   if (!site) {
     return (
       <Card>
-        <h2 className="text-osrs-gold mb-2 text-lg font-semibold">Claim a short address</h2>
+        <h2 className="text-osrs-gold mb-2 text-lg font-semibold">{t("Claim a short address")}</h2>
         <p className="text-osrs-parchment-dark/80 mb-4 max-w-2xl text-sm">
-          A free {meta.sites_domain} address that sends visitors to your group page or any link
-          you choose. 3 to 30 characters: lowercase letters, numbers and hyphens.
+          {t(
+            "A free {domain} address that sends visitors to your group page or any link you choose. 3 to 30 characters: lowercase letters, numbers and hyphens.",
+            { domain: meta.sites_domain },
+          )}
         </p>
         {error && <Alert variant="error">{error}</Alert>}
         <div className="flex flex-wrap items-center gap-2">
@@ -170,9 +182,9 @@ export function SiteBuilder({
           <span className="text-osrs-parchment-dark/70 text-sm">.{meta.sites_domain}</span>
         </div>
         {claimSub && !claimShapeOk && (
-          <p className="text-osrs-red mt-2 text-xs">That address isn&apos;t a valid subdomain.</p>
+          <p className="text-osrs-red mt-2 text-xs">{t("That address isn't a valid subdomain.")}</p>
         )}
-        {claimReserved && <p className="text-osrs-red mt-2 text-xs">That address is reserved.</p>}
+        {claimReserved && <p className="text-osrs-red mt-2 text-xs">{t("That address is reserved.")}</p>}
         <label className="mt-4 flex max-w-2xl items-start gap-2 text-sm">
           <input
             type="checkbox"
@@ -181,8 +193,9 @@ export function SiteBuilder({
             onChange={(e) => setTosAccepted(e.target.checked)}
           />
           <span className="text-osrs-parchment-dark/80">
-            I accept the hosted-content terms: no impersonation, no credential harvesting, no
-            real-world trading or rule-breaking content. Sites can be suspended for violations.
+            {t(
+              "I accept the hosted-content terms: no impersonation, no credential harvesting, no real-world trading or rule-breaking content. Sites can be suspended for violations.",
+            )}
           </span>
         </label>
         <Button
@@ -191,7 +204,7 @@ export function SiteBuilder({
           disabled={!claimShapeOk || claimReserved || !tosAccepted || pending}
           onClick={() => run(() => claimSiteAction(groupId, claimSub), setSite)}
         >
-          {pending ? "Claiming…" : "Claim address"}
+          {pending ? t("Claiming…") : t("Claim address")}
         </Button>
       </Card>
     );
@@ -212,8 +225,14 @@ export function SiteBuilder({
       {notice && <Alert variant="success">{notice}</Alert>}
       {!canBuild && (
         <Alert variant="info">
-          Your address is parked while the group is below the {planName} plan: visitors see a card
-          linking to your group page. Renew to switch it back on.
+          {planName
+            ? t(
+                "Your address is parked while the group is below the {plan} plan: visitors see a card linking to your group page. Renew to switch it back on.",
+                { plan: planName },
+              )
+            : t(
+                "Your address is parked while the group is below the required plan: visitors see a card linking to your group page. Renew to switch it back on.",
+              )}
         </Alert>
       )}
 
@@ -226,9 +245,9 @@ export function SiteBuilder({
               </a>
             </h2>
             <p className="text-osrs-parchment-dark/70 text-sm">
-              {site.published ? "Address is live." : "Address is switched off."}
-              {site.needs_review && " Search-engine indexing is pending review."}
-              {site.suspended && ` SUSPENDED: ${site.suspend_reason ?? ""}`}
+              {site.published ? t("Address is live.") : t("Address is switched off.")}
+              {site.needs_review && ` ${t("Search-engine indexing is pending review.")}`}
+              {site.suspended && ` ${t("SUSPENDED: {reason}", { reason: site.suspend_reason ?? "" })}`}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -241,19 +260,19 @@ export function SiteBuilder({
                   () => publishSiteAction(groupId, !site.published),
                   (s) => {
                     setSite(s);
-                    setNotice(s.published ? "Address switched on." : "Address switched off.");
+                    setNotice(s.published ? t("Address switched on.") : t("Address switched off."));
                   },
                 )
               }
             >
-              {site.published ? "Switch off" : "Switch on"}
+              {site.published ? t("Switch off") : t("Switch on")}
             </Button>
           </div>
         </div>
       </Card>
 
       <Card>
-        <h3 className="text-osrs-gold mb-1 font-semibold">Where this address goes</h3>
+        <h3 className="text-osrs-gold mb-1 font-semibold">{t("Where this address goes")}</h3>
         <div className="space-y-2">
           {MODE_OPTIONS.map((opt) => (
             <label
@@ -278,14 +297,14 @@ export function SiteBuilder({
               />
               <span>
                 <span className="block text-sm font-medium">
-                  {opt.label}
+                  {t(opt.label)}
                   {opt.value === "builder" && !canBuild && (
                     <span className="text-osrs-gold-bright ml-2 text-[10px] font-semibold uppercase">
-                      Subscribers
+                      {t("Subscribers")}
                     </span>
                   )}
                 </span>
-                <span className="text-osrs-parchment-dark/70 block text-xs">{opt.help}</span>
+                <span className="text-osrs-parchment-dark/70 block text-xs">{t(opt.help)}</span>
               </span>
             </label>
           ))}
@@ -293,7 +312,7 @@ export function SiteBuilder({
 
         {mode === "redirect" && (
           <div className="mt-3">
-            <Field label="Send visitors to">
+            <Field label={t("Send visitors to")}>
               <Input
                 placeholder="https://discord.gg/your-invite"
                 maxLength={500}
@@ -302,14 +321,15 @@ export function SiteBuilder({
               />
             </Field>
             <p className="text-osrs-parchment-dark/55 mt-1 text-[11px]">
-              Must be a full https:// address, and can&apos;t point back at{" "}
-              {meta.sites_domain}.
+              {t("Must be a full https:// address, and can't point back at {domain}.", {
+                domain: meta.sites_domain,
+              })}
             </p>
           </div>
         )}
         {mode === "group_page" && (
           <p className="text-osrs-parchment-dark/70 mt-3 text-xs">
-            Visitors will land on your DropTracker group profile.
+            {t("Visitors will land on your DropTracker group profile.")}
           </p>
         )}
 
@@ -332,28 +352,29 @@ export function SiteBuilder({
                 setRedirectUrl(s2.redirect_url);
                 setNotice(
                   s2.mode === "builder"
-                    ? "Your address now shows the pages you build below."
-                    : `Your address now redirects to ${s2.redirect_target}.`,
+                    ? t("Your address now shows the pages you build below.")
+                    : t("Your address now redirects to {target}.", { target: s2.redirect_target }),
                 );
               },
             )
           }
         >
-          Save
+          {t("Save")}
         </button>
       </Card>
 
       <Card>
-        <h3 className="text-osrs-gold font-semibold">Make the page your own</h3>
+        <h3 className="text-osrs-gold font-semibold">{t("Make the page your own")}</h3>
         <p className="text-osrs-parchment-dark/80 mt-2 text-sm">
-          Your group page can carry your own layout, colours and banner. Design it in Page
-          design; this address shows it automatically.
+          {t(
+            "Your group page can carry your own layout, colours and banner. Design it in Page design; this address shows it automatically.",
+          )}
         </p>
         <a
           href={`/groups/${groupId}/page-builder`}
           className={buttonVariants({ variant: "secondary", className: "mt-4" })}
         >
-          Open Page design
+          {t("Open Page design")}
         </a>
       </Card>
 
@@ -385,7 +406,7 @@ export function SiteBuilder({
                     x.page_id === page.page_id ? { ...x, has_draft_changes: true } : x,
                   ),
                 });
-                setNotice("Draft saved. Publish the page to put it live.");
+                setNotice(t("Draft saved. Publish the page to put it live."));
               },
             )
           }
@@ -415,7 +436,7 @@ export function SiteBuilder({
                   ...site,
                   pages: site.pages.map((x) => (x.page_id === updated.page_id ? updated : x)),
                 });
-                setNotice(`Published “${updated.title}” — live within a minute.`);
+                setNotice(t("Published “{title}” — live within a minute.", { title: updated.title }));
               },
             )
           }
@@ -425,7 +446,7 @@ export function SiteBuilder({
 
       {canBuild && mode === "builder" && (
       <Card>
-        <h3 className="text-osrs-gold mb-3 font-semibold">Pages</h3>
+        <h3 className="text-osrs-gold mb-3 font-semibold">{t("Pages")}</h3>
         <ul className="divide-osrs-bronze/20 divide-y">
           {site.pages.map((p) => (
             <li key={p.page_id} className="flex flex-wrap items-center justify-between gap-2 py-2">
@@ -433,8 +454,8 @@ export function SiteBuilder({
                 <span className="font-medium">{p.title}</span>{" "}
                 <span className="text-osrs-parchment-dark/60 text-xs">
                   /{p.slug === "home" ? "" : p.slug}
-                  {p.published ? " · live" : " · draft"}
-                  {p.has_draft_changes && p.published ? " · unpublished changes" : ""}
+                  {p.published ? ` · ${t("live")}` : ` · ${t("draft")}`}
+                  {p.has_draft_changes && p.published ? ` · ${t("unpublished changes")}` : ""}
                 </span>
               </div>
               <div className="flex gap-2">
@@ -442,11 +463,11 @@ export function SiteBuilder({
                   type="button"
                   className="border-osrs-bronze/50 hover:bg-osrs-bronze/30 rounded border px-2 py-1 text-xs"
                   onClick={() => {
-                    if (editorDirty && !window.confirm("Discard unsaved changes?")) return;
+                    if (editorDirty && !window.confirm(t("Discard unsaved changes?"))) return;
                     openEditor(p);
                   }}
                 >
-                  Edit
+                  {t("Edit")}
                 </button>
                 <button
                   type="button"
@@ -464,14 +485,14 @@ export function SiteBuilder({
                         });
                         setNotice(
                           updated.published
-                            ? `Published “${updated.title}”.`
-                            : `Unpublished “${updated.title}”.`,
+                            ? t("Published “{title}”.", { title: updated.title })
+                            : t("Unpublished “{title}”.", { title: updated.title }),
                         );
                       },
                     )
                   }
                 >
-                  {p.published ? "Unpublish" : "Publish"}
+                  {p.published ? t("Unpublish") : t("Publish")}
                 </button>
                 {p.slug !== "home" && (
                   <button
@@ -479,7 +500,7 @@ export function SiteBuilder({
                     disabled={pending}
                     className="text-osrs-red rounded px-2 py-1 text-xs"
                     onClick={() => {
-                      if (!window.confirm(`Delete page “${p.title}”?`)) return;
+                      if (!window.confirm(t("Delete page “{title}”?", { title: p.title }))) return;
                       run(
                         () => deleteSitePageAction(groupId, p.page_id, site.subdomain),
                         () => {
@@ -492,7 +513,7 @@ export function SiteBuilder({
                       );
                     }}
                   >
-                    Delete
+                    {t("Delete")}
                   </button>
                 )}
               </div>
@@ -503,13 +524,13 @@ export function SiteBuilder({
           <div className="border-osrs-bronze/20 mt-3 flex flex-wrap items-center gap-2 border-t pt-3">
             <Input
               className="w-40"
-              placeholder="page-slug"
+              placeholder={t("page-slug")}
               value={newSlug}
               onChange={(e) => setNewSlug(e.target.value.toLowerCase().trim())}
             />
             <Input
               className="w-56"
-              placeholder="Page title"
+              placeholder={t("Page title")}
               maxLength={80}
               value={newTitle}
               onChange={(e) => setNewTitle(e.target.value)}
@@ -529,7 +550,7 @@ export function SiteBuilder({
                 )
               }
             >
-              Add page
+              {t("Add page")}
             </Button>
           </div>
         )}
@@ -539,10 +560,11 @@ export function SiteBuilder({
 
       {canBuild && mode === "builder" && (
       <Card>
-        <h3 className="text-osrs-gold mb-1 font-semibold">Navigation</h3>
+        <h3 className="text-osrs-gold mb-1 font-semibold">{t("Navigation")}</h3>
         <p className="text-osrs-parchment-dark/60 mb-3 text-xs">
-          The links in your site&apos;s header, in order. Point each at one of your pages or an
-          external https:// link.
+          {t(
+            "The links in your site's header, in order. Point each at one of your pages or an external https:// link.",
+          )}
         </p>
         <div className="space-y-2">
           {nav.map((item, i) => {
@@ -551,7 +573,7 @@ export function SiteBuilder({
               <div key={i} className="flex flex-wrap items-center gap-2">
                 <Input
                   className="w-36"
-                  placeholder="Label"
+                  placeholder={t("Label")}
                   maxLength={40}
                   value={item.label}
                   onChange={(e) =>
@@ -572,8 +594,8 @@ export function SiteBuilder({
                     )
                   }
                 >
-                  <option value="page">Page</option>
-                  <option value="link">External link</option>
+                  <option value="page">{t("Page")}</option>
+                  <option value="link">{t("External link")}</option>
                 </Select>
                 {isPage ? (
                   <Select
@@ -644,10 +666,10 @@ export function SiteBuilder({
               variant="ghost"
               size="sm"
               onClick={() =>
-                setNav([...nav, { label: "Home", page_slug: site.pages[0]?.slug ?? "home" }])
+                setNav([...nav, { label: t("Home"), page_slug: site.pages[0]?.slug ?? "home" }])
               }
             >
-              + Add entry
+              {t("+ Add entry")}
             </Button>
           )}
           <Button
@@ -660,12 +682,12 @@ export function SiteBuilder({
                 (s) => {
                   setSite(s);
                   setNav(s.nav);
-                  setNotice("Navigation saved.");
+                  setNotice(t("Navigation saved."));
                 },
               )
             }
           >
-            Save navigation
+            {t("Save navigation")}
           </Button>
         </div>
       </Card>
@@ -674,9 +696,9 @@ export function SiteBuilder({
 
       {canBuild && mode === "builder" && (
       <Card>
-        <h3 className="text-osrs-gold mb-3 font-semibold">Appearance</h3>
+        <h3 className="text-osrs-gold mb-3 font-semibold">{t("Appearance")}</h3>
         <div className="flex flex-wrap items-end gap-4">
-          <Field label="Theme">
+          <Field label={t("Theme")}>
             <Select
               value={themeKey}
               onChange={(e) => setThemeKey(e.target.value)}
@@ -689,7 +711,7 @@ export function SiteBuilder({
             </Select>
           </Field>
           {PALETTE_EDIT_KEYS.map(({ key, label }) => (
-            <Field key={key} label={label}>
+            <Field key={key} label={t(label)}>
               <span className="flex items-center gap-1">
                 <input
                   type="color"
@@ -700,7 +722,7 @@ export function SiteBuilder({
                 {palette[key] && (
                   <button
                     type="button"
-                    title="Reset to theme default"
+                    title={t("Reset to theme default")}
                     className="text-osrs-parchment-dark/60 hover:text-osrs-gold text-xs"
                     onClick={() => {
                       const next = { ...palette };
@@ -719,7 +741,7 @@ export function SiteBuilder({
             className="text-osrs-parchment-dark/70 text-sm underline"
             onClick={() => setPalette({})}
           >
-            reset all colors
+            {t("reset all colors")}
           </button>
         </div>
         <label className="mt-4 flex items-center gap-2 text-sm">
@@ -729,13 +751,16 @@ export function SiteBuilder({
             onChange={(e) => setRosterPublic(e.target.checked)}
           />
           <span className="text-osrs-parchment-dark/80">
-            Public member roster — lets the &quot;Member roster&quot; block list your members
-            (hidden players are always excluded)
+            {t(
+              "Public member roster — lets the \"Member roster\" block list your members (hidden players are always excluded)",
+            )}
           </span>
         </label>
         <div className="mt-4">
           <Field
-            label={`Custom CSS (advanced — max ${Math.floor(meta.limits.max_custom_css_bytes / 1024)} KB; validated on save)`}
+            label={t("Custom CSS (advanced — max {size} KB; validated on save)", {
+              size: Math.floor(meta.limits.max_custom_css_bytes / 1024),
+            })}
           >
             <Textarea
               className="min-h-28 font-mono text-xs"
@@ -760,12 +785,12 @@ export function SiteBuilder({
                 }),
               (s) => {
                 setSite(s);
-                setNotice("Appearance saved.");
+                setNotice(t("Appearance saved."));
               },
             )
           }
         >
-          Save appearance
+          {t("Save appearance")}
         </button>
       </Card>
       )}

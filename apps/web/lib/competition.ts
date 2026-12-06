@@ -17,6 +17,12 @@ import type {
 } from "@droptracker/api-types";
 import { COMPETITION_EVENT_KINDS } from "@droptracker/api-types";
 import { OSRS_SKILLS } from "@/lib/events";
+import { msg, type Translator } from "@/lib/i18n";
+import { makeTranslator } from "@/lib/i18n/core";
+// i18n-area: events
+
+/** English fallback for the helpers below that take an optional translator. */
+const EN = makeTranslator("en", null);
 
 export function isCompetitionKind(kind: EventKind | string | null | undefined): kind is CompetitionEventKind {
   return (COMPETITION_EVENT_KINDS as readonly string[]).includes(kind ?? "");
@@ -31,42 +37,38 @@ export function isTeamRace(
 }
 
 export const COMPETITION_FORMAT_LABELS: Record<CompetitionFormat, string> = {
-  individual: "Every player for themselves",
-  teams: "Teams",
+  individual: msg("Every player for themselves"),
+  teams: msg("Teams"),
 };
 
 export const COMPETITION_FORMAT_HELP: Record<CompetitionFormat, string> = {
-  individual: "One leaderboard of players — the classic Skill/Boss of the Week.",
+  individual: msg("One leaderboard of players — the classic Skill/Boss of the Week."),
   teams:
-    "Players race in teams. Each team scores what its members gain, and the player " +
-    "leaderboard stays alongside it.",
+    msg("Players race in teams. Each team scores what its members gain, and the player leaderboard stays alongside it."),
 };
 
 export const TEAM_SCORING_LABELS: Record<CompetitionTeamScoring, string> = {
-  total: "Total of every member",
-  average: "Average per member",
+  total: msg("Total of every member"),
+  average: msg("Average per member"),
 };
 
 export const TEAM_SCORING_HELP: Record<CompetitionTeamScoring, string> = {
-  total: "A team scores everything its members gain. Best when teams are the same size.",
+  total: msg("A team scores everything its members gain. Best when teams are the same size."),
   average:
-    "A team scores its total divided by its members — anyone who has been on the team " +
-    "counts, so a quiet member lowers the average. Fairer when team sizes differ.",
+    msg("A team scores its total divided by its members — anyone who has been on the team counts, so a quiet member lowers the average. Fairer when team sizes differ."),
 };
 
 export const COMPETITION_KIND_LABELS: Record<CompetitionEventKind, string> = {
-  sotw: "Skill of the Week",
-  botw: "Boss of the Week",
+  sotw: msg("Skill of the Week"),
+  botw: msg("Boss of the Week"),
 };
 
 /** Duration-agnostic subcopy — the name is tradition, the length is yours. */
 export const COMPETITION_KIND_HELP: Record<CompetitionEventKind, string> = {
   sotw:
-    "Race the clan in one skill — most XP gained wins. Runs for any length you choose; " +
-    "“of the Week” is just the tradition.",
+    msg("Race the clan in one skill — most XP gained wins. Runs for any length you choose; “of the Week” is just the tradition."),
   botw:
-    "Race kills at one boss — most KC gained wins, with optional bonus points for pets " +
-    "and fast kill times. Any length you choose.",
+    msg("Race kills at one boss — most KC gained wins, with optional bonus points for pets and fast kill times. Any length you choose."),
 };
 
 /** The skill picker's entries: `key` is what the backend validates
@@ -78,14 +80,18 @@ export const COMPETITION_SKILLS = OSRS_SKILLS.map((display) => ({
 }));
 
 /** `2_481_034` → "2.48M XP" / `312` → "312 KC" (backend format_gained). */
-export function formatGained(value: number, metricKind: "skill" | "boss" | null | undefined): string {
+export function formatGained(
+  value: number,
+  metricKind: "skill" | "boss" | null | undefined,
+  t: Translator = EN,
+): string {
   const v = Math.max(Math.floor(value || 0), 0);
   let num: string;
   if (v >= 1_000_000_000) num = `${trimZeros((v / 1_000_000_000).toFixed(2))}B`;
   else if (v >= 1_000_000) num = `${trimZeros((v / 1_000_000).toFixed(2))}M`;
   else if (v >= 100_000) num = `${trimZeros((v / 1_000).toFixed(1))}K`;
   else num = v.toLocaleString("en-US");
-  return `${num} ${metricKind === "skill" ? "XP" : "KC"}`;
+  return metricKind === "skill" ? t("{n} XP", { n: num }) : t("{n} KC", { n: num });
 }
 
 function trimZeros(s: string): string {
@@ -97,9 +103,11 @@ export function scoreText(
   value: number,
   rankingMode: CompetitionRankingMode,
   metricKind: "skill" | "boss" | null | undefined,
+  t: Translator = EN,
 ): string {
-  if (rankingMode === "points") return `${Math.max(Math.floor(value || 0), 0).toLocaleString("en-US")} pts`;
-  return formatGained(value, metricKind);
+  if (rankingMode === "points")
+    return t("{n} pts", { n: Math.max(Math.floor(value || 0), 0).toLocaleString("en-US") });
+  return formatGained(value, metricKind, t);
 }
 
 /** An averaged amount: the gained-style abbreviation for big numbers, one
@@ -120,14 +128,15 @@ export function teamScoreText(
   competition: Pick<EventCompetition, "ranking" | "metric" | "team_scoring"> & {
     format?: CompetitionFormat | null;
   },
+  t: Translator = EN,
 ): string {
   const metricKind = competition.metric?.kind ?? null;
   if (!(isTeamRace(competition) && competition.team_scoring === "average")) {
-    return scoreText(Math.round(Number(value) || 0), competition.ranking.mode, metricKind);
+    return scoreText(Math.round(Number(value) || 0), competition.ranking.mode, metricKind, t);
   }
-  const unit =
-    competition.ranking.mode === "points" ? "pts" : metricKind === "skill" ? "XP" : "KC";
-  return `${formatFraction(value)} ${unit} per member`;
+  const n = formatFraction(value);
+  if (competition.ranking.mode === "points") return t("{n} pts per member", { n });
+  return metricKind === "skill" ? t("{n} XP per member", { n }) : t("{n} KC per member", { n });
 }
 
 /** `91_800` → "1:31.8" — OSRS kill-time style (tick precision keeps at most
@@ -200,8 +209,8 @@ type BonusRuleSentenceInput = {
 
 /** "clanmate" / "teammate": who a `party` rule counts, from the race's
  * group-content setting. */
-export function mateWord(mates: CompetitionPartyMates | null | undefined): string {
-  return mates === "team" ? "teammate" : "clanmate";
+export function mateWord(mates: CompetitionPartyMates | null | undefined, t: Translator = EN): string {
+  return mates === "team" ? t("teammate") : t("clanmate");
 }
 
 /** `400` (percent extra) → "5×", `50` → "1.5×": what a kill ends up worth. */
@@ -213,45 +222,47 @@ export function killMultiplier(bonusPct: number | null | undefined): string {
 /** What a `task` rule asks for, without its points or cap — "all 3 listed
  * drops", "500 pts of listed loot". Mirrors the backend's task_rule_label so
  * Discord and the web say the same thing. */
-function taskRuleGoal(rule: BonusRuleSentenceInput): string {
+function taskRuleGoal(rule: BonusRuleSentenceInput, t: Translator): string {
   const need = Math.max(rule.need ?? 1, 1);
   const n = need.toLocaleString("en-US");
   switch (rule.task_kind) {
     case "loot_value":
-      return `${formatGained(need, "boss").replace(" KC", "")} GP of loot`;
+      return t("{gp} GP of loot", { gp: formatGained(need, "boss").replace(" KC", "") });
     case "pb_target":
-      return need <= 1 ? "a fast kill" : `${n} fast kills`;
+      return need <= 1 ? t("a fast kill") : t("{n} fast kills", { n });
     case "ca_target":
       return need <= 1
-        ? "a combat achievement"
-        : `${n} combat achievements`;
+        ? t("a combat achievement")
+        : t("{n} combat achievements", { n });
     case "pet_collection":
-      return petGoal(rule);
+      return petGoal(rule, t);
     case "skill_target":
-      return "the level goal";
+      return t("the level goal");
     default:
       break;
   }
   switch (rule.progress_kind) {
     case "distinct":
-      return `all ${n} listed drops`;
+      return t("all {n} listed drops", { n });
     case "groups":
-      return "the listed sets";
+      return t("the listed sets");
     case "any_path":
-      return "any one of the listed goals";
+      return t("any one of the listed goals");
     case "points":
-      return `${n} pts of listed loot`;
+      return t("{n} pts of listed loot", { n });
     default:
-      return need <= 1 ? "a listed drop" : `${n} listed drops`;
+      return need <= 1 ? t("a listed drop") : t("{n} listed drops", { n });
   }
 }
 
 /** "a new Vorki" / "a new pet", or without "new" when duplicates of an owned
  * pet pay too (`duplicate_pets`). */
-function petGoal(rule: BonusRuleSentenceInput): string {
-  const a = rule.duplicate_pets ? "a" : "a new";
+function petGoal(rule: BonusRuleSentenceInput, t: Translator): string {
   const pets = rule.pets ?? [];
-  return pets.length === 1 ? `${a} ${pets[0]}` : `${a} pet`;
+  if (pets.length === 1) {
+    return rule.duplicate_pets ? t("a {pet}", { pet: pets[0] }) : t("a new {pet}", { pet: pets[0] });
+  }
+  return rule.duplicate_pets ? t("a pet") : t("a new pet");
 }
 
 /** One rule as a sentence — the wizard's live preview, the "How points work"
@@ -260,48 +271,61 @@ function petGoal(rule: BonusRuleSentenceInput): string {
 export function bonusRuleSentence(
   rule: BonusRuleSentenceInput,
   opts: { mates?: CompetitionPartyMates | null } = {},
+  t: Translator = EN,
 ): string {
-  const pts = `+${rule.points.toLocaleString("en-US")} pts`;
+  const pts = t("+{n} pts", { n: rule.points.toLocaleString("en-US") });
   const cap = rule.unlimited
-    ? ", no limit per player"
+    ? t(", no limit per player")
     : rule.max_awards && rule.max_awards > 1
-      ? `, up to ${rule.max_awards}× per player`
+      ? t(", up to {n}× per player", { n: rule.max_awards })
       : "";
   const where = rule.scope_line ? ` (${rule.scope_line})` : "";
   if (rule.type === "pet") {
-    return `${pts} for ${petGoal(rule)}${cap}`;
+    return t("{pts} for {goal}", { pts, goal: petGoal(rule, t) }) + cap;
   }
   if (rule.type === "milestone") {
     const step = Math.max(rule.step ?? 1, 1).toLocaleString("en-US");
-    return `${pts} for every ${step} gained${cap}`;
+    return t("{pts} for every {step} gained", { pts, step }) + cap;
   }
   if (rule.type === "task") {
     // An admin-written label replaces the derived goal, never the points.
-    const goal = rule.label?.trim() ? rule.label.trim() : taskRuleGoal(rule);
-    return `${pts} for ${goal}${where}${cap}`;
+    const goal = rule.label?.trim() ? rule.label.trim() : taskRuleGoal(rule, t);
+    return t("{pts} for {goal}", { pts, goal: `${goal}${where}` }) + cap;
   }
   if (rule.type === "time_under") {
-    const npc = rule.npc ? `${rule.npc} ` : "";
     const time = formatTimeMs(rule.threshold_ms ?? 0);
-    return `${pts} for a ${npc}kill under ${time}${cap}`;
+    return (
+      (rule.npc
+        ? t("{pts} for a {npc} kill under {time}", { pts, npc: rule.npc, time })
+        : t("{pts} for a kill under {time}", { pts, time })) + cap
+    );
   }
   if (rule.type === "party") {
-    const who = mateWord(opts.mates);
+    const who = mateWord(opts.mates, t);
     if (rule.scaling === "multiply") {
-      return `+${(rule.bonus_pct ?? 0).toLocaleString("en-US")}% of a kill's points per ${who} in it${cap}`;
+      return (
+        t("+{pct}% of a kill's points per {who} in it", {
+          pct: (rule.bonus_pct ?? 0).toLocaleString("en-US"),
+          who,
+        }) + cap
+      );
     }
-    return `${pts} per ${who} in a kill${cap}`;
+    return t("{pts} per {who} in a kill", { pts, who }) + cap;
   }
   if (rule.type === "learner") {
     const kc = Math.max(rule.max_kc ?? 100, 1).toLocaleString("en-US");
-    const who = `a kill with a learner (under ${kc} KC)`;
     if (rule.scaling === "multiply") {
-      return `${who.charAt(0).toUpperCase()}${who.slice(1)} is worth ${killMultiplier(rule.bonus_pct)}${cap}`;
+      return (
+        t("A kill with a learner (under {kc} KC) is worth {multiplier}", {
+          kc,
+          multiplier: killMultiplier(rule.bonus_pct),
+        }) + cap
+      );
     }
-    return `${pts} for ${who}${cap}`;
+    return t("{pts} for a kill with a learner (under {kc} KC)", { pts, kc }) + cap;
   }
   // A rule type this build doesn't know: say what it is worth, not what it is.
-  return `${pts}${rule.label?.trim() ? ` for ${rule.label.trim()}` : ""}${cap}`;
+  return (rule.label?.trim() ? t("{pts} for {goal}", { pts, goal: rule.label.trim() }) : pts) + cap;
 }
 
 /** "**Boss** Zulrah — most kills gained wins" without the markdown (web copy);
@@ -312,21 +336,28 @@ export function metricSummary(
         Partial<Pick<EventCompetition, "format" | "team_scoring">>)
     | null
     | undefined,
+  t: Translator = EN,
 ): string | null {
   const metric = competition?.metric;
   if (!metric) return null;
   const teams = isTeamRace(competition);
-  const who = teams ? "the team with the most" : "most";
-  const tail = teams && competition?.team_scoring === "average" ? " per member wins" : " wins";
+  const average = teams && competition?.team_scoring === "average";
   if (metric.kind === "skill" && metric.skill) {
-    return `${titleCase(metric.skill)}: ${who} XP gained${tail}`;
+    const name = titleCase(metric.skill);
+    if (!teams) return t("{name}: most XP gained wins", { name });
+    return average
+      ? t("{name}: the team with the most XP gained per member wins", { name })
+      : t("{name}: the team with the most XP gained wins", { name });
   }
   if (metric.kind === "boss") {
     const npcs = metric.npcs ?? [];
     if (!npcs.length) return null;
-    const names = npcs.slice(0, 3).map(titleCase).join(", ");
-    const extra = npcs.length > 3 ? ` (+${npcs.length - 3} more)` : "";
-    return `${names}${extra}: ${who} kills gained${tail}`;
+    const extra = npcs.length > 3 ? t(" (+{n} more)", { n: npcs.length - 3 }) : "";
+    const name = `${npcs.slice(0, 3).map(titleCase).join(", ")}${extra}`;
+    if (!teams) return t("{name}: most kills gained wins", { name });
+    return average
+      ? t("{name}: the team with the most kills gained per member wins", { name })
+      : t("{name}: the team with the most kills gained wins", { name });
   }
   return null;
 }
@@ -336,34 +367,44 @@ function titleCase(s: string): string {
 }
 
 export const PARTY_REQUIRE_LABELS: Record<CompetitionPartyRequire, string> = {
-  off: "Every kill counts",
-  any: "Kills need clanmates",
-  all: "Every player must be a clanmate",
+  off: msg("Every kill counts"),
+  any: msg("Kills need clanmates"),
+  all: msg("Every player must be a clanmate"),
 };
 
 /** One line for the race card and the wizard: what a kill needs to count. */
 export function partySummary(
   party: CompetitionParty | null | undefined,
+  t: Translator = EN,
 ): string | null {
   if (!party || party.require === "off") return null;
   const n = Math.max(party.min_mates ?? 1, 1);
-  const who = mateWord(party.mates);
+  const team = party.mates === "team";
   if (party.require === "all") {
-    return `Only raids where every player is a ${who} count.`;
+    return team
+      ? t("Only raids where every player is a teammate count.")
+      : t("Only raids where every player is a clanmate count.");
+  }
+  if (team) {
+    return n === 1
+      ? t("Only kills with at least one teammate count.")
+      : t("Only kills with at least {n} teammates count.", { n });
   }
   return n === 1
-    ? `Only kills with at least one ${who} count.`
-    : `Only kills with at least ${n} ${who}s count.`;
+    ? t("Only kills with at least one clanmate count.")
+    : t("Only kills with at least {n} clanmates count.", { n });
 }
 
 /** Points-mode conversion preview: "Every 10,000 XP = 1 pt". */
 export function rateSentence(
   gainedPerPoint: number | undefined,
   metricKind: "skill" | "boss" | null | undefined,
+  t: Translator = EN,
 ): string {
   const per = Math.max(gainedPerPoint ?? (metricKind === "boss" ? 1 : 10_000), 1);
-  const unit = metricKind === "skill" ? "XP" : per === 1 ? "kill" : "kills";
-  return `Every ${per.toLocaleString("en-US")} ${unit} = 1 pt`;
+  const n = per.toLocaleString("en-US");
+  if (metricKind === "skill") return t("Every {n} XP = 1 pt", { n });
+  return per === 1 ? t("Every {n} kill = 1 pt", { n }) : t("Every {n} kills = 1 pt", { n });
 }
 
 /** Keys the backend SERIALIZES for display but does not accept back — they
@@ -442,19 +483,19 @@ export function competitionBlockToInput(
 
 /** Human copy for the link validator's machine problems. */
 export const WOM_LINK_PROBLEM_COPY: Record<string, string> = {
-  not_found: "No WiseOldMan competition found for that link.",
+  not_found: msg("No WiseOldMan competition found for that link."),
   team_competition:
-    "That's a team competition — switch this race to Teams to mirror it, or pick an individual one.",
+    msg("That's a team competition — switch this race to Teams to mirror it, or pick an individual one."),
   classic_competition:
-    "That's an individual competition — a team race mirrors a WiseOldMan team competition.",
+    msg("That's an individual competition — a team race mirrors a WiseOldMan team competition."),
   multi_metric:
-    "That competition tracks several skills. A Skill of the Week races one skill, so pick a single-skill competition.",
+    msg("That competition tracks several skills. A Skill of the Week races one skill, so pick a single-skill competition."),
   weighted_metrics:
-    "That competition gives its bosses different weights. A DropTracker race counts every kill the same, so the standings wouldn't match.",
-  unsupported_metric: "That competition's metric isn't a skill or boss KC race.",
-  metric_kind_mismatch: "That competition tracks a different kind of metric — switch the event format or pick another competition.",
-  finished: "That competition already ended — pick one that's upcoming or still running.",
-  already_linked: "That competition is already linked to another DropTracker event.",
+    msg("That competition gives its bosses different weights. A DropTracker race counts every kill the same, so the standings wouldn't match."),
+  unsupported_metric: msg("That competition's metric isn't a skill or boss KC race."),
+  metric_kind_mismatch: msg("That competition tracks a different kind of metric — switch the event format or pick another competition."),
+  finished: msg("That competition already ended — pick one that's upcoming or still running."),
+  already_linked: msg("That competition is already linked to another DropTracker event."),
 };
 
 /** Raids give the plugin the whole party list; "every player must be a

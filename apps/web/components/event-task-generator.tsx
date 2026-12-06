@@ -35,6 +35,8 @@ import {
 } from "@droptracker/api-types";
 import { TASK_DIFFICULTY_LABELS } from "@/lib/events";
 import { getErrorMessage } from "@/lib/errors";
+import { msg } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/events";
 import {
   addGeneratedEventTasks,
   fetchTaskGeneratorOptions,
@@ -51,23 +53,23 @@ const smallBtn =
   "text-osrs-parchment-dark/70 hover:bg-osrs-bronze/15 hover:text-osrs-gold-bright rounded px-1.5 py-0.5 text-xs disabled:opacity-40";
 
 const MIX_PRESETS = {
-  balanced: { label: "Balanced", mix: { air: 3, water: 3, earth: 2, fire: 1 } },
-  easy: { label: "Mostly easy", mix: { air: 5, water: 3, earth: 1, fire: 0 } },
-  hard: { label: "Challenging", mix: { air: 1, water: 2, earth: 3, fire: 2 } },
-  elite: { label: "Elite only", mix: { air: 0, water: 0, earth: 1, fire: 3 } },
+  balanced: { label: msg("Balanced"), mix: { air: 3, water: 3, earth: 2, fire: 1 } },
+  easy: { label: msg("Mostly easy"), mix: { air: 5, water: 3, earth: 1, fire: 0 } },
+  hard: { label: msg("Challenging"), mix: { air: 1, water: 2, earth: 3, fire: 2 } },
+  elite: { label: msg("Elite only"), mix: { air: 0, water: 0, earth: 1, fire: 3 } },
 } satisfies Record<string, { label: string; mix: TaskGeneratorMix }>;
 type MixPreset = keyof typeof MIX_PRESETS | "custom";
 
 const ACTIVITY_LABELS: Record<TaskGeneratorActivity, string> = {
-  casual: "Casual (about 45 min a day)",
-  normal: "Regular (about 1.5 h a day)",
-  hardcore: "Very active (about 3 h a day)",
+  casual: msg("Casual (about 45 min a day)"),
+  normal: msg("Regular (about 1.5 h a day)"),
+  hardcore: msg("Very active (about 3 h a day)"),
 };
 
 const FOCUS_LABELS: Record<TaskGeneratorClanFocus, string> = {
-  off: "Anything",
-  familiar: "What our members already do",
-  fresh: "Things we rarely do",
+  off: msg("Anything"),
+  familiar: msg("What our members already do"),
+  fresh: msg("Things we rarely do"),
 };
 
 const TIER_BADGE: Record<EventTaskDifficulty, string> = {
@@ -111,6 +113,7 @@ export function EventTaskGenerator({
   onUse,
   onClose,
 }: Props) {
+  const t = useT();
   const [options, setOptions] = useState<TaskGeneratorOptions | null>(null);
   // Only seeds the first value; later prop changes don't reset the form.
   const initialCount = useRef(defaultCount);
@@ -154,11 +157,11 @@ export function EventTaskGenerator({
         setCategories(new Set(o.categories.map((c) => c.key)));
         setKinds(new Set(o.kinds.map((k) => k.key)));
       })
-      .catch((err) => alive && setLoadError(getErrorMessage(err, "Couldn't load the generator.")));
+      .catch((err) => alive && setLoadError(getErrorMessage(err, t("Couldn't load the generator."))));
     return () => {
       alive = false;
     };
-  }, [groupId, eventId]);
+  }, [groupId, eventId, t]);
 
   const mix = preset === "custom" ? customMix : MIX_PRESETS[preset].mix;
 
@@ -196,13 +199,13 @@ export function EventTaskGenerator({
         }
         setRows(res.result.tasks);
         setLocked(new Set());
-        remember(res.result.tasks.map((t) => t.key));
+        remember(res.result.tasks.map((task) => task.key));
         setSummary({
           capacity: res.result.capacity_hours,
           unfilled: res.result.shortfall.unfilled ?? 0,
         });
       } catch (err) {
-        setError(getErrorMessage(err, "Couldn't generate tasks. Please try again."));
+        setError(getErrorMessage(err, t("Couldn't generate tasks. Please try again.")));
       }
     });
   };
@@ -236,8 +239,8 @@ export function EventTaskGenerator({
             setError(res.error);
             return;
           }
-          res.result.tasks.forEach((t, i) => {
-            if (keys[i]) replacements.set(keys[i], t);
+          res.result.tasks.forEach((task, i) => {
+            if (keys[i]) replacements.set(keys[i], task);
           });
         }
         const missing = targets.filter((k) => !replacements.has(k)).length;
@@ -246,12 +249,16 @@ export function EventTaskGenerator({
         if (missing) {
           setNotice(
             missing === targets.length
-              ? "Nothing else fits those slots with these settings."
-              : `${missing} slot${missing === 1 ? "" : "s"} had nothing else that fits, so ${missing === 1 ? "it was" : "they were"} kept.`,
+              ? t("Nothing else fits those slots with these settings.")
+              : t.plural(
+                  missing,
+                  "{count} slot had nothing else that fits, so it was kept.",
+                  "{count} slots had nothing else that fits, so they were kept.",
+                ),
           );
         }
       } catch (err) {
-        setError(getErrorMessage(err, "Couldn't reroll. Please try again."));
+        setError(getErrorMessage(err, t("Couldn't reroll. Please try again.")));
       }
     });
   };
@@ -295,9 +302,9 @@ export function EventTaskGenerator({
       setRows(null);
       setSummary(null);
       const skipped = res.skipped.length
-        ? ` Skipped ${res.skipped.length} already in this event.`
+        ? ` ${t("Skipped {count} already in this event.", { count: res.skipped.length })}`
         : "";
-      setNotice(`Added ${res.created.length} task${res.created.length === 1 ? "" : "s"}.${skipped}`);
+      setNotice(`${t.plural(res.created.length, "Added {count} task.", "Added {count} tasks.")}${skipped}`);
     });
   };
 
@@ -311,31 +318,35 @@ export function EventTaskGenerator({
   return (
     <div className="border-osrs-gold/30 bg-osrs-brown-dark/30 grid gap-3 rounded-lg border p-4">
       <div className="flex items-center justify-between">
-        <h4 className="text-osrs-gold text-sm font-semibold">Fill for me</h4>
+        <h4 className="text-osrs-gold text-sm font-semibold">{t("Fill for me")}</h4>
         <button
           type="button"
           onClick={onClose}
           className="text-osrs-parchment-dark/60 hover:text-osrs-gold-bright text-sm"
         >
-          Close
+          {t("Close")}
         </button>
       </div>
       <p className="text-osrs-parchment-dark/60 text-xs">
-        Tell us a little about the event and we&apos;ll build a balanced set of tasks sized to
-        your teams. Lock the ones you like, reroll the rest, then{" "}
-        {mode === "cells" ? "put them on the board" : "add them"}. Everything stays editable.
+        {mode === "cells"
+          ? t(
+              "Tell us a little about the event and we'll build a balanced set of tasks sized to your teams. Lock the ones you like, reroll the rest, then put them on the board. Everything stays editable.",
+            )
+          : t(
+              "Tell us a little about the event and we'll build a balanced set of tasks sized to your teams. Lock the ones you like, reroll the rest, then add them. Everything stays editable.",
+            )}
       </p>
 
       {loadError && <p className="text-osrs-red text-xs">{loadError}</p>}
       {!options && !loadError && (
-        <p className="text-osrs-parchment-dark/50 text-xs">Loading…</p>
+        <p className="text-osrs-parchment-dark/50 text-xs">{t("Loading…")}</p>
       )}
 
       {options && (
         <>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             <label className="grid gap-1 text-xs">
-              <span className="text-osrs-parchment-dark/70">Tasks</span>
+              <span className="text-osrs-parchment-dark/70">{t("Tasks")}</span>
               <input
                 type="number"
                 min={1}
@@ -346,7 +357,7 @@ export function EventTaskGenerator({
               />
             </label>
             <label className="grid gap-1 text-xs">
-              <span className="text-osrs-parchment-dark/70">Event length (days)</span>
+              <span className="text-osrs-parchment-dark/70">{t("Event length (days)")}</span>
               <input
                 type="number"
                 min={0.5}
@@ -358,7 +369,7 @@ export function EventTaskGenerator({
               />
             </label>
             <label className="grid gap-1 text-xs">
-              <span className="text-osrs-parchment-dark/70">Players per team</span>
+              <span className="text-osrs-parchment-dark/70">{t("Players per team")}</span>
               <input
                 type="number"
                 min={1}
@@ -371,7 +382,7 @@ export function EventTaskGenerator({
               />
             </label>
             <label className="grid gap-1 text-xs">
-              <span className="text-osrs-parchment-dark/70">How active</span>
+              <span className="text-osrs-parchment-dark/70">{t("How active")}</span>
               <select
                 value={activity}
                 onChange={(e) => setActivity(e.target.value as TaskGeneratorActivity)}
@@ -379,7 +390,7 @@ export function EventTaskGenerator({
               >
                 {(Object.keys(ACTIVITY_LABELS) as TaskGeneratorActivity[]).map((a) => (
                   <option key={a} value={a}>
-                    {ACTIVITY_LABELS[a]}
+                    {t(ACTIVITY_LABELS[a])}
                   </option>
                 ))}
               </select>
@@ -387,7 +398,7 @@ export function EventTaskGenerator({
           </div>
 
           <div className="grid gap-1.5">
-            <span className="text-osrs-parchment-dark/70 text-xs">Difficulty</span>
+            <span className="text-osrs-parchment-dark/70 text-xs">{t("Difficulty")}</span>
             <div className="flex flex-wrap gap-1.5">
               {(Object.keys(MIX_PRESETS) as (keyof typeof MIX_PRESETS)[]).map((key) => (
                 <button
@@ -396,7 +407,7 @@ export function EventTaskGenerator({
                   onClick={() => setPreset(key)}
                   className={preset === key ? chipOn : chipOff}
                 >
-                  {MIX_PRESETS[key].label}
+                  {t(MIX_PRESETS[key].label)}
                 </button>
               ))}
               <button
@@ -407,14 +418,14 @@ export function EventTaskGenerator({
                 }}
                 className={preset === "custom" ? chipOn : chipOff}
               >
-                Custom
+                {t("Custom")}
               </button>
             </div>
             {preset === "custom" && (
               <div className="flex flex-wrap gap-2">
                 {EVENT_TASK_DIFFICULTIES.map((d) => (
                   <label key={d} className="flex items-center gap-1 text-xs">
-                    <span className="text-osrs-parchment-dark/70">{TASK_DIFFICULTY_LABELS[d]}</span>
+                    <span className="text-osrs-parchment-dark/70">{t(TASK_DIFFICULTY_LABELS[d])}</span>
                     <input
                       type="number"
                       min={0}
@@ -427,7 +438,7 @@ export function EventTaskGenerator({
                         }))
                       }
                       className={`${field} w-16`}
-                      aria-label={`${TASK_DIFFICULTY_LABELS[d]} share`}
+                      aria-label={t("{difficulty} share", { difficulty: t(TASK_DIFFICULTY_LABELS[d]) })}
                     />
                   </label>
                 ))}
@@ -437,7 +448,7 @@ export function EventTaskGenerator({
 
           {options.activity_available && (
             <label className="grid gap-1 text-xs sm:max-w-sm">
-              <span className="text-osrs-parchment-dark/70">Lean towards</span>
+              <span className="text-osrs-parchment-dark/70">{t("Lean towards")}</span>
               <select
                 value={focus}
                 onChange={(e) => setFocus(e.target.value as TaskGeneratorClanFocus)}
@@ -445,7 +456,7 @@ export function EventTaskGenerator({
               >
                 {(Object.keys(FOCUS_LABELS) as TaskGeneratorClanFocus[]).map((f) => (
                   <option key={f} value={f}>
-                    {FOCUS_LABELS[f]}
+                    {t(FOCUS_LABELS[f])}
                   </option>
                 ))}
               </select>
@@ -458,13 +469,13 @@ export function EventTaskGenerator({
             className="text-osrs-parchment-dark/70 hover:text-osrs-gold-bright self-start text-xs"
             aria-expanded={showMore}
           >
-            {showMore ? "Fewer options" : "More options: content, task types, must-have bosses"}
+            {showMore ? t("Fewer options") : t("More options: content, task types, must-have bosses")}
           </button>
 
           {showMore && (
             <div className="grid gap-3">
               <div className="grid gap-1.5">
-                <span className="text-osrs-parchment-dark/70 text-xs">Content</span>
+                <span className="text-osrs-parchment-dark/70 text-xs">{t("Content")}</span>
                 <div className="flex flex-wrap gap-1.5">
                   {options.categories.map((c) => (
                     <button
@@ -480,7 +491,7 @@ export function EventTaskGenerator({
                 </div>
               </div>
               <div className="grid gap-1.5">
-                <span className="text-osrs-parchment-dark/70 text-xs">Task types</span>
+                <span className="text-osrs-parchment-dark/70 text-xs">{t("Task types")}</span>
                 <div className="flex flex-wrap gap-1.5">
                   {options.kinds.map((k) => (
                     <button
@@ -496,7 +507,7 @@ export function EventTaskGenerator({
                 </div>
               </div>
               <div className="grid gap-1.5">
-                <span className="text-osrs-parchment-dark/70 text-xs">Always include</span>
+                <span className="text-osrs-parchment-dark/70 text-xs">{t("Always include")}</span>
                 <div className="flex flex-wrap items-center gap-1.5">
                   {mustInclude.map((key) => (
                     <span key={key} className={chipOn}>
@@ -505,7 +516,7 @@ export function EventTaskGenerator({
                         type="button"
                         onClick={() => setMustInclude((prev) => prev.filter((k) => k !== key))}
                         className="ml-1.5 opacity-70 hover:opacity-100"
-                        aria-label={`Remove ${encounterLabel(key)}`}
+                        aria-label={t("Remove {name}", { name: encounterLabel(key) })}
                       >
                         ×
                       </button>
@@ -518,15 +529,15 @@ export function EventTaskGenerator({
                       if (v && !mustInclude.includes(v)) setMustInclude((prev) => [...prev, v]);
                     }}
                     className={field}
-                    aria-label="Add a boss to always include"
+                    aria-label={t("Add a boss to always include")}
                   >
-                    <option value="">Add a boss…</option>
+                    <option value="">{t("Add a boss…")}</option>
                     {encounters
                       .filter((e) => !mustInclude.includes(e.key))
                       .map((e) => (
                         <option key={e.key} value={e.key}>
                           {e.label}
-                          {e.clan_players ? ` (${e.clan_players} members active)` : ""}
+                          {e.clan_players ? ` ${t("({count} members active)", { count: e.clan_players })}` : ""}
                         </option>
                       ))}
                   </select>
@@ -542,11 +553,11 @@ export function EventTaskGenerator({
               disabled={pending || categories.size === 0 || kinds.size === 0}
               className="bg-osrs-bronze text-osrs-parchment hover:bg-osrs-gold hover:text-osrs-brown-dark rounded px-3 py-1.5 text-sm font-medium disabled:opacity-40"
             >
-              {pending && !rows ? "Building…" : rows ? "Start over" : "Generate tasks"}
+              {pending && !rows ? t("Building…") : rows ? t("Start over") : t("Generate tasks")}
             </button>
             {(categories.size === 0 || kinds.size === 0) && (
               <span className="text-osrs-parchment-dark/60 text-xs">
-                Pick at least one content area and task type.
+                {t("Pick at least one content area and task type.")}
               </span>
             )}
           </div>
@@ -560,10 +571,18 @@ export function EventTaskGenerator({
         <div className="grid gap-2">
           {summary && (
             <p className="text-osrs-parchment-dark/70 text-xs">
-              {rows.length} task{rows.length === 1 ? "" : "s"}, about {formatHours(totalHours).slice(1)}{" "}
-              of play for a team with roughly {Math.round(summary.capacity)} h to spend.
+              {t.plural(
+                rows.length,
+                "{count} task, about {hours} of play for a team with roughly {capacity} h to spend.",
+                "{count} tasks, about {hours} of play for a team with roughly {capacity} h to spend.",
+                { hours: formatHours(totalHours).slice(1), capacity: Math.round(summary.capacity) },
+              )}
               {summary.unfilled > 0 &&
-                ` ${summary.unfilled} slot${summary.unfilled === 1 ? "" : "s"} couldn't be filled with these settings; try more content or task types.`}
+                ` ${t.plural(
+                  summary.unfilled,
+                  "{count} slot couldn't be filled with these settings; try more content or task types.",
+                  "{count} slots couldn't be filled with these settings; try more content or task types.",
+                )}`}
             </p>
           )}
           <ul className="divide-osrs-bronze/15 border-osrs-bronze/20 max-h-96 divide-y overflow-y-auto rounded border">
@@ -578,55 +597,55 @@ export function EventTaskGenerator({
                     <span
                       className={`shrink-0 rounded border px-1 text-[10px] uppercase ${TIER_BADGE[r.difficulty]}`}
                     >
-                      {TASK_DIFFICULTY_LABELS[r.difficulty]}
+                      {t(TASK_DIFFICULTY_LABELS[r.difficulty])}
                     </span>
                     <span className="min-w-0">
                       <span className="text-osrs-parchment/90">{r.task.label}</span>
                       {r.source === "library" && (
                         <span
                           className="border-osrs-bronze/40 text-osrs-parchment-dark/70 ml-2 rounded border px-1 text-[10px] uppercase"
-                          title="A task from the shared task library"
+                          title={t("A task from the shared task library")}
                         >
-                          Library
+                          {t("Library")}
                         </span>
                       )}
                       <span
                         className="text-osrs-parchment-dark/50 ml-2 text-xs"
-                        title={r.estimated ? `${r.detail} (rate is our estimate)` : r.detail}
+                        title={r.estimated ? t("{detail} (rate is our estimate)", { detail: r.detail }) : r.detail}
                       >
                         {formatHours(r.hours)}
-                        {r.estimated ? " est." : ""}
+                        {r.estimated ? ` ${t("est.")}` : ""}
                       </span>
                     </span>
                   </div>
                   <span className="flex shrink-0 items-center gap-0.5">
                     <span className="text-osrs-parchment-dark/50 mr-1 text-xs">
-                      {r.task.points} pts
+                      {t("{points} pts", { points: r.task.points })}
                     </span>
                     <button
                       type="button"
                       onClick={() => toggleLock(r.key)}
                       className={smallBtn}
                       aria-pressed={isLocked}
-                      title={isLocked ? "Unlock" : "Keep this one when rerolling"}
+                      title={isLocked ? t("Unlock") : t("Keep this one when rerolling")}
                     >
-                      {isLocked ? "Locked" : "Lock"}
+                      {isLocked ? t("Locked") : t("Lock")}
                     </button>
                     <button
                       type="button"
                       onClick={() => reroll([r.key])}
                       disabled={pending || isLocked}
                       className={smallBtn}
-                      title="Swap for another task of the same difficulty"
+                      title={t("Swap for another task of the same difficulty")}
                     >
-                      Reroll
+                      {t("Reroll")}
                     </button>
                     <button
                       type="button"
                       onClick={() => remove(r.key)}
                       disabled={pending}
                       className={smallBtn}
-                      aria-label={`Remove ${r.task.label}`}
+                      aria-label={t("Remove {name}", { name: r.task.label })}
                     >
                       ×
                     </button>
@@ -636,7 +655,7 @@ export function EventTaskGenerator({
             })}
             {!rows.length && (
               <li className="text-osrs-parchment-dark/50 px-3 py-2 text-xs">
-                Nothing fits these settings. Try more content, more task types, or a longer event.
+                {t("Nothing fits these settings. Try more content, more task types, or a longer event.")}
               </li>
             )}
           </ul>
@@ -647,7 +666,7 @@ export function EventTaskGenerator({
               disabled={pending || unlockedKeys.length === 0}
               className="border-osrs-bronze/40 text-osrs-parchment-dark/80 hover:border-osrs-gold hover:text-osrs-gold-bright rounded border px-3 py-1.5 text-xs disabled:opacity-40"
             >
-              {locked.size ? `Reroll ${unlockedKeys.length} unlocked` : "Reroll all"}
+              {locked.size ? t("Reroll {count} unlocked", { count: unlockedKeys.length }) : t("Reroll all")}
             </button>
             <button
               type="button"
@@ -656,10 +675,10 @@ export function EventTaskGenerator({
               className="bg-osrs-bronze text-osrs-parchment hover:bg-osrs-gold hover:text-osrs-brown-dark rounded px-3 py-1.5 text-sm font-medium disabled:opacity-40"
             >
               {pending
-                ? "Working…"
+                ? t("Working…")
                 : mode === "cells"
-                  ? `Put ${rows.length} on the board`
-                  : `Add ${rows.length} task${rows.length === 1 ? "" : "s"}`}
+                  ? t("Put {count} on the board", { count: rows.length })
+                  : t.plural(rows.length, "Add {count} task", "Add {count} tasks")}
             </button>
           </div>
         </div>

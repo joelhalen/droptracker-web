@@ -20,8 +20,11 @@ import {
   rejectCompletion,
 } from "@/lib/activity/api";
 import { BackBar, EmptyNote, ErrorNote, LoadingBlock } from "@/components/activity/bits";
+import { useT } from "@/lib/i18n/areas/activity";
+import { msg } from "@/lib/i18n";
 
 export function EventReviewView({ eventId }: { eventId: number }) {
+  const t = useT();
   const nav = useActivityNav();
   const { sessionToken } = useActivityAuth();
   const [eventName, setEventName] = useState<string | null>(null);
@@ -38,8 +41,8 @@ export function EventReviewView({ eventId }: { eventId: number }) {
     } catch (err) {
       setError(
         err instanceof ActivityApiError && err.status === 403
-          ? "Only this event's admins can review completions."
-          : "Couldn't load the review queue.",
+          ? msg("Only this event's admins can review completions.")
+          : msg("Couldn't load the review queue."),
       );
     }
   }, [eventId, sessionToken]);
@@ -71,7 +74,7 @@ export function EventReviewView({ eventId }: { eventId: number }) {
       setRows((r) => (r ? r.filter((c) => c.id !== completionId) : r));
       void load();
     } catch (err) {
-      setError(err instanceof ActivityApiError ? err.message : "Action failed. Try again.");
+      setError(err instanceof ActivityApiError ? err.message : msg("Action failed. Try again."));
       void load();
     } finally {
       setBusy((b) => {
@@ -89,24 +92,28 @@ export function EventReviewView({ eventId }: { eventId: number }) {
 
   return (
     <div>
-      <BackBar title={eventName ? `Review — ${eventName}` : "Review queue"} onBack={onBack} />
+      <BackBar title={eventName ? t("Review — {name}", { name: eventName }) : t("Review queue")} onBack={onBack} />
 
       {!sessionToken ? (
         <ErrorNote>
-          Approve the Discord sign-in prompt when launching the activity to review completions.
+          {t("Approve the Discord sign-in prompt when launching the activity to review completions.")}
         </ErrorNote>
       ) : error ? (
-        <ErrorNote>{error}</ErrorNote>
+        <ErrorNote>{t(error)}</ErrorNote>
       ) : rows === null ? (
         <LoadingBlock rows={4} />
       ) : rows.length === 0 ? (
         <EmptyNote>
-          Nothing awaiting review — completions that need confirmation will appear here.
+          {t("Nothing awaiting review — completions that need confirmation will appear here.")}
         </EmptyNote>
       ) : (
         <>
           <p className="text-osrs-parchment-dark/60 mb-2 text-[12px]">
-            {rows.length} completion{rows.length === 1 ? "" : "s"} awaiting confirmation
+            {t.plural(
+              rows.length,
+              "{count} completion awaiting confirmation",
+              "{count} completions awaiting confirmation",
+            )}
           </p>
           <ul className="border-osrs-bronze/25 bg-osrs-surface-1/60 divide-osrs-bronze/20 divide-y overflow-hidden rounded-2xl border">
             {rows.map((c) => {
@@ -116,7 +123,7 @@ export function EventReviewView({ eventId }: { eventId: number }) {
                   {c.proof_url ? (
                     <img
                       src={c.proof_url}
-                      alt="Proof screenshot"
+                      alt={t("Proof screenshot")}
                       className="border-osrs-bronze/30 size-11 shrink-0 rounded-lg border object-cover"
                       loading="lazy"
                       onError={(e) => {
@@ -128,12 +135,12 @@ export function EventReviewView({ eventId }: { eventId: number }) {
                       aria-hidden
                       className="border-osrs-bronze/20 text-osrs-parchment-dark/40 flex size-11 shrink-0 items-center justify-center rounded-lg border text-[9px]"
                     >
-                      no img
+                      {t("no img")}
                     </span>
                   )}
                   <span className="min-w-0 flex-1">
                     <span className="text-osrs-parchment block truncate text-[13px] font-semibold">
-                      {c.task_label ?? `Task #${c.task_id}`}
+                      {c.task_label ?? t("Task #{id}", { id: c.task_id })}
                       {c.quantity > 1 && (
                         <span className="text-osrs-gold/80"> ×{c.quantity.toLocaleString()}</span>
                       )}
@@ -141,7 +148,7 @@ export function EventReviewView({ eventId }: { eventId: number }) {
                     <span className="text-osrs-parchment-dark/55 block truncate text-[11.5px]">
                       {c.team_name ?? "—"}
                       {c.player_name ? ` · ${c.player_name}` : ""} ·{" "}
-                      {formatRelativeTime(c.created_at)}
+                      {formatRelativeTime(c.created_at, t)}
                     </span>
                   </span>
                   <span className="flex shrink-0 gap-1.5">
@@ -150,14 +157,14 @@ export function EventReviewView({ eventId }: { eventId: number }) {
                       disabled={rowBusy}
                       className="bg-osrs-bronze text-osrs-parchment hover:bg-osrs-gold hover:text-osrs-brown-dark rounded-lg px-2.5 py-1.5 text-[12px] font-semibold transition-colors disabled:opacity-50"
                     >
-                      Confirm
+                      {t("Confirm")}
                     </button>
                     <button
                       onClick={() => void act(c.id, "reject")}
                       disabled={rowBusy}
                       className="text-osrs-red hover:bg-osrs-red/10 rounded-lg px-2.5 py-1.5 text-[12px] font-semibold transition-colors disabled:opacity-50"
                     >
-                      Reject
+                      {t("Reject")}
                     </button>
                   </span>
                 </li>
@@ -165,8 +172,9 @@ export function EventReviewView({ eventId }: { eventId: number }) {
             })}
           </ul>
           <p className="text-osrs-parchment-dark/45 mt-3 text-[11px]">
-            Confirming applies points and progress exactly like an automatic completion. The full
-            ledger (and manual awards) lives in the event manager on droptracker.io.
+            {t(
+              "Confirming applies points and progress exactly like an automatic completion. The full ledger (and manual awards) lives in the event manager on droptracker.io.",
+            )}
           </p>
         </>
       )}

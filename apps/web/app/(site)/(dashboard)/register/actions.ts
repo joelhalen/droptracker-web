@@ -2,10 +2,11 @@
 
 import { ApiError, api } from "@/lib/api";
 import { getUser } from "@/lib/auth";
+import { getT } from "@/lib/i18n/server";
 
 async function assertSignedIn() {
   const user = await getUser();
-  if (!user) throw new Error("You must be signed in to claim an account.");
+  if (!user) throw new Error((await getT())("You must be signed in to claim an account."));
   return user;
 }
 

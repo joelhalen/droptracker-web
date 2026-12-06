@@ -21,6 +21,8 @@ import { useCallback, useEffect, useState, useTransition } from "react";
 import type { EventTask, EventTaskInput } from "@droptracker/api-types";
 import { EventTaskForm } from "@/components/event-task-form";
 import { Alert, Button, Textarea } from "@/components/ui";
+import { msg } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/events";
 import {
   fetchAiTaskQuota,
   generateTaskFromDescription,
@@ -44,9 +46,10 @@ function taskFromDraft(input: EventTaskInput): EventTask {
   };
 }
 
-const PLACEHOLDER = 'e.g. "a full set of Justiciar from ToB, or any ToB weapon"';
+const PLACEHOLDER = msg('e.g. "a full set of Justiciar from ToB, or any ToB weapon"');
 
 export function EventTaskFormWithAi(props: Props) {
+  const t = useT();
   const { groupId, initial } = props;
   // Editing an existing task keeps the plain form: regenerating over someone's
   // saved task would quietly discard their configuration.
@@ -106,22 +109,23 @@ export function EventTaskFormWithAi(props: Props) {
             aria-expanded={open}
             className="text-osrs-parchment-dark/80 hover:text-osrs-gold flex w-full items-center justify-between px-3 py-2 text-sm font-medium"
           >
-            <span>✨ Try describing a task instead</span>
+            <span>{t("✨ Try describing a task instead")}</span>
             <span className="text-osrs-parchment-dark/50 text-xs">
-              {quota.remaining} of {quota.limit} left today {open ? "▲" : "▼"}
+              {t("{remaining} of {limit} left today", { remaining: quota.remaining, limit: quota.limit })} {open ? "▲" : "▼"}
             </span>
           </button>
 
           {open ? (
             <div className="space-y-3 px-3 pb-3">
               <p className="text-osrs-parchment-dark/60 text-xs">
-                Describe what players need to do and we&apos;ll build the task for you. Check the
-                result — especially item names — before adding it.
+                {t(
+                  "Describe what players need to do and we'll build the task for you. Check the result — especially item names — before adding it.",
+                )}
               </p>
               <Textarea
                 className="min-h-20 w-full resize-y"
                 maxLength={1000}
-                placeholder={PLACEHOLDER}
+                placeholder={t(PLACEHOLDER)}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 disabled={pending || quota.remaining <= 0}
@@ -133,11 +137,11 @@ export function EventTaskFormWithAi(props: Props) {
                   onClick={generate}
                   disabled={pending || description.trim().length < 5 || quota.remaining <= 0}
                 >
-                  {pending ? "Generating…" : generated ? "Regenerate" : "Generate task"}
+                  {pending ? t("Generating…") : generated ? t("Regenerate") : t("Generate task")}
                 </Button>
                 {quota.remaining <= 0 ? (
                   <span className="text-osrs-parchment-dark/60 text-xs">
-                    No generations left today — the form below still works as normal.
+                    {t("No generations left today — the form below still works as normal.")}
                   </span>
                 ) : null}
               </div>
@@ -148,8 +152,9 @@ export function EventTaskFormWithAi(props: Props) {
               ) : null}
               {unresolved.length ? (
                 <Alert>
-                  These names aren&apos;t in the game database — fix them below before adding:{" "}
-                  {unresolved.join(", ")}
+                  {t("These names aren't in the game database — fix them below before adding: {names}", {
+                    names: unresolved.join(", "),
+                  })}
                 </Alert>
               ) : null}
             </div>

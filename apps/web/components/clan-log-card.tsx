@@ -7,6 +7,7 @@ import {
   formatObtainedAt,
   missingItems,
 } from "@/lib/clan-log";
+import { getT } from "@/lib/i18n/server";
 
 /**
  * The Clan Log summary poster — what Discord gets.
@@ -22,13 +23,14 @@ import {
  * width, the same trick `recap-card.tsx` uses: passing a width alone would
  * leave the type sized for a 1100px poster.
  */
-export function ClanLogCard({ board, width = 1100 }: { board: ClanLog; width?: number }) {
+export async function ClanLogCard({ board, width = 1100 }: { board: ClanLog; width?: number }) {
+  const t = await getT();
   const summary = boardSummary(board);
   const u = width / 68.75;
   const categories = Object.entries(board.summary.per_category)
     .map(([key, value]) => ({
       key,
-      label: categoryLabel(key),
+      label: categoryLabel(key, t),
       ...value,
       pct: value.total ? Math.round((100 * value.obtained) / value.total) : 0,
     }))
@@ -69,7 +71,7 @@ export function ClanLogCard({ board, width = 1100 }: { board: ClanLog; width?: n
             textTransform: "uppercase",
           }}
         >
-          Clan Log · {formatClanLogPeriod(board.period)}
+          {t("Clan Log · {period}", { period: formatClanLogPeriod(board.period, t) })}
         </div>
         <div
           style={{
@@ -80,7 +82,7 @@ export function ClanLogCard({ board, width = 1100 }: { board: ClanLog; width?: n
             marginTop: "calc(var(--u)*0.2)",
           }}
         >
-          {board.group_name ?? "Clan"}
+          {board.group_name ?? t("Clan")}
         </div>
       </div>
 
@@ -167,7 +169,7 @@ export function ClanLogCard({ board, width = 1100 }: { board: ClanLog; width?: n
       </div>
 
       {recent.length > 0 && (
-        <Panel title="Latest unlocks">
+        <Panel title={t("Latest unlocks")}>
           {recent.map((entry) => (
             <div
               key={`${entry.item_id}-${entry.at}`}
@@ -183,7 +185,7 @@ export function ClanLogCard({ board, width = 1100 }: { board: ClanLog; width?: n
               <span style={{ color: "#e8e2d0", flex: 1, minWidth: 0 }}>{entry.name}</span>
               <span style={{ color: "#c9a227" }}>{entry.by ?? "—"}</span>
               <span style={{ color: "#7d7768", fontSize: "calc(var(--u)*0.55)" }}>
-                {formatObtainedAt(entry.at)}
+                {formatObtainedAt(entry.at, t)}
               </span>
             </div>
           ))}
@@ -191,7 +193,7 @@ export function ClanLogCard({ board, width = 1100 }: { board: ClanLog; width?: n
       )}
 
       {missing.length > 0 && (
-        <Panel title={`Still hunting (${huntable.length})`}>
+        <Panel title={t("Still hunting ({count})", { count: huntable.length })}>
           <div style={{ display: "flex", flexWrap: "wrap", gap: "calc(var(--u)*0.32)" }}>
             {missing.map(({ item }) => (
               <div

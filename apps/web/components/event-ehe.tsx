@@ -18,11 +18,13 @@ import type { ReactNode } from "react";
 import type { EventEffort } from "@droptracker/api-types";
 import { HoverCard } from "@/components/hover-card";
 import { effortSummary, formatEheHours, isClueEffort } from "@/lib/events";
+import { msg, rich } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/events";
 
-export const EHE_FULL_NAME = "Efficient Hours towards Event";
+export const EHE_FULL_NAME = msg("Efficient Hours towards Event");
 
 /** Copy for the one state where the number is not a measurement at all. */
-export const EHE_UNAVAILABLE = "EHE unavailable";
+export const EHE_UNAVAILABLE = msg("EHE unavailable");
 
 /**
  * Whether an EHE figure is currently meaningful.
@@ -57,45 +59,40 @@ export function EheExplainer({
   const hasEstimate = estimated || (effort?.ehb_estimated_hours ?? 0) > 0;
   const known = eheRatesKnown(ratesKnown ?? effort?.rates_known);
   const hasClues = (effort?.bosses ?? []).some((b) => isClueEffort(b));
+  const t = useT();
   return (
     <div className="space-y-2 text-xs">
       <div>
         <div className="text-osrs-gold-bright font-semibold">EHE</div>
-        <div className="text-osrs-parchment-dark/70">{EHE_FULL_NAME}</div>
+        <div className="text-osrs-parchment-dark/70">{t(EHE_FULL_NAME)}</div>
       </div>
       {!known && (
         <p className="text-osrs-gold-bright/90">
-          Efficiency rates are temporarily unavailable, so hours can&apos;t be
-          calculated right now. Kills are still being recorded — the figures
-          fill back in on their own once rates return.
+          {t("Efficiency rates are temporarily unavailable, so hours can't be calculated right now. Kills are still being recorded — the figures fill back in on their own once rates return.")}
         </p>
       )}
       <p className="text-osrs-parchment/85">
-        An estimate of the time this player spent working towards this event&apos;s tasks
-        — counted from kills at the bosses those tasks care about, whether or not
-        anything dropped.
+        {t("An estimate of the time this player spent working towards this event's tasks — counted from kills at the bosses those tasks care about, whether or not anything dropped.")}
       </p>
       {effort && (effort.kills ?? 0) > 0 && (
-        <p className="text-osrs-parchment-dark/70">{effortSummary(effort)}.</p>
+        <p className="text-osrs-parchment-dark/70">{effortSummary(effort, t)}.</p>
       )}
       {hasClues && (
         <p className="text-osrs-parchment-dark/70">
-          Clues are paired before they count: only caskets matched by a clue
-          that <em>dropped</em> during the event earn hours. Opening a stack
-          saved up beforehand shows the openings but pays nothing.
+          {rich(
+            t,
+            "Clues are paired before they count: only caskets matched by a clue that <em>dropped</em> during the event earn hours. Opening a stack saved up beforehand shows the openings but pays nothing.",
+            { em: (c) => <em>{c}</em> },
+          )}
         </p>
       )}
       {hasEstimate && (
         <p className="text-osrs-parchment-dark/70">
-          The ~ marks hours priced with DropTracker&apos;s own kill-rate estimates,
-          used for bosses that have no published efficiency rate (usually new
-          content). Published rates always win where they exist.
+          {t("The ~ marks hours priced with DropTracker's own kill-rate estimates, used for bosses that have no published efficiency rate (usually new content). Published rates always win where they exist.")}
         </p>
       )}
       <p className="text-osrs-parchment-dark/60">
-        It is approximate and can be skewed: bosses with no rate at all count as
-        0 hours, rates are averages rather than this player&apos;s real pace, and
-        anything the tracker never saw was never counted.
+        {t("It is approximate and can be skewed: bosses with no rate at all count as 0 hours, rates are averages rather than this player's real pace, and anything the tracker never saw was never counted.")}
       </p>
     </div>
   );
@@ -129,6 +126,7 @@ export function EheChip({
   /** Optional prefix (e.g. a rank medal) rendered inside the trigger. */
   children?: ReactNode;
 }) {
+  const t = useT();
   if (!effort || (effort.kills ?? 0) <= 0) return null;
   const estimated = (effort.ehb_estimated_hours ?? 0) > 0;
   if (!eheRatesKnown(effort.rates_known)) {
@@ -140,7 +138,7 @@ export function EheChip({
           className={`cursor-help text-osrs-parchment-dark/60 italic ${className}`}
         >
           {children}
-          {EHE_UNAVAILABLE}
+          {t(EHE_UNAVAILABLE)}
         </span>
       </HoverCard>
     );
@@ -149,7 +147,7 @@ export function EheChip({
     <HoverCard content={<EheExplainer effort={effort} />} width={272}>
       <span className={`cursor-help tabular-nums ${className}`}>
         {children}
-        {formatEheHours(effort.ehb_hours, estimated)}{" "}
+        {formatEheHours(effort.ehb_hours, estimated, t)}{" "}
         <span className="uppercase">EHE</span>
       </span>
     </HoverCard>
@@ -174,12 +172,13 @@ export function EheHoursChip({
   ratesKnown?: boolean | null;
   className?: string;
 }) {
+  const t = useT();
   const estimated = (estimatedHours ?? 0) > 0;
   if (!eheRatesKnown(ratesKnown)) {
     return (
       <HoverCard content={<EheExplainer ratesKnown={false} />} width={272}>
         <span className={`cursor-help text-osrs-parchment-dark/60 italic ${className}`}>
-          {EHE_UNAVAILABLE}
+          {t(EHE_UNAVAILABLE)}
         </span>
       </HoverCard>
     );
@@ -188,7 +187,7 @@ export function EheHoursChip({
   return (
     <HoverCard content={<EheExplainer estimated={estimated} />} width={272}>
       <span className={`cursor-help tabular-nums ${className}`}>
-        {formatEheHours(hours, estimated)} <span className="uppercase">EHE</span>
+        {formatEheHours(hours, estimated, t)} <span className="uppercase">EHE</span>
       </span>
     </HoverCard>
   );
@@ -210,12 +209,13 @@ export function EheValue({
   /** False when the rate table could not be read — see `eheRatesKnown`. */
   ratesKnown?: boolean | null;
 }) {
+  const t = useT();
   const estimated = (estimatedHours ?? 0) > 0;
   if (!eheRatesKnown(ratesKnown)) {
     return (
       <HoverCard content={<EheExplainer ratesKnown={false} />} width={272}>
         <span className="cursor-help text-osrs-parchment-dark/60 text-sm italic">
-          unavailable
+          {t("unavailable")}
         </span>
       </HoverCard>
     );
@@ -223,7 +223,7 @@ export function EheValue({
   return (
     <HoverCard content={<EheExplainer estimated={estimated} />} width={272}>
       <span className="cursor-help tabular-nums">
-        {formatEheHours(hours, estimated)}
+        {formatEheHours(hours, estimated, t)}
       </span>
     </HoverCard>
   );

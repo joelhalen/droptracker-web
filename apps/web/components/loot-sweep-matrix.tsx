@@ -52,6 +52,8 @@ import {
   type TeamColumn,
 } from "@/lib/loot-sweep-matrix";
 import { teamColorMap } from "@/lib/events";
+import { msg, rich } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/events";
 import { useEventStream } from "@/lib/use-event-stream";
 
 const REFETCH_KINDS = new Set(["loot_sweep", "revoke", "completion", "progress"]);
@@ -75,7 +77,7 @@ const WIDE_TABS_MAX = 25;
 
 const PREVIEW_COLUMN: TeamColumn = {
   id: -1,
-  name: "Items",
+  name: msg("Items"),
   color: "#c8a165",
   score: 0,
   rank: 0,
@@ -122,11 +124,12 @@ function ReceiptCell({
   /** Small-field mode: cells stretch, so tabs/bars grow with them. */
   wide?: boolean;
 }) {
+  const t = useT();
   const filled = Math.min(count, max);
   if (max > (wide ? WIDE_TABS_MAX : SQUARES_MAX)) {
     const pct = Math.round((filled / max) * 100);
     return (
-      <div className="flex w-full flex-col items-center gap-0.5" aria-label={`${filled} of ${max} received`}>
+      <div className="flex w-full flex-col items-center gap-0.5" aria-label={t("{count} of {max} received", { count: filled, max })}>
         <span
           className={`bg-osrs-surface-3 overflow-hidden rounded-full ${
             wide ? "h-[8px] w-4/5 max-w-[150px]" : "h-[6px] w-[44px]"
@@ -144,7 +147,7 @@ function ReceiptCell({
     return (
       <div
         className="flex max-w-full flex-wrap justify-center gap-[3px] px-1"
-        aria-label={`${filled} of ${max} received`}
+        aria-label={t("{count} of {max} received", { count: filled, max })}
       >
         {Array.from({ length: max }).map((_, i) => (
           <ItemDbIcon
@@ -164,7 +167,7 @@ function ReceiptCell({
   return (
     <div
       className={`flex flex-wrap justify-center ${wide ? "gap-[3px]" : "max-w-[58px] gap-[2px]"}`}
-      aria-label={`${filled} of ${max} received`}
+      aria-label={t("{count} of {max} received", { count: filled, max })}
     >
       {Array.from({ length: max }).map((_, i) => (
         <span
@@ -198,12 +201,17 @@ function TallyBoxes({
   color: string;
   wide: boolean;
 }) {
+  const t = useT();
   const cleared = completions > 0;
   const cell = wide ? "h-[12px] w-[12px]" : "h-[10px] w-[10px]";
   return (
     <div
       className="flex items-center justify-center gap-1"
-      aria-label={cleared ? `cleared ${completions} time(s)` : `${got} of ${of} collected`}
+      aria-label={
+        cleared
+          ? t.plural(completions, "cleared {count} time", "cleared {count} times")
+          : t("{got} of {of} collected", { got, of })
+      }
     >
       <div className={`flex flex-wrap justify-center gap-[3px] ${wide ? "max-w-[104px]" : "max-w-[54px]"}`}>
         {Array.from({ length: of }).map((_, i) => {
@@ -226,7 +234,7 @@ function TallyBoxes({
       {cleared && (
         <span
           className="text-osrs-gold-bright ring-osrs-gold/40 bg-osrs-gold/10 inline-flex items-center gap-[1px] rounded-full px-1 py-[1px] text-[10px] font-bold leading-none tabular-nums ring-1"
-          title={`Cleared ${completions}×`}
+          title={t("Cleared {count}×", { count: completions })}
         >
           <svg
             viewBox="0 0 24 24"
@@ -261,6 +269,7 @@ function SetCell({
   col: TeamColumn;
   wide: boolean;
 }) {
+  const t = useT();
   const multiGroup = set.groups.length > 1;
   let completions: number;
   let got: number;
@@ -279,13 +288,20 @@ function SetCell({
     of = counts.of;
     completions = team?.groups[0]?.completions ?? 0;
   }
-  const unit = multiGroup ? "sets" : "pieces";
-  const title =
-    `${set.label} — ${col.name}: ` +
-    (completions > 0
-      ? `cleared ${completions}×${completions > 1 ? " (each repeat scores less — decays)" : ""}`
-      : `${got}/${of} ${unit} collected`) +
-    ` · ${fmt(team?.total ?? 0)} pts in this set`;
+  const status =
+    completions > 0
+      ? completions > 1
+        ? t("cleared {count}× (each repeat scores less — decays)", { count: completions })
+        : t("cleared {count}×", { count: completions })
+      : multiGroup
+        ? t("{got}/{of} sets collected", { got, of })
+        : t("{got}/{of} pieces collected", { got, of });
+  const title = t("{set} — {team}: {status} · {points} pts in this set", {
+    set: set.label,
+    team: col.name,
+    status,
+    points: fmt(team?.total ?? 0),
+  });
   return (
     <div title={title}>
       <TallyBoxes got={got} of={of} completions={completions} color={col.color} wide={wide} />
@@ -322,6 +338,7 @@ export function LootSweepMatrix({
   onOpenPlayer?: (playerId: number) => void;
   openLink?: (url: string) => void;
 }) {
+  const t = useT();
   const [board, setBoard] = useState<LootSweepBoard>(initial);
   const [collapsed, setCollapsed] = useState<Set<number>>(new Set());
   // null = show all teams; a team id = focus that one column (its receipt
@@ -438,7 +455,7 @@ export function LootSweepMatrix({
   const teamsBySet = useMemo(
     () =>
       new Map(
-        board.sets.map((s) => [s.task_id, new Map(s.teams.map((t) => [t.team_id, t]))]),
+        board.sets.map((s) => [s.task_id, new Map(s.teams.map((team) => [team.team_id, team]))]),
       ),
     [board.sets],
   );
@@ -446,7 +463,7 @@ export function LootSweepMatrix({
   if (!board.sets.length) {
     return (
       <p className="text-osrs-parchment-dark/50 text-sm">
-        No Loot Sweep sets have been set up for this event yet.
+        {t("No Loot Sweep sets have been set up for this event yet.")}
       </p>
     );
   }
@@ -501,35 +518,41 @@ export function LootSweepMatrix({
   // separate logs — essential in elastic mode, where receipt tabs would
   // otherwise run edge-to-edge into one continuous strip.
   const colBase = "border-osrs-bronze/25 border-l";
+  const bonusNum = (c: React.ReactNode) => (
+    <span className="text-osrs-gold-bright/90 tabular-nums">{c}</span>
+  );
 
   return (
     <div className="space-y-3">
       <details className="border-osrs-bronze/25 bg-osrs-surface-1 rounded-lg border px-4 py-2.5 text-sm">
         <summary className="text-osrs-parchment-dark/80 cursor-pointer select-none">
-          Each row is a drop, each column a team — hover any cell for who got it and what&apos;s
-          next. <span className="text-osrs-gold-bright ml-1">How scoring works</span>
+          {t(
+            "Each row is a drop, each column a team — hover any cell for who got it and what's next.",
+          )}{" "}
+          <span className="text-osrs-gold-bright ml-1">{t("How scoring works")}</span>
         </summary>
         <div className="text-osrs-parchment-dark/70 mt-2 space-y-2 leading-relaxed">
           <p>
-            Every item is worth its listed points the first time your team receives it, and a
-            little less each time after — so spreading out across many bosses beats farming one.
-            Hover (or tap) any cell for the full story: every receipt so far, who pulled it, the
-            screenshot when there is one, and what the next one is worth.
+            {t(
+              "Every item is worth its listed points the first time your team receives it, and a little less each time after — so spreading out across many bosses beats farming one. Hover (or tap) any cell for the full story: every receipt so far, who pulled it, the screenshot when there is one, and what the next one is worth.",
+            )}
           </p>
           <p>
-            A boss&apos;s header row tallies its required uniques — one box each — and the{" "}
-            <span className="ring-osrs-gold/50 rounded px-1 ring-1">gold ring</span> means the
-            full-set bonus is banked. Rows marked{" "}
-            <span className="ring-osrs-gold/40 rounded px-1 ring-1">bonus</span> or{" "}
-            <span className="ring-osrs-gold/40 rounded px-1 ring-1">pet</span> still score but
-            aren&apos;t needed to complete the set. Click a boss row to collapse it.
+            {rich(
+              t,
+              "A boss's header row tallies its required uniques — one box each — and the <ring>gold ring</ring> means the full-set bonus is banked. Rows marked <tag>bonus</tag> or <tag>pet</tag> still score but aren't needed to complete the set. Click a boss row to collapse it.",
+              {
+                ring: (c) => <span className="ring-osrs-gold/50 rounded px-1 ring-1">{c}</span>,
+                tag: (c) => <span className="ring-osrs-gold/40 rounded px-1 ring-1">{c}</span>,
+              },
+            )}
           </p>
         </div>
       </details>
 
       {!preview && columns.length > 1 && (
         <div className="border-osrs-bronze/25 bg-osrs-surface-1 flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-sm">
-          <span className="text-osrs-parchment-dark/60 text-xs">View</span>
+          <span className="text-osrs-parchment-dark/60 text-xs">{t("View")}</span>
           <button
             type="button"
             onClick={() => setFocusTeamId(null)}
@@ -539,7 +562,7 @@ export function LootSweepMatrix({
                 : "border-osrs-bronze/40 text-osrs-parchment-dark/70 hover:text-osrs-gold-bright"
             }`}
           >
-            All teams ({columns.length})
+            {t("All teams ({count})", { count: columns.length })}
           </button>
           {viewerTeamId != null && columns.some((c) => c.id === viewerTeamId) && (
             <button
@@ -551,7 +574,7 @@ export function LootSweepMatrix({
                   : "border-osrs-bronze/40 text-osrs-parchment-dark/70 hover:text-osrs-gold-bright"
               }`}
             >
-              My team
+              {t("My team")}
             </button>
           )}
           <span className="text-osrs-parchment-dark/30 mx-0.5">·</span>
@@ -559,7 +582,7 @@ export function LootSweepMatrix({
               zooms it to the full-size icon view (no compressed squares). */}
           <button
             type="button"
-            aria-label="Previous team"
+            aria-label={t("Previous team")}
             disabled={!focused}
             onClick={() => setFocusTeamId(columns[(focusIdx - 1 + columns.length) % columns.length]!.id)}
             className="text-osrs-parchment-dark/60 hover:text-osrs-gold-bright disabled:opacity-30"
@@ -571,16 +594,20 @@ export function LootSweepMatrix({
             onChange={(e) => setFocusTeamId(e.target.value === "all" ? null : Number(e.target.value))}
             className="bg-osrs-surface-2 border-osrs-bronze/40 text-osrs-parchment max-w-[12rem] rounded border px-2 py-1 text-xs"
           >
-            <option value="all">Focus a team…</option>
+            <option value="all">{t("Focus a team…")}</option>
             {columns.map((c) => (
               <option key={c.id} value={c.id}>
-                #{c.rank} {c.name} — {fmt(c.score)} pts
+                {t("#{rank} {name} — {points} pts", {
+                  rank: c.rank,
+                  name: c.name,
+                  points: fmt(c.score),
+                })}
               </option>
             ))}
           </select>
           <button
             type="button"
-            aria-label="Next team"
+            aria-label={t("Next team")}
             disabled={!focused}
             onClick={() => setFocusTeamId(columns[(focusIdx + 1) % columns.length]!.id)}
             className="text-osrs-parchment-dark/60 hover:text-osrs-gold-bright disabled:opacity-30"
@@ -589,7 +616,7 @@ export function LootSweepMatrix({
           </button>
           {focused && (
             <span className="text-osrs-parchment-dark/50 text-xs">
-              {focusIdx + 1} of {columns.length}
+              {t("{n} of {total}", { n: focusIdx + 1, total: columns.length })}
             </span>
           )}
         </div>
@@ -606,7 +633,7 @@ export function LootSweepMatrix({
         >
           <div style={rowBase}>
             <div className={`${railBase} bg-osrs-surface-2 text-osrs-parchment-dark/50 flex items-end px-3 pb-2 pt-3 text-[11px] uppercase tracking-wider`}>
-              Boss / item
+              {t("Boss / item")}
             </div>
             {cols.map((col) => (
               <div
@@ -617,8 +644,8 @@ export function LootSweepMatrix({
                 style={col.isViewer ? { left: railW } : undefined}
                 title={
                   preview
-                    ? "Team progress appears here once teams are added"
-                    : `${col.name} — ${fmt(col.score)} pts overall`
+                    ? t("Team progress appears here once teams are added")
+                    : t("{team} — {points} pts overall", { team: col.name, points: fmt(col.score) })
                 }
               >
                 <span className="flex w-full items-center justify-center gap-1">
@@ -631,8 +658,11 @@ export function LootSweepMatrix({
                       col.isViewer ? "text-osrs-gold-bright font-semibold" : "text-osrs-parchment-dark/80"
                     }`}
                   >
-                    {col.name}
-                    {col.isViewer ? " (you)" : ""}
+                    {col.isViewer
+                      ? t("{team} (you)", { team: col.name })
+                      : preview
+                        ? t(col.name)
+                        : col.name}
                   </span>
                 </span>
                 {!preview && (
@@ -678,7 +708,11 @@ export function LootSweepMatrix({
                       type="button"
                       onClick={() => toggleSet(row.set.task_id)}
                       aria-expanded={!isCollapsed}
-                      aria-label={`${isCollapsed ? "Expand" : "Collapse"} ${row.set.label}`}
+                      aria-label={
+                        isCollapsed
+                          ? t("Expand {set}", { set: row.set.label })
+                          : t("Collapse {set}", { set: row.set.label })
+                      }
                       className="text-osrs-parchment-dark/50 hover:text-osrs-gold-bright w-3 shrink-0 text-xs"
                     >
                       {isCollapsed ? "▸" : "▾"}
@@ -705,19 +739,44 @@ export function LootSweepMatrix({
                             className="text-osrs-parchment-dark/55 text-[11px]"
                             title={
                               bonus > 0
-                                ? `Clear it once for ${fmt(clearPts)} pts — up to ${fmt(maxPts)} available. Collecting all ${row.multiGroup ? "sets" : "items"} scores +${fmt(bonus)} pts, repeatable up to ${bonusMax}× (each repeat decays).`
-                                : `Clear it once for ${fmt(clearPts)} pts — up to ${fmt(maxPts)} available.`
+                                ? row.multiGroup
+                                  ? t(
+                                      "Clear it once for {clear} pts — up to {max} available. Collecting all sets scores +{bonus} pts, repeatable up to {repeats}× (each repeat decays).",
+                                      {
+                                        clear: fmt(clearPts),
+                                        max: fmt(maxPts),
+                                        bonus: fmt(bonus),
+                                        repeats: bonusMax,
+                                      },
+                                    )
+                                  : t(
+                                      "Clear it once for {clear} pts — up to {max} available. Collecting all items scores +{bonus} pts, repeatable up to {repeats}× (each repeat decays).",
+                                      {
+                                        clear: fmt(clearPts),
+                                        max: fmt(maxPts),
+                                        bonus: fmt(bonus),
+                                        repeats: bonusMax,
+                                      },
+                                    )
+                                : t("Clear it once for {clear} pts — up to {max} available.", {
+                                    clear: fmt(clearPts),
+                                    max: fmt(maxPts),
+                                  })
                             }
                           >
-                            <span className="text-osrs-gold-bright tabular-nums">{fmt(maxPts)}</span> pts
-                            available
+                            {rich(
+                              t,
+                              "<n>{points}</n> pts available",
+                              { n: (c) => <span className="text-osrs-gold-bright tabular-nums">{c}</span> },
+                              { points: fmt(maxPts) },
+                            )}
                             {bonus > 0 && (
                               <span className="text-osrs-parchment-dark/45">
-                                {" · "}all {row.multiGroup ? "sets" : "items"} ={" "}
-                                <span className="text-osrs-gold-bright/90 tabular-nums">
-                                  +{fmt(bonus)}
-                                </span>
-                                {bonusMax > 1 ? ` (×${bonusMax}, decays)` : ""}
+                                {" · "}
+                                {row.multiGroup
+                                  ? rich(t, "all sets = <n>+{bonus}</n>", { n: bonusNum }, { bonus: fmt(bonus) })
+                                  : rich(t, "all items = <n>+{bonus}</n>", { n: bonusNum }, { bonus: fmt(bonus) })}
+                                {bonusMax > 1 ? ` ${t("(×{count}, decays)", { count: bonusMax })}` : ""}
                               </span>
                             )}
                           </span>
@@ -793,11 +852,21 @@ export function LootSweepMatrix({
                         title={
                           preview
                             ? undefined
-                            : `${row.group.label || row.group.npcs[0] || "Group"} — ${col.name}: ${
-                                completions > 0
-                                  ? `cleared ${completions}×${completions > 1 ? " (each repeat scores less)" : ""}`
-                                  : `${counts.got}/${counts.of} pieces collected`
-                              }`
+                            : t("{group} — {team}: {status}", {
+                                group: row.group.label || row.group.npcs[0] || t("Group"),
+                                team: col.name,
+                                status:
+                                  completions > 0
+                                    ? completions > 1
+                                      ? t("cleared {count}× (each repeat scores less)", {
+                                          count: completions,
+                                        })
+                                      : t("cleared {count}×", { count: completions })
+                                    : t("{got}/{of} pieces collected", {
+                                        got: counts.got,
+                                        of: counts.of,
+                                      }),
+                              })
                         }
                       >
                         {!preview && (
@@ -853,12 +922,12 @@ export function LootSweepMatrix({
                           <span className="mt-0.5 flex items-center gap-1">
                             {isPet && (
                               <span className="text-osrs-gold/70 ring-osrs-gold/30 rounded px-1 text-[9px] font-medium uppercase tracking-wider ring-1">
-                                pet
+                                {t("pet")}
                               </span>
                             )}
                             {!row.gates && (
                               <span className="text-osrs-gold/70 ring-osrs-gold/30 rounded px-1 text-[9px] font-medium uppercase tracking-wider ring-1">
-                                bonus
+                                {t("bonus")}
                               </span>
                             )}
                           </span>
@@ -942,7 +1011,7 @@ export function LootSweepMatrix({
       </div>
       {preview && (
         <p className="text-osrs-parchment-dark/40 text-xs">
-          No teams yet — each team&apos;s progress appears as a column once teams are added.
+          {t("No teams yet — each team's progress appears as a column once teams are added.")}
         </p>
       )}
     </div>

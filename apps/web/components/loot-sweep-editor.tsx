@@ -17,6 +17,7 @@ import { useEffect, useRef, useState } from "react";
 import type { EventMetaEntry, LootSweepDecayMode } from "@droptracker/api-types";
 import { ItemDbIcon } from "@/components/item-db-icon";
 import { QuantityInput } from "@/components/quantity-input";
+import { useT } from "@/lib/i18n/areas/events";
 import { decaySequence, defaultMaxAwards } from "@/lib/loot-sweep";
 
 export type LootSweepEntity = { name: string; id?: number | null };
@@ -194,6 +195,7 @@ function InlineSearch({
   disabled?: boolean;
   taken: Set<string>;
 }) {
+  const t = useT();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<EventMetaEntry[]>([]);
   const [searching, setSearching] = useState(false);
@@ -208,7 +210,7 @@ function InlineSearch({
     }
     setSearching(true);
     const mine = ++seq.current;
-    const t = setTimeout(async () => {
+    const timer = setTimeout(async () => {
       try {
         const rows = await search(q);
         if (seq.current === mine) setResults(rows);
@@ -218,7 +220,7 @@ function InlineSearch({
         if (seq.current === mine) setSearching(false);
       }
     }, 250);
-    return () => clearTimeout(t);
+    return () => clearTimeout(timer);
   }, [query, search]);
 
   return (
@@ -243,7 +245,7 @@ function InlineSearch({
       {query.trim().length >= 2 && (results.length > 0 || searching) && (
         <ul className="border-osrs-bronze/30 bg-osrs-brown-dark absolute z-10 mt-1 max-h-52 w-full overflow-y-auto rounded border shadow-lg">
           {searching && !results.length ? (
-            <li className="text-osrs-parchment-dark/50 px-3 py-2 text-xs">Searching…</li>
+            <li className="text-osrs-parchment-dark/50 px-3 py-2 text-xs">{t("Searching…")}</li>
           ) : (
             results.map((r) => {
               const added = taken.has(r.name.toLowerCase());
@@ -264,7 +266,7 @@ function InlineSearch({
                     <EntityIcon kind={kind} id={r.id} />
                     <span className="min-w-0 flex-1 truncate">{r.name}</span>
                     {kind === "item" && r.tracked === false && (
-                      <span className="text-amber-500/80 text-xs">⚠ never dropped</span>
+                      <span className="text-amber-500/80 text-xs">{t("⚠ never dropped")}</span>
                     )}
                     <span className="text-osrs-parchment-dark/40 text-xs">{added ? "✓" : "+"}</span>
                   </button>
@@ -303,6 +305,7 @@ function GroupCard({
   uploadImage?: (form: FormData) => Promise<{ url: string }>;
   disabled?: boolean;
 }) {
+  const t = useT();
   const patch = (p: Partial<LootSweepGroupDraft>) => onChange({ ...group, ...p });
   const [uploading, setUploading] = useState(false);
   const [uploadErr, setUploadErr] = useState<string | null>(null);
@@ -318,7 +321,7 @@ function GroupCard({
       const { url } = await uploadImage(form);
       patch({ imageUrl: url });
     } catch {
-      setUploadErr("Upload failed — PNG/JPEG/WebP, under 4 MB.");
+      setUploadErr(t("Upload failed — PNG/JPEG/WebP, under 4 MB."));
     } finally {
       setUploading(false);
     }
@@ -354,7 +357,7 @@ function GroupCard({
         <input
           value={group.label}
           onChange={(e) => patch({ label: e.target.value })}
-          placeholder={`Group ${index + 1} name (e.g. Ahrim)`}
+          placeholder={t("Group {n} name (e.g. Ahrim)", { n: index + 1 })}
           disabled={disabled}
           className={`${field} flex-1`}
         />
@@ -363,9 +366,9 @@ function GroupCard({
             type="button"
             onClick={onRemove}
             className="text-osrs-parchment-dark/50 hover:text-osrs-red text-sm"
-            aria-label={`Remove group ${index + 1}`}
+            aria-label={t("Remove group {n}", { n: index + 1 })}
           >
-            Remove group
+            {t("Remove group")}
           </button>
         )}
       </div>
@@ -380,7 +383,7 @@ function GroupCard({
             />
           ) : (
             <div className="border-osrs-bronze/20 text-osrs-parchment-dark/30 flex h-12 w-12 items-center justify-center rounded border border-dashed text-[9px]">
-              no img
+              {t("no img")}
             </div>
           )}
           <div className="grid gap-0.5 text-xs">
@@ -390,7 +393,11 @@ function GroupCard({
                   uploading || disabled ? "pointer-events-none opacity-50" : ""
                 }`}
               >
-                {uploading ? "Uploading…" : group.imageUrl ? "Replace image" : "Upload image"}
+                {uploading
+                  ? t("Uploading…")
+                  : group.imageUrl
+                    ? t("Replace image")
+                    : t("Upload image")}
                 <input
                   type="file"
                   accept="image/png,image/jpeg,image/webp"
@@ -405,12 +412,12 @@ function GroupCard({
                   onClick={() => patch({ imageUrl: null })}
                   className="text-osrs-parchment-dark/50 hover:text-osrs-red"
                 >
-                  Remove
+                  {t("Remove")}
                 </button>
               )}
             </div>
             <span className="text-osrs-parchment-dark/40">
-              {uploadErr ?? "Optional — the boss's own NPC art is used if none is set."}
+              {uploadErr ?? t("Optional — the boss's own NPC art is used if none is set.")}
             </span>
           </div>
         </div>
@@ -419,7 +426,7 @@ function GroupCard({
       {/* NPCs */}
       <div className="grid gap-1.5">
         <span className="text-osrs-parchment-dark/70 text-xs">
-          Source NPC(s) — items only count when dropped by these
+          {t("Source NPC(s) — items only count when dropped by these")}
         </span>
         {group.npcs.length > 0 && (
           <ul className="flex flex-wrap gap-1.5">
@@ -435,7 +442,7 @@ function GroupCard({
                     type="button"
                     onClick={() => patch({ npcs: group.npcs.filter((x) => x.name !== n.name) })}
                     className="text-osrs-parchment-dark/50 hover:text-osrs-red"
-                    aria-label={`Remove ${n.name}`}
+                    aria-label={t("Remove {name}", { name: n.name })}
                   >
                     ×
                   </button>
@@ -448,7 +455,7 @@ function GroupCard({
           kind="npc"
           search={searchNpcs}
           onPick={(e) => !npcNames.has(e.name.toLowerCase()) && patch({ npcs: [...group.npcs, { name: e.name, id: e.id }] })}
-          placeholder="Add a source NPC…"
+          placeholder={t("Add a source NPC…")}
           disabled={disabled}
           taken={npcNames}
         />
@@ -457,7 +464,7 @@ function GroupCard({
       {/* group bonus */}
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="grid gap-1 text-xs">
-          <span className="text-osrs-parchment-dark/80">Group clear bonus</span>
+          <span className="text-osrs-parchment-dark/80">{t("Group clear bonus")}</span>
           <QuantityInput
             min={0}
             emptyAs={0}
@@ -465,11 +472,13 @@ function GroupCard({
             onChange={(n) => patch({ bonusPoints: n })}
             disabled={disabled}
             className={field}
-            title="Points for collecting one of every gating item in this group (a 'clear'). Repeatable — each repeat clear scores less (decays like an item)."
+            title={t(
+              "Points for collecting one of every gating item in this group (a 'clear'). Repeatable — each repeat clear scores less (decays like an item).",
+            )}
           />
         </label>
         <label className="grid gap-1 text-xs">
-          <span className="text-osrs-parchment-dark/80">Clears that score</span>
+          <span className="text-osrs-parchment-dark/80">{t("Clears that score")}</span>
           <QuantityInput
             min={1}
             max={100}
@@ -477,7 +486,9 @@ function GroupCard({
             onChange={(n) => patch({ bonusMax: n })}
             disabled={disabled || group.bonusPoints <= 0}
             className={field}
-            title="How many times clearing this group can score. Each clear decays (full, then −% per repeat); at 20% linear it fades to 0 by the 5th, so 5 is the usual value."
+            title={t(
+              "How many times clearing this group can score. Each clear decays (full, then −% per repeat); at 20% linear it fades to 0 by the 5th, so 5 is the usual value.",
+            )}
           />
         </label>
       </div>
@@ -489,7 +500,7 @@ function GroupCard({
             kind="item"
             search={searchItems}
             onPick={addItem}
-            placeholder="Add an item to this group…"
+            placeholder={t("Add an item to this group…")}
             disabled={disabled}
             taken={primaryNames}
           />
@@ -517,16 +528,17 @@ function GroupCard({
               })
             }
             className="border-osrs-bronze/40 text-osrs-parchment-dark/80 hover:text-osrs-gold-bright shrink-0 rounded border px-2 py-1.5 text-xs"
-            title="A custom slot backed by several items — e.g. 'Any ancestral piece'. Name it, add the real pieces below, and set how many are needed."
+            title={t(
+              "A custom slot backed by several items — e.g. 'Any ancestral piece'. Name it, add the real pieces below, and set how many are needed.",
+            )}
           >
-            + pooled slot
+            {t("+ pooled slot")}
           </button>
         )}
       </div>
       {group.items.length === 0 ? (
         <p className="border-osrs-bronze/20 text-osrs-parchment-dark/40 rounded border border-dashed px-3 py-4 text-center text-xs">
-          Search above to add this group&apos;s items, or add a pooled slot for
-          &ldquo;any of&rdquo; requirements.
+          {t("Search above to add this group's items, or add a pooled slot for “any of” requirements.")}
         </p>
       ) : (
         <ul className="grid gap-2">
@@ -543,10 +555,12 @@ function GroupCard({
                   <input
                     value={it.name}
                     onChange={(e) => patchItem(idx, { name: e.target.value })}
-                    placeholder="Any ancestral piece"
+                    placeholder={t("Any ancestral piece")}
                     disabled={disabled}
                     className={`${field} min-w-0 flex-1`}
-                    title="Custom slot name shown on the board — the real items that count are the pieces below."
+                    title={t(
+                      "Custom slot name shown on the board — the real items that count are the pieces below.",
+                    )}
                   />
                 ) : (
                   <span className="text-osrs-parchment min-w-0 flex-1 truncate text-sm">
@@ -554,30 +568,32 @@ function GroupCard({
                     {it.source === "pet" && (
                       <span
                         className="border-osrs-gold/40 text-osrs-gold-bright ml-1.5 rounded border px-1 text-[10px]"
-                        title="Credited from a pet submission (not a drop)"
+                        title={t("Credited from a pet submission (not a drop)")}
                       >
-                        pet
+                        {t("pet")}
                       </span>
                     )}
                   </span>
                 )}
                 <label className="flex items-center gap-1 text-xs">
-                  <span className="text-osrs-parchment-dark/70">Pts</span>
+                  <span className="text-osrs-parchment-dark/70">{t("Pts")}</span>
                   <QuantityInput
                     min={1}
                     value={it.points}
                     onChange={(n) => patchItem(idx, { points: n })}
                     disabled={disabled}
                     className={`${field} w-14`}
-                    title="Points the first receipt is worth."
+                    title={t("Points the first receipt is worth.")}
                   />
                 </label>
                 <label className="flex items-center gap-1 text-xs">
                   <span
                     className="text-osrs-parchment-dark/70"
-                    title="Receipts per decay step — how many pay the SAME points before the next −% step (1 = decay every receipt; 3 = full points ×3, then step). Not a completion requirement."
+                    title={t(
+                      "Receipts per decay step — how many pay the SAME points before the next −% step (1 = decay every receipt; 3 = full points ×3, then step). Not a completion requirement.",
+                    )}
                   >
-                    /step
+                    {t("/step")}
                   </span>
                   <QuantityInput
                     min={1}
@@ -586,15 +602,19 @@ function GroupCard({
                     onChange={(n) => patchItem(idx, { awardsPerTier: n })}
                     disabled={disabled}
                     className={`${field} w-12`}
-                    title="How many receipts share each decay tier (1 = decay every receipt; 3 = full for 3, then step)."
+                    title={t(
+                      "How many receipts share each decay tier (1 = decay every receipt; 3 = full for 3, then step).",
+                    )}
                   />
                 </label>
                 <label className="flex items-center gap-1 text-xs">
                   <span
                     className="text-osrs-parchment-dark/70"
-                    title="Receipts needed (any mix of this entry's names) before it counts toward the group's completion — e.g. 3 for an 'any 3 ancestral pieces' entry."
+                    title={t(
+                      "Receipts needed (any mix of this entry's names) before it counts toward the group's completion — e.g. 3 for an 'any 3 ancestral pieces' entry.",
+                    )}
                   >
-                    Need
+                    {t("Need")}
                   </span>
                   <QuantityInput
                     min={1}
@@ -603,12 +623,12 @@ function GroupCard({
                     onChange={(n) => patchItem(idx, { required: n })}
                     disabled={disabled}
                     className={`${field} w-12`}
-                    title="How many receipts complete this entry for the group (default 1)."
+                    title={t("How many receipts complete this entry for the group (default 1).")}
                   />
                 </label>
                 <label
                   className="flex items-center gap-1.5 text-xs"
-                  title="Required for this group's bonus? Turn off for pets / mega-rares."
+                  title={t("Required for this group's bonus? Turn off for pets / mega-rares.")}
                 >
                   <input
                     type="checkbox"
@@ -617,12 +637,14 @@ function GroupCard({
                     disabled={disabled}
                     className="accent-osrs-gold"
                   />
-                  <span className="text-osrs-parchment-dark/70">In group</span>
+                  <span className="text-osrs-parchment-dark/70">{t("In group")}</span>
                 </label>
                 {it.source !== "pet" && (
                   <label
                     className="flex items-center gap-1.5 text-xs"
-                    title="Count each drop once, however many came in it (e.g. 3 Hueycoatl hides in one drop = 1 receipt)."
+                    title={t(
+                      "Count each drop once, however many came in it (e.g. 3 Hueycoatl hides in one drop = 1 receipt).",
+                    )}
                   >
                     <input
                       type="checkbox"
@@ -631,12 +653,12 @@ function GroupCard({
                       disabled={disabled}
                       className="accent-osrs-gold"
                     />
-                    <span className="text-osrs-parchment-dark/70">1 per drop</span>
+                    <span className="text-osrs-parchment-dark/70">{t("1 per drop")}</span>
                   </label>
                 )}
                 <span
                   className="text-osrs-parchment-dark/60 w-full font-mono text-[11px] sm:ml-auto sm:w-auto"
-                  title="Points per successive receipt"
+                  title={t("Points per successive receipt")}
                 >
                   {seqPts.join(" · ")}
                 </span>
@@ -645,15 +667,17 @@ function GroupCard({
                     type="button"
                     onClick={() => setAliasOpenFor(idx)}
                     className="text-osrs-parchment-dark/50 hover:text-osrs-gold-bright text-[11px]"
-                    title="Add another item name that credits this same entry (e.g. Gold ring on a vestige)"
+                    title={t(
+                      "Add another item name that credits this same entry (e.g. Gold ring on a vestige)",
+                    )}
                   >
-                    + also counts
+                    {t("+ also counts")}
                   </button>
                 )}
                 {(it.virtual || it.matchNames.length > 0 || aliasOpenFor === idx) && (
                   <div className="flex w-full flex-wrap items-center gap-1.5 pl-9">
                     <span className="text-osrs-parchment-dark/50 text-[10px] font-medium uppercase tracking-wider">
-                      {it.virtual ? "pieces (any count)" : "also counts"}
+                      {it.virtual ? t("pieces (any count)") : t("also counts")}
                     </span>
                     {it.matchNames.map((alias) => (
                       <span
@@ -668,7 +692,7 @@ function GroupCard({
                               patchItem(idx, { matchNames: it.matchNames.filter((a) => a !== alias) })
                             }
                             className="text-osrs-parchment-dark/50 hover:text-osrs-red"
-                            aria-label={`Remove ${alias}`}
+                            aria-label={t("Remove {name}", { name: alias })}
                           >
                             ×
                           </button>
@@ -688,7 +712,9 @@ function GroupCard({
                               ...it.matchNames.map((a) => a.toLowerCase()),
                             ])
                           }
-                          placeholder={it.virtual ? "Add a piece that counts…" : "Another name that counts…"}
+                          placeholder={
+                            it.virtual ? t("Add a piece that counts…") : t("Another name that counts…")
+                          }
                           onPick={(e) =>
                             patchItem(idx, { matchNames: [...it.matchNames, e.name] })
                           }
@@ -702,7 +728,7 @@ function GroupCard({
                           onClick={() => setAliasOpenFor(idx)}
                           className="text-osrs-parchment-dark/50 hover:text-osrs-gold-bright text-[11px]"
                         >
-                          + add
+                          {t("+ add")}
                         </button>
                       )
                     )}
@@ -713,7 +739,7 @@ function GroupCard({
                     type="button"
                     onClick={() => patch({ items: group.items.filter((_, i) => i !== idx) })}
                     className="text-osrs-parchment-dark/50 hover:text-osrs-red text-sm"
-                    aria-label={`Remove ${it.name}`}
+                    aria-label={t("Remove {name}", { name: it.name })}
                   >
                     ×
                   </button>
@@ -742,6 +768,7 @@ export function LootSweepEditor({
   uploadImage?: (form: FormData) => Promise<{ url: string }>;
   disabled?: boolean;
 }) {
+  const t = useT();
   const patch = (p: Partial<LootSweepDraft>) => onChange({ ...value, ...p });
   const setGroup = (i: number, g: LootSweepGroupDraft) =>
     patch({ groups: value.groups.map((x, idx) => (idx === i ? g : x)) });
@@ -750,10 +777,10 @@ export function LootSweepEditor({
     <div className="grid gap-4">
       {/* set-wide scoring */}
       <fieldset className="border-osrs-bronze/25 bg-osrs-brown-dark/20 grid gap-3 rounded-lg border p-3">
-        <legend className="text-osrs-parchment-dark/70 px-1 text-xs font-medium">Set scoring</legend>
+        <legend className="text-osrs-parchment-dark/70 px-1 text-xs font-medium">{t("Set scoring")}</legend>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="grid gap-1 text-xs">
-            <span className="text-osrs-parchment-dark/80">Decay per tier</span>
+            <span className="text-osrs-parchment-dark/80">{t("Decay per tier")}</span>
             <div className="flex items-center gap-1">
               <QuantityInput
                 min={0}
@@ -767,21 +794,21 @@ export function LootSweepEditor({
             </div>
           </label>
           <label className="grid gap-1 text-xs">
-            <span className="text-osrs-parchment-dark/80">Decay curve</span>
+            <span className="text-osrs-parchment-dark/80">{t("Decay curve")}</span>
             <select
               value={value.decayMode}
               onChange={(e) => patch({ decayMode: e.target.value as LootSweepDecayMode })}
               disabled={disabled}
               className={field}
             >
-              <option value="linear">Linear (100 · 80 · 60 …)</option>
-              <option value="geometric">Geometric (100 · 80 · 64 …)</option>
+              <option value="linear">{t("Linear (100 · 80 · 60 …)")}</option>
+              <option value="geometric">{t("Geometric (100 · 80 · 64 …)")}</option>
             </select>
           </label>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="grid gap-1 text-xs">
-            <span className="text-osrs-parchment-dark/80">Full-set clear bonus</span>
+            <span className="text-osrs-parchment-dark/80">{t("Full-set clear bonus")}</span>
             <QuantityInput
               min={0}
               emptyAs={0}
@@ -789,11 +816,13 @@ export function LootSweepEditor({
               onChange={(n) => patch({ setBonusPoints: n })}
               disabled={disabled}
               className={field}
-              title="Points for clearing every group. Repeatable — each repeat clear of the whole set scores less (decays). 0 = no whole-set bonus (fine for a single-boss set)."
+              title={t(
+                "Points for clearing every group. Repeatable — each repeat clear of the whole set scores less (decays). 0 = no whole-set bonus (fine for a single-boss set).",
+              )}
             />
           </label>
           <label className="grid gap-1 text-xs">
-            <span className="text-osrs-parchment-dark/80">Clears that score</span>
+            <span className="text-osrs-parchment-dark/80">{t("Clears that score")}</span>
             <QuantityInput
               min={1}
               max={100}
@@ -801,7 +830,9 @@ export function LootSweepEditor({
               onChange={(n) => patch({ setBonusMax: n })}
               disabled={disabled || value.setBonusPoints <= 0}
               className={field}
-              title="How many times clearing the whole set can score, each repeat decaying. At 20% linear it fades to 0 by the 5th."
+              title={t(
+                "How many times clearing the whole set can score, each repeat decaying. At 20% linear it fades to 0 by the 5th.",
+              )}
             />
           </label>
         </div>
@@ -830,7 +861,7 @@ export function LootSweepEditor({
           onClick={() => patch({ groups: [...value.groups, emptyGroup()] })}
           className="border-osrs-bronze/40 text-osrs-parchment-dark/80 hover:border-osrs-gold hover:text-osrs-gold-bright rounded border border-dashed px-3 py-2 text-sm"
         >
-          + Add a group (sub-set)
+          {t("+ Add a group (sub-set)")}
         </button>
       )}
     </div>

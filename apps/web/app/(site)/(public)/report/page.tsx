@@ -8,8 +8,10 @@
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Alert, Button, Card, Input, Textarea } from "@/components/ui";
+import { useT } from "@/lib/i18n/areas/account";
 
 export default function ReportSiteForm() {
+  const t = useT();
   const params = useSearchParams();
   const [site, setSite] = useState(params.get("site") ?? "");
   const [reason, setReason] = useState("");
@@ -27,11 +29,11 @@ export default function ReportSiteForm() {
       });
       if (!res.ok) {
         const body = (await res.json().catch(() => null)) as { detail?: string } | null;
-        throw new Error(body?.detail ?? `Request failed (${res.status})`);
+        throw new Error(body?.detail ?? t("Request failed ({status})", { status: res.status }));
       }
       setState("done");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Something went wrong.");
+      setError(e instanceof Error ? e.message : t("Something went wrong."));
       setState("error");
     }
   }
@@ -39,10 +41,11 @@ export default function ReportSiteForm() {
   if (state === "done") {
     return (
       <Card className="mx-auto max-w-lg">
-        <h1 className="text-osrs-gold mb-2 text-xl font-bold">Report received</h1>
+        <h1 className="text-osrs-gold mb-2 text-xl font-bold">{t("Report received")}</h1>
         <p className="text-osrs-parchment-dark/80">
-          Thanks — the DropTracker team reviews every report. Sites that violate the
-          hosted-content terms are suspended.
+          {t(
+            "Thanks — the DropTracker team reviews every report. Sites that violate the hosted-content terms are suspended.",
+          )}
         </p>
       </Card>
     );
@@ -50,14 +53,15 @@ export default function ReportSiteForm() {
 
   return (
     <Card className="mx-auto max-w-lg">
-      <h1 className="text-osrs-gold mb-2 text-xl font-bold">Report a clan site</h1>
+      <h1 className="text-osrs-gold mb-2 text-xl font-bold">{t("Report a clan site")}</h1>
       <p className="text-osrs-parchment-dark/80 mb-4 text-sm">
-        Use this form to report a site hosted on our clan-sites domain for impersonation,
-        scams, credential harvesting or other rule-breaking content.
+        {t(
+          "Use this form to report a site hosted on our clan-sites domain for impersonation, scams, credential harvesting or other rule-breaking content.",
+        )}
       </p>
       {state === "error" && <Alert variant="error">{error}</Alert>}
       <label className="mb-3 block text-sm">
-        <span className="text-osrs-parchment-dark/80 mb-1 block">Site address (subdomain)</span>
+        <span className="text-osrs-parchment-dark/80 mb-1 block">{t("Site address (subdomain)")}</span>
         <Input
           value={site}
           onChange={(e) => setSite(e.target.value)}
@@ -65,7 +69,7 @@ export default function ReportSiteForm() {
         />
       </label>
       <label className="mb-4 block text-sm">
-        <span className="text-osrs-parchment-dark/80 mb-1 block">What&apos;s wrong?</span>
+        <span className="text-osrs-parchment-dark/80 mb-1 block">{t("What's wrong?")}</span>
         <Textarea
           className="min-h-28"
           maxLength={2000}
@@ -78,7 +82,7 @@ export default function ReportSiteForm() {
         disabled={state === "busy" || !reason.trim()}
         onClick={submit}
       >
-        {state === "busy" ? "Sending…" : "Send report"}
+        {state === "busy" ? t("Sending…") : t("Send report")}
       </Button>
     </Card>
   );

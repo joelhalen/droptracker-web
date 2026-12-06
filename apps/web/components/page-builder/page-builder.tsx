@@ -49,14 +49,16 @@ import {
 import type { BuilderResult } from "@/lib/page-layout/builder-ops";
 import { builderOp } from "@/lib/page-layout/builder-client";
 import { PREVIEW_FRAME_NAME } from "@/lib/page-layout/preview-frame";
+import { msg, rich } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/groups";
 import { BlockInspector, PageInspector, Segmented, type Block } from "./inspector";
 
 const MAX_BLOCKS = 40;
 const SAVE_DEBOUNCE_MS = 700;
 const DEVICES = {
-  desktop: { width: 1280, label: "Desktop" },
-  tablet: { width: 820, label: "Tablet" },
-  phone: { width: 390, label: "Phone" },
+  desktop: { width: 1280, label: msg("Desktop") },
+  tablet: { width: 820, label: msg("Tablet") },
+  phone: { width: 390, label: msg("Phone") },
 } as const;
 type Device = keyof typeof DEVICES;
 type SaveStatus = "idle" | "saving" | "saved" | "error";
@@ -109,8 +111,10 @@ function LayerRow({
   onDuplicate: () => void;
   onDelete: () => void;
 }) {
+  const t = useT();
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: block.id });
   const def = BLOCK_DEF[block.type];
+  const defLabel = def ? t(def.label) : undefined;
   const width = block.width as string;
   const hide = block.hide_on as string;
   return (
@@ -126,16 +130,16 @@ function LayerRow({
         {...attributes}
         {...listeners}
         className="text-osrs-parchment-dark/50 hover:text-osrs-gold-bright cursor-grab touch-none px-0.5"
-        aria-label={`Drag ${def?.label ?? block.type}`}
+        aria-label={t("Drag {block}", { block: defLabel ?? block.type })}
       >
         ⠿
       </button>
       <button type="button" onClick={onSelect} className="flex min-w-0 flex-1 items-center gap-2 text-left">
         <span className="w-5 shrink-0 text-center">{def?.icon}</span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate font-medium">{(block.title as string) || def?.label || block.type}</span>
+          <span className="block truncate font-medium">{(block.title as string) || defLabel || block.type}</span>
           {(block.title as string) && (
-            <span className="text-osrs-parchment-dark/50 block truncate text-[11px]">{def?.label}</span>
+            <span className="text-osrs-parchment-dark/50 block truncate text-[11px]">{defLabel}</span>
           )}
         </span>
         {width !== "full" && (
@@ -144,22 +148,22 @@ function LayerRow({
           </span>
         )}
         {hide !== "none" && (
-          <span className="text-osrs-parchment-dark/60 shrink-0 text-[10px]" title={hide === "mobile" ? "Desktop only" : "Phone only"}>
+          <span className="text-osrs-parchment-dark/60 shrink-0 text-[10px]" title={hide === "mobile" ? t("Desktop only") : t("Phone only")}>
             {hide === "mobile" ? "🖥" : "📱"}
           </span>
         )}
       </button>
       <span className="hidden shrink-0 gap-0.5 group-hover/layer:flex">
-        <button type="button" disabled={index === 0} onClick={() => onMove(-1)} className="hover:text-osrs-gold-bright px-0.5 disabled:opacity-30" aria-label="Move up">
+        <button type="button" disabled={index === 0} onClick={() => onMove(-1)} className="hover:text-osrs-gold-bright px-0.5 disabled:opacity-30" aria-label={t("Move up")}>
           ↑
         </button>
-        <button type="button" disabled={index === total - 1} onClick={() => onMove(1)} className="hover:text-osrs-gold-bright px-0.5 disabled:opacity-30" aria-label="Move down">
+        <button type="button" disabled={index === total - 1} onClick={() => onMove(1)} className="hover:text-osrs-gold-bright px-0.5 disabled:opacity-30" aria-label={t("Move down")}>
           ↓
         </button>
-        <button type="button" onClick={onDuplicate} className="hover:text-osrs-gold-bright px-0.5" aria-label="Duplicate" title="Duplicate">
+        <button type="button" onClick={onDuplicate} className="hover:text-osrs-gold-bright px-0.5" aria-label={t("Duplicate")} title={t("Duplicate")}>
           ⧉
         </button>
-        <button type="button" onClick={onDelete} className="hover:text-osrs-red px-0.5" aria-label="Delete" title="Delete">
+        <button type="button" onClick={onDelete} className="hover:text-osrs-red px-0.5" aria-label={t("Delete")} title={t("Delete")}>
           ✕
         </button>
       </span>
@@ -170,6 +174,7 @@ function LayerRow({
 /* --- builder ------------------------------------------------------------------------- */
 
 export function PageBuilder(props: PageBuilderProps) {
+  const t = useT();
   const { scope, subjectId, initial } = props;
   const kind = layoutKind(scope);
   const [state, setState] = useState<LayoutBuilderState>(initial);
@@ -221,8 +226,8 @@ export function PageBuilder(props: PageBuilderProps) {
   const frameEl = useCallback((i: 0 | 1) => (i === 0 ? frameA.current : frameB.current), []);
 
   const postToFrame = useCallback(
-    (msg: Record<string, unknown>) => {
-      frameEl(activeRef.current)?.contentWindow?.postMessage(msg, window.location.origin);
+    (message: Record<string, unknown>) => {
+      frameEl(activeRef.current)?.contentWindow?.postMessage(message, window.location.origin);
     },
     [frameEl],
   );
@@ -364,7 +369,7 @@ export function PageBuilder(props: PageBuilderProps) {
 
   const addBlock = (type: PageBlockType) => {
     if (layout.blocks.length >= MAX_BLOCKS) {
-      setError(`A page can hold at most ${MAX_BLOCKS} blocks.`);
+      setError(t("A page can hold at most {max} blocks.", { max: MAX_BLOCKS }));
       return;
     }
     const block = makeBlock(type);
@@ -377,7 +382,7 @@ export function PageBuilder(props: PageBuilderProps) {
   };
 
   const applyTemplate = (build: () => PageLayout, label: string) => {
-    if (!window.confirm(`Replace the current design with “${label}”? You can undo this.`)) return;
+    if (!window.confirm(t("Replace the current design with “{name}”? You can undo this.", { name: label }))) return;
     commit(cloneLayout(build()));
     setSelectedId(null);
     setPane("blocks");
@@ -402,7 +407,7 @@ export function PageBuilder(props: PageBuilderProps) {
     if (!dirty.current) return;
     const mine = ++saveSeq.current;
     setStatus("saving");
-    const t = setTimeout(async () => {
+    const timer = setTimeout(async () => {
       const res = await builderOp("save", scope, subjectId, layout);
       if (mine !== saveSeq.current) return; // a newer save is in flight
       if (res.ok) {
@@ -416,7 +421,7 @@ export function PageBuilder(props: PageBuilderProps) {
         setError(res.error);
       }
     }, SAVE_DEBOUNCE_MS);
-    return () => clearTimeout(t);
+    return () => clearTimeout(timer);
   }, [layout, scope, subjectId, reloadPreview]);
 
   // Warn before leaving with an unsaved edit.
@@ -478,13 +483,19 @@ export function PageBuilder(props: PageBuilderProps) {
       return;
     }
     if (dirty.current || status === "saving") {
-      setError("Still saving your last change. Try again in a moment.");
+      setError(t("Still saving your last change. Try again in a moment."));
       return;
     }
     await run(
       () => builderOp("publish", scope, subjectId),
       <span>
-        Published. <a className="underline" href={props.liveUrl} target="_blank" rel="noreferrer">See it live</a>
+        {rich(t, "Published. <a>See it live</a>", {
+          a: (c) => (
+            <a className="underline" href={props.liveUrl} target="_blank" rel="noreferrer">
+              {c}
+            </a>
+          ),
+        })}
       </span>,
     );
   };
@@ -492,13 +503,13 @@ export function PageBuilder(props: PageBuilderProps) {
   const unpublish = () =>
     window.confirm(
       kind === "group" && scope === "group"
-        ? "Switch back to the standard group page? Your design stays saved here."
-        : "Switch back to the standard layout? Your design stays saved here.",
-    ) && run(() => builderOp("unpublish", scope, subjectId), "Back to the standard layout. Your design is still saved.");
+        ? t("Switch back to the standard group page? Your design stays saved here.")
+        : t("Switch back to the standard layout? Your design stays saved here."),
+    ) && run(() => builderOp("unpublish", scope, subjectId), t("Back to the standard layout. Your design is still saved."));
 
   const discard = async () => {
-    if (!window.confirm(state.published ? "Throw away your unpublished changes?" : "Start over from the standard layout?")) return;
-    const next = await run(() => builderOp("discard", scope, subjectId), "Changes discarded.");
+    if (!window.confirm(state.published ? t("Throw away your unpublished changes?") : t("Start over from the standard layout?"))) return;
+    const next = await run(() => builderOp("discard", scope, subjectId), t("Changes discarded."));
     if (next) {
       const fresh = cloneLayout(next.draft ?? defaultLayout(scope));
       history.current = { stack: [cloneLayout(fresh)], index: 0, lastKey: "", lastAt: 0 };
@@ -518,16 +529,22 @@ export function PageBuilder(props: PageBuilderProps) {
   const pending = state.has_unpublished_changes || !isLive;
 
   const statusText =
-    status === "saving" ? "Saving…" : status === "error" ? "Not saved" : status === "saved" ? "Draft saved" : "Draft";
+    status === "saving"
+      ? t("Saving…")
+      : status === "error"
+        ? t("Not saved")
+        : status === "saved"
+          ? t("Draft saved")
+          : t("Draft");
 
   const leftPane = (
     <div className="flex h-full min-h-0 flex-col">
       <div className="border-osrs-bronze/25 flex gap-1 border-b p-2">
         {(
           [
-            ["blocks", `Blocks (${layout.blocks.length})`],
-            ["add", "+ Add"],
-            ["templates", "Templates"],
+            ["blocks", t("Blocks ({count})", { count: layout.blocks.length })],
+            ["add", t("+ Add")],
+            ["templates", t("Templates")],
           ] as const
         ).map(([k, label]) => (
           <button
@@ -546,7 +563,7 @@ export function PageBuilder(props: PageBuilderProps) {
         {(pane === "blocks" || pane === "settings") && (
           <>
             <div className="text-osrs-parchment-dark/55 mb-2 text-xs">
-              The header (icon and name) always comes first. Drag blocks to reorder them.
+              {t("The header (icon and name) always comes first. Drag blocks to reorder them.")}
             </div>
             <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
               <SortableContext items={layout.blocks.map((b) => b.id as string)} strategy={verticalListSortingStrategy}>
@@ -572,7 +589,7 @@ export function PageBuilder(props: PageBuilderProps) {
             </DndContext>
             {layout.blocks.length === 0 && (
               <p className="text-osrs-parchment-dark/60 py-6 text-center text-sm">
-                Empty page. Add a block or pick a template.
+                {t("Empty page. Add a block or pick a template.")}
               </p>
             )}
             <button
@@ -580,21 +597,21 @@ export function PageBuilder(props: PageBuilderProps) {
               onClick={() => setPane("add")}
               className="border-osrs-bronze/50 hover:border-osrs-gold mt-3 w-full rounded-md border border-dashed py-2 text-sm"
             >
-              + Add a block
+              {t("+ Add a block")}
             </button>
           </>
         )}
         {pane === "add" && (
           <div className="space-y-4">
             <p className="text-osrs-parchment-dark/55 text-xs">
-              {selected ? "New blocks go below the selected one." : "New blocks go at the end."}
+              {selected ? t("New blocks go below the selected one.") : t("New blocks go at the end.")}
             </p>
             {BLOCK_CATEGORIES.map((cat) => {
               const items = defs.filter((d) => d.category === cat.key);
               if (items.length === 0) return null;
               return (
                 <div key={cat.key}>
-                  <h4 className="text-osrs-parchment-dark/60 mb-1.5 text-[11px] font-semibold tracking-wider uppercase">{cat.label}</h4>
+                  <h4 className="text-osrs-parchment-dark/60 mb-1.5 text-[11px] font-semibold tracking-wider uppercase">{t(cat.label)}</h4>
                   <div className="grid grid-cols-2 gap-1.5">
                     {items.map((d) => {
                       const taken = d.single && present.has(d.type);
@@ -603,13 +620,13 @@ export function PageBuilder(props: PageBuilderProps) {
                           key={d.type}
                           type="button"
                           disabled={taken}
-                          title={taken ? "Already on the page" : d.description}
+                          title={taken ? t("Already on the page") : t(d.description)}
                           onClick={() => addBlock(d.type)}
                           className="border-osrs-bronze/35 hover:border-osrs-gold hover:bg-osrs-bronze/15 rounded-md border p-2 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-40"
                         >
                           <span className="block text-base leading-none">{d.icon}</span>
-                          <span className="mt-1 block text-xs font-semibold">{d.label}</span>
-                          <span className="text-osrs-parchment-dark/55 mt-0.5 block text-[11px] leading-snug">{d.description}</span>
+                          <span className="mt-1 block text-xs font-semibold">{t(d.label)}</span>
+                          <span className="text-osrs-parchment-dark/55 mt-0.5 block text-[11px] leading-snug">{t(d.description)}</span>
                         </button>
                       );
                     })}
@@ -621,16 +638,16 @@ export function PageBuilder(props: PageBuilderProps) {
         )}
         {pane === "templates" && (
           <div className="space-y-2">
-            <p className="text-osrs-parchment-dark/55 text-xs">A starting point. Change anything afterwards.</p>
-            {templatesFor(scope).map((t) => (
+            <p className="text-osrs-parchment-dark/55 text-xs">{t("A starting point. Change anything afterwards.")}</p>
+            {templatesFor(scope).map((tpl) => (
               <button
-                key={t.key}
+                key={tpl.key}
                 type="button"
-                onClick={() => applyTemplate(t.build, t.label)}
+                onClick={() => applyTemplate(tpl.build, t(tpl.label))}
                 className="border-osrs-bronze/35 hover:border-osrs-gold hover:bg-osrs-bronze/15 block w-full rounded-md border p-3 text-left"
               >
-                <span className="block text-sm font-semibold">{t.label}</span>
-                <span className="text-osrs-parchment-dark/60 block text-xs">{t.description}</span>
+                <span className="block text-sm font-semibold">{t(tpl.label)}</span>
+                <span className="text-osrs-parchment-dark/60 block text-xs">{t(tpl.description)}</span>
               </button>
             ))}
           </div>
@@ -662,7 +679,7 @@ export function PageBuilder(props: PageBuilderProps) {
       {/* Top bar */}
       <header data-builder-pane="topbar" className="border-osrs-bronze/30 bg-osrs-surface-1 flex flex-wrap items-center gap-x-3 gap-y-2 border-b px-3 py-2">
         <Link href={props.exitUrl as Route} className="text-osrs-parchment-dark/80 hover:text-osrs-gold-bright text-sm">
-          ← Done
+          ← {t("Done")}
         </Link>
         <div className="min-w-0">
           <div className="text-osrs-gold-bright truncate text-sm font-semibold">{props.title}</div>
@@ -674,20 +691,20 @@ export function PageBuilder(props: PageBuilderProps) {
             />
             {statusText}
             <span aria-hidden>·</span>
-            {isLive ? (pending ? "Live, with unpublished changes" : "Live") : "Not published"}
+            {isLive ? (pending ? t("Live, with unpublished changes") : t("Live")) : t("Not published")}
           </div>
         </div>
         {props.tabs && (
           <nav className="flex gap-1">
-            {props.tabs.map((t) => (
+            {props.tabs.map((tab) => (
               <Link
-                key={t.href}
-                href={t.href as Route}
+                key={tab.href}
+                href={tab.href as Route}
                 className={`rounded px-2.5 py-1 text-xs font-semibold ${
-                  t.active ? "bg-osrs-bronze/45 text-osrs-gold-bright" : "text-osrs-parchment-dark/80 hover:bg-osrs-bronze/20"
+                  tab.active ? "bg-osrs-bronze/45 text-osrs-gold-bright" : "text-osrs-parchment-dark/80 hover:bg-osrs-bronze/20"
                 }`}
               >
-                {t.label}
+                {tab.label}
               </Link>
             ))}
           </nav>
@@ -696,11 +713,11 @@ export function PageBuilder(props: PageBuilderProps) {
           <div className="w-52">
             <Segmented
               value={device}
-              options={(Object.keys(DEVICES) as Device[]).map((d) => ({ value: d, label: DEVICES[d].label }))}
+              options={(Object.keys(DEVICES) as Device[]).map((d) => ({ value: d, label: t(DEVICES[d].label) }))}
               onChange={setDevice}
             />
           </div>
-          <button type="button" onClick={undo} disabled={h.index === 0} className="hover:text-osrs-gold-bright px-1.5 disabled:opacity-30" title="Undo (Ctrl+Z)" aria-label="Undo">
+          <button type="button" onClick={undo} disabled={h.index === 0} className="hover:text-osrs-gold-bright px-1.5 disabled:opacity-30" title={t("Undo (Ctrl+Z)")} aria-label={t("Undo")}>
             ↶
           </button>
           <button
@@ -708,21 +725,21 @@ export function PageBuilder(props: PageBuilderProps) {
             onClick={redo}
             disabled={h.index >= h.stack.length - 1}
             className="hover:text-osrs-gold-bright px-1.5 disabled:opacity-30"
-            title="Redo (Ctrl+Shift+Z)"
-            aria-label="Redo"
+            title={t("Redo (Ctrl+Shift+Z)")}
+            aria-label={t("Redo")}
           >
             ↷
           </button>
           <button type="button" onClick={discard} disabled={busy} className="text-osrs-parchment-dark/80 hover:text-osrs-gold-bright text-xs">
-            {state.published ? "Discard changes" : "Start over"}
+            {state.published ? t("Discard changes") : t("Start over")}
           </button>
           {isLive && (
             <button type="button" onClick={unpublish} disabled={busy} className="text-osrs-parchment-dark/80 hover:text-osrs-gold-bright text-xs">
-              Use standard layout
+              {t("Use standard layout")}
             </button>
           )}
           <a href={props.liveUrl} target="_blank" rel="noreferrer" className="text-osrs-parchment-dark/80 hover:text-osrs-gold-bright text-xs">
-            View live ↗
+            {t("View live")} ↗
           </a>
           <button
             type="button"
@@ -730,7 +747,13 @@ export function PageBuilder(props: PageBuilderProps) {
             disabled={busy || (isLive && !pending)}
             className="bg-osrs-gold text-osrs-brown-dark hover:bg-osrs-gold-bright rounded px-3.5 py-1.5 text-sm font-semibold disabled:opacity-50"
           >
-            {busy ? "Working…" : isLive && !pending ? "Published" : state.can_publish ? "Publish" : "Publish ★"}
+            {busy
+              ? t("Working…")
+              : isLive && !pending
+                ? t("Published")
+                : state.can_publish
+                  ? t("Publish")
+                  : `${t("Publish")} ★`}
           </button>
         </div>
       </header>
@@ -743,7 +766,7 @@ export function PageBuilder(props: PageBuilderProps) {
           role={error ? "alert" : "status"}
         >
           <div className="flex-1">{error ?? notice}</div>
-          <button type="button" onClick={() => (error ? setError(null) : setNotice(null))} aria-label="Dismiss" className="opacity-70 hover:opacity-100">
+          <button type="button" onClick={() => (error ? setError(null) : setNotice(null))} aria-label={t("Dismiss")} className="opacity-70 hover:opacity-100">
             ✕
           </button>
         </div>
@@ -753,10 +776,10 @@ export function PageBuilder(props: PageBuilderProps) {
       <div className="border-osrs-bronze/25 flex gap-1 border-b p-2 lg:hidden">
         {(
           [
-            ["blocks", "Blocks"],
-            ["add", "Add"],
-            ["templates", "Templates"],
-            ["settings", selected ? "Edit block" : "Page style"],
+            ["blocks", t("Blocks")],
+            ["add", t("Add")],
+            ["templates", t("Templates")],
+            ["settings", selected ? t("Edit block") : t("Page style")],
           ] as const
         ).map(([k, label]) => (
           <button
@@ -792,7 +815,7 @@ export function PageBuilder(props: PageBuilderProps) {
                 ref={i === 0 ? frameA : frameB}
                 name={PREVIEW_FRAME_NAME}
                 src={frameSrc[i]}
-                title={i === activeFrame ? "Page preview" : "Page preview (loading)"}
+                title={i === activeFrame ? t("Page preview") : t("Page preview (loading)")}
                 aria-hidden={i !== activeFrame}
                 tabIndex={i === activeFrame ? 0 : -1}
                 className={`absolute inset-0 size-full bg-[var(--dt-surface-0)] ${
@@ -816,14 +839,28 @@ export function PageBuilder(props: PageBuilderProps) {
 }
 
 function UpgradeNotice({ kind, url, plan }: { kind: "group" | "player"; url: string; plan?: string }) {
-  const tier = plan ? `the ${plan} plan` : "a higher plan";
+  const t = useT();
   return (
     <span>
       {kind === "group"
-        ? `Publishing a custom group page needs ${tier} or above. Your draft is saved and you can keep editing and previewing.`
-        : `Publishing a custom profile needs ${tier}. Your draft is saved and you can keep editing and previewing.`}{" "}
+        ? plan
+          ? t(
+              "Publishing a custom group page needs the {plan} plan or above. Your draft is saved and you can keep editing and previewing.",
+              { plan },
+            )
+          : t(
+              "Publishing a custom group page needs a higher plan or above. Your draft is saved and you can keep editing and previewing.",
+            )
+        : plan
+          ? t(
+              "Publishing a custom profile needs the {plan} plan. Your draft is saved and you can keep editing and previewing.",
+              { plan },
+            )
+          : t(
+              "Publishing a custom profile needs a higher plan. Your draft is saved and you can keep editing and previewing.",
+            )}{" "}
       <a href={url} className="text-osrs-gold-bright underline">
-        See plans
+        {t("See plans")}
       </a>
     </span>
   );

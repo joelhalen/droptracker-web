@@ -15,6 +15,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { leaderboardHref, MAX_LEADERBOARD_QUERY, normalizeQuery } from "@/lib/points-leaderboard";
+import { useT } from "@/lib/i18n/areas/groups";
 
 const DEBOUNCE_MS = 300;
 
@@ -29,6 +30,7 @@ export function PointsLeaderboardSearch({
   period: string;
   initialQuery: string;
 }) {
+  const t = useT();
   const router = useRouter();
   const [value, setValue] = useState(initialQuery);
   const [pending, startTransition] = useTransition();
@@ -96,8 +98,8 @@ export function PointsLeaderboardSearch({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         maxLength={MAX_LEADERBOARD_QUERY}
-        placeholder="Search players…"
-        aria-label="Search this leaderboard by player name"
+        placeholder={t("Search players…")}
+        aria-label={t("Search this leaderboard by player name")}
         autoComplete="off"
         spellCheck={false}
         className={`bg-osrs-brown-dark/60 border-osrs-bronze/30 text-osrs-parchment placeholder:text-osrs-parchment-dark/40 focus:ring-osrs-gold/60 w-full rounded border py-2 pl-8 pr-8 text-sm focus:outline-none focus:ring-1 [&::-webkit-search-cancel-button]:hidden ${
@@ -112,7 +114,7 @@ export function PointsLeaderboardSearch({
             setValue("");
             go("");
           }}
-          aria-label="Clear search"
+          aria-label={t("Clear search")}
           className="text-osrs-parchment-dark/50 hover:text-osrs-gold-bright absolute right-2 top-1/2 -translate-y-1/2 px-1 text-base leading-none"
         >
           ×

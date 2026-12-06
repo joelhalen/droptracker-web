@@ -18,6 +18,8 @@ import type { PbBossSummary } from "@droptracker/api-types";
 import { PbLoadout } from "@/components/pb-loadout";
 import { Card, EmptyState, Input } from "@/components/ui";
 import { PbTime } from "@/components/pb-time";
+import { rich } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/players";
 
 const IMG_BASE = "https://www.droptracker.io/img";
 
@@ -34,6 +36,7 @@ function BossCard({
   stretch: boolean;
   onToggle: () => void;
 }) {
+  const t = useT();
   const record = boss.best;
   const gearId = record?.has_loadout && record.pb_id != null ? record.pb_id : null;
   const showPanel = open && gearId != null;
@@ -60,8 +63,9 @@ function BossCard({
               {boss.name}
             </div>
             <div className="text-osrs-parchment-dark/60 text-xs">
-              {boss.player_count.toLocaleString()} ranked · {boss.team_sizes.length}{" "}
-              {boss.team_sizes.length === 1 ? "board" : "boards"}
+              {t.plural(boss.team_sizes.length, "{ranked} ranked · {count} board", "{ranked} ranked · {count} boards", {
+                ranked: boss.player_count.toLocaleString(),
+              })}
             </div>
           </div>
         </div>
@@ -69,13 +73,21 @@ function BossCard({
       {record && (
         <div className="text-osrs-parchment-dark/70 mt-2 flex items-baseline justify-between gap-2 text-xs">
           <span className="min-w-0 truncate">
-            Record by{" "}
-            <Link
-              href={entityPath("players", record.player_id, record.player_name)}
-              className="text-osrs-parchment hover:text-osrs-gold-bright font-medium transition-colors"
-            >
-              {record.player_name}
-            </Link>
+            {rich(
+              t,
+              "Record by <a>{name}</a>",
+              {
+                a: (c) => (
+                  <Link
+                    href={entityPath("players", record.player_id, record.player_name)}
+                    className="text-osrs-parchment hover:text-osrs-gold-bright font-medium transition-colors"
+                  >
+                    {c}
+                  </Link>
+                ),
+              },
+              { name: record.player_name },
+            )}
           </span>
           <span className="flex shrink-0 items-center gap-1.5">
             <span className="text-osrs-gold-bright font-mono font-bold tabular-nums">
@@ -89,8 +101,8 @@ function BossCard({
                 onClick={onToggle}
                 title={
                   showPanel
-                    ? "Hide the gear worn for this record"
-                    : "Show the gear worn for this record"
+                    ? t("Hide the gear worn for this record")
+                    : t("Show the gear worn for this record")
                 }
                 className={`rounded px-1 text-[11px] whitespace-nowrap transition-colors ${
                   showPanel
@@ -98,7 +110,7 @@ function BossCard({
                     : "text-osrs-parchment-dark/50 hover:text-osrs-gold-bright"
                 }`}
               >
-                Gear {showPanel ? "▴" : "▾"}
+                {t("Gear")} {showPanel ? "▴" : "▾"}
               </button>
             )}
           </span>
@@ -107,12 +119,15 @@ function BossCard({
       {showPanel && (
         <div id={`pb-index-gear-${gearId}`} className="border-osrs-bronze/20 mt-3 border-t pt-3">
           <div className="text-osrs-parchment-dark/60 mb-2 text-xs">
-            {record!.team_size === "Solo" ? "Solo" : `${record!.team_size} players`} record ·{" "}
+            {record!.team_size === "Solo"
+              ? t("Solo record")
+              : t("{size} players record", { size: record!.team_size })}{" "}
+            ·{" "}
             <Link
               href={entityPath("npcs", boss.npc_id, boss.name)}
               className="hover:text-osrs-gold-bright underline-offset-2 hover:underline"
             >
-              full boards →
+              {t("full boards →")}
             </Link>
           </div>
           <PbLoadout pbId={gearId} />
@@ -124,6 +139,7 @@ function BossCard({
 
 /** Searchable boss index for the global personal-best leaderboards. */
 export function PbBossGrid({ bosses }: { bosses: PbBossSummary[] }) {
+  const t = useT();
   const [query, setQuery] = useState("");
   // Which boss has its record holder's gear open. One at a time: the panel
   // is large, and a grid with several open stops being an index.
@@ -159,19 +175,19 @@ export function PbBossGrid({ bosses }: { bosses: PbBossSummary[] }) {
         type="search"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
-        placeholder="Search bosses…"
-        aria-label="Search bosses"
+        placeholder={t("Search bosses…")}
+        aria-label={t("Search bosses")}
         className="w-full max-w-sm"
       />
 
       {filtered.length === 0 && (
-        <EmptyState title="No bosses match" hint="Try a different search term." />
+        <EmptyState title={t("No bosses match")} hint={t("Try a different search term.")} />
       )}
 
       {featured.length > 0 && (
         <section aria-labelledby="pb-raids-heading">
           <h2 id="pb-raids-heading" className="heading-rule text-osrs-gold mb-3 pb-1 text-lg font-semibold">
-            Raids
+            {t("Raids")}
           </h2>
           <div className={gridClass}>{featured.map(card)}</div>
         </section>
@@ -180,7 +196,7 @@ export function PbBossGrid({ bosses }: { bosses: PbBossSummary[] }) {
       {rest.length > 0 && (
         <section aria-labelledby="pb-bosses-heading">
           <h2 id="pb-bosses-heading" className="heading-rule text-osrs-gold mb-3 pb-1 text-lg font-semibold">
-            All bosses
+            {t("All bosses")}
           </h2>
           <div className={gridClass}>{rest.map(card)}</div>
         </section>

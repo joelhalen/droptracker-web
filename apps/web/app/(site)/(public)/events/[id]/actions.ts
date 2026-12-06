@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { EventJoinInputSchema, EventMemberInputSchema } from "@droptracker/api-types";
 import { api } from "@/lib/api";
 import { getUser } from "@/lib/auth";
+import { getT } from "@/lib/i18n/server";
 
 /** Player-facing join (Task 16). Ownership, eligibility, formation-mode and
  * join-code rules are enforced server-side by the Web API; this action only
@@ -13,7 +14,10 @@ export async function joinEvent(
   input: { player_id: number; team_id?: number; join_code?: string },
 ) {
   const user = await getUser();
-  if (!user) throw new Error("Sign in to join an event.");
+  if (!user) {
+    const t = await getT();
+    throw new Error(t("Sign in to join an event."));
+  }
   const parsed = EventJoinInputSchema.parse(input);
   const result = await api.joinEvent(eventId, parsed);
   revalidatePath(`/events/${eventId}`);
@@ -22,7 +26,10 @@ export async function joinEvent(
 
 export async function leaveEvent(eventId: number, playerId: number) {
   const user = await getUser();
-  if (!user) throw new Error("Sign in to leave an event.");
+  if (!user) {
+    const t = await getT();
+    throw new Error(t("Sign in to leave an event."));
+  }
   const { player_id } = EventMemberInputSchema.parse({ player_id: playerId });
   await api.leaveEvent(eventId, player_id);
   revalidatePath(`/events/${eventId}`);
@@ -36,7 +43,10 @@ export async function leaveEvent(eventId: number, playerId: number) {
  * verbosity). */
 export async function getMyTeamNotifications(eventId: number, teamId: number) {
   const user = await getUser();
-  if (!user) throw new Error("Sign in to manage team notifications.");
+  if (!user) {
+    const t = await getT();
+    throw new Error(t("Sign in to manage team notifications."));
+  }
   return api.teamNotifications(eventId, teamId);
 }
 
@@ -53,7 +63,10 @@ export async function saveMyTeamNotifications(
   },
 ) {
   const user = await getUser();
-  if (!user) throw new Error("Sign in to manage team notifications.");
+  if (!user) {
+    const t = await getT();
+    throw new Error(t("Sign in to manage team notifications."));
+  }
   const result = await api.updateTeamNotifications(eventId, teamId, input);
   revalidatePath(`/events/${eventId}`);
   return { ok: true as const, notifications: result };
@@ -70,7 +83,10 @@ export async function assignTeamLeadership(
   role: "leader" | "co_leader",
 ) {
   const user = await getUser();
-  if (!user) throw new Error("Sign in to manage leadership.");
+  if (!user) {
+    const t = await getT();
+    throw new Error(t("Sign in to manage leadership."));
+  }
   await api.setTeamLeadership(eventId, teamId, playerId, role);
   revalidatePath(`/events/${eventId}`);
   revalidatePath(`/events/${eventId}/teams/${teamId}`);
@@ -81,7 +97,10 @@ export async function assignTeamLeadership(
  * holder stepping down — enforced server-side). */
 export async function removeTeamLeadership(eventId: number, teamId: number, playerId: number) {
   const user = await getUser();
-  if (!user) throw new Error("Sign in to manage leadership.");
+  if (!user) {
+    const t = await getT();
+    throw new Error(t("Sign in to manage leadership."));
+  }
   await api.clearTeamLeadership(eventId, teamId, playerId);
   revalidatePath(`/events/${eventId}`);
   revalidatePath(`/events/${eventId}/teams/${teamId}`);
@@ -91,7 +110,10 @@ export async function removeTeamLeadership(eventId: number, teamId: number, play
 /** Cast/replace the viewer's leader vote (election mode). */
 export async function voteForTeamLeader(eventId: number, teamId: number, candidateId: number) {
   const user = await getUser();
-  if (!user) throw new Error("Sign in to vote.");
+  if (!user) {
+    const t = await getT();
+    throw new Error(t("Sign in to vote."));
+  }
   const result = await api.castLeaderVote(eventId, teamId, candidateId);
   revalidatePath(`/events/${eventId}/teams/${teamId}`);
   return { ok: true as const, leader_player_id: result.leader_player_id };
@@ -146,7 +168,10 @@ export async function fetchLootSweepReceipts(
  * settings must allow team-triggered rolls — the Web API enforces both. */
 export async function rollBoardAsMember(eventId: number, teamId?: number) {
   const user = await getUser();
-  if (!user) throw new Error("Sign in to roll.");
+  if (!user) {
+    const t = await getT();
+    throw new Error(t("Sign in to roll."));
+  }
   const result = await api.rollEventBoard(eventId, teamId);
   revalidatePath(`/events/${eventId}`);
   return result;
@@ -155,14 +180,20 @@ export async function rollBoardAsMember(eventId: number, teamId?: number) {
 /** Shop catalog + the viewer's team wallet/inventory (web45a). */
 export async function fetchBoardShop(eventId: number, teamId?: number) {
   const user = await getUser();
-  if (!user) throw new Error("Sign in to browse the shop.");
+  if (!user) {
+    const t = await getT();
+    throw new Error(t("Sign in to browse the shop."));
+  }
   return api.eventBoardShop(eventId, teamId);
 }
 
 /** Buy a power-up with the team's coins (ownership enforced server-side). */
 export async function buyBoardItem(eventId: number, shopItemId: number, teamId?: number) {
   const user = await getUser();
-  if (!user) throw new Error("Sign in to buy.");
+  if (!user) {
+    const t = await getT();
+    throw new Error(t("Sign in to buy."));
+  }
   const res = await api.buyEventBoardItem(eventId, shopItemId, teamId);
   revalidatePath(`/events/${eventId}`);
   return res;
@@ -176,7 +207,10 @@ export async function useBoardItem(
   opts: { teamId?: number; targetTeamId?: number; targetTileIdx?: number; value?: number } = {},
 ) {
   const user = await getUser();
-  if (!user) throw new Error("Sign in to use items.");
+  if (!user) {
+    const t = await getT();
+    throw new Error(t("Sign in to use items."));
+  }
   const res = await api.useEventBoardItem(eventId, inventoryId, opts);
   revalidatePath(`/events/${eventId}`);
   return res;
@@ -185,7 +219,10 @@ export async function useBoardItem(
 /** Resolve a pending task choice (choose_task items — Cache of Runes). */
 export async function resolveBoardChoice(eventId: number, choiceIndex: number) {
   const user = await getUser();
-  if (!user) throw new Error("Sign in to choose a task.");
+  if (!user) {
+    const t = await getT();
+    throw new Error(t("Sign in to choose a task."));
+  }
   const res = await api.resolveEventBoardChoice(eventId, choiceIndex);
   revalidatePath(`/events/${eventId}`);
   return res;

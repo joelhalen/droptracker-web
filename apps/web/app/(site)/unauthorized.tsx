@@ -8,24 +8,31 @@
  */
 import { usePathname } from "next/navigation";
 import { AccessDenied } from "@/components/access-denied";
+import { msg } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/common";
 
 function contextNote(pathname: string): string | null {
   if (pathname.startsWith("/admin")) {
-    return "Heads up: this area is restricted to DropTracker site staff (superadmins and developers), so you'll also need a staff account.";
+    return msg(
+      "Heads up: this area is restricted to DropTracker site staff (superadmins and developers), so you'll also need a staff account.",
+    );
   }
   return null;
 }
 
 export default function Unauthorized() {
+  const t = useT();
   const pathname = usePathname() ?? "/";
   const note = contextNote(pathname);
   return (
     <AccessDenied
-      title="Sign in to continue"
-      message="This page requires a signed-in account. Sign in with Discord and we'll bring you right back here."
+      title={t("Sign in to continue")}
+      message={t(
+        "This page requires a signed-in account. Sign in with Discord and we'll bring you right back here.",
+      )}
       signInReturnTo={pathname}
     >
-      {note && <p className="text-osrs-parchment-dark/60 mt-3 text-xs">{note}</p>}
+      {note && <p className="text-osrs-parchment-dark/60 mt-3 text-xs">{t(note)}</p>}
     </AccessDenied>
   );
 }

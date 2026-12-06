@@ -12,6 +12,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import type { Route } from "next";
+import { rich } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/home";
 import { useReducedMotion } from "../(home)/live-hooks";
 import { ASSET_BASE, type BossInfo } from "./content";
 import { ItemHud, type HudTarget } from "./item-hud";
@@ -54,6 +56,7 @@ export function BossStage({ bosses, month }: { bosses: StageBoss[]; month: strin
   const [turned, setTurned] = useState(false);
   const [hud, setHud] = useState<HudTarget | null>(null);
   const reduced = useReducedMotion();
+  const t = useT();
 
   const rootRef = useRef<HTMLDivElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -282,8 +285,10 @@ export function BossStage({ bosses, month }: { bosses: StageBoss[]; month: strin
         )}
         {!failed && !turned && (
           <p className="f5-stage-hint">
-            Drag to turn · <span className="f5-if-hover">hover</span>
-            <span className="f5-if-touch">tap</span> an item
+            {rich(t, "Drag to turn · <hover>hover</hover><tap>tap</tap> an item", {
+              hover: (c) => <span className="f5-if-hover">{c}</span>,
+              tap: (c) => <span className="f5-if-touch">{c}</span>,
+            })}
           </p>
         )}
 
@@ -293,7 +298,10 @@ export function BossStage({ bosses, month }: { bosses: StageBoss[]; month: strin
           <p>
             {boss.live ? (
               <>
-                <b>#{boss.live.rank}</b> richest in {month}
+                {rich(t, "<b>#{rank}</b> richest in {month}", { b: (c) => <b>{c}</b> }, {
+                  rank: boss.live.rank,
+                  month,
+                })}
               </>
             ) : (
               boss.lair
@@ -302,7 +310,9 @@ export function BossStage({ bosses, month }: { bosses: StageBoss[]; month: strin
           <strong key={boss.slug}>{boss.title}</strong>
           <span>
             {form.name !== boss.title ? `${form.name} · ` : ""}
-            {boss.live ? `${boss.live.loot} looted` : `Combat ${form.combat.toLocaleString("en-US")}`}
+            {boss.live
+              ? t("{loot} looted", { loot: boss.live.loot })
+              : t("Combat {level}", { level: form.combat.toLocaleString("en-US") })}
           </span>
         </div>
       </div>
@@ -311,7 +321,10 @@ export function BossStage({ bosses, month }: { bosses: StageBoss[]; month: strin
         <p className="f5-info-kicker">
           {boss.live ? (
             <>
-              <b>#{boss.live.rank}</b> richest in {month}
+              {rich(t, "<b>#{rank}</b> richest in {month}", { b: (c) => <b>{c}</b> }, {
+                rank: boss.live.rank,
+                month,
+              })}
             </>
           ) : (
             boss.lair
@@ -322,12 +335,12 @@ export function BossStage({ bosses, month }: { bosses: StageBoss[]; month: strin
         </h2>
         <p className="f5-info-meta">
           {raid && <>{form.name} · </>}
-          Combat {form.combat.toLocaleString("en-US")}
+          {t("Combat {level}", { level: form.combat.toLocaleString("en-US") })}
           {boss.live && <> · {boss.lair}</>}
         </p>
 
         {boss.forms.length > 1 && (
-          <div className="f5-forms" role="group" aria-label="Variant">
+          <div className="f5-forms" role="group" aria-label={t("Variant")}>
             {boss.forms.map((f, i) => (
               <button
                 key={f.slug}
@@ -348,15 +361,15 @@ export function BossStage({ bosses, month }: { bosses: StageBoss[]; month: strin
         {boss.live && (
           <dl className="f5-info-live">
             <div>
-              <dt>looted</dt>
+              <dt>{t("looted")}</dt>
               <dd>{boss.live.loot}</dd>
             </div>
             <div>
-              <dt>drops</dt>
+              <dt>{t("drops")}</dt>
               <dd>{boss.live.drops}</dd>
             </div>
             <div>
-              <dt>players</dt>
+              <dt>{t("players")}</dt>
               <dd>{boss.live.players}</dd>
             </div>
           </dl>
@@ -364,13 +377,13 @@ export function BossStage({ bosses, month }: { bosses: StageBoss[]; month: strin
 
         {boss.drops.length > 0 && (
           <>
-            <p className="f5-info-label">Hunted for</p>
+            <p className="f5-info-label">{t("Hunted for")}</p>
             <ul className="f5-loot" onPointerLeave={hideFromGrid}>
               {boss.drops.map((drop, i) => (
                 <li key={drop.itemId}>
                   <Link
                     href={(boss.dropLinks[i]?.href ?? "#") as Route}
-                    aria-label={drop.pet ? `${drop.name} (pet)` : drop.name}
+                    aria-label={drop.pet ? t("{name} (pet)", { name: drop.name }) : drop.name}
                     data-pet={drop.pet || undefined}
                     onPointerEnter={(e) => showFromGrid(i, e.currentTarget)}
                     onFocus={(e) => showFromGrid(i, e.currentTarget)}
@@ -385,12 +398,14 @@ export function BossStage({ bosses, month }: { bosses: StageBoss[]; month: strin
         )}
 
         <Link href={boss.href as Route} className="f5-info-more">
-          Drop table and leaderboards →
+          {t("Drop table and leaderboards →")}
         </Link>
       </aside>
 
-      <nav className="f5-rail" aria-label="Choose a boss">
-        <p className="f5-rail-label">{anyLive ? `Richest in ${month}` : "Bestiary"}</p>
+      <nav className="f5-rail" aria-label={t("Choose a boss")}>
+        <p className="f5-rail-label">
+          {anyLive ? t("Richest in {month}", { month }) : t("Bestiary")}
+        </p>
         <div className="f5-rail-track" ref={railRef}>
           {bosses.map((b, i) => (
             <button
@@ -398,7 +413,15 @@ export function BossStage({ bosses, month }: { bosses: StageBoss[]; month: strin
               type="button"
               className="f5-chip"
               aria-pressed={i === index}
-              aria-label={b.live ? `${b.title}, number ${b.live.rank}, ${b.live.loot} looted` : b.title}
+              aria-label={
+                b.live
+                  ? t("{name}, number {rank}, {loot} looted", {
+                      name: b.title,
+                      rank: b.live.rank,
+                      loot: b.live.loot,
+                    })
+                  : b.title
+              }
               title={b.title}
               style={{ "--f5-chip": b.accent } as CSSProperties}
               onClick={() => pick(i)}

@@ -10,12 +10,13 @@ import type { PvpKill } from "@droptracker/api-types";
 import { entityPath } from "@/lib/slug";
 import { formatRelativeTime, lootValueClass } from "@/lib/format";
 import { EmptyState } from "@/components/ui";
+import { getT } from "@/lib/i18n/server";
 
 const ICONS_SHOWN = 4;
 
-export function PvpKillList({
+export async function PvpKillList({
   kills,
-  emptyHint = "Kills show up here once a member running the plugin takes loot from another player.",
+  emptyHint,
   showKiller = true,
 }: {
   kills: PvpKill[];
@@ -23,8 +24,15 @@ export function PvpKillList({
   /** False on a player's own page, where every kill is theirs. */
   showKiller?: boolean;
 }) {
+  const t = await getT();
   if (!kills.length) {
-    return <EmptyState title="No PvP kills yet" hint={emptyHint} icon="⚔" />;
+    return (
+      <EmptyState
+        title={t("No PvP kills yet")}
+        hint={emptyHint ?? t("Kills show up here once a member running the plugin takes loot from another player.")}
+        icon="⚔"
+      />
+    );
   }
   return (
     <ul className="divide-osrs-bronze/20 divide-y">
@@ -32,7 +40,7 @@ export function PvpKillList({
         const top = kill.items[0];
         const more = kill.items.slice(1, ICONS_SHOWN + 1);
         const tooltip = kill.items
-          .map((i) => `${i.quantity > 1 ? `${i.quantity.toLocaleString()} x ` : ""}${i.name ?? `Item ${i.item_id}`} (${i.value.value_formatted})`)
+          .map((i) => `${i.quantity > 1 ? `${i.quantity.toLocaleString()} x ` : ""}${i.name ?? t("Item {id}", { id: i.item_id })} (${i.value.value_formatted})`)
           .join("\n");
         return (
           <li key={kill.id} className="flex items-center gap-3 py-2.5" title={tooltip}>
@@ -55,10 +63,10 @@ export function PvpKillList({
                     >
                       {kill.player.name}
                     </Link>{" "}
-                    <span className="text-osrs-parchment-dark/70">killed</span>{" "}
+                    <span className="text-osrs-parchment-dark/70">{t("killed")}</span>{" "}
                   </>
                 )}
-                {!showKiller && <span className="text-osrs-parchment-dark/70">Killed </span>}
+                {!showKiller && <span className="text-osrs-parchment-dark/70">{t("Killed")} </span>}
                 {kill.victim.id != null ? (
                   <Link
                     href={entityPath("players", kill.victim.id, kill.victim.name)}
@@ -70,13 +78,13 @@ export function PvpKillList({
                   <span className="text-osrs-parchment font-medium">{kill.victim.name}</span>
                 )}
                 {kill.victim.combat_level != null && (
-                  <span className="text-osrs-parchment-dark/60"> (level {kill.victim.combat_level})</span>
+                  <span className="text-osrs-parchment-dark/60"> {t("(level {level})", { level: kill.victim.combat_level })}</span>
                 )}
               </div>
               <div className="text-osrs-parchment-dark/60 flex flex-wrap items-center gap-x-2 text-xs">
-                <span>{formatRelativeTime(kill.date)}</span>
-                {kill.wilderness_level != null && <span>Wilderness level {kill.wilderness_level}</span>}
-                {kill.world != null && <span>World {kill.world}</span>}
+                <span>{formatRelativeTime(kill.date, t)}</span>
+                {kill.wilderness_level != null && <span>{t("Wilderness level {level}", { level: kill.wilderness_level })}</span>}
+                {kill.world != null && <span>{t("World {world}", { world: kill.world })}</span>}
                 {more.length > 0 && (
                   <span className="flex items-center gap-0.5" aria-hidden>
                     {more.map((i) => (

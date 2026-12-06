@@ -19,6 +19,12 @@ import {
   buildGroundingSection,
   type RawGeneration,
 } from "@/app/(site)/(admin)/eventprompt/prompt";
+import type { Translator } from "@/lib/i18n";
+import { makeTranslator } from "@/lib/i18n/core";
+// i18n-area: events
+
+/** English fallback for validateDescription's optional translator. */
+const EN = makeTranslator("en", null);
 
 /** Grounding caps: keep the prompt bounded however wild the description. */
 const MAX_GROUNDING_NPCS = 4;
@@ -38,11 +44,17 @@ export type GeneratedTask = {
 export type GenerateResult = GeneratedTask | { ok: false; error: string };
 
 /** Validate a description without spending anything. */
-export function validateDescription(description: string): { ok: true; desc: string } | { ok: false; error: string } {
+export function validateDescription(
+  description: string,
+  t: Translator = EN,
+): { ok: true; desc: string } | { ok: false; error: string } {
   const desc = (description ?? "").trim();
-  if (desc.length < 5) return { ok: false, error: "Describe the task in a sentence or two." };
+  if (desc.length < 5) return { ok: false, error: t("Describe the task in a sentence or two.") };
   if (desc.length > MAX_DESCRIPTION_CHARS) {
-    return { ok: false, error: `Keep the description under ${MAX_DESCRIPTION_CHARS} characters.` };
+    return {
+      ok: false,
+      error: t("Keep the description under {max} characters.", { max: MAX_DESCRIPTION_CHARS }),
+    };
   }
   return { ok: true, desc };
 }

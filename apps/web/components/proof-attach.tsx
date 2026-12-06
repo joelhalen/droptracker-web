@@ -13,6 +13,7 @@
  * cap, the thumbnail, the remove affordance — is identical on both surfaces.
  */
 import { useRef, useState } from "react";
+import { useT } from "@/lib/i18n/areas/common";
 
 /** 10 MB — mirrors the Web API's `_PROOF_MAX_BYTES`, checked here so an
  * oversized pick fails instantly instead of after a 10 MB round-trip. */
@@ -43,7 +44,7 @@ export function ProofAttach({
   uploader = uploadProofViaBff,
   disabled = false,
   size = "sm",
-  title = "Attach a screenshot",
+  title: titleProp,
   openLink,
 }: {
   /** The currently attached image, or null. May be a just-uploaded preview the
@@ -61,6 +62,8 @@ export function ProofAttach({
    * `target="_blank"` link does nothing inside the iframe. Site: unset. */
   openLink?: (url: string) => void;
 }) {
+  const t = useT();
+  const title = titleProp ?? t("Attach a screenshot");
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -72,7 +75,7 @@ export function ProofAttach({
     if (inputRef.current) inputRef.current.value = "";
     if (!file) return;
     if (file.size > MAX_PROOF_BYTES) {
-      setError("Image is too large (max 10 MB).");
+      setError(t("Image is too large (max 10 MB)."));
       return;
     }
     setError(null);
@@ -80,7 +83,7 @@ export function ProofAttach({
     try {
       await onUploaded?.(await uploader(file));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't upload the image.");
+      setError(err instanceof Error ? err.message : t("Couldn't upload the image."));
     } finally {
       setBusy(false);
     }
@@ -93,18 +96,18 @@ export function ProofAttach({
     const thumb = (
       <img
         src={url}
-        alt="Payment proof"
+        alt={t("Payment proof")}
         className={`border-osrs-bronze/30 hover:border-osrs-gold/60 ${box} rounded border object-cover transition-colors`}
       />
     );
     return (
       <span className="relative inline-flex shrink-0">
         {openLink ? (
-          <button type="button" onClick={() => openLink(url)} title="View proof screenshot">
+          <button type="button" onClick={() => openLink(url)} title={t("View proof screenshot")}>
             {thumb}
           </button>
         ) : (
-          <a href={url} target="_blank" rel="noreferrer" title="View proof screenshot">
+          <a href={url} target="_blank" rel="noreferrer" title={t("View proof screenshot")}>
             {thumb}
           </a>
         )}
@@ -112,8 +115,8 @@ export function ProofAttach({
           <button
             type="button"
             onClick={() => void onRemove()}
-            title="Remove screenshot"
-            aria-label="Remove screenshot"
+            title={t("Remove screenshot")}
+            aria-label={t("Remove screenshot")}
             className="bg-osrs-surface-2 border-osrs-bronze/40 text-osrs-parchment-dark/70 hover:text-osrs-red absolute -top-1.5 -right-1.5 flex size-4 items-center justify-center rounded-full border text-[9px] leading-none"
           >
             ×

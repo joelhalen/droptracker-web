@@ -19,7 +19,10 @@ import type {
   TierFlairStyle,
 } from "@droptracker/api-types";
 import type { StatusSummary } from "@/lib/known-issues";
+import { msg, type Translator } from "@/lib/i18n";
 import { entityPath } from "@/lib/slug";
+
+// i18n-area: home
 
 /**
  * The DropTracker global group. Every tracked account belongs to it, so its
@@ -62,31 +65,44 @@ export function formatCount(n: number): string {
   return Math.round(n).toLocaleString("en-US");
 }
 
-/** Compact relative age: "now", "42s", "3m", "2h", "5d". */
-export function formatAgo(ts: number, nowSeconds: number): string {
+/**
+ * Compact relative age: "now", "42s", "3m", "2h", "5d". Pass `t` to get it in
+ * the visitor's language; without it the English shorthand is returned.
+ */
+export function formatAgo(ts: number, nowSeconds: number, t?: Translator): string {
   const diff = Math.max(0, Math.floor(nowSeconds - ts));
-  if (diff < 10) return "now";
-  if (diff < 60) return `${diff}s`;
-  if (diff < 3600) return `${Math.floor(diff / 60)}m`;
-  if (diff < 86_400) return `${Math.floor(diff / 3600)}h`;
-  return `${Math.floor(diff / 86_400)}d`;
+  if (diff < 10) return t ? t("now") : "now";
+  if (diff < 60) return t ? t("{n}s", { n: diff }) : `${diff}s`;
+  if (diff < 3600) return t ? t("{n}m", { n: Math.floor(diff / 60) }) : `${Math.floor(diff / 60)}m`;
+  if (diff < 86_400) return t ? t("{n}h", { n: Math.floor(diff / 3600) }) : `${Math.floor(diff / 3600)}h`;
+  return t ? t("{n}d", { n: Math.floor(diff / 86_400) }) : `${Math.floor(diff / 86_400)}d`;
 }
 
-/** "3h 12m" / "2d 4h" until a unix timestamp; null once it has passed. */
-export function formatCountdown(untilTs: number, nowSeconds: number): string | null {
+/**
+ * "3h 12m" / "2d 4h" until a unix timestamp; null once it has passed. Pass `t`
+ * to get it in the visitor's language.
+ */
+export function formatCountdown(
+  untilTs: number,
+  nowSeconds: number,
+  t?: Translator,
+): string | null {
   const diff = Math.floor(untilTs - nowSeconds);
   if (diff <= 0) return null;
   const days = Math.floor(diff / 86_400);
   const hours = Math.floor((diff % 86_400) / 3600);
   const minutes = Math.floor((diff % 3600) / 60);
-  if (days > 0) return `${days}d ${hours}h`;
-  if (hours > 0) return `${hours}h ${minutes}m`;
-  return `${Math.max(1, minutes)}m`;
+  if (days > 0) return t ? t("{d}d {h}h", { d: days, h: hours }) : `${days}d ${hours}h`;
+  if (hours > 0) return t ? t("{h}h {m}m", { h: hours, m: minutes }) : `${hours}h ${minutes}m`;
+  return t ? t("{n}m", { n: Math.max(1, minutes) }) : `${Math.max(1, minutes)}m`;
 }
 
-/** English month name for a date, in UTC — the tracking month is a UTC month. */
-export function monthName(date: Date): string {
-  return date.toLocaleString("en-US", { month: "long", timeZone: "UTC" });
+/**
+ * Month name for a date, in UTC — the tracking month is a UTC month. English
+ * unless an `Intl` locale is passed (`intlLocale(t.locale)`).
+ */
+export function monthName(date: Date, intl = "en-US"): string {
+  return date.toLocaleString(intl, { month: "long", timeZone: "UTC" });
 }
 
 /* -------------------------------------------------------------------------- */
@@ -239,7 +255,7 @@ export function toFeedItem(
         kind: "drop",
         ts,
         who: playerLink(data),
-        verb: "received",
+        verb: msg("received"),
         what: {
           text: itemName,
           href: itemId === null ? null : entityPath("items", itemId, itemName),
@@ -263,7 +279,7 @@ export function toFeedItem(
         kind: "pet",
         ts,
         who: playerLink(data),
-        verb: "got a pet:",
+        verb: msg("got a pet:"),
         what: {
           text: petName,
           href: itemId === null ? null : entityPath("items", itemId, petName),
@@ -289,7 +305,7 @@ export function toFeedItem(
         kind: "personal_best",
         ts,
         who: playerLink(data),
-        verb: "set a personal best of",
+        verb: msg("set a personal best of"),
         what: { text: time, href: null },
         where: {
           text: npcName,
@@ -311,7 +327,7 @@ export function toFeedItem(
         kind: "new_player",
         ts,
         who: playerLink(data),
-        verb: "started tracking",
+        verb: msg("started tracking"),
         what: n !== null ? { text: `account #${formatCount(n)}`, href: null } : null,
         where: null,
         note: null,
@@ -330,7 +346,7 @@ export function toFeedItem(
         kind: "group_created",
         ts,
         who: { text: name, href: id === null ? null : entityPath("groups", id, name) },
-        verb: "registered as a new clan",
+        verb: msg("registered as a new clan"),
         what: null,
         where: null,
         note: null,
@@ -353,7 +369,7 @@ export function toFeedItem(
           text: name,
           href: id === null ? null : entityPath(isGroup ? "groups" : "players", id, name),
         },
-        verb: "became a supporter",
+        verb: msg("became a supporter"),
         what: null,
         where: null,
         note: null,
@@ -459,9 +475,9 @@ export type BoardPeriod = "day" | "week" | "month";
 export type BoardKind = "players" | "clans";
 
 export const BOARD_PERIODS: { key: BoardPeriod; label: string; phrase: string }[] = [
-  { key: "day", label: "Today", phrase: "today" },
-  { key: "week", label: "This week", phrase: "this week" },
-  { key: "month", label: "This month", phrase: "this month" },
+  { key: "day", label: msg("Today"), phrase: msg("today") },
+  { key: "week", label: msg("This week"), phrase: msg("this week") },
+  { key: "month", label: msg("This month"), phrase: msg("this month") },
 ];
 
 export interface BoardRow {
@@ -527,7 +543,7 @@ export function applyDelta(rows: BoardRow[], id: number, delta: number): BoardRo
 /* -------------------------------------------------------------------------- */
 
 /** How the "players online" window is described next to the figure. */
-export const ONLINE_WINDOW_LABEL = "last 5 mins";
+export const ONLINE_WINDOW_LABEL = msg("last 5 mins");
 
 export interface PlatformPulse {
   state: "operational" | "degraded" | "offline";
@@ -591,13 +607,13 @@ export function toPlatformPulse(summary: StatusSummary | null): PlatformPulse | 
 /* -------------------------------------------------------------------------- */
 
 export const EVENT_KIND_LABEL: Record<EventSummary["kind"], string> = {
-  standard: "Task race",
-  bingo: "Bingo",
-  board_game: "Board game",
-  loot_sweep: "Loot sweep",
-  sotw: "Skill of the Week",
-  botw: "Boss of the Week",
-  conquest: "Conquest",
+  standard: msg("Task race"),
+  bingo: msg("Bingo"),
+  board_game: msg("Board game"),
+  loot_sweep: msg("Loot sweep"),
+  sotw: msg("Skill of the Week"),
+  botw: msg("Boss of the Week"),
+  conquest: msg("Conquest"),
 };
 
 /**

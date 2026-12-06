@@ -28,44 +28,48 @@ import {
   saveConquestSettings,
 } from "@/app/(site)/(admin)/groups/[id]/events/conquest-actions";
 import { Alert, Button } from "@/components/ui";
+import { msg } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/events";
 
 const input =
   "border-osrs-bronze/40 bg-osrs-brown-dark/60 text-osrs-parchment focus:border-osrs-gold/70 rounded border px-2 py-1 text-sm outline-none";
 
 const SCORING_LABELS: Record<(typeof CONQUEST_SCORING_MODES)[number], string> = {
-  hold_time: "Points for every hour a tile or region is held",
-  final: "Only the map at the end counts",
+  hold_time: msg("Points for every hour a tile or region is held"),
+  final: msg("Only the map at the end counts"),
 };
 const SCORING_HINTS: Record<(typeof CONQUEST_SCORING_MODES)[number], string> = {
-  hold_time: "Points build up while a team holds land and are kept after losing it.",
-  final:
+  hold_time: msg("Points build up while a team holds land and are kept after losing it."),
+  final: msg(
     "Nothing builds up. Losing a tile loses its points. Standings are settled when the event ends.",
+  ),
 };
 const BATTLE_LABELS: Record<(typeof CONQUEST_BATTLE_MODES)[number], string> = {
-  dice: "Dice battles (Risk rules)",
-  attrition: "No dice: each attack removes one defense",
+  dice: msg("Dice battles (Risk rules)"),
+  attrition: msg("No dice: each attack removes one defense"),
 };
 const START_LABELS: Record<(typeof CONQUEST_START_MODES)[number], string> = {
-  neutral: "Every tile starts unowned (a land grab)",
-  dealt: "Deal the tiles out evenly between the teams",
-  scattered: "Each team starts on one random tile, spread apart",
-  homes: "Each team starts on a home tile you pick",
+  neutral: msg("Every tile starts unowned (a land grab)"),
+  dealt: msg("Deal the tiles out evenly between the teams"),
+  scattered: msg("Each team starts on one random tile, spread apart"),
+  homes: msg("Each team starts on a home tile you pick"),
 };
 const START_HINTS: Record<(typeof CONQUEST_START_MODES)[number], string> = {
-  neutral: "A team with no land can claim any tile.",
-  dealt: "Every tile has an owner from the start.",
-  scattered: "A team that loses everything can come back in anywhere.",
-  homes:
+  neutral: msg("A team with no land can claim any tile."),
+  dealt: msg("Every tile has an owner from the start."),
+  scattered: msg("A team that loses everything can come back in anywhere."),
+  homes: msg(
     "Pick each team's home in the map designer. A team that loses everything comes back there.",
+  ),
 };
 const COMEBACK_LABELS: Record<(typeof CONQUEST_COMEBACK_MODES)[number], string> = {
-  none: "No help",
-  shield: "A shield: its tiles can't be attacked",
-  boost: "A boost: its troops count double",
+  none: msg("No help"),
+  shield: msg("A shield: its tiles can't be attacked"),
+  boost: msg("A boost: its troops count double"),
 };
 const RANGE_LABELS: Record<(typeof CONQUEST_ATTACK_RANGES)[number], string> = {
-  adjacent: "Only tiles next to their own",
-  anywhere: "Any tile on the map",
+  adjacent: msg("Only tiles next to their own"),
+  anywhere: msg("Any tile on the map"),
 };
 
 function Num({
@@ -111,6 +115,7 @@ export function ConquestSettingsForm({
   eventId: number;
   initial: ConquestSettings;
 }) {
+  const t = useT();
   const [saved, setSaved] = useState(initial);
   const [form, setForm] = useState(initial);
   const [error, setError] = useState<string | null>(null);
@@ -139,17 +144,18 @@ export function ConquestSettingsForm({
   return (
     <section className="border-osrs-bronze/30 space-y-4 rounded-lg border p-4">
       <div>
-        <h4 className="text-osrs-gold text-base font-semibold">Rules</h4>
+        <h4 className="text-osrs-gold text-base font-semibold">{t("Rules")}</h4>
         <p className="text-osrs-parchment-dark/60 text-xs">
-          Battle rules apply from the next troop. Changing the scoring recalculates every
-          team&apos;s score for the whole event, and it locks once the event ends.
+          {t(
+            "Battle rules apply from the next troop. Changing the scoring recalculates every team's score for the whole event, and it locks once the event ends.",
+          )}
         </p>
       </div>
       {error && <Alert>{error}</Alert>}
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         <fieldset className="space-y-1.5 text-sm">
-          <legend className="text-osrs-parchment-dark/70 mb-1 text-xs">Scoring</legend>
+          <legend className="text-osrs-parchment-dark/70 mb-1 text-xs">{t("Scoring")}</legend>
           {CONQUEST_SCORING_MODES.map((mode) => (
             <label key={mode} className="flex items-start gap-2">
               <input
@@ -160,16 +166,18 @@ export function ConquestSettingsForm({
                 onChange={() => set("scoring_mode", mode)}
               />
               <span>
-                <span className="text-osrs-parchment block">{SCORING_LABELS[mode]}</span>
+                <span className="text-osrs-parchment block">{t(SCORING_LABELS[mode])}</span>
                 <span className="text-osrs-parchment-dark/50 block text-[11px]">
-                  {SCORING_HINTS[mode]}
+                  {t(SCORING_HINTS[mode])}
                 </span>
               </span>
             </label>
           ))}
         </fieldset>
         <fieldset className="space-y-1.5 text-sm">
-          <legend className="text-osrs-parchment-dark/70 mb-1 text-xs">Teams can attack</legend>
+          <legend className="text-osrs-parchment-dark/70 mb-1 text-xs">
+            {t("Teams can attack")}
+          </legend>
           {CONQUEST_ATTACK_RANGES.map((mode) => (
             <label key={mode} className="flex items-center gap-2">
               <input
@@ -178,17 +186,19 @@ export function ConquestSettingsForm({
                 checked={form.attack_range === mode}
                 onChange={() => set("attack_range", mode)}
               />
-              <span className="text-osrs-parchment">{RANGE_LABELS[mode]}</span>
+              <span className="text-osrs-parchment">{t(RANGE_LABELS[mode])}</span>
             </label>
           ))}
           <span className="text-osrs-parchment-dark/50 block text-[11px]">
             {form.attack_range === "adjacent"
-              ? "Troops only count on a team's own tiles and the ones connected to them. Troops earned anywhere else are wasted."
-              : "Troops count wherever they're earned."}
+              ? t(
+                  "Troops only count on a team's own tiles and the ones connected to them. Troops earned anywhere else are wasted.",
+                )
+              : t("Troops count wherever they're earned.")}
           </span>
         </fieldset>
         <fieldset className="space-y-1.5 text-sm">
-          <legend className="text-osrs-parchment-dark/70 mb-1 text-xs">Battles</legend>
+          <legend className="text-osrs-parchment-dark/70 mb-1 text-xs">{t("Battles")}</legend>
           {CONQUEST_BATTLE_MODES.map((mode) => (
             <label key={mode} className="flex items-center gap-2">
               <input
@@ -197,7 +207,7 @@ export function ConquestSettingsForm({
                 checked={form.battle_mode === mode}
                 onChange={() => set("battle_mode", mode)}
               />
-              <span className="text-osrs-parchment">{BATTLE_LABELS[mode]}</span>
+              <span className="text-osrs-parchment">{t(BATTLE_LABELS[mode])}</span>
             </label>
           ))}
         </fieldset>
@@ -207,14 +217,14 @@ export function ConquestSettingsForm({
         {form.battle_mode === "dice" && (
           <>
             <Num
-              label="Attack dice"
+              label={t("Attack dice")}
               value={form.attack_dice}
               min={1}
               max={3}
               onChange={(n) => set("attack_dice", n)}
             />
             <Num
-              label="Most defense dice"
+              label={t("Most defense dice")}
               value={form.defense_dice}
               min={1}
               max={3}
@@ -223,15 +233,15 @@ export function ConquestSettingsForm({
           </>
         )}
         <Num
-          label="Most defense a tile can have"
+          label={t("Most defense a tile can have")}
           value={form.max_defense}
           min={1}
           max={20}
           onChange={(n) => set("max_defense", n)}
         />
         <Num
-          label="Defense after a capture"
-          hint="The troop that takes a tile stays to guard it."
+          label={t("Defense after a capture")}
+          hint={t("The troop that takes a tile stays to guard it.")}
           value={form.capture_defense}
           min={0}
           max={form.max_defense}
@@ -241,7 +251,7 @@ export function ConquestSettingsForm({
 
       <div className="grid gap-4 md:grid-cols-2">
         <fieldset className="space-y-1.5 text-sm">
-          <legend className="text-osrs-parchment-dark/70 mb-1 text-xs">At the start</legend>
+          <legend className="text-osrs-parchment-dark/70 mb-1 text-xs">{t("At the start")}</legend>
           {CONQUEST_START_MODES.map((mode) => (
             <label key={mode} className="flex items-start gap-2">
               <input
@@ -252,9 +262,9 @@ export function ConquestSettingsForm({
                 onChange={() => set("start_mode", mode)}
               />
               <span>
-                <span className="text-osrs-parchment block">{START_LABELS[mode]}</span>
+                <span className="text-osrs-parchment block">{t(START_LABELS[mode])}</span>
                 <span className="text-osrs-parchment-dark/50 block text-[11px]">
-                  {START_HINTS[mode]}
+                  {t(START_HINTS[mode])}
                 </span>
               </span>
             </label>
@@ -262,7 +272,7 @@ export function ConquestSettingsForm({
           <div className="flex flex-wrap gap-4 pt-1">
             {form.start_mode !== "neutral" && (
               <Num
-                label="Defense on starting tiles"
+                label={t("Defense on starting tiles")}
                 value={form.start_defense}
                 min={0}
                 max={form.max_defense}
@@ -270,8 +280,8 @@ export function ConquestSettingsForm({
               />
             )}
             <Num
-              label="Defense on unowned tiles"
-              hint="Above 0, the first troop has to fight for it."
+              label={t("Defense on unowned tiles")}
+              hint={t("Above 0, the first troop has to fight for it.")}
               value={form.neutral_defense}
               min={0}
               max={form.max_defense}
@@ -280,7 +290,9 @@ export function ConquestSettingsForm({
           </div>
         </fieldset>
         <label className="space-y-1 text-sm">
-          <span className="text-osrs-parchment-dark/70 block text-xs">Discord map update</span>
+          <span className="text-osrs-parchment-dark/70 block text-xs">
+            {t("Discord map update")}
+          </span>
           <select
             className={input}
             value={form.summary_hours}
@@ -288,7 +300,7 @@ export function ConquestSettingsForm({
           >
             {CONQUEST_SUMMARY_HOURS.map((h) => (
               <option key={h} value={h}>
-                {h === 0 ? "Never" : `Every ${h} hours`}
+                {h === 0 ? t("Never") : t.plural(h, "Every {count} hour", "Every {count} hours")}
               </option>
             ))}
           </select>
@@ -296,27 +308,31 @@ export function ConquestSettingsForm({
       </div>
 
       <div className="space-y-3">
-        <h5 className="text-osrs-gold text-sm font-semibold">Fairness</h5>
+        <h5 className="text-osrs-gold text-sm font-semibold">{t("Fairness")}</h5>
         <div className="flex flex-wrap gap-4">
           <Num
-            label="Retreat"
-            hint="When a team loses a tile, its weakest tile next to it gains this much defense. 0 = off."
+            label={t("Retreat")}
+            hint={t(
+              "When a team loses a tile, its weakest tile next to it gains this much defense. 0 = off.",
+            )}
             value={form.retreat_defense}
             min={0}
             max={5}
             onChange={(n) => set("retreat_defense", n)}
           />
           <Num
-            label="Bounty on the leader"
-            hint="Points for taking a tile from the team in first place, less for lower teams, nothing for last place. 0 = off."
+            label={t("Bounty on the leader")}
+            hint={t(
+              "Points for taking a tile from the team in first place, less for lower teams, nothing for last place. 0 = off.",
+            )}
             value={form.bounty_points}
             min={0}
             max={20}
             onChange={(n) => set("bounty_points", n)}
           />
           <Num
-            label="Phases"
-            hint="Splits the event evenly. Tasks can be set to play in one phase only."
+            label={t("Phases")}
+            hint={t("Splits the event evenly. Tasks can be set to play in one phase only.")}
             value={form.phase_count}
             min={1}
             max={CONQUEST_MAX_PHASES}
@@ -332,10 +348,13 @@ export function ConquestSettingsForm({
               onChange={(e) => set("underdog_defense", e.target.checked ? "on" : "off")}
             />
             <span>
-              <span className="text-osrs-parchment block">The smallest team defends harder</span>
+              <span className="text-osrs-parchment block">
+                {t("The smallest team defends harder")}
+              </span>
               <span className="text-osrs-parchment-dark/50 block text-[11px]">
-                The team with the fewest tiles rolls an extra defense die. With no dice, every other
-                attack on it is absorbed. Makes ganging up on the weakest team slow.
+                {t(
+                  "The team with the fewest tiles rolls an extra defense die. With no dice, every other attack on it is absorbed. Makes ganging up on the weakest team slow.",
+                )}
               </span>
             </span>
           </label>
@@ -347,16 +366,17 @@ export function ConquestSettingsForm({
               onChange={(e) => set("capitals", e.target.checked ? "safe" : "normal")}
             />
             <span>
-              <span className="text-osrs-parchment block">Home tiles can&apos;t be captured</span>
+              <span className="text-osrs-parchment block">{t("Home tiles can't be captured")}</span>
               <span className="text-osrs-parchment-dark/50 block text-[11px]">
-                A team&apos;s home tile never drops below 1 defense, so no team can be wiped out.
-                With one random tile each, that tile is the team&apos;s home.
+                {t(
+                  "A team's home tile never drops below 1 defense, so no team can be wiped out. With one random tile each, that tile is the team's home.",
+                )}
               </span>
             </span>
           </label>
           <label className="space-y-1 text-sm">
             <span className="text-osrs-parchment-dark/70 block text-xs">
-              A team that loses everything and fights its way back gets
+              {t("A team that loses everything and fights its way back gets")}
             </span>
             <span className="flex flex-wrap gap-2">
               <select
@@ -368,7 +388,7 @@ export function ConquestSettingsForm({
               >
                 {CONQUEST_COMEBACK_MODES.map((m) => (
                   <option key={m} value={m}>
-                    {COMEBACK_LABELS[m]}
+                    {t(COMEBACK_LABELS[m])}
                   </option>
                 ))}
               </select>
@@ -377,11 +397,11 @@ export function ConquestSettingsForm({
                   className={input}
                   value={form.comeback_hours}
                   onChange={(e) => set("comeback_hours", Number(e.target.value))}
-                  aria-label="For how long"
+                  aria-label={t("For how long")}
                 >
                   {CONQUEST_COMEBACK_HOURS.map((h) => (
                     <option key={h} value={h}>
-                      for {h} hours
+                      {t.plural(h, "for {count} hour", "for {count} hours")}
                     </option>
                   ))}
                 </select>
@@ -390,7 +410,7 @@ export function ConquestSettingsForm({
           </label>
           <label className="space-y-1 text-sm">
             <span className="text-osrs-parchment-dark/70 block text-xs">
-              The contested centre is worth
+              {t("The contested centre is worth")}
             </span>
             <select
               className={input}
@@ -399,12 +419,12 @@ export function ConquestSettingsForm({
             >
               {CONQUEST_CONTESTED_MULTIPLIERS.map((m) => (
                 <option key={m} value={m}>
-                  {m}x points
+                  {t("{multiplier}x points", { multiplier: m })}
                 </option>
               ))}
             </select>
             <span className="text-osrs-parchment-dark/50 block text-[11px]">
-              Mark the contested region in the map designer. None marked = off.
+              {t("Mark the contested region in the map designer. None marked = off.")}
             </span>
           </label>
         </div>
@@ -412,7 +432,7 @@ export function ConquestSettingsForm({
 
       <div className="flex items-center gap-3">
         <Button type="button" size="sm" onClick={onSave} disabled={!dirty || pending}>
-          {pending ? "Saving…" : "Save rules"}
+          {pending ? t("Saving…") : t("Save rules")}
         </Button>
         {dirty && (
           <button
@@ -420,7 +440,7 @@ export function ConquestSettingsForm({
             className="text-osrs-parchment-dark/70 hover:text-osrs-gold-bright text-sm"
             onClick={() => setForm(saved)}
           >
-            Undo
+            {t("Undo")}
           </button>
         )}
       </div>
@@ -441,9 +461,10 @@ export function ConquestLiveTools({
   teams: EventTeam[];
   onChanged: () => Promise<void> | void;
 }) {
-  const ownable = map.tiles.filter((t) => t.kind !== "respawn");
+  const t = useT();
+  const ownable = map.tiles.filter((row) => row.kind !== "respawn");
   const [tileId, setTileId] = useState<number | null>(ownable[0]?.id ?? null);
-  const tile = ownable.find((t) => t.id === tileId) ?? null;
+  const tile = ownable.find((row) => row.id === tileId) ?? null;
   const [owner, setOwner] = useState<string>(
     tile?.owner_team_id != null ? String(tile.owner_team_id) : "",
   );
@@ -452,7 +473,7 @@ export function ConquestLiveTools({
   const [pending, startTransition] = useTransition();
 
   const pick = (id: number) => {
-    const next = ownable.find((t) => t.id === id);
+    const next = ownable.find((row) => row.id === id);
     setTileId(id);
     setOwner(next?.owner_team_id != null ? String(next.owner_team_id) : "");
     setDefense(next?.defense ?? 0);
@@ -470,7 +491,7 @@ export function ConquestLiveTools({
         setMessage({ ok: false, text: res.message });
         return;
       }
-      setMessage({ ok: true, text: "Tile updated. Scores catch up within a minute." });
+      setMessage({ ok: true, text: t("Tile updated. Scores catch up within a minute.") });
       await onChanged();
     });
   };
@@ -479,41 +500,42 @@ export function ConquestLiveTools({
   return (
     <section className="border-osrs-bronze/30 space-y-3 rounded-lg border p-4">
       <div>
-        <h4 className="text-osrs-gold text-base font-semibold">Correct a tile</h4>
+        <h4 className="text-osrs-gold text-base font-semibold">{t("Correct a tile")}</h4>
         <p className="text-osrs-parchment-dark/60 text-xs">
-          For fixing a mistake. The change shows in the battle log as an organiser correction and
-          doesn&apos;t post to Discord.
+          {t(
+            "For fixing a mistake. The change shows in the battle log as an organiser correction and doesn't post to Discord.",
+          )}
         </p>
       </div>
       {message && <Alert variant={message.ok ? "success" : "error"}>{message.text}</Alert>}
       <div className="flex flex-wrap items-end gap-3 text-sm">
         <label className="space-y-1">
-          <span className="text-osrs-parchment-dark/70 block text-xs">Tile</span>
+          <span className="text-osrs-parchment-dark/70 block text-xs">{t("Tile")}</span>
           <select
             className={input}
             value={tileId ?? ""}
             onChange={(e) => pick(Number(e.target.value))}
           >
-            {ownable.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.label}
+            {ownable.map((row) => (
+              <option key={row.id} value={row.id}>
+                {row.label}
               </option>
             ))}
           </select>
         </label>
         <label className="space-y-1">
-          <span className="text-osrs-parchment-dark/70 block text-xs">Owner</span>
+          <span className="text-osrs-parchment-dark/70 block text-xs">{t("Owner")}</span>
           <select className={input} value={owner} onChange={(e) => setOwner(e.target.value)}>
-            <option value="">Nobody</option>
-            {teams.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}
+            <option value="">{t("Nobody")}</option>
+            {teams.map((team) => (
+              <option key={team.id} value={team.id}>
+                {team.name}
               </option>
             ))}
           </select>
         </label>
         <Num
-          label="Defense"
+          label={t("Defense")}
           value={defense}
           min={0}
           max={map.settings.max_defense}
@@ -526,7 +548,7 @@ export function ConquestLiveTools({
           onClick={onApply}
           disabled={pending || !tile}
         >
-          {pending ? "Saving…" : "Apply"}
+          {pending ? t("Saving…") : t("Apply")}
         </Button>
       </div>
     </section>

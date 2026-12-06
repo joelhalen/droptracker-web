@@ -32,6 +32,8 @@ import {
   isClueEffort,
 } from "@/lib/events";
 import { EheChip, EheLabel, EheValue } from "@/components/event-ehe";
+import { msg, type Translator } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/events";
 
 const fmtPoints = (p: number) => (Math.round(p * 100) / 100).toLocaleString();
 const num = (n: number) => n.toLocaleString();
@@ -45,13 +47,13 @@ export type PlayerDetailFetcher = (playerId: number) => Promise<EventPlayerDetai
 
 type SortKey = "points" | "loot" | "completions" | "quantity" | "effort";
 const SORTS: { key: SortKey; label: string }[] = [
-  { key: "points", label: "Points" },
-  { key: "loot", label: "Loot" },
-  { key: "completions", label: "Completions" },
-  { key: "quantity", label: "Items" },
+  { key: "points", label: msg("Points") },
+  { key: "loot", label: msg("Loot") },
+  { key: "completions", label: msg("Completions") },
+  { key: "quantity", label: msg("Items") },
   // Bingo EHB — the only sort under which someone with zero points can lead,
   // which is the whole reason it exists.
-  { key: "effort", label: "Effort" },
+  { key: "effort", label: msg("Effort") },
 ];
 
 const ehb = (p: { effort?: EventEffort | null }) => p.effort?.ehb_hours ?? 0;
@@ -90,27 +92,27 @@ function ItemStrip({ items, size = 22 }: { items: EventPlayerItem[]; size?: numb
   );
 }
 
-function relTime(ts: number | null): string {
+function relTime(ts: number | null, t: Translator): string {
   if (!ts) return "";
   const secs = Math.max(0, Math.floor(Date.now() / 1000) - ts);
-  if (secs < 60) return "just now";
+  if (secs < 60) return t("just now");
   const mins = Math.floor(secs / 60);
-  if (mins < 60) return `${mins}m ago`;
+  if (mins < 60) return t("{n}m ago", { n: mins });
   const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}h ago`;
-  return `${Math.floor(hrs / 24)}d ago`;
+  if (hrs < 24) return t("{n}h ago", { n: hrs });
+  return t("{n}d ago", { n: Math.floor(hrs / 24) });
 }
 
-function roleBadge(role?: string | null) {
+function roleBadge(role: string | null | undefined, t: Translator) {
   if (role === "leader")
     return (
-      <span title="Team leader" className="ml-1">
+      <span title={t("Team leader")} className="ml-1">
         👑
       </span>
     );
   if (role === "co_leader")
     return (
-      <span title="Co-leader" className="ml-1 opacity-80">
+      <span title={t("Co-leader")} className="ml-1 opacity-80">
         🥈
       </span>
     );
@@ -146,6 +148,7 @@ function PodiumCard({
   onToggleDetail: (playerId: number) => void;
   onOpenPlayer?: (playerId: number) => void;
 }) {
+  const t = useT();
   const inner = (
     <div className="flex flex-col items-center gap-1.5 text-center">
       <RankMedal rank={rank} />
@@ -157,7 +160,7 @@ function PodiumCard({
       <div className="min-w-0 max-w-full">
         <div className="text-osrs-parchment truncate font-semibold">
           {player.player_name}
-          {roleBadge(player.role)}
+          {roleBadge(player.role, t)}
         </div>
         {player.team_name && (
           <div className="text-osrs-parchment-dark/60 flex items-center justify-center gap-1 truncate text-xs">
@@ -170,7 +173,7 @@ function PodiumCard({
         <span className="text-osrs-gold-bright text-lg font-bold tabular-nums">
           {fmtPoints(player.points)}
           <span className="text-osrs-parchment-dark/50 ml-1 text-[10px] font-normal uppercase">
-            pts
+            {t("pts")}
           </span>
         </span>
         <span className="text-osrs-gold text-sm font-semibold tabular-nums">
@@ -226,7 +229,7 @@ function PodiumCard({
           <span className={`inline-block transition-transform ${expanded ? "rotate-90" : ""}`}>
             ▸
           </span>
-          {expanded ? "Hide detail" : "Contribution detail"}
+          {expanded ? t("Hide detail") : t("Contribution detail")}
         </button>
       )}
     </div>
@@ -239,13 +242,14 @@ function PodiumCard({
 
 function PlayerDetail({ detail }: { detail: EventPlayerDetail }) {
   const { player, tasks, items, activity } = detail;
+  const t = useT();
   return (
     <div className="border-osrs-bronze/20 mt-2 space-y-4 border-t pt-3">
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-        <StatTile label="Loot this event" value={gp(player.loot_gp)} />
-        <StatTile label="Points" value={fmtPoints(player.points)} />
-        <StatTile label="Contributions" value={num(player.completions)} />
-        <StatTile label="Tasks helped" value={num(player.tasks_contributed)} />
+        <StatTile label={t("Loot this event")} value={gp(player.loot_gp)} />
+        <StatTile label={t("Points")} value={fmtPoints(player.points)} />
+        <StatTile label={t("Contributions")} value={num(player.completions)} />
+        <StatTile label={t("Tasks helped")} value={num(player.tasks_contributed)} />
         <StatTile
           label="EHE"
           value={
@@ -256,7 +260,7 @@ function PlayerDetail({ detail }: { detail: EventPlayerDetail }) {
             />
           }
           hint={
-            (player.effort?.kills ?? 0) > 0 ? effortSummary(player.effort) : undefined
+            (player.effort?.kills ?? 0) > 0 ? effortSummary(player.effort, t) : undefined
           }
         />
       </div>
@@ -264,7 +268,7 @@ function PlayerDetail({ detail }: { detail: EventPlayerDetail }) {
       {(player.effort?.bosses?.length ?? 0) > 0 && (
         <div>
           <div className="text-osrs-parchment-dark/70 mb-1.5 text-xs font-semibold tracking-wide uppercase">
-            Effort by boss
+            {t("Effort by boss")}
           </div>
           <ul className="grid gap-1">
             {player.effort!.bosses.map((b) => (
@@ -273,30 +277,30 @@ function PlayerDetail({ detail }: { detail: EventPlayerDetail }) {
                 className="bg-osrs-surface-2/40 flex items-center gap-2 rounded px-2 py-1 text-sm"
               >
                 <span className="text-osrs-parchment min-w-0 flex-1 truncate">
-                  {b.name ?? "Unknown"}
+                  {b.name ?? t("Unknown")}
                   {b.frozen && (
                     <span
                       className="text-osrs-parchment-dark/40 ml-1.5 text-xs"
-                      title="Every task this boss counted toward is done, so it stopped accruing"
+                      title={t("Every task this boss counted toward is done, so it stopped accruing")}
                     >
-                      done
+                      {t("done")}
                     </span>
                   )}
                 </span>
                 <span
                   className="text-osrs-parchment-dark/60 shrink-0 text-xs tabular-nums"
-                  title={effortPairNote(b)}
+                  title={effortPairNote(b, t)}
                 >
-                  {effortKillLabel(b)}
+                  {effortKillLabel(b, t)}
                   {isClueEffort(b) && (
                     <span className="text-osrs-parchment-dark/40">
                       {" · "}
-                      {num(b.paired ?? 0)} paired
+                      {t("{n} paired", { n: num(b.paired ?? 0) })}
                     </span>
                   )}
                 </span>
                 <span className="text-osrs-parchment-dark/80 w-14 shrink-0 text-right text-xs tabular-nums">
-                  {formatEheHours(b.ehb_hours, b.estimated)}
+                  {formatEheHours(b.ehb_hours, b.estimated, t)}
                 </span>
               </li>
             ))}
@@ -307,44 +311,46 @@ function PlayerDetail({ detail }: { detail: EventPlayerDetail }) {
       <div className="grid gap-4 md:grid-cols-2">
         <div>
           <div className="text-osrs-parchment-dark/70 mb-1.5 text-xs font-semibold uppercase tracking-wide">
-            Contribution by task
+            {t("Contribution by task")}
           </div>
           {tasks.length ? (
             <ul className="grid gap-1">
-              {tasks.map((t) => (
+              {tasks.map((task) => (
                 <li
-                  key={t.task_id}
+                  key={task.task_id}
                   className="bg-osrs-surface-2/40 flex items-center gap-2 rounded px-2 py-1 text-sm"
                 >
                   <span className="min-w-0 flex-1 truncate">
                     <span className="text-osrs-parchment">
-                      {t.task_label ?? `Task ${t.task_id}`}
+                      {task.task_label ?? t("Task {id}", { id: task.task_id })}
                     </span>
-                    {t.task_type && (
+                    {task.task_type && (
                       <span className="text-osrs-parchment-dark/50 ml-1.5 text-xs">
-                        {(TASK_TYPE_LABELS as Record<string, string>)[t.task_type] ??
-                          t.task_type}
+                        {t(
+                          (TASK_TYPE_LABELS as Record<string, string>)[task.task_type] ??
+                            task.task_type,
+                        )}
                       </span>
                     )}
                   </span>
                   <span className="text-osrs-parchment-dark/60 shrink-0 text-xs tabular-nums">
-                    ×{num(t.quantity)}
+                    ×{num(task.quantity)}
                   </span>
-                  {t.points > 0 && (
+                  {task.points > 0 && (
                     <span className="text-osrs-gold-bright shrink-0 text-xs font-semibold tabular-nums">
-                      {fmtPoints(t.points)} pts
+                      {t("{points} pts", { points: fmtPoints(task.points) })}
                     </span>
                   )}
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="text-osrs-parchment-dark/50 text-xs">No task contributions recorded.</p>
+            <p className="text-osrs-parchment-dark/50 text-xs">{t("No task contributions recorded.")}</p>
           )}
         </div>
         <div>
           <div className="text-osrs-parchment-dark/70 mb-1.5 text-xs font-semibold uppercase tracking-wide">
-            Items obtained
+            {t("Items obtained")}
           </div>
           {items.length ? (
             <div className="flex flex-wrap gap-1.5">
@@ -370,7 +376,7 @@ function PlayerDetail({ detail }: { detail: EventPlayerDetail }) {
             </div>
           ) : (
             <p className="text-osrs-parchment-dark/50 text-xs">
-              No item drops — contributions came from kills, XP, or manual awards.
+              {t("No item drops — contributions came from kills, XP, or manual awards.")}
             </p>
           )}
         </div>
@@ -379,7 +385,7 @@ function PlayerDetail({ detail }: { detail: EventPlayerDetail }) {
       {activity.length > 0 && (
         <div>
           <div className="text-osrs-parchment-dark/70 mb-1.5 text-xs font-semibold uppercase tracking-wide">
-            Recent activity
+            {t("Recent activity")}
           </div>
           <ul className="grid gap-1">
             {activity.slice(0, 8).map((a) => (
@@ -388,11 +394,11 @@ function PlayerDetail({ detail }: { detail: EventPlayerDetail }) {
                   <span className="text-osrs-parchment">
                     {a.matched_target ??
                       a.task_label ??
-                      (detail.tasks_hidden ? "Hidden task" : `Task ${a.task_id}`)}
+                      (detail.tasks_hidden ? t("Hidden task") : t("Task {id}", { id: a.task_id }))}
                   </span>
                   {a.quantity > 1 && <span className="ml-1">×{num(a.quantity)}</span>}
                 </span>
-                <span className="text-osrs-parchment-dark/40 shrink-0">{relTime(a.created_at)}</span>
+                <span className="text-osrs-parchment-dark/40 shrink-0">{relTime(a.created_at, t)}</span>
               </li>
             ))}
           </ul>
@@ -416,6 +422,7 @@ function PlayerDetailSection({
 }) {
   const [detail, setDetail] = useState<EventPlayerDetail | null>(null);
   const [state, setState] = useState<"loading" | "idle" | "error">("loading");
+  const t = useT();
 
   useEffect(() => {
     let cancelled = false;
@@ -443,9 +450,9 @@ function PlayerDetailSection({
   }, [playerId, eventId, fetchDetail]);
 
   if (state === "loading")
-    return <p className="text-osrs-parchment-dark/50 px-2 pb-2 text-xs">Loading detail…</p>;
+    return <p className="text-osrs-parchment-dark/50 px-2 pb-2 text-xs">{t("Loading detail…")}</p>;
   if (state === "error")
-    return <p className="text-osrs-red/80 px-2 pb-2 text-xs">Couldn&apos;t load detail.</p>;
+    return <p className="text-osrs-red/80 px-2 pb-2 text-xs">{t("Couldn't load detail.")}</p>;
   return detail ? <PlayerDetail detail={detail} /> : null;
 }
 
@@ -470,6 +477,7 @@ function PlayerRow({
   // Sticky: once opened, the detail stays mounted (hidden while collapsed) so
   // re-expanding costs nothing.
   const [everOpened, setEverOpened] = useState(false);
+  const t = useT();
 
   const toggle = useCallback(() => {
     if (player.player_id == null) return; // masked (hidden) player — no drill-down
@@ -481,7 +489,7 @@ function PlayerRow({
     <span className="min-w-0">
       <span className="group-hover:text-osrs-gold-bright block truncate font-medium">
         {player.player_name}
-        {roleBadge(player.role)}
+        {roleBadge(player.role, t)}
       </span>
       {player.team_name && (
         <span className="text-osrs-parchment-dark/60 flex items-center gap-1 truncate text-xs">
@@ -546,13 +554,13 @@ function PlayerRow({
             <div className="text-osrs-parchment-dark/70 text-sm tabular-nums">
               {num(player.completions)}
             </div>
-            <div className="text-osrs-parchment-dark/40 text-[10px] uppercase">tasks</div>
+            <div className="text-osrs-parchment-dark/40 text-[10px] uppercase">{t("tasks")}</div>
           </div>
           <div className="hidden text-right sm:block">
             <div className="text-osrs-gold text-sm font-semibold tabular-nums">
               {gp(player.loot_gp)}
             </div>
-            <div className="text-osrs-parchment-dark/40 text-[10px] uppercase">loot</div>
+            <div className="text-osrs-parchment-dark/40 text-[10px] uppercase">{t("loot")}</div>
           </div>
           <div className="hidden text-right sm:block">
             <div className="text-osrs-parchment-dark/70 text-sm">
@@ -570,7 +578,7 @@ function PlayerRow({
             <div className="text-osrs-gold-bright text-base font-bold tabular-nums">
               {fmtPoints(player.points)}
             </div>
-            <div className="text-osrs-parchment-dark/40 text-[10px] uppercase">points</div>
+            <div className="text-osrs-parchment-dark/40 text-[10px] uppercase">{t("points")}</div>
             <div className="text-osrs-gold text-[11px] font-semibold tabular-nums sm:hidden">
               {gp(player.loot_gp)} gp
             </div>
@@ -588,7 +596,7 @@ function PlayerRow({
               onClick={toggle}
               aria-expanded={open}
               className="text-osrs-parchment-dark/60 hover:text-osrs-gold-bright shrink-0 rounded px-1 text-sm"
-              title={open ? "Hide detail" : "Show contribution detail"}
+              title={open ? t("Hide detail") : t("Show contribution detail")}
             >
               <span className={`inline-block transition-transform ${open ? "rotate-90" : ""}`}>
                 ▸
@@ -637,6 +645,7 @@ export function EventPlayersView({
   // mounted (hidden) so switching back is instant.
   const [openPodiumId, setOpenPodiumId] = useState<number | null>(null);
   const [openedPodiumIds, setOpenedPodiumIds] = useState<number[]>([]);
+  const t = useT();
 
   const togglePodiumDetail = useCallback((playerId: number) => {
     setOpenedPodiumIds((ids) => (ids.includes(playerId) ? ids : [...ids, playerId]));
@@ -681,10 +690,10 @@ export function EventPlayersView({
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        <StatTile label="Contributors" value={<CountUp value={totals.contributors} />} />
-        <StatTile label="Completions" value={<CountUp value={totals.completions} />} />
-        <StatTile label="Points earned" value={<CountUp value={Math.round(totals.points)} />} />
-        <StatTile label="Loot tracked" value={gp(totals.loot_gp)} hint="all sources, this event" />
+        <StatTile label={t("Contributors")} value={<CountUp value={totals.contributors} />} />
+        <StatTile label={t("Completions")} value={<CountUp value={totals.completions} />} />
+        <StatTile label={t("Points earned")} value={<CountUp value={Math.round(totals.points)} />} />
+        <StatTile label={t("Loot tracked")} value={gp(totals.loot_gp)} hint={t("all sources, this event")} />
         <StatTile
           label="EHE"
           value={
@@ -693,12 +702,12 @@ export function EventPlayersView({
               estimatedHours={totals.ehb_estimated_hours}
             />
           }
-          hint="effort towards this event"
+          hint={t("effort towards this event")}
         />
         <StatTile
-          label="Participants"
+          label={t("Participants")}
           value={<CountUp value={totals.participants} />}
-          hint={`${totals.tasks} tasks`}
+          hint={t.plural(totals.tasks, "{count} task", "{count} tasks")}
         />
       </div>
 
@@ -733,7 +742,7 @@ export function EventPlayersView({
                   onClick={() => togglePodiumDetail(p.player_id!)}
                   className="text-osrs-parchment-dark/60 hover:text-osrs-gold-bright ml-auto shrink-0 rounded px-1 text-xs"
                 >
-                  Hide
+                  {t("Hide")}
                 </button>
               </div>
               <PlayerDetailSection
@@ -750,10 +759,10 @@ export function EventPlayersView({
         <Card>
           <div className="mb-2 flex items-center justify-between gap-3">
             <h2 className="text-osrs-gold text-sm font-semibold">
-              {showPodium ? "Full standings" : "Contribution leaderboard"}
+              {showPodium ? t("Full standings") : t("Contribution leaderboard")}
             </h2>
             <div className="flex items-center gap-1 text-xs">
-              <span className="text-osrs-parchment-dark/50">Sort</span>
+              <span className="text-osrs-parchment-dark/50">{t("Sort")}</span>
               {SORTS.map((s) => (
                 <button
                   key={s.key}
@@ -766,7 +775,7 @@ export function EventPlayersView({
                       : "text-osrs-parchment-dark/70 hover:bg-osrs-bronze/30"
                   }`}
                 >
-                  {s.label}
+                  {t(s.label)}
                 </button>
               ))}
             </div>
@@ -785,14 +794,14 @@ export function EventPlayersView({
           </ol>
           {showPodium && rest.length === 0 && (
             <p className="text-osrs-parchment-dark/50 py-2 text-center text-xs">
-              Just the podium so far — more players appear here as they join in.
+              {t("Just the podium so far — more players appear here as they join in.")}
             </p>
           )}
         </Card>
       ) : (
         <EmptyState
-          title="No participants yet"
-          hint="Once players join and start completing tasks, they'll be ranked here with their points and event loot."
+          title={t("No participants yet")}
+          hint={t("Once players join and start completing tasks, they'll be ranked here with their points and event loot.")}
         />
       )}
     </div>

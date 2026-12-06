@@ -7,6 +7,8 @@ import { HomePreviewNote } from "@/components/home-preview-note";
 import { HeroSearch } from "@/components/hero-search";
 import { EntityChip } from "@/components/ui";
 import { toPlayerCard } from "@/lib/entity-card";
+import { intlLocale, msg, rich } from "@/lib/i18n";
+import { getT } from "@/lib/i18n/server";
 import { resolvePeriod } from "@/lib/period";
 import { entityPath } from "@/lib/slug";
 import { HeroRain, LivePill, Odometer, OdometerSkeleton } from "./hero";
@@ -117,9 +119,12 @@ async function HeroOdometer({ month }: { month: string }) {
 
 async function BossHeat() {
   const summary = await getPlatformSummary();
+  const t = await getT();
   const bosses = summary?.top_bosses ?? [];
   if (bosses.length === 0) {
-    return <p className="hp-empty">Boss totals are being tallied. Check back in a minute.</p>;
+    return (
+      <p className="hp-empty">{t("Boss totals are being tallied. Check back in a minute.")}</p>
+    );
   }
   const max = bosses[0]!.loot.value || 1;
 
@@ -143,7 +148,11 @@ async function BossHeat() {
                 }}
               />
             </div>
-            <span className="hp-heat-sub">{formatCount(boss.drops)} drops recorded</span>
+            <span className="hp-heat-sub">
+              {t.plural(boss.drops, "{count} drop recorded", "{count} drops recorded", {
+                count: formatCount(boss.drops),
+              })}
+            </span>
           </div>
         </li>
       ))}
@@ -173,49 +182,59 @@ function HeatSkeleton() {
 /* -------------------------------------------------------------------------- */
 
 const TRACKED = [
-  { name: "Drops", note: "valued at live Grand Exchange prices" },
-  { name: "Personal bests", note: "ranked per boss and team size" },
-  { name: "Collection log", note: "every new slot as it fills" },
-  { name: "Combat achievements", note: "task by task, tier by tier" },
-  { name: "Pets", note: "the moment one follows you out" },
-  { name: "Levels & quests", note: "milestones, announced if you like" },
-  { name: "Diaries", note: "each tier as it completes" },
-  { name: "Deaths", note: "optional, with your clan’s own messages" },
+  { name: msg("Drops"), note: msg("valued at live Grand Exchange prices") },
+  { name: msg("Personal bests"), note: msg("ranked per boss and team size") },
+  { name: msg("Collection log"), note: msg("every new slot as it fills") },
+  { name: msg("Combat achievements"), note: msg("task by task, tier by tier") },
+  { name: msg("Pets"), note: msg("the moment one follows you out") },
+  { name: msg("Levels & quests"), note: msg("milestones, announced if you like") },
+  { name: msg("Diaries"), note: msg("each tier as it completes") },
+  { name: msg("Deaths"), note: msg("optional, with your clan’s own messages") },
 ];
 
 const DISCORD_POINTS = [
   {
-    title: "A channel for everything",
-    body: "Send drops, personal bests, collection logs and pets to separate channels, or keep it all in one.",
+    title: msg("A channel for everything"),
+    body: msg(
+      "Send drops, personal bests, collection logs and pets to separate channels, or keep it all in one.",
+    ),
   },
   {
-    title: "Your threshold, your rules",
-    body: "Announce every drop or only the big ones. You can ask for a screenshot too.",
+    title: msg("Your threshold, your rules"),
+    body: msg("Announce every drop or only the big ones. You can ask for a screenshot too."),
   },
   {
-    title: "Boards that update themselves",
-    body: "Lootboards and event standings are posted once, then edited in place. Your channel stays tidy.",
+    title: msg("Boards that update themselves"),
+    body: msg(
+      "Lootboards and event standings are posted once, then edited in place. Your channel stays tidy.",
+    ),
   },
 ];
 
 const STEPS: { title: string; body: string; href: Route; link: string }[] = [
   {
-    title: "Install the plugin",
-    body: "Find DropTracker on the RuneLite Plugin Hub. Tracking starts right away, no account needed.",
+    title: msg("Install the plugin"),
+    body: msg(
+      "Find DropTracker on the RuneLite Plugin Hub. Tracking starts right away, no account needed.",
+    ),
     href: "/docs/runelite-plugin" as Route,
-    link: "Plugin guide",
+    link: msg("Plugin guide"),
   },
   {
-    title: "Link your account",
-    body: "Sign in with Discord and claim your RuneScape names to unlock your profile, badges and notifications.",
+    title: msg("Link your account"),
+    body: msg(
+      "Sign in with Discord and claim your RuneScape names to unlock your profile, badges and notifications.",
+    ),
     href: "/docs/link-account" as Route,
-    link: "Linking guide",
+    link: msg("Linking guide"),
   },
   {
-    title: "Bring your clan",
-    body: "Create a group for a shared lootboard, clan leaderboards, Discord announcements and events.",
+    title: msg("Bring your clan"),
+    body: msg(
+      "Create a group for a shared lootboard, clan leaderboards, Discord announcements and events.",
+    ),
     href: "/docs/create-group" as Route,
-    link: "Group setup",
+    link: msg("Group setup"),
   },
 ];
 
@@ -224,9 +243,10 @@ const STEPS: { title: string; body: string; href: Route; link: string }[] = [
 /* -------------------------------------------------------------------------- */
 
 export default async function HomePage() {
+  const t = await getT();
   const nowDate = new Date();
   const renderedAt = Math.floor(nowDate.getTime() / 1000);
-  const month = monthName(nowDate);
+  const month = monthName(nowDate, intlLocale(t.locale));
 
   // Every read below decorates the page to some degree — a slow or unhappy
   // backend must thin the page out, never break it.
@@ -296,13 +316,13 @@ export default async function HomePage() {
   const lootboards: LootboardChoice[] = [
     {
       groupId: GLOBAL_GROUP_ID,
-      label: "All players",
-      detail: `every tracked account’s ${month} on one board`,
+      label: t("All players"),
+      detail: t("every tracked account’s {month} on one board", { month }),
     },
     ...boards.month.clans.rows.slice(0, 3).map((clan) => ({
       groupId: clan.id,
       label: clan.name,
-      detail: `#${clan.rank} clan this month`,
+      detail: t("#{rank} clan this month", { rank: clan.rank }),
     })),
   ];
 
@@ -325,7 +345,7 @@ export default async function HomePage() {
             {/* A chart needs a key: what a streak is, and what its colour means
                 (the same value tiers the feed and lootboards use). */}
             <span className="hp-legend">
-              each streak is one real drop, as it lands
+              {t("each streak is one real drop, as it lands")}
               <span aria-hidden>
                 <i data-tier="1m" />
                 1M+
@@ -337,7 +357,10 @@ export default async function HomePage() {
             </span>
             {pulse && pulse.playersOnline !== null && (
               <span className="hp-stage-stat">
-                <b>{formatCount(pulse.playersOnline)}</b> players online ({ONLINE_WINDOW_LABEL})
+                {rich(t, "<b>{count}</b> players online ({window})", { b: (c) => <b>{c}</b> }, {
+                  count: formatCount(pulse.playersOnline),
+                  window: t(ONLINE_WINDOW_LABEL),
+                })}
               </span>
             )}
           </div>
@@ -352,16 +375,16 @@ export default async function HomePage() {
         </div>
 
         <div className="hp-shell hp-pitch">
-          <p className="hp-kicker">Welcome to</p>
+          <p className="hp-kicker">{t("Welcome to")}</p>
           {/* No whitespace before the span: the suffix butts up against the
               wordmark, "DropTracker(.io)". */}
           <h1 id="hp-title">
             The DropTracker<span className="hp-title-tld">(.io)</span>
           </h1>
           <p className="hp-lede">
-            An all-in-one loot and achievement tracker for Old School RuneScape players and
-            groups. Real-time Discord notifications, live leaderboards and clan events, all
-            powered by one RuneLite plugin.
+            {t(
+              "An all-in-one loot and achievement tracker for Old School RuneScape players and groups. Real-time Discord notifications, live leaderboards and clan events, all powered by one RuneLite plugin.",
+            )}
           </p>
 
           {/* The site's own homepage search — same component, same behaviour. */}
@@ -371,13 +394,13 @@ export default async function HomePage() {
 
           <div className="hp-cta">
             <Link className="hp-btn hp-btn-primary" href="/docs/getting-started">
-              Get started
+              {t("Get started")}
             </Link>
             <Link className="hp-btn" href="/leaderboards">
-              View leaderboards
+              {t("View leaderboards")}
             </Link>
             <Link className="hp-btn hp-btn-quiet" href="/docs">
-              Browse the docs →
+              {t("Browse the docs →")}
             </Link>
           </div>
         </div>
@@ -386,11 +409,12 @@ export default async function HomePage() {
       {/* --- What you get -------------------------------------------------------- */}
       <section className="hp-section" aria-labelledby="hp-product">
         <header className="hp-section-head">
-          <p className="hp-kicker">What you get</p>
-          <h2 id="hp-product">Install one plugin. The rest happens by itself.</h2>
+          <p className="hp-kicker">{t("What you get")}</p>
+          <h2 id="hp-product">{t("Install one plugin. The rest happens by itself.")}</h2>
           <p>
-            No forms to fill in and no screenshots to paste. The plugin spots your drop, we value
-            and verify it, and everything updates within seconds.
+            {t(
+              "No forms to fill in and no screenshots to paste. The plugin spots your drop, we value and verify it, and everything updates within seconds.",
+            )}
           </p>
         </header>
 
@@ -401,8 +425,8 @@ export default async function HomePage() {
             <ul className="hp-points">
               {DISCORD_POINTS.map((point) => (
                 <li key={point.title}>
-                  <b>{point.title}</b>
-                  <span>{point.body}</span>
+                  <b>{t(point.title)}</b>
+                  <span>{t(point.body)}</span>
                 </li>
               ))}
             </ul>
@@ -411,43 +435,46 @@ export default async function HomePage() {
           <div className="hp-stack">
             <section className="hp-panel" aria-labelledby="hp-tracked-title">
               <header className="hp-panel-head">
-                <h3 id="hp-tracked-title">Everything your account does</h3>
+                <h3 id="hp-tracked-title">{t("Everything your account does")}</h3>
               </header>
               <ul className="hp-tracked">
-                {TRACKED.map((t) => (
-                  <li key={t.name}>
-                    <b>{t.name}</b>
-                    <span>{t.note}</span>
+                {TRACKED.map((tracked) => (
+                  <li key={tracked.name}>
+                    <b>{t(tracked.name)}</b>
+                    <span>{t(tracked.note)}</span>
                   </li>
                 ))}
               </ul>
               <p className="hp-panel-note">
-                Drops over 1M are checked against the OSRS Wiki to confirm they can really come
-                from that source.
+                {t(
+                  "Drops over 1M are checked against the OSRS Wiki to confirm they can really come from that source.",
+                )}
               </p>
             </section>
 
             <section className="hp-panel" aria-labelledby="hp-events-title">
               <header className="hp-panel-head">
-                <h3 id="hp-events-title">Events that score themselves</h3>
+                <h3 id="hp-events-title">{t("Events that score themselves")}</h3>
                 <span className="hp-stream" data-state={running.length > 0 ? "open" : undefined}>
                   {running.length > 0 && <i aria-hidden />}
-                  {running.length > 0 ? `${running.length} public, running now` : "none public right now"}
+                  {running.length > 0
+                    ? t("{count} public, running now", { count: running.length })
+                    : t("none public right now")}
                 </span>
               </header>
 
               {running.length > 0 ? (
                 <ul className="hp-events">
                   {running.map((event) => {
-                    const left = event.ends_at ? formatCountdown(event.ends_at, renderedAt) : null;
+                    const left = event.ends_at ? formatCountdown(event.ends_at, renderedAt, t) : null;
                     return (
                       <li key={event.id}>
                         <Link href={`/events/${event.id}` as Route} className="hp-link">
                           <b>{event.name}</b>
                         </Link>
                         <span>
-                          {EVENT_KIND_LABEL[event.kind]}
-                          {left && ` · ${left} left`}
+                          {t(EVENT_KIND_LABEL[event.kind])}
+                          {left && ` · ${t("{left} left", { left })}`}
                         </span>
                       </li>
                     );
@@ -456,11 +483,11 @@ export default async function HomePage() {
               ) : null}
 
               <p className="hp-panel-note">
-                Bingo, board-game races, loot sweeps and Skill or Boss of the Week, with teams,
-                sign-ups and prize pots built in. Tiles complete automatically from your
-                submissions, so nobody needs a spreadsheet.{" "}
+                {t(
+                  "Bingo, board-game races, loot sweeps and Skill or Boss of the Week, with teams, sign-ups and prize pots built in. Tiles complete automatically from your submissions, so nobody needs a spreadsheet.",
+                )}{" "}
                 <Link href="/events" className="hp-link">
-                  Browse events →
+                  {t("Browse events →")}
                 </Link>
               </p>
             </section>
@@ -471,8 +498,8 @@ export default async function HomePage() {
       {/* --- Get started ------------------------------------------------------------ */}
       <section className="hp-section" aria-labelledby="hp-start">
         <header className="hp-section-head">
-          <p className="hp-kicker">Get started</p>
-          <h2 id="hp-start">From install to your first tracked drop in minutes.</h2>
+          <p className="hp-kicker">{t("Get started")}</p>
+          <h2 id="hp-start">{t("From install to your first tracked drop in minutes.")}</h2>
         </header>
 
         <ol className="hp-steps">
@@ -481,10 +508,10 @@ export default async function HomePage() {
               <span className="hp-step-n" aria-hidden>
                 {i + 1}
               </span>
-              <h3>{step.title}</h3>
-              <p>{step.body}</p>
+              <h3>{t(step.title)}</h3>
+              <p>{t(step.body)}</p>
               <Link href={step.href} className="hp-more">
-                {step.link} →
+                {t(step.link)} →
               </Link>
             </li>
           ))}
@@ -496,16 +523,17 @@ export default async function HomePage() {
           ask to support the project stands on its own. */}
       <section className="hp-section" aria-labelledby="hp-supporters">
         <header className="hp-section-head">
-          <p className="hp-kicker">Thank you</p>
-          <h2 id="hp-supporters">Kept running by the people who use it.</h2>
+          <p className="hp-kicker">{t("Thank you")}</p>
+          <h2 id="hp-supporters">{t("Kept running by the people who use it.")}</h2>
           <p>
-            {hasSupporters && "DropTracker is funded by the clans and players below. "}A
-            subscription keeps the servers running and unlocks premium features for your whole
-            clan.
+            {hasSupporters && `${t("DropTracker is funded by the clans and players below.")} `}
+            {t(
+              "A subscription keeps the servers running and unlocks premium features for your whole clan.",
+            )}
           </p>
           <div className="hp-cta">
             <Link className="hp-btn hp-btn-primary" href="/premium">
-              Become a supporter
+              {t("Become a supporter")}
             </Link>
           </div>
         </header>
@@ -517,9 +545,12 @@ export default async function HomePage() {
                 <EntityChip
                   href={entityPath("groups", g.id, g.name)}
                   name={g.name}
-                  subtitle={`${g.tier_name} · ${formatCount(g.member_count)} ${
-                    g.member_count === 1 ? "member" : "members"
-                  }`}
+                  subtitle={`${g.tier_name} · ${t.plural(
+                    g.member_count,
+                    "{count} member",
+                    "{count} members",
+                    { count: formatCount(g.member_count) },
+                  )}`}
                   flair={g.flair?.style}
                   flairTitle={g.flair?.tier_name ?? g.tier_name}
                 />
@@ -547,11 +578,12 @@ export default async function HomePage() {
       {/* --- Right now -------------------------------------------------------- */}
       <section className="hp-section" aria-labelledby="hp-now">
         <header className="hp-section-head">
-          <p className="hp-kicker">Happening now</p>
-          <h2 id="hp-now">This page is live.</h2>
+          <p className="hp-kicker">{t("Happening now")}</p>
+          <h2 id="hp-now">{t("This page is live.")}</h2>
           <p>
-            Every number, feed and leaderboard here updates automatically as drops come in. No
-            refresh needed.
+            {t(
+              "Every number, feed and leaderboard here updates automatically as drops come in. No refresh needed.",
+            )}
           </p>
         </header>
 
@@ -562,13 +594,15 @@ export default async function HomePage() {
       </section>
 
       {/* --- By the numbers ---------------------------------------------------- */}
-      <section className="hp-band" aria-label="DropTracker by the numbers">
+      <section className="hp-band" aria-label={t("DropTracker by the numbers")}>
         {/* dt before dd, as a <dl> requires — the stylesheet puts the figure on top. */}
         <dl className="hp-figures">
           {pulse && (
             <div>
               <dt>
-                submissions processed <span>in the last 24 hours</span>
+                {rich(t, "submissions processed <span>in the last 24 hours</span>", {
+                  span: (c) => <span>{c}</span>,
+                })}
               </dt>
               <dd>{formatCount(pulse.processed24h)}</dd>
             </div>
@@ -576,20 +610,26 @@ export default async function HomePage() {
           {pulse && (
             <div>
               <dt>
-                processed just now <span>in the last 5 minutes</span>
+                {rich(t, "processed just now <span>in the last 5 minutes</span>", {
+                  span: (c) => <span>{c}</span>,
+                })}
               </dt>
               <dd>{formatCount(pulse.processed5m)}</dd>
             </div>
           )}
           <div>
             <dt>
-              players ranked <span>in {month}</span>
+              {rich(t, "players ranked <span>in {month}</span>", { span: (c) => <span>{c}</span> }, {
+                month,
+              })}
             </dt>
             <dd>{formatCount(boards.month.players.ranked)}</dd>
           </div>
           <div>
             <dt>
-              clans competing <span>in {month}</span>
+              {rich(t, "clans competing <span>in {month}</span>", { span: (c) => <span>{c}</span> }, {
+                month,
+              })}
             </dt>
             <dd>{formatCount(boards.month.clans.ranked)}</dd>
           </div>
@@ -599,11 +639,12 @@ export default async function HomePage() {
       {/* --- The month so far --------------------------------------------------- */}
       <section className="hp-section" aria-labelledby="hp-month">
         <header className="hp-section-head">
-          <p className="hp-kicker">{month} so far</p>
-          <h2 id="hp-month">Where the loot is coming from.</h2>
+          <p className="hp-kicker">{t("{month} so far", { month })}</p>
+          <h2 id="hp-month">{t("Where the loot is coming from.")}</h2>
           <p>
-            Totals reset on the 1st of every month. These are the bosses paying out the most so
-            far, and the lootboards being drawn from it all.
+            {t(
+              "Totals reset on the 1st of every month. These are the bosses paying out the most so far, and the lootboards being drawn from it all.",
+            )}
           </p>
         </header>
 
@@ -611,8 +652,8 @@ export default async function HomePage() {
           <div className="hp-stack">
             <section className="hp-panel" aria-labelledby="hp-heat-title">
               <header className="hp-panel-head">
-                <h3 id="hp-heat-title">Richest bosses this month</h3>
-                <span className="hp-stream">all tracked accounts</span>
+                <h3 id="hp-heat-title">{t("Richest bosses this month")}</h3>
+                <span className="hp-stream">{t("all tracked accounts")}</span>
               </header>
               <Suspense fallback={<HeatSkeleton />}>
                 <BossHeat />
@@ -624,13 +665,14 @@ export default async function HomePage() {
 
           <section className="hp-panel" aria-labelledby="hp-board-title">
             <header className="hp-panel-head">
-              <h3 id="hp-board-title">Lootboards</h3>
-              <span className="hp-stream">redrawn every few minutes</span>
+              <h3 id="hp-board-title">{t("Lootboards")}</h3>
+              <span className="hp-stream">{t("redrawn every few minutes")}</span>
             </header>
             <LiveLootboard choices={lootboards} renderedAt={renderedAt} />
             <p className="hp-panel-note">
-              A lootboard is your clan&rsquo;s month in one image: top looters, best items and the
-              latest drops. We keep it up to date in a Discord channel of your choice.
+              {t(
+                "A lootboard is your clan’s month in one image: top looters, best items and the latest drops. We keep it up to date in a Discord channel of your choice.",
+              )}
             </p>
           </section>
         </div>
@@ -639,17 +681,18 @@ export default async function HomePage() {
       {/* --- Close: status + call to action ---------------------------------------------- */}
       <section className="hp-close" aria-labelledby="hp-close-title">
         <div>
-          <h2 id="hp-close-title">Your next drop could be on this page.</h2>
+          <h2 id="hp-close-title">{t("Your next drop could be on this page.")}</h2>
           <p>
-            Install the plugin and you are tracked from the first kill. Sign in with Discord to
-            claim your account, then bring your clan along.
+            {t(
+              "Install the plugin and you are tracked from the first kill. Sign in with Discord to claim your account, then bring your clan along.",
+            )}
           </p>
           <div className="hp-cta">
             <Link className="hp-btn hp-btn-primary" href="/docs/getting-started">
-              Get started
+              {t("Get started")}
             </Link>
             <a className="hp-btn" href="/discord">
-              Join the Discord
+              {t("Join the Discord")}
             </a>
           </div>
         </div>
@@ -659,15 +702,20 @@ export default async function HomePage() {
             <i aria-hidden />
             <b>
               {pulse.state === "operational"
-                ? "All systems operational"
+                ? t("All systems operational")
                 : pulse.state === "degraded"
-                  ? "Running degraded"
-                  : "Intake is offline"}
+                  ? t("Running degraded")
+                  : t("Intake is offline")}
             </b>
             <span>
-              {formatCount(pulse.processed30m)} submissions in the last 30 minutes
+              {t.plural(
+                pulse.processed30m,
+                "{count} submission in the last 30 minutes",
+                "{count} submissions in the last 30 minutes",
+                { count: formatCount(pulse.processed30m) },
+              )}
               {pulse.openIssues > 0 &&
-                ` · ${pulse.openIssues} known ${pulse.openIssues === 1 ? "issue" : "issues"}`}
+                ` · ${t.plural(pulse.openIssues, "{count} known issue", "{count} known issues")}`}
             </span>
           </p>
         )}

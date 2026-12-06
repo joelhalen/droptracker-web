@@ -19,13 +19,15 @@ import { RankMedal } from "@/components/ui";
 import { AccountTypeBadge } from "@/components/account-type-badge";
 import { AccountTypeFilterBar } from "@/components/account-type-filter";
 import { ACCOUNT_TYPE_FILTERS, accountTypeFilter } from "@/lib/account-types";
+import { useT } from "@/lib/i18n/areas/groups";
+import { msg } from "@/lib/i18n";
 
 type SortKey = "monthly" | "all_time" | "name";
 
 const SORT_LABELS: Array<{ key: SortKey; label: string }> = [
-  { key: "monthly", label: "This month" },
-  { key: "all_time", label: "All time" },
-  { key: "name", label: "Name" },
+  { key: "monthly", label: msg("This month") },
+  { key: "all_time", label: msg("All time") },
+  { key: "name", label: msg("Name") },
 ];
 
 function sortMembers(members: SiteRosterMember[], key: SortKey): SiteRosterMember[] {
@@ -52,6 +54,7 @@ export function SiteRoster({
   showRank?: boolean;
   sortable?: boolean;
 }) {
+  const t = useT();
   const [sort, setSort] = useState<SortKey>(initialSort);
   const [type, setType] = useState<string | null>(null);
   // Only the modes someone in this roster plays; pointless with fewer than two.
@@ -73,12 +76,13 @@ export function SiteRoster({
         options={typeOptions}
         size="sm"
         className="mb-3"
+        t={t}
       />
     ) : null;
 
   const sortBar = sortable ? (
     <div className="mb-3 flex flex-wrap items-center gap-1.5">
-      <span className="text-osrs-parchment-dark/60 mr-1 text-xs">Sort by</span>
+      <span className="text-osrs-parchment-dark/60 mr-1 text-xs">{t("Sort by")}</span>
       {SORT_LABELS.map((s) => (
         <button
           key={s.key}
@@ -90,7 +94,7 @@ export function SiteRoster({
               : "border-osrs-bronze/40 text-osrs-parchment-dark/80 hover:bg-osrs-bronze/25 border"
           }`}
         >
-          {s.label}
+          {t(s.label)}
         </button>
       ))}
     </div>
@@ -107,12 +111,15 @@ export function SiteRoster({
   const footer = type ? (
     <p className="text-osrs-parchment-dark/60 mt-3 text-xs">
       {rows.length === 0
-        ? "No members of this account type."
-        : `Showing ${rows.length} of ${members.length.toLocaleString()} listed members.`}
+        ? t("No members of this account type.")
+        : t("Showing {shown} of {total} listed members.", {
+            shown: rows.length,
+            total: members.length.toLocaleString(),
+          })}
     </p>
   ) : total > members.length ? (
     <p className="text-osrs-parchment-dark/60 mt-3 text-xs">
-      Showing {members.length} of {total.toLocaleString()} members.
+      {t("Showing {shown} of {total} members.", { shown: members.length, total: total.toLocaleString() })}
     </p>
   ) : null;
 
@@ -125,9 +132,9 @@ export function SiteRoster({
             <thead>
               <tr className="text-osrs-parchment-dark/60 border-osrs-bronze/30 border-b text-left text-xs uppercase">
                 {showRank && <th className="w-14 py-2 pr-2 font-medium">#</th>}
-                <th className="py-2 pr-3 font-medium">Member</th>
-                <th className="py-2 pr-3 text-right font-medium">This month</th>
-                <th className="py-2 text-right font-medium">All time</th>
+                <th className="py-2 pr-3 font-medium">{t("Member")}</th>
+                <th className="py-2 pr-3 text-right font-medium">{t("This month")}</th>
+                <th className="py-2 text-right font-medium">{t("All time")}</th>
               </tr>
             </thead>
             <tbody>
@@ -192,7 +199,7 @@ export function SiteRoster({
                 </span>
                 {m.all_time_loot && m.all_time_loot.value > 0 && (
                   <span className="text-osrs-parchment-dark/55 block text-[11px]">
-                    {m.all_time_loot.value_formatted} all time
+                    {t("{amount} all time", { amount: m.all_time_loot.value_formatted })}
                   </span>
                 )}
               </span>

@@ -17,6 +17,7 @@ import { EmptyState, EntityChip, RankMedal } from "@/components/ui";
 import { PlayerBadgeIcons } from "@/components/player-badges";
 import { AccountTypeBadge } from "@/components/account-type-badge";
 import { EntityHoverCard } from "@/components/entity-hover-card";
+import { useT } from "@/lib/i18n/areas/players";
 
 type Props = {
   entries: LeaderboardEntry[];
@@ -28,26 +29,27 @@ type Props = {
 };
 
 export function LeaderboardTable({ entries, scope, kind, emptyHint }: Props) {
+  const t = useT();
   const { rows, flashing, state } = useLiveLeaderboard(entries, scope, kind);
 
   const maxLoot = rows.reduce((max, r) => Math.max(max, r.loot.value), 0);
   const liveLabel = useMemo(
     () =>
       state === "open"
-        ? "● live"
+        ? t("● live")
         : state === "connecting"
-          ? "○ connecting"
-          : "○ offline",
-    [state],
+          ? t("○ connecting")
+          : t("○ offline"),
+    [state, t],
   );
 
   if (!rows.length) {
     return (
       <EmptyState
         title={
-          kind === "players" ? "No ranked players yet" : "No ranked clans yet"
+          kind === "players" ? t("No ranked players yet") : t("No ranked clans yet")
         }
-        hint={emptyHint ?? "Leaderboards populate as drops are tracked for this period."}
+        hint={emptyHint ?? t("Leaderboards populate as drops are tracked for this period.")}
       />
     );
   }
@@ -73,8 +75,8 @@ export function LeaderboardTable({ entries, scope, kind, emptyHint }: Props) {
               {/* w-full + max-w-0 on the cells below pins the table to its
                   container and lets long names truncate instead of widening
                   the layout on narrow screens. */}
-              <th className="w-full px-3 py-2">Name</th>
-              <th className="px-3 py-2 text-right">Loot</th>
+              <th className="w-full px-3 py-2">{t("Name")}</th>
+              <th className="px-3 py-2 text-right">{t("Loot")}</th>
             </tr>
           </thead>
           <tbody>

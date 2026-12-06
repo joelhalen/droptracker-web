@@ -67,6 +67,8 @@ import {
 } from "@/lib/events";
 import { getErrorMessage } from "@/lib/errors";
 import { Alert, Button } from "@/components/ui";
+import { msg, rich, type Translator } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/events";
 import {
   ItemNpcPicker,
   type BossImportApi,
@@ -114,31 +116,28 @@ type ItemMode =
 // Key order is the dropdown order: the two "any N" modes sit together so the
 // difference between them (do repeats count?) is visible at the choice.
 const ITEM_MODE_LABELS: Record<ItemMode, string> = {
-  single: "Single item",
-  any_of: "Any item(s) from a list",
-  any_of_distinct: "Different items from a list",
-  all_of: "All items from a list",
-  point_collection: "Points from a list",
-  groups: "Combined requirements",
-  any_path: "Either-or (alternative paths)",
+  single: msg("Single item"),
+  any_of: msg("Any item(s) from a list"),
+  any_of_distinct: msg("Different items from a list"),
+  all_of: msg("All items from a list"),
+  point_collection: msg("Points from a list"),
+  groups: msg("Combined requirements"),
+  any_path: msg("Either-or (alternative paths)"),
 };
 
 const ITEM_MODE_HELP: Record<ItemMode, string> = {
-  single: "One specific item (optionally more than once).",
+  single: msg("One specific item (optionally more than once)."),
   any_of:
-    "Any items from the list count, including repeats of the same item. Set how many are needed (e.g. any 2 boaters).",
+    msg("Any items from the list count, including repeats of the same item. Set how many are needed (e.g. any 2 boaters)."),
   any_of_distinct:
-    "Each item on the list counts once, so a repeat of an item the team already has adds nothing. Set how many different items are needed (e.g. any 4 of 8 hilts).",
-  all_of: "The team must collect every item on the list.",
+    msg("Each item on the list counts once, so a repeat of an item the team already has adds nothing. Set how many different items are needed (e.g. any 4 of 8 hilts)."),
+  all_of: msg("The team must collect every item on the list."),
   point_collection:
-    "Each item is worth points and the team races to the points goal. Weight rare drops higher. " +
-    "To pay teams that fall short their share when the event ends, turn on partial points in the General tab.",
+    msg("Each item is worth points and the team races to the points goal. Weight rare drops higher. To pay teams that fall short their share when the event ends, turn on partial points in the General tab."),
   groups:
-    "Combine lists: every group must be satisfied — e.g. ALL three godsword shards plus ANY one hilt.",
+    msg("Combine lists: every group must be satisfied — e.g. ALL three godsword shards plus ANY one hilt."),
   any_path:
-    "Completing ANY one path finishes the task. Paths can be item lists (the full Justiciar " +
-    "set OR any 5 Justiciar items), a weighted points race, or metric goals — e.g. a Godwars " +
-    "boss pet OR 5,000 kills at Godwars bosses OR 500 points of listed drops.",
+    msg("Completing ANY one path finishes the task. Paths can be item lists (the full Justiciar set OR any 5 Justiciar items), a weighted points race, or metric goals — e.g. a Godwars boss pet OR 5,000 kills at Godwars bosses OR 500 points of listed drops."),
 };
 
 /** How a pet_collection task is scoped. */
@@ -148,18 +147,18 @@ type PetMode = "specific" | "category" | "custom" | "any";
 type SlayerMasterMode = "default" | "only" | "exclude" | "all";
 
 const PET_MODE_LABELS: Record<PetMode, string> = {
-  specific: "A specific pet",
-  category: "Any pet from a category",
-  custom: "A custom list of pets",
-  any: "Any pet",
+  specific: msg("A specific pet"),
+  category: msg("Any pet from a category"),
+  custom: msg("A custom list of pets"),
+  any: msg("Any pet"),
 };
 
 const PET_MODE_HELP: Record<PetMode, string> = {
-  specific: "One named pet (e.g. Baby mole). Credited from that pet's submission.",
-  category: "Any pet in the chosen categories counts (boss / skilling / raids / misc).",
+  specific: msg("One named pet (e.g. Baby mole). Credited from that pet's submission."),
+  category: msg("Any pet in the chosen categories counts (boss / skilling / raids / misc)."),
   custom:
-    "Only pets on the list count. Start from a category preset, then remove or add individual pets.",
-  any: "Any pet at all — but trivial/stackable 'misc' pets are excluded. Pick the category mode and add 'Misc pets' to include them.",
+    msg("Only pets on the list count. Start from a category preset, then remove or add individual pets."),
+  any: msg("Any pet at all — but trivial/stackable 'misc' pets are excluded. Pick the category mode and add 'Misc pets' to include them."),
 };
 
 /** One sub-requirement of a "Combined requirements" task. */
@@ -170,17 +169,17 @@ type GroupDraft = { mode: "all_of" | "any_of" | "any_of_distinct"; need: number;
 type PbChoice = "once" | PbRequirementMode;
 
 const PB_CHOICE_LABELS: Record<PbChoice, string> = {
-  once: "Beaten once",
-  times: "Beaten a number of times",
-  unique_players: "Beaten by N unique players",
-  whole_team: "Beaten by every team member",
+  once: msg("Beaten once"),
+  times: msg("Beaten a number of times"),
+  unique_players: msg("Beaten by N unique players"),
+  whole_team: msg("Beaten by every team member"),
 };
 
 const PB_CHOICE_HELP: Record<PbChoice, string> = {
-  once: "The first qualifying kill completes the task.",
-  times: "Every kill under the time counts — teammates on one kill each count, and one player may repeat.",
-  unique_players: "That many different players must each record a qualifying time.",
-  whole_team: "Every player rostered on the team must record a qualifying time — the target scales to each team's size.",
+  once: msg("The first qualifying kill completes the task."),
+  times: msg("Every kill under the time counts — teammates on one kill each count, and one player may repeat."),
+  unique_players: msg("That many different players must each record a qualifying time."),
+  whole_team: msg("Every player rostered on the team must record a qualifying time — the target scales to each team's size."),
 };
 
 /** What one "Either-or" path requires: an item checklist, a points race over
@@ -189,10 +188,10 @@ const PB_CHOICE_HELP: Record<PbChoice, string> = {
 type PathKind = "items" | "points" | "kc" | "loot_value";
 
 const PATH_KIND_LABELS: Record<PathKind, string> = {
-  items: "Items",
-  points: "Points from a list",
-  kc: "Kill count",
-  loot_value: "Loot value (GP)",
+  items: msg("Items"),
+  points: msg("Points from a list"),
+  kc: msg("Kill count"),
+  loot_value: msg("Loot value (GP)"),
 };
 
 // Mirrors MAX_CONFIG_PATHS in the backend's event_task_validation.py.
@@ -362,17 +361,20 @@ function petItemsFromEntries(items: PickerEntry[]): string[] {
 }
 
 /** null ⇒ valid; the shared group-list checks for groups mode and each path. */
-function validateGroupDrafts(groups: GroupDraft[], where = ""): string | null {
+function validateGroupDrafts(groups: GroupDraft[], t: Translator, where = ""): string | null {
   for (const [i, g] of groups.entries()) {
-    if (!g.items.length) return `${where}Requirement ${i + 1}: add at least one item.`;
+    if (!g.items.length) return t("{where}Requirement {n}: add at least one item.", { where, n: i + 1 });
     if (g.mode !== "all_of" && g.need < 1)
-      return `${where}Requirement ${i + 1}: "how many" must be at least 1.`;
+      return t('{where}Requirement {n}: "how many" must be at least 1.', { where, n: i + 1 });
     if (g.mode === "any_of_distinct" && g.need > g.items.length)
-      return `${where}Requirement ${i + 1}: needs ${g.need} different items but only lists ${g.items.length}. Each item counts once.`;
+      return t(
+        "{where}Requirement {n}: needs {need} different items but only lists {listed}. Each item counts once.",
+        { where, n: i + 1, need: g.need, listed: g.items.length },
+      );
   }
   const names = groups.flatMap((g) => g.items.map((it) => it.name.toLowerCase()));
   if (new Set(names).size !== names.length)
-    return `${where}An item can only appear in one requirement group.`;
+    return t("{where}An item can only appear in one requirement group.", { where });
   return null;
 }
 
@@ -396,6 +398,7 @@ function GroupListEditor({
   bossImport?: BossImportApi;
   searchPets?: (q: string) => Promise<EventMetaEntry[]>;
 }) {
+  const t = useT();
   const patch = (gi: number, p: Partial<GroupDraft>) =>
     onChange(groups.map((g, i) => (i === gi ? { ...g, ...p } : g)));
   return (
@@ -404,25 +407,25 @@ function GroupListEditor({
         <div key={gi} className="border-osrs-bronze/25 grid gap-2 rounded-lg border p-3">
           <div className="flex flex-wrap items-end gap-2">
             <span className="text-osrs-gold-bright/80 self-center text-xs font-semibold uppercase">
-              Requirement {gi + 1}
+              {t("Requirement {n}", { n: gi + 1 })}
             </span>
             <span className="grow" />
             <label className="grid gap-1 text-sm">
-              <span className="text-osrs-parchment-dark/70 text-xs">Mode</span>
+              <span className="text-osrs-parchment-dark/70 text-xs">{t("Mode")}</span>
               <select
                 value={g.mode}
                 onChange={(e) => patch(gi, { mode: e.target.value as GroupDraft["mode"] })}
                 className={field}
               >
-                <option value="all_of">All of these</option>
-                <option value="any_of">Any of these (repeats count)</option>
-                <option value="any_of_distinct">Different items (each counts once)</option>
+                <option value="all_of">{t("All of these")}</option>
+                <option value="any_of">{t("Any of these (repeats count)")}</option>
+                <option value="any_of_distinct">{t("Different items (each counts once)")}</option>
               </select>
             </label>
             {g.mode !== "all_of" && (
               <label className="grid gap-1 text-sm">
                 <span className="text-osrs-parchment-dark/70 text-xs">
-                  {g.mode === "any_of_distinct" ? "How many different" : "How many"}
+                  {g.mode === "any_of_distinct" ? t("How many different") : t("How many")}
                 </span>
                 <QuantityInput
                   min={1}
@@ -438,7 +441,7 @@ function GroupListEditor({
                 onClick={() => onChange(groups.filter((_, i) => i !== gi))}
                 className="border-osrs-bronze/40 text-osrs-parchment-dark/70 hover:border-osrs-red hover:text-osrs-red rounded border px-2 py-2 text-xs"
               >
-                Remove
+                {t("Remove")}
               </button>
             )}
           </div>
@@ -461,7 +464,7 @@ function GroupListEditor({
         onClick={() => onChange([...groups, { mode: "any_of", need: 1, items: [] }])}
         className="border-osrs-bronze/40 text-osrs-parchment-dark/80 hover:border-osrs-gold hover:text-osrs-gold-bright justify-self-start rounded border px-3 py-1.5 text-xs"
       >
-        + Add requirement group
+        {t("+ Add requirement group")}
       </button>
     </div>
   );
@@ -484,6 +487,7 @@ export function NameSearch({
   onPick: (entry: EventMetaEntry) => void;
   disabled?: boolean;
 }) {
+  const t = useT();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<EventMetaEntry[]>([]);
   const [open, setOpen] = useState(false);
@@ -499,7 +503,7 @@ export function NameSearch({
     }
     setSearching(true);
     const mine = ++seq.current;
-    const t = setTimeout(async () => {
+    const timer = setTimeout(async () => {
       try {
         const rows = await search(q);
         if (seq.current === mine) {
@@ -512,7 +516,7 @@ export function NameSearch({
         if (seq.current === mine) setSearching(false);
       }
     }, 250);
-    return () => clearTimeout(t);
+    return () => clearTimeout(timer);
   }, [query]);
 
   return (
@@ -529,7 +533,7 @@ export function NameSearch({
       {open && (results.length > 0 || searching) && (
         <ul className="bg-osrs-brown-dark border-osrs-bronze/40 absolute z-20 mt-1 max-h-56 w-full overflow-y-auto rounded border shadow-lg">
           {searching && !results.length && (
-            <li className="text-osrs-parchment-dark/60 px-3 py-2 text-sm">Searching…</li>
+            <li className="text-osrs-parchment-dark/60 px-3 py-2 text-sm">{t("Searching…")}</li>
           )}
           {results.map((r) => (
             <li key={r.id}>
@@ -558,9 +562,9 @@ export function NameSearch({
                 {r.tracked === false && (
                   <span
                     className="ml-auto shrink-0 text-xs text-amber-500/80"
-                    title="Never seen in tracked drops"
+                    title={t("Never seen in tracked drops")}
                   >
-                    ⚠ never dropped
+                    {t("⚠ never dropped")}
                   </span>
                 )}
               </button>
@@ -568,7 +572,7 @@ export function NameSearch({
           ))}
           {!searching && query.trim().length >= 2 && !results.length && (
             <li className="text-osrs-parchment-dark/60 px-3 py-2 text-sm">
-              No exact matches — in-game names required.
+              {t("No exact matches — in-game names required.")}
             </li>
           )}
         </ul>
@@ -624,6 +628,7 @@ export function EventTaskForm({
    * every receipt (the server ignores the flag on those kinds too). */
   repeatAllowed?: boolean;
 }) {
+  const t = useT();
   const draftMode = onDraftSubmit != null;
   const editing = !draftMode && editTask != null;
   const initial = editTask ?? prefill;
@@ -1087,104 +1092,111 @@ export function EventTaskForm({
       repeatMax != null &&
       (repeatMax < REPEAT_MAX_MIN || repeatMax > REPEAT_MAX_MAX)
     ) {
-      return `The most times per team must be ${REPEAT_MAX_MIN} to ${REPEAT_MAX_MAX.toLocaleString()}, or empty for no limit.`;
+      return t("The most times per team must be {min} to {max}, or empty for no limit.", {
+        min: REPEAT_MAX_MIN,
+        max: REPEAT_MAX_MAX.toLocaleString(),
+      });
     }
     switch (type) {
       case "item_collection":
         if (itemMode === "single") {
-          if (!itemName) return "Pick an item.";
-          if (quantity < 1) return "Quantity must be at least 1.";
+          if (!itemName) return t("Pick an item.");
+          if (quantity < 1) return t("Quantity must be at least 1.");
         } else if (itemMode === "point_collection") {
           // point_collection is a points race — a single weighted item is a
           // valid config (e.g. 500 points of Zulrah's scales at 1pt each).
-          if (listItems.length < 1) return "Add at least one item to the list.";
-          if (pointsGoal < 1) return "Set a points goal.";
+          if (listItems.length < 1) return t("Add at least one item to the list.");
+          if (pointsGoal < 1) return t("Set a points goal.");
         } else if (itemMode === "groups") {
-          const bad = validateGroupDrafts(groups);
+          const bad = validateGroupDrafts(groups, t);
           if (bad) return bad;
         } else if (itemMode === "any_path") {
-          if (paths.length < 2) return "Add at least two paths — either-or needs alternatives.";
+          if (paths.length < 2) return t("Add at least two paths — either-or needs alternatives.");
           for (const [pi, p] of paths.entries()) {
             if (p.kind === "kc") {
-              if (!p.npcs.length) return `Path ${pi + 1}: pick at least one NPC to count kills at.`;
-              if (p.need < 1) return `Path ${pi + 1}: set a kill count.`;
+              if (!p.npcs.length) return t("Path {n}: pick at least one NPC to count kills at.", { n: pi + 1 });
+              if (p.need < 1) return t("Path {n}: set a kill count.", { n: pi + 1 });
             } else if (p.kind === "loot_value") {
-              if (p.need < 1) return `Path ${pi + 1}: set a GP goal.`;
+              if (p.need < 1) return t("Path {n}: set a GP goal.", { n: pi + 1 });
             } else if (p.kind === "points") {
-              if (p.items.length < 1) return `Path ${pi + 1}: add at least one item to the points list.`;
-              if (p.need < 1) return `Path ${pi + 1}: set a points goal.`;
+              if (p.items.length < 1) return t("Path {n}: add at least one item to the points list.", { n: pi + 1 });
+              if (p.need < 1) return t("Path {n}: set a points goal.", { n: pi + 1 });
             } else {
-              const bad = validateGroupDrafts(p.groups, `Path ${pi + 1}: `);
+              const bad = validateGroupDrafts(p.groups, t, t("Path {n}: ", { n: pi + 1 }));
               if (bad) return bad;
             }
           }
         } else {
-          if (listItems.length < 2) return "Add at least two items to the list.";
+          if (listItems.length < 2) return t("Add at least two items to the list.");
           if (itemMode === "any_of" && anyOfQty < 1)
-            return "Set how many from the list are needed.";
+            return t("Set how many from the list are needed.");
           if (itemMode === "any_of_distinct") {
-            if (anyOfQty < 1) return "Set how many different items are needed.";
+            if (anyOfQty < 1) return t("Set how many different items are needed.");
             if (anyOfQty > distinctListCount)
-              return `The list has ${distinctListCount} different items. Lower the goal or add items.`;
+              return t("The list has {count} different items. Lower the goal or add items.", { count: distinctListCount });
           }
         }
         break;
       case "kc_target":
-        if (!npcSel.length) return "Pick at least one NPC.";
-        if (numericGoal < 1) return "Set a kill count.";
+        if (!npcSel.length) return t("Pick at least one NPC.");
+        if (numericGoal < 1) return t("Set a kill count.");
         break;
       case "pb_target":
-        if (!npcName) return "Pick an NPC.";
+        if (!npcName) return t("Pick an NPC.");
         if (parseTimeToSeconds(timeText) == null || parseTimeToSeconds(timeText)! < 1)
-          return "Enter the time limit as mm:ss (or h:mm:ss).";
+          return t("Enter the time limit as mm:ss (or h:mm:ss).");
         if ((pbChoice === "times" || pbChoice === "unique_players") && pbNeed < 1)
           return pbChoice === "unique_players"
-            ? "Set how many unique players must beat it."
-            : "Set how many times it must be beaten.";
+            ? t("Set how many unique players must beat it.")
+            : t("Set how many times it must be beaten.");
         break;
       case "xp_target":
-        if (numericGoal < 1) return "Set an XP goal.";
+        if (numericGoal < 1) return t("Set an XP goal.");
         break;
       case "skill_target":
-        if (numericGoal < 2 || numericGoal > 99) return "Target level must be 2–99.";
+        if (numericGoal < 2 || numericGoal > 99) return t("Target level must be 2–99.");
         break;
       case "loot_value":
-        if (numericGoal < 1) return "Set a GP goal.";
+        if (numericGoal < 1) return t("Set a GP goal.");
         break;
       case "ehp_target":
       case "ehb_target":
-        if (numericGoal < 1) return "Set a target amount.";
+        if (numericGoal < 1) return t("Set a target amount.");
         break;
       case "pet_collection":
-        if (petMode === "specific" && !petName) return "Pick a pet.";
+        if (petMode === "specific" && !petName) return t("Pick a pet.");
         if (petMode === "category" && petCategories.length === 0)
-          return "Choose at least one pet category.";
+          return t("Choose at least one pet category.");
         if (petMode === "custom" && petList.length === 0)
-          return "Add at least one pet to the list.";
-        if (petMode !== "specific" && petCount < 1) return "Number of pets must be at least 1.";
+          return t("Add at least one pet to the list.");
+        if (petMode !== "specific" && petCount < 1) return t("Number of pets must be at least 1.");
         break;
       case "ca_target":
-        if (!caMonsters.length) return "Pick at least one boss.";
+        if (!caMonsters.length) return t("Pick at least one boss.");
         if (caMatchCount < 1)
-          return "No achievements match that boss and tier combination.";
-        if (caCount < 1) return "Number of achievements must be at least 1.";
+          return t("No achievements match that boss and tier combination.");
+        if (caCount < 1) return t("Number of achievements must be at least 1.");
         if (caCount > caMatchCount)
-          return `Only ${caMatchCount} achievement${caMatchCount === 1 ? "" : "s"} match — lower the goal or widen the tiers.`;
+          return t.plural(
+            caMatchCount,
+            "Only {count} achievement matches — lower the goal or widen the tiers.",
+            "Only {count} achievements match — lower the goal or widen the tiers.",
+          );
         break;
       case "slayer_target":
-        if (slayerCount < 1) return "Number of tasks must be at least 1.";
+        if (slayerCount < 1) return t("Number of tasks must be at least 1.");
         if (slayerMasterMode === "only" && slayerMasters.length === 0)
-          return "Pick at least one slayer master.";
+          return t("Pick at least one slayer master.");
         if (slayerMasterMode === "exclude" && slayerMasters.length === 0)
-          return "Pick the masters that shouldn't count, or choose another option.";
+          return t("Pick the masters that shouldn't count, or choose another option.");
         break;
       case "loot_sweep":
-        if (lootSweep.groups.length < 1) return "Add at least one group.";
+        if (lootSweep.groups.length < 1) return t("Add at least one group.");
         for (const g of lootSweep.groups) {
           // NPCs are strongly recommended (items only count from their NPC), but
           // a few "section" sets legitimately span many sources — allow empty.
-          if (g.items.length < 1) return "Every group needs at least one item.";
-          if (g.items.some((i) => i.points < 1)) return "Every item needs at least 1 point.";
+          if (g.items.length < 1) return t("Every group needs at least one item.");
+          if (g.items.some((i) => i.points < 1)) return t("Every item needs at least 1 point.");
         }
         break;
       case "custom":
@@ -1208,7 +1220,7 @@ export function EventTaskForm({
         if (itemMode === "all_of") return `Collect all ${listItems.length} items`;
         if (itemMode === "groups")
           return `Collect ${groups
-            .map(groupSummary)
+            .map((g) => groupSummary(g))
             .join(" + ")}`;
         if (itemMode === "any_path")
           return paths
@@ -1221,7 +1233,7 @@ export function EventTaskForm({
               if (p.kind === "points") return `${p.need.toLocaleString()} pts`;
               return (
                 p.groups
-                  .map(groupSummary)
+                  .map((g) => groupSummary(g))
                   .join(" + ") || `path ${pi + 1}`
               );
             })
@@ -1556,12 +1568,12 @@ export function EventTaskForm({
           onChange={(e) => setDuplicatePetsChoice(e.target.checked)}
           disabled={pending}
         />
-        <span className="text-osrs-parchment">Duplicate pets count</span>
+        <span className="text-osrs-parchment">{t("Duplicate pets count")}</span>
       </label>
       <p className="text-osrs-parchment-dark/60 text-xs">
         {duplicatePets
-          ? "Any pet drop counts, including a duplicate of a pet the player already owns."
-          : "Only a pet the player didn't already own counts. A duplicate (the \"funny feeling\" message) doesn't."}
+          ? t("Any pet drop counts, including a duplicate of a pet the player already owns.")
+          : t('Only a pet the player didn\'t already own counts. A duplicate (the "funny feeling" message) doesn\'t.')}
       </p>
     </div>
   );
@@ -1600,7 +1612,7 @@ export function EventTaskForm({
         }
         onSaved?.({ ...initial, ...input, config: input.config ?? null });
       } catch (err) {
-        setError(getErrorMessage(err, "Couldn't save the task. Please try again."));
+        setError(getErrorMessage(err, t("Couldn't save the task. Please try again.")));
       }
     });
   };
@@ -1664,7 +1676,7 @@ export function EventTaskForm({
           visibility: res.visibility ?? input.visibility ?? "private",
         });
       } catch (err) {
-        setError(getErrorMessage(err, "Couldn't save the task. Please try again."));
+        setError(getErrorMessage(err, t("Couldn't save the task. Please try again.")));
       }
     });
   };
@@ -1712,7 +1724,7 @@ export function EventTaskForm({
     >
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="grid gap-1 text-sm">
-          <span className="text-osrs-parchment-dark/80">Task type</span>
+          <span className="text-osrs-parchment-dark/80">{t("Task type")}</span>
           <select
             value={type}
             onChange={(e) => setType(e.target.value as EventTask["type"])}
@@ -1721,29 +1733,29 @@ export function EventTaskForm({
           >
             {EVENT_TASK_TYPES.filter((tt) => !omitTypes?.includes(tt)).map((tt) => (
               <option key={tt} value={tt}>
-                {TASK_TYPE_LABELS[tt]}
+                {t(TASK_TYPE_LABELS[tt])}
               </option>
             ))}
           </select>
         </label>
         <label className="grid gap-1 text-sm">
-          <span className="text-osrs-parchment-dark/80">Label (shown to players)</span>
+          <span className="text-osrs-parchment-dark/80">{t("Label (shown to players)")}</span>
           <input
             value={label}
             onChange={(e) => setLabel(e.target.value)}
-            placeholder={suggestedLabel() || "e.g. Slay the Wyrm"}
+            placeholder={suggestedLabel() || t("e.g. Slay the Wyrm")}
             className={field}
           />
         </label>
       </div>
-      <p className="text-osrs-parchment-dark/60 text-xs">{TASK_TYPE_HELP[type]}</p>
+      <p className="text-osrs-parchment-dark/60 text-xs">{t(TASK_TYPE_HELP[type])}</p>
 
       {/* ── per-type goal fields ─────────────────────────────────────────── */}
       {type === "item_collection" && (
         <div className="grid gap-3">
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="grid gap-1 text-sm">
-              <span className="text-osrs-parchment-dark/80">Collection mode</span>
+              <span className="text-osrs-parchment-dark/80">{t("Collection mode")}</span>
               <select
                 value={itemMode}
                 onChange={(e) => setItemMode(e.target.value as ItemMode)}
@@ -1751,19 +1763,19 @@ export function EventTaskForm({
               >
                 {(Object.keys(ITEM_MODE_LABELS) as ItemMode[]).map((m) => (
                   <option key={m} value={m}>
-                    {ITEM_MODE_LABELS[m]}
+                    {t(ITEM_MODE_LABELS[m])}
                   </option>
                 ))}
               </select>
             </label>
             {itemMode === "single" ? (
               <label className="grid gap-1 text-sm">
-                <span className="text-osrs-parchment-dark/80">Quantity</span>
+                <span className="text-osrs-parchment-dark/80">{t("Quantity")}</span>
                 <QuantityInput min={1} value={quantity} onChange={setQuantity} className={field} />
               </label>
             ) : itemMode === "point_collection" ? (
               <label className="grid gap-1 text-sm">
-                <span className="text-osrs-parchment-dark/80">Points goal</span>
+                <span className="text-osrs-parchment-dark/80">{t("Points goal")}</span>
                 <QuantityInput
                   min={1}
                   emptyAs={0}
@@ -1774,30 +1786,30 @@ export function EventTaskForm({
               </label>
             ) : itemMode === "any_of" ? (
               <label className="grid gap-1 text-sm">
-                <span className="text-osrs-parchment-dark/80">How many from the list</span>
+                <span className="text-osrs-parchment-dark/80">{t("How many from the list")}</span>
                 <QuantityInput
                   min={1}
                   value={anyOfQty}
                   onChange={setAnyOfQty}
                   className={field}
-                  title="Total qualifying drops needed — duplicates count (any 2 boaters)."
+                  title={t("Total qualifying drops needed — duplicates count (any 2 boaters).")}
                 />
               </label>
             ) : itemMode === "any_of_distinct" ? (
               <label className="grid gap-1 text-sm">
-                <span className="text-osrs-parchment-dark/80">How many different items</span>
+                <span className="text-osrs-parchment-dark/80">{t("How many different items")}</span>
                 <QuantityInput
                   min={1}
                   max={distinctListCount || null}
                   value={anyOfQty}
                   onChange={setAnyOfQty}
                   className={field}
-                  title="Each item counts once. A repeat of an item the team already has doesn't count."
+                  title={t("Each item counts once. A repeat of an item the team already has doesn't count.")}
                 />
               </label>
             ) : null}
           </div>
-          <p className="text-osrs-parchment-dark/50 text-xs">{ITEM_MODE_HELP[itemMode]}</p>
+          <p className="text-osrs-parchment-dark/50 text-xs">{t(ITEM_MODE_HELP[itemMode])}</p>
           {itemMode === "groups" ? (
             <GroupListEditor
               groups={groups}
@@ -1815,17 +1827,17 @@ export function EventTaskForm({
                   {pi > 0 && (
                     <div className="flex items-center gap-3">
                       <span className="bg-osrs-bronze/25 h-px flex-1" />
-                      <span className="text-osrs-gold-bright text-xs font-bold uppercase">or</span>
+                      <span className="text-osrs-gold-bright text-xs font-bold uppercase">{t("or")}</span>
                       <span className="bg-osrs-bronze/25 h-px flex-1" />
                     </div>
                   )}
                   <div className="border-osrs-gold/25 bg-osrs-brown-dark/20 grid gap-2 rounded-lg border p-3">
                     <div className="flex flex-wrap items-end gap-2">
                       <span className="text-osrs-gold-bright/80 self-center text-xs font-semibold uppercase">
-                        Path {pi + 1}
+                        {t("Path {n}", { n: pi + 1 })}
                       </span>
                       <label className="grid gap-1 text-sm">
-                        <span className="text-osrs-parchment-dark/70 text-xs">Counts</span>
+                        <span className="text-osrs-parchment-dark/70 text-xs">{t("Counts")}</span>
                         <select
                           value={p.kind}
                           onChange={(e) => {
@@ -1848,19 +1860,19 @@ export function EventTaskForm({
                         >
                           {(Object.keys(PATH_KIND_LABELS) as PathKind[]).map((k) => (
                             <option key={k} value={k}>
-                              {PATH_KIND_LABELS[k]}
+                              {t(PATH_KIND_LABELS[k])}
                             </option>
                           ))}
                         </select>
                       </label>
                       <label className="grid grow gap-1 text-sm">
                         <span className="text-osrs-parchment-dark/70 text-xs">
-                          Path name (optional, shown to players)
+                          {t("Path name (optional, shown to players)")}
                         </span>
                         <input
                           value={p.label}
                           onChange={(e) => patchPath(pi, { label: e.target.value })}
-                          placeholder={pi === 0 ? "e.g. Full set" : "e.g. 5,000 kills"}
+                          placeholder={pi === 0 ? t("e.g. Full set") : t("e.g. 5,000 kills")}
                           maxLength={80}
                           className={field}
                         />
@@ -1871,7 +1883,7 @@ export function EventTaskForm({
                           onClick={() => setPaths((prev) => prev.filter((_, i) => i !== pi))}
                           className="border-osrs-bronze/40 text-osrs-parchment-dark/70 hover:border-osrs-red hover:text-osrs-red rounded border px-2 py-2 text-xs"
                         >
-                          Remove path
+                          {t("Remove path")}
                         </button>
                       )}
                     </div>
@@ -1888,19 +1900,18 @@ export function EventTaskForm({
                     ) : p.kind === "points" ? (
                       <div className="grid gap-2">
                         <label className="grid gap-1 text-sm sm:max-w-56">
-                          <span className="text-osrs-parchment-dark/80">Points goal</span>
+                          <span className="text-osrs-parchment-dark/80">{t("Points goal")}</span>
                           <QuantityInput
                             min={1}
                             emptyAs={0}
                             value={p.need}
                             onChange={(need) => patchPath(pi, { need })}
                             className={field}
-                            title="Weighted point total the team must reach to finish this path."
+                            title={t("Weighted point total the team must reach to finish this path.")}
                           />
                         </label>
                         <p className="text-osrs-parchment-dark/50 text-xs">
-                          Each item is worth points — the team races to the goal. Weight rare
-                          drops higher.
+                          {t("Each item is worth points — the team races to the goal. Weight rare drops higher.")}
                         </p>
                         <ItemNpcPicker
                           kind="item"
@@ -1920,14 +1931,14 @@ export function EventTaskForm({
                       <div className="grid gap-2">
                         <label className="grid gap-1 text-sm sm:max-w-56">
                           <span className="text-osrs-parchment-dark/80">
-                            {p.kind === "kc" ? "Kill count" : "GP goal"}
+                            {p.kind === "kc" ? t("Kill count") : t("GP goal")}
                           </span>
                           {p.kind === "kc" ? (
                             <QuantityInput
                               value={p.need}
                               onChange={(need) => patchPath(pi, { need })}
                               className={field}
-                              title="Kills of the listed NPC(s) that complete this path."
+                              title={t("Kills of the listed NPC(s) that complete this path.")}
                             />
                           ) : (
                             <GpInput
@@ -1935,7 +1946,7 @@ export function EventTaskForm({
                               value={p.need}
                               onChange={(need) => patchPath(pi, { need })}
                               className={field}
-                              title="Total GP of qualifying drops that completes this path."
+                              title={t("Total GP of qualifying drops that completes this path.")}
                             />
                           )}
                         </label>
@@ -1946,11 +1957,11 @@ export function EventTaskForm({
                           onChange={(npcs) => patchPath(pi, { npcs })}
                           search={searchNpcs}
                           resolve={resolveNpcs}
-                          selectionTitle={p.kind === "kc" ? "Count kills at" : "Only drops from"}
+                          selectionTitle={p.kind === "kc" ? t("Count kills at") : t("Only drops from")}
                           emptyHint={
                             p.kind === "kc"
-                              ? "Add one or more NPCs — a kill of any of them counts."
-                              : "Optional — leave empty to count drops from any source."
+                              ? t("Add one or more NPCs — a kill of any of them counts.")
+                              : t("Optional — leave empty to count drops from any source.")
                           }
                         />
                       </div>
@@ -1964,7 +1975,7 @@ export function EventTaskForm({
                   onClick={() => setPaths((prev) => [...prev, emptyPathDraft("items")])}
                   className="border-osrs-bronze/40 text-osrs-parchment-dark/80 hover:border-osrs-gold hover:text-osrs-gold-bright justify-self-start rounded border px-3 py-1.5 text-xs"
                 >
-                  + Add path
+                  {t("+ Add path")}
                 </button>
               )}
             </div>
@@ -1986,8 +1997,7 @@ export function EventTaskForm({
           )}
           {listsVestige && listsGoldRing && (
             <p className="text-osrs-parchment-dark/60 text-xs">
-              Gold ring is on this list, so a ring from a DT2 boss counts as a Gold ring here, not
-              as a vestige.
+              {t("Gold ring is on this list, so a ring from a DT2 boss counts as a Gold ring here, not as a vestige.")}
             </p>
           )}
           {ringSwitchApplies && (
@@ -2000,18 +2010,19 @@ export function EventTaskForm({
                   disabled={pending}
                 />
                 <ItemDbIcon itemId={GOLD_RING_ITEM_ID} size={18} />
-                <span className="text-osrs-parchment">Gold rings count as vestiges</span>
+                <span className="text-osrs-parchment">{t("Gold rings count as vestiges")}</span>
               </label>
               <p className="text-osrs-parchment-dark/60 text-xs">
-                DT2 bosses drop a Gold ring, then two, on the rolls before a vestige.{" "}
+                {t("DT2 bosses drop a Gold ring, then two, on the rolls before a vestige.")}{" "}
                 {vestigeRings
-                  ? "While this is on, a ring from the vestige's boss counts as the vestige. A player's rings and the vestige they lead to count once."
-                  : "Only the vestige itself counts here. Rings can still score in a task of their own."}
+                  ? t("While this is on, a ring from the vestige's boss counts as the vestige. A player's rings and the vestige they lead to count once.")
+                  : t("Only the vestige itself counts here. Rings can still score in a task of their own.")}
               </p>
               {vestigeRings && goldRingTaskElsewhere && (
                 <p className="text-osrs-gold-bright text-xs">
-                  Another task in this event scores Gold rings, so one ring from these bosses
-                  currently counts for both. Turn this off if the ring should only count there.
+                  {t(
+                    "Another task in this event scores Gold rings, so one ring from these bosses currently counts for both. Turn this off if the ring should only count there.",
+                  )}
                 </p>
               )}
             </div>
@@ -2024,20 +2035,20 @@ export function EventTaskForm({
         <div className="grid gap-3">
           <div className="grid gap-3 sm:grid-cols-2">
             {type === "kc_target" ? (
-              goalField("Kill count", "e.g. 50")
+              goalField(t("Kill count"), t("e.g. 50"))
             ) : (
               <>
                 <label className="grid gap-1 text-sm">
-                  <span className="text-osrs-parchment-dark/80">Time limit (mm:ss or h:mm:ss)</span>
+                  <span className="text-osrs-parchment-dark/80">{t("Time limit (mm:ss or h:mm:ss)")}</span>
                   <input
                     value={timeText}
                     onChange={(e) => setTimeText(e.target.value)}
-                    placeholder="e.g. 1:10"
+                    placeholder={t("e.g. 1:10")}
                     className={field}
                   />
                 </label>
                 <label className="grid gap-1 text-sm">
-                  <span className="text-osrs-parchment-dark/80">The time must be…</span>
+                  <span className="text-osrs-parchment-dark/80">{t("The time must be…")}</span>
                   <select
                     value={pbChoice}
                     onChange={(e) => setPbChoice(e.target.value as PbChoice)}
@@ -2046,7 +2057,7 @@ export function EventTaskForm({
                   >
                     {(Object.keys(PB_CHOICE_LABELS) as PbChoice[]).map((c) => (
                       <option key={c} value={c}>
-                        {PB_CHOICE_LABELS[c]}
+                        {t(PB_CHOICE_LABELS[c])}
                       </option>
                     ))}
                   </select>
@@ -2054,13 +2065,13 @@ export function EventTaskForm({
                 {(pbChoice === "times" || pbChoice === "unique_players") && (
                   <label className="grid gap-1 text-sm">
                     <span className="text-osrs-parchment-dark/80">
-                      {pbChoice === "times" ? "Times to beat it" : "Unique players needed"}
+                      {pbChoice === "times" ? t("Times to beat it") : t("Unique players needed")}
                     </span>
                     <QuantityInput
                       value={pbNeed}
                       onChange={setPbNeed}
                       className={field}
-                      title={PB_CHOICE_HELP[pbChoice]}
+                      title={t(PB_CHOICE_HELP[pbChoice])}
                     />
                   </label>
                 )}
@@ -2068,7 +2079,7 @@ export function EventTaskForm({
             )}
           </div>
           {type === "pb_target" && (
-            <p className="text-osrs-parchment-dark/50 text-xs">{PB_CHOICE_HELP[pbChoice]}</p>
+            <p className="text-osrs-parchment-dark/50 text-xs">{t(PB_CHOICE_HELP[pbChoice])}</p>
           )}
           <ItemNpcPicker
             kind="npc"
@@ -2077,10 +2088,10 @@ export function EventTaskForm({
             onChange={setNpcSel}
             search={searchNpcs}
             resolve={resolveNpcs}
-            selectionTitle={type === "kc_target" ? "Target NPC(s)" : "Target NPC"}
+            selectionTitle={type === "kc_target" ? t("Target NPC(s)") : t("Target NPC")}
             emptyHint={
               type === "kc_target"
-                ? "Add one or more NPCs — a kill of any of them counts toward the goal."
+                ? t("Add one or more NPCs — a kill of any of them counts toward the goal.")
                 : undefined
             }
           />
@@ -2090,7 +2101,7 @@ export function EventTaskForm({
       {(type === "xp_target" || type === "skill_target") && (
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="grid gap-1 text-sm">
-            <span className="text-osrs-parchment-dark/80">Skill</span>
+            <span className="text-osrs-parchment-dark/80">{t("Skill")}</span>
             <select value={skill} onChange={(e) => setSkill(e.target.value)} className={field}>
               {OSRS_SKILLS.map((s) => (
                 <option key={s} value={s}>
@@ -2100,31 +2111,33 @@ export function EventTaskForm({
             </select>
           </label>
           {type === "xp_target"
-            ? goalField("XP to gain", "e.g. 1m", 1, undefined, "xp")
-            : goalField("Target level", "e.g. 99", 2, 99)}
+            ? goalField(t("XP to gain"), t("e.g. 1m"), 1, undefined, "xp")
+            : goalField(t("Target level"), t("e.g. 99"), 2, 99)}
         </div>
       )}
 
       {type === "loot_value" && (
         <div className="grid gap-3">
           <div className="grid gap-3 sm:grid-cols-2">
-            {goalField("GP to earn", "e.g. 25m", 1, undefined, "gp")}
+            {goalField(t("GP to earn"), t("e.g. 25m"), 1, undefined, "gp")}
             <label className="grid gap-1 text-sm">
-              <span className="text-osrs-parchment-dark/80">Minimum drop value (optional)</span>
+              <span className="text-osrs-parchment-dark/80">{t("Minimum drop value (optional)")}</span>
               <GpInput
                 min={1}
                 emptyAs={0}
                 value={minDropValue}
                 onChange={setMinDropValue}
-                placeholder="e.g. 100k"
+                placeholder={t("e.g. 100k")}
                 className={field}
               />
               <span className="text-osrs-parchment-dark/50 text-xs">
                 {minDropValue > 0
                   ? minDropStrict
-                    ? `Drops under ${minDropValue.toLocaleString()} GP are ignored completely.`
-                    : `Drops under ${minDropValue.toLocaleString()} GP still count toward the total, but skip admin review.`
-                  : "Leave empty to treat every drop the same — bones and ashes included."}
+                    ? t("Drops under {value} GP are ignored completely.", { value: minDropValue.toLocaleString() })
+                    : t("Drops under {value} GP still count toward the total, but skip admin review.", {
+                        value: minDropValue.toLocaleString(),
+                      })
+                  : t("Leave empty to treat every drop the same — bones and ashes included.")}
               </span>
             </label>
           </div>
@@ -2135,12 +2148,12 @@ export function EventTaskForm({
                 checked={minDropStrict}
                 onChange={(e) => setMinDropStrict(e.target.checked)}
               />
-              Don&apos;t count drops under the minimum at all
+              {t("Don't count drops under the minimum at all")}
             </label>
           )}
           <div className="grid gap-1 text-sm">
             <span className="text-osrs-parchment-dark/80">
-              Only count drops from (optional)
+              {t("Only count drops from (optional)")}
             </span>
             <ItemNpcPicker
               kind="npc"
@@ -2149,8 +2162,8 @@ export function EventTaskForm({
               onChange={setSourceNpcs}
               search={searchNpcs}
               resolve={resolveNpcs}
-              selectionTitle="Counting drops from"
-              emptyHint="Leave empty to count drops from anywhere."
+              selectionTitle={t("Counting drops from")}
+              emptyHint={t("Leave empty to count drops from anywhere.")}
             />
           </div>
         </div>
@@ -2159,13 +2172,13 @@ export function EventTaskForm({
       {type === "ca_target" && (
         <div className="grid gap-3">
           <p className="text-osrs-parchment-dark/50 text-xs">
-            A combat achievement submission carries only its name and tier — no boss.
-            Pick the bosses and the exact achievements are resolved when you save, so
-            what counts can never drift from what you chose.
+            {t(
+              "A combat achievement submission carries only its name and tier — no boss. Pick the bosses and the exact achievements are resolved when you save, so what counts can never drift from what you chose.",
+            )}
           </p>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="grid gap-1 text-sm">
-              <span className="text-osrs-parchment-dark/80">Add a boss</span>
+              <span className="text-osrs-parchment-dark/80">{t("Add a boss")}</span>
               <input
                 type="text"
                 list="ca-monster-options"
@@ -2190,13 +2203,13 @@ export function EventTaskForm({
                   .filter((m) => !caMonsters.includes(m.name))
                   .map((m) => (
                     <option key={m.name} value={m.name}>
-                      {m.total} achievement{m.total === 1 ? "" : "s"}
+                      {t.plural(m.total, "{count} achievement", "{count} achievements")}
                     </option>
                   ))}
               </datalist>
             </label>
             <label className="grid gap-1 text-sm">
-              <span className="text-osrs-parchment-dark/80">Achievements to complete</span>
+              <span className="text-osrs-parchment-dark/80">{t("Achievements to complete")}</span>
               <QuantityInput min={1} value={caCount} onChange={setCaCount} />
             </label>
           </div>
@@ -2212,7 +2225,7 @@ export function EventTaskForm({
                     type="button"
                     onClick={() => setCaMonsters(caMonsters.filter((n) => n !== name))}
                     className="text-osrs-parchment-dark/60 hover:text-osrs-red"
-                    aria-label={`Remove ${name}`}
+                    aria-label={t("Remove {name}", { name })}
                   >
                     ×
                   </button>
@@ -2221,7 +2234,7 @@ export function EventTaskForm({
             </ul>
           )}
           <div className="grid gap-1 text-sm">
-            <span className="text-osrs-parchment-dark/80">Tiers (all if none picked)</span>
+            <span className="text-osrs-parchment-dark/80">{t("Tiers (all if none picked)")}</span>
             <div className="flex flex-wrap gap-1.5">
               {caCatalog.tiers.map((tier) => {
                 const on = caTiers.includes(tier);
@@ -2251,8 +2264,12 @@ export function EventTaskForm({
               }`}
             >
               {caMatchCount > 0
-                ? `${caMatchCount} achievement${caMatchCount === 1 ? "" : "s"} count toward this task.`
-                : "Nothing matches that boss and tier combination."}
+                ? t.plural(
+                    caMatchCount,
+                    "{count} achievement counts toward this task.",
+                    "{count} achievements count toward this task.",
+                  )
+                : t("Nothing matches that boss and tier combination.")}
             </p>
           )}
         </div>
@@ -2262,7 +2279,7 @@ export function EventTaskForm({
         <div className="grid gap-3">
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="grid gap-1 text-sm">
-              <span className="text-osrs-parchment-dark/80">Pet requirement</span>
+              <span className="text-osrs-parchment-dark/80">{t("Pet requirement")}</span>
               <select
                 value={petMode}
                 onChange={(e) => setPetMode(e.target.value as PetMode)}
@@ -2270,25 +2287,25 @@ export function EventTaskForm({
               >
                 {(Object.keys(PET_MODE_LABELS) as PetMode[]).map((m) => (
                   <option key={m} value={m}>
-                    {PET_MODE_LABELS[m]}
+                    {t(PET_MODE_LABELS[m])}
                   </option>
                 ))}
               </select>
             </label>
             {petMode !== "specific" && (
               <label className="grid gap-1 text-sm">
-                <span className="text-osrs-parchment-dark/80">Number of pets</span>
+                <span className="text-osrs-parchment-dark/80">{t("Number of pets")}</span>
                 <QuantityInput
                   min={1}
                   value={petCount}
                   onChange={setPetCount}
                   className={field}
-                  title="How many qualifying pets the team must obtain (default 1)."
+                  title={t("How many qualifying pets the team must obtain (default 1).")}
                 />
               </label>
             )}
           </div>
-          <p className="text-osrs-parchment-dark/50 text-xs">{PET_MODE_HELP[petMode]}</p>
+          <p className="text-osrs-parchment-dark/50 text-xs">{t(PET_MODE_HELP[petMode])}</p>
           {petMode === "specific" ? (
             <ItemNpcPicker
               kind="item"
@@ -2297,7 +2314,7 @@ export function EventTaskForm({
               onChange={setPetItem}
               search={searchPets}
               resolve={resolveItems}
-              selectionTitle="Pet"
+              selectionTitle={t("Pet")}
             />
           ) : petMode === "category" ? (
             <div className="grid gap-2">
@@ -2316,7 +2333,7 @@ export function EventTaskForm({
                           : "border-osrs-bronze/40 text-osrs-parchment-dark/80 hover:border-osrs-gold"
                       }`}
                     >
-                      {PET_CATEGORY_LABELS[key]}
+                      {t(PET_CATEGORY_LABELS[key] ?? key)}
                     </button>
                   );
                 })}
@@ -2329,17 +2346,19 @@ export function EventTaskForm({
                     <div className="border-osrs-bronze/30 grid gap-2 rounded border p-2.5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="text-osrs-parchment-dark/60 text-xs">
-                          {included.length} pets currently count — new pets released into
-                          these categories count automatically.
+                          {t(
+                            "{count} pets currently count — new pets released into these categories count automatically.",
+                            { count: included.length },
+                          )}
                         </span>
                         <button
                           type="button"
                           onClick={customizePetList}
                           disabled={pending}
                           className="border-osrs-bronze/40 text-osrs-parchment-dark/80 hover:border-osrs-gold hover:text-osrs-gold-bright rounded border px-2.5 py-1 text-xs"
-                          title="Copy these pets into an editable list — remove some or add extras."
+                          title={t("Copy these pets into an editable list — remove some or add extras.")}
                         >
-                          Customize this list…
+                          {t("Customize this list…")}
                         </button>
                       </div>
                       <ul className="flex flex-wrap gap-1.5">
@@ -2360,7 +2379,7 @@ export function EventTaskForm({
           ) : petMode === "custom" ? (
             <div className="grid gap-2">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-osrs-parchment-dark/60 text-xs">Add a preset:</span>
+                <span className="text-osrs-parchment-dark/60 text-xs">{t("Add a preset:")}</span>
                 {PET_CATEGORY_KEYS.map((key) => (
                   <button
                     type="button"
@@ -2368,9 +2387,11 @@ export function EventTaskForm({
                     onClick={() => addPetPreset(key)}
                     disabled={pending || !petCatalog}
                     className="border-osrs-bronze/40 text-osrs-parchment-dark/80 hover:border-osrs-gold rounded border px-2.5 py-1 text-xs disabled:opacity-50"
-                    title={`Add every ${(PET_CATEGORY_LABELS[key] ?? key).toLowerCase()} to the list (already-listed pets are skipped).`}
+                    title={t("Add every {category} to the list (already-listed pets are skipped).", {
+                      category: (PET_CATEGORY_LABELS[key] ? t(PET_CATEGORY_LABELS[key]) : key).toLowerCase(),
+                    })}
                   >
-                    + {PET_CATEGORY_LABELS[key] ?? key}
+                    + {PET_CATEGORY_LABELS[key] ? t(PET_CATEGORY_LABELS[key]) : key}
                   </button>
                 ))}
                 {petList.length > 0 && (
@@ -2380,7 +2401,7 @@ export function EventTaskForm({
                     disabled={pending}
                     className="text-osrs-parchment-dark/60 hover:text-osrs-gold-bright text-xs underline"
                   >
-                    Clear list
+                    {t("Clear list")}
                   </button>
                 )}
               </div>
@@ -2392,8 +2413,8 @@ export function EventTaskForm({
                 search={searchPets}
                 resolve={resolveItems}
                 disabled={pending}
-                selectionTitle="Pets that count"
-                emptyHint="Add a category preset above, or search for individual pets."
+                selectionTitle={t("Pets that count")}
+                emptyHint={t("Add a category preset above, or search for individual pets.")}
               />
             </div>
           ) : null}
@@ -2402,22 +2423,22 @@ export function EventTaskForm({
       )}
 
       {(type === "ehp_target" || type === "ehb_target") &&
-        goalField(type === "ehp_target" ? "Target EHP" : "Target EHB", "e.g. 25")}
+        goalField(type === "ehp_target" ? t("Target EHP") : t("Target EHB"), t("e.g. 25"))}
 
       {type === "slayer_target" && (
         <div className="grid gap-3">
           <p className="text-osrs-parchment-dark/50 text-xs">
-            Counted from the plugin&apos;s slayer task completions. Turael, Aya and Spria reset
-            the streak and are how players skip tasks, so they don&apos;t count unless you say
-            so.
+            {t(
+              "Counted from the plugin's slayer task completions. Turael, Aya and Spria reset the streak and are how players skip tasks, so they don't count unless you say so.",
+            )}
           </p>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="grid gap-1 text-sm">
-              <span className="text-osrs-parchment-dark/80">Tasks to complete</span>
+              <span className="text-osrs-parchment-dark/80">{t("Tasks to complete")}</span>
               <QuantityInput min={1} value={slayerCount} onChange={setSlayerCount} />
             </label>
             <label className="grid gap-1 text-sm">
-              <span className="text-osrs-parchment-dark/80">Which masters count</span>
+              <span className="text-osrs-parchment-dark/80">{t("Which masters count")}</span>
               <select
                 value={slayerMasterMode}
                 onChange={(e) => {
@@ -2426,17 +2447,17 @@ export function EventTaskForm({
                 }}
                 className={field}
               >
-                <option value="default">Any master except Turael, Aya and Spria</option>
-                <option value="only">Only the masters I pick</option>
-                <option value="exclude">Any master except the ones I pick</option>
-                <option value="all">Every master, Turael, Aya and Spria included</option>
+                <option value="default">{t("Any master except Turael, Aya and Spria")}</option>
+                <option value="only">{t("Only the masters I pick")}</option>
+                <option value="exclude">{t("Any master except the ones I pick")}</option>
+                <option value="all">{t("Every master, Turael, Aya and Spria included")}</option>
               </select>
             </label>
           </div>
           {(slayerMasterMode === "only" || slayerMasterMode === "exclude") && (
             <div className="grid gap-1 text-sm">
               <span className="text-osrs-parchment-dark/80">
-                {slayerMasterMode === "only" ? "Masters that count" : "Masters that don't count"}
+                {slayerMasterMode === "only" ? t("Masters that count") : t("Masters that don't count")}
               </span>
               <div className="flex flex-wrap gap-1.5">
                 {slayerCatalog.masters.map((m) => {
@@ -2462,7 +2483,7 @@ export function EventTaskForm({
                   );
                 })}
                 {slayerCatalog.masters.length === 0 && (
-                  <span className="text-osrs-parchment-dark/50 text-xs">Loading masters…</span>
+                  <span className="text-osrs-parchment-dark/50 text-xs">{t("Loading masters…")}</span>
                 )}
               </div>
             </div>
@@ -2508,7 +2529,7 @@ export function EventTaskForm({
                     type="button"
                     onClick={() => setSlayerTasks(slayerTasks.filter((n) => n !== name))}
                     className="text-osrs-parchment-dark/60 hover:text-osrs-red"
-                    aria-label={`Remove ${name}`}
+                    aria-label={t("Remove {name}", { name })}
                   >
                     ×
                   </button>
@@ -2522,17 +2543,17 @@ export function EventTaskForm({
               checked={slayerBossOnly}
               onChange={(e) => setSlayerBossOnly(e.target.checked)}
             />
-            Boss tasks only
+            {t("Boss tasks only")}
           </label>
         </div>
       )}
       {type === "custom" && (
         <label className="grid gap-1 text-sm">
-          <span className="text-osrs-parchment-dark/80">Goal description (optional)</span>
+          <span className="text-osrs-parchment-dark/80">{t("Goal description (optional)")}</span>
           <input
             value={customTarget}
             onChange={(e) => setCustomTarget(e.target.value)}
-            placeholder="e.g. Win a clan fight"
+            placeholder={t("e.g. Win a clan fight")}
             className={field}
           />
         </label>
@@ -2565,23 +2586,25 @@ export function EventTaskForm({
               onChange={(e) => setRepeatable(e.target.checked)}
               disabled={pending}
             />
-            <span className="text-osrs-parchment">Repeatable</span>
+            <span className="text-osrs-parchment">{t("Repeatable")}</span>
           </label>
           <p className="text-osrs-parchment-dark/60 text-xs">
             {repeatable
-              ? "Teams can finish this task again and again. Every time progress reaches the goal again, it counts as another completion and pays the points again."
-              : "Teams finish this task once. Turn this on to let them keep completing it for more points."}
+              ? t(
+                  "Teams can finish this task again and again. Every time progress reaches the goal again, it counts as another completion and pays the points again.",
+                )
+              : t("Teams finish this task once. Turn this on to let them keep completing it for more points.")}
           </p>
           {repeatable && (
             <label className="flex flex-wrap items-center gap-2 text-sm">
-              <span className="text-osrs-parchment-dark/80">Most times per team</span>
+              <span className="text-osrs-parchment-dark/80">{t("Most times per team")}</span>
               <input
                 type="number"
                 min={REPEAT_MAX_MIN}
                 max={REPEAT_MAX_MAX}
                 step={1}
                 value={repeatMax ?? ""}
-                placeholder="No limit"
+                placeholder={t("No limit")}
                 onChange={(e) => {
                   const raw = e.target.value.trim();
                   if (!raw) {
@@ -2594,7 +2617,7 @@ export function EventTaskForm({
                 disabled={pending}
                 className={`${field} w-28`}
               />
-              <span className="text-osrs-parchment-dark/50 text-xs">Leave empty for no limit.</span>
+              <span className="text-osrs-parchment-dark/50 text-xs">{t("Leave empty for no limit.")}</span>
             </label>
           )}
         </div>
@@ -2605,25 +2628,25 @@ export function EventTaskForm({
         {/* Loot Sweep scores from its per-item config, not a flat task award. */}
         {type !== "loot_sweep" && (
           <label className="grid gap-1 text-sm">
-            <span className="text-osrs-parchment-dark/80">Points</span>
+            <span className="text-osrs-parchment-dark/80">{t("Points")}</span>
             <QuantityInput min={0} value={points} onChange={setPoints} className={`${field} w-24`} />
           </label>
         )}
         {!hideDifficulty && (
           <label className="grid gap-1 text-sm">
-            <span className="text-osrs-parchment-dark/80">Difficulty</span>
+            <span className="text-osrs-parchment-dark/80">{t("Difficulty")}</span>
             <select
               value={difficulty ?? ""}
               onChange={(e) =>
                 setDifficulty((e.target.value || null) as typeof difficulty)
               }
               className={field}
-              title="Board-game tier: difficulty tiles roll random tasks from this tier's pool"
+              title={t("Board-game tier: difficulty tiles roll random tasks from this tier's pool")}
             >
-              <option value="">— none —</option>
+              <option value="">{t("— none —")}</option>
               {EVENT_TASK_DIFFICULTIES.map((d) => (
                 <option key={d} value={d}>
-                  {TASK_DIFFICULTY_LABELS[d]}
+                  {t(TASK_DIFFICULTY_LABELS[d])}
                 </option>
               ))}
             </select>
@@ -2632,32 +2655,32 @@ export function EventTaskForm({
         {/* Sweep tiles announce via their own sweep messages, never task progress. */}
         {type !== "loot_sweep" && (
           <label className="grid gap-1 text-sm">
-            <span className="text-osrs-parchment-dark/80">Progress notifications</span>
+            <span className="text-osrs-parchment-dark/80">{t("Progress notifications")}</span>
             <select
               value={progressNotify}
               onChange={(e) =>
                 setProgressNotify(e.target.value as typeof progressNotify)
               }
               className={field}
-              title="How often teammates hear about progress on THIS task — in Discord and in-game. Default: milestones in-game; Discord follows the event's Progress update frequency."
+              title={t("How often teammates hear about progress on THIS task — in Discord and in-game. Default: milestones in-game; Discord follows the event's Progress update frequency.")}
             >
-              <option value="">Default — milestones in-game, event setting for Discord</option>
-              <option value="all">Every update</option>
-              <option value="milestones">Milestones only (25/50/75%)</option>
-              <option value="off">Off — completion only</option>
+              <option value="">{t("Default — milestones in-game, event setting for Discord")}</option>
+              <option value="all">{t("Every update")}</option>
+              <option value="milestones">{t("Milestones only (25/50/75%)")}</option>
+              <option value="off">{t("Off — completion only")}</option>
             </select>
           </label>
         )}
         <label className="grid gap-1 text-sm">
-          <span className="text-osrs-parchment-dark/80">Task library</span>
+          <span className="text-osrs-parchment-dark/80">{t("Task library")}</span>
           <select
             value={visibility}
             onChange={(e) => setVisibility(e.target.value as "public" | "private")}
             className={field}
-            title="Every task is saved to the reusable task library — choose who can find it there"
+            title={t("Every task is saved to the reusable task library — choose who can find it there")}
           >
-            <option value="private">Private — save for this clan only</option>
-            <option value="public">Public — share it so any clan can reuse it</option>
+            <option value="private">{t("Private — save for this clan only")}</option>
+            <option value="public">{t("Public — share it so any clan can reuse it")}</option>
           </select>
         </label>
         <label className="text-osrs-parchment-dark/80 mb-2 flex items-center gap-2 text-sm">
@@ -2666,7 +2689,7 @@ export function EventTaskForm({
             checked={requiresReview}
             onChange={(e) => setRequiresReview(e.target.checked)}
           />
-          Completions require admin review
+          {t("Completions require admin review")}
         </label>
         <div className="ml-auto flex items-center gap-2">
           {validate() !== null && (
@@ -2678,7 +2701,7 @@ export function EventTaskForm({
               onClick={onCancel}
               className="text-osrs-parchment-dark/80 hover:text-osrs-parchment rounded px-3 py-2 text-sm"
             >
-              Cancel
+              {t("Cancel")}
             </button>
           )}
           <Button
@@ -2687,7 +2710,7 @@ export function EventTaskForm({
             disabled={pending || validate() !== null}
             title={validate() ?? undefined}
           >
-            {submitLabel ?? (editing ? "Save task" : "Add task")}
+            {submitLabel ?? (editing ? t("Save task") : t("Add task"))}
           </Button>
         </div>
       </div>
@@ -2696,21 +2719,28 @@ export function EventTaskForm({
       {retroPrompt && (
         <div className="border-osrs-gold/40 bg-osrs-gold/5 rounded border p-3 text-sm">
           <p className="text-osrs-parchment/90 font-medium">
-            This event is live and the change affects scoring.
+            {t("This event is live and the change affects scoring.")}
           </p>
           <p className="text-osrs-parchment-dark/70 mt-1 text-xs">
-            <strong>Re-score</strong> recomputes every team&apos;s progress against the new goal —
-            completions and points can be awarded <em>and</em> taken away right now.{" "}
-            <strong>Keep</strong> leaves recorded progress and points as they stand and applies the
-            change going forward (item-list progress may still adjust when the next submission
-            arrives).
+            {rich(
+              t,
+              "<b>Re-score</b> recomputes every team's progress against the new goal — completions and points can be awarded <em>and</em> taken away right now.",
+              { b: (c) => <strong>{c}</strong>, em: (c) => <em>{c}</em> },
+            )}{" "}
+            {rich(
+              t,
+              "<b>Keep</b> leaves recorded progress and points as they stand and applies the change going forward (item-list progress may still adjust when the next submission arrives).",
+              { b: (c) => <strong>{c}</strong> },
+            )}
           </p>
           {ringSwitchApplies &&
             vestigeRingsCount({ config: retroPrompt.config ?? null }) !== initialVestigeRings && (
               <p className="text-osrs-parchment-dark/70 mt-1 text-xs">
                 {initialVestigeRings
-                  ? "Re-score also takes back the vestige credit Gold rings have already given on this task."
-                  : "Re-score gives back ring credit that an earlier re-score took away. Rings that dropped while this was off can't be counted."}
+                  ? t("Re-score also takes back the vestige credit Gold rings have already given on this task.")
+                  : t(
+                      "Re-score gives back ring credit that an earlier re-score took away. Rings that dropped while this was off can't be counted.",
+                    )}
               </p>
             )}
           {duplicateSwitchApplies &&
@@ -2719,8 +2749,10 @@ export function EventTaskForm({
               initialDuplicatePets && (
               <p className="text-osrs-parchment-dark/70 mt-1 text-xs">
                 {initialDuplicatePets
-                  ? "Re-score also takes back the credit duplicate pets have already given on this task."
-                  : "Re-score gives back duplicate-pet credit that an earlier re-score took away. Duplicates that dropped while this was off weren't recorded, so award those by hand."}
+                  ? t("Re-score also takes back the credit duplicate pets have already given on this task.")
+                  : t(
+                      "Re-score gives back duplicate-pet credit that an earlier re-score took away. Duplicates that dropped while this was off weren't recorded, so award those by hand.",
+                    )}
               </p>
             )}
           <div className="mt-2 flex flex-wrap gap-2">
@@ -2730,7 +2762,7 @@ export function EventTaskForm({
               disabled={pending}
               className="bg-osrs-bronze text-osrs-parchment hover:bg-osrs-gold hover:text-osrs-brown-dark rounded px-3 py-1.5 text-xs font-medium disabled:opacity-50"
             >
-              Re-score existing progress
+              {t("Re-score existing progress")}
             </button>
             <button
               type="button"
@@ -2738,7 +2770,7 @@ export function EventTaskForm({
               disabled={pending}
               className="border-osrs-bronze/50 text-osrs-parchment hover:border-osrs-gold rounded border px-3 py-1.5 text-xs font-medium disabled:opacity-50"
             >
-              Keep progress, apply going forward
+              {t("Keep progress, apply going forward")}
             </button>
             <button
               type="button"
@@ -2746,7 +2778,7 @@ export function EventTaskForm({
               disabled={pending}
               className="text-osrs-parchment-dark/70 hover:text-osrs-parchment rounded px-2 py-1.5 text-xs"
             >
-              Cancel
+              {t("Cancel")}
             </button>
           </div>
         </div>

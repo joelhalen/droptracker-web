@@ -12,6 +12,8 @@ import {
 import { api, ApiError } from "@/lib/api";
 import { getUser, canAdminGroup } from "@/lib/auth";
 import { hasEntitlement } from "@/lib/entitlements";
+import type { Translator } from "@/lib/i18n";
+import { getT } from "@/lib/i18n/server";
 
 /**
  * Next.js redacts messages of errors thrown from Server Actions in
@@ -21,14 +23,14 @@ import { hasEntitlement } from "@/lib/entitlements";
  */
 export type EmbedActionResult<T> = { ok: true; data: T } | { ok: false; error: string };
 
-function errorText(err: unknown): string {
+function errorText(err: unknown, t: Translator): string {
   if (err instanceof ApiError) return err.message;
   if (err instanceof ZodError) {
     const first = err.issues[0];
-    return first ? `${first.path.join(".") || "input"}: ${first.message}` : "Invalid input.";
+    return first ? `${first.path.join(".") || "input"}: ${first.message}` : t("Invalid input.");
   }
   if (err instanceof Error && err.message) return err.message;
-  return "Something went wrong. Please try again.";
+  return t("Something went wrong. Please try again.");
 }
 
 function assertEmbedType(embedType: string): asserts embedType is EmbedType {
@@ -43,16 +45,17 @@ export async function saveGroupEmbedAction(
   embedType: string,
   input: GroupEmbedInput,
 ): Promise<EmbedActionResult<GroupEmbed>> {
+  const t = await getT();
   try {
     assertEmbedType(embedType);
     const user = await getUser();
     if (!user || !canAdminGroup(user, groupId)) {
-      return { ok: false, error: "Forbidden: you do not administer this group." };
+      return { ok: false, error: t("Forbidden: you do not administer this group.") };
     }
     if (!user.is_superadmin) {
       const sub = await api.groupSubscription(groupId);
       if (!hasEntitlement(sub, "custom_embeds")) {
-        return { ok: false, error: "Custom embeds require a higher subscription tier." };
+        return { ok: false, error: t("Custom embeds require a higher subscription tier.") };
       }
     }
     const parsed = GroupEmbedInputSchema.parse(input);
@@ -60,7 +63,7 @@ export async function saveGroupEmbedAction(
     revalidatePath(`/groups/${groupId}/embeds`);
     return { ok: true, data: saved };
   } catch (err) {
-    return { ok: false, error: errorText(err) };
+    return { ok: false, error: errorText(err, t) };
   }
 }
 
@@ -69,16 +72,17 @@ export async function resetGroupEmbedAction(
   groupId: number,
   embedType: string,
 ): Promise<EmbedActionResult<null>> {
+  const t = await getT();
   try {
     assertEmbedType(embedType);
     const user = await getUser();
     if (!user || !canAdminGroup(user, groupId)) {
-      return { ok: false, error: "Forbidden: you do not administer this group." };
+      return { ok: false, error: t("Forbidden: you do not administer this group.") };
     }
     await api.deleteGroupEmbed(groupId, embedType);
     revalidatePath(`/groups/${groupId}/embeds`);
     return { ok: true, data: null };
   } catch (err) {
-    return { ok: false, error: errorText(err) };
+    return { ok: false, error: errorText(err, t) };
   }
 }

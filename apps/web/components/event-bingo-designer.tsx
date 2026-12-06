@@ -32,6 +32,8 @@ import {
 import { TASK_TYPE_LABELS } from "@/lib/events";
 import { getErrorMessage, unwrapActionResult } from "@/lib/errors";
 import { Alert } from "@/components/ui";
+import { useT } from "@/lib/i18n/areas/events";
+import type { Translator } from "@/lib/i18n";
 import { EventTaskFormWithAi } from "@/components/event-task-form-ai";
 import { BoundTaskPanel, EventTaskCombobox } from "@/components/event-task-search";
 import { bingoCellName } from "@/lib/board-tasks";
@@ -98,15 +100,15 @@ function regrid(cells: DesignerCell[], oldSize: number, newSize: number): Design
   return next;
 }
 
-function cellBindingSummary(cell: DesignerCell, tasks: EventTask[]): string {
+function cellBindingSummary(cell: DesignerCell, tasks: EventTask[], t: Translator): string {
   if (cell.taskId != null) {
-    const task = tasks.find((t) => t.id === cell.taskId);
-    return task ? `Task: ${task.label}` : `Task #${cell.taskId}`;
+    const task = tasks.find((x) => x.id === cell.taskId);
+    return task ? t("Task: {name}", { name: task.label }) : t("Task #{id}", { id: cell.taskId });
   }
-  if (cell.library) return `Library: ${cell.library.name}`;
+  if (cell.library) return t("Library: {name}", { name: cell.library.name });
   if (cell.newTask)
-    return `New ${TASK_TYPE_LABELS[cell.newTask.type]} task: ${cell.newTask.label}`;
-  return "Free cell";
+    return t("New {type} task: {name}", { type: t(TASK_TYPE_LABELS[cell.newTask.type]), name: cell.newTask.label });
+  return t("Free cell");
 }
 
 /** The points this cell actually awards, wherever they come from: the bound
@@ -119,12 +121,13 @@ function cellPoints(cell: DesignerCell, tasks: EventTask[]): number | null {
   return null;
 }
 
-function cellDisplayLabel(cell: DesignerCell, tasks: EventTask[]): string {
+function cellDisplayLabel(cell: DesignerCell, tasks: EventTask[], t: Translator): string {
   if (cell.label.trim()) return cell.label.trim();
-  if (cell.taskId != null) return tasks.find((t) => t.id === cell.taskId)?.label ?? `Task #${cell.taskId}`;
+  if (cell.taskId != null)
+    return tasks.find((x) => x.id === cell.taskId)?.label ?? t("Task #{id}", { id: cell.taskId });
   if (cell.library) return cell.library.name;
   if (cell.newTask) return cell.newTask.label;
-  return "Free";
+  return t("Free");
 }
 
 /** Mirrors the API's edit gate: draft, or never activated with a start still
@@ -162,6 +165,7 @@ export function EventBingoDesigner({
    * Board state is untouched — only the parent's task list needs the update. */
   onTaskUpdated?: (task: EventTask) => void;
 }) {
+  const t = useT();
   const editable = boardEditable(event);
   const initialSize = event.bingo?.size && event.bingo.size >= 3 ? event.bingo.size : (event.board_size ?? 5);
   const [size, setSize] = useState<number>(initialSize);
@@ -248,7 +252,7 @@ export function EventBingoDesigner({
       setError(
         bonusValid
           ? null
-          : "Bonus points must be non-negative whole numbers — the board was saved without them.",
+          : t("Bonus points must be non-negative whole numbers — the board was saved without them."),
       );
       if (revRef.current === rev) {
         // Only adopt the server's cells (library/custom picks become real
@@ -264,7 +268,7 @@ export function EventBingoDesigner({
       }
       onSaved(detail);
     } catch (err) {
-      setError(getErrorMessage(err, "Autosave failed. Your changes are kept locally — edit again or press Save now to retry."));
+      setError(getErrorMessage(err, t("Autosave failed. Your changes are kept locally — edit again or press Save now to retry.")));
       setSaveState("error");
     } finally {
       savingRef.current = false;
@@ -321,7 +325,7 @@ export function EventBingoDesigner({
       });
       if (
         dropped &&
-        !window.confirm(`Shrinking to ${next}×${next} removes the cells outside the new grid. Continue?`)
+        !window.confirm(t("Shrinking to {size}×{size} removes the cells outside the new grid. Continue?", { size: next }))
       ) {
         return;
       }
@@ -399,11 +403,10 @@ export function EventBingoDesigner({
       <div className="space-y-3">
         <Alert variant="info">
           {event.status === "past"
-            ? "The event has ended — the bingo board is a frozen record."
-            : "The event has started, so the bingo board is locked. Cell completions now come " +
-              "from the engine and the Review queue. Need to fix the board mid-event? Turn on " +
-              "“Allow live edits” on the General tab. Changes re-check every team's cells and " +
-              "line bonuses, and everything is audited."}
+            ? t("The event has ended — the bingo board is a frozen record.")
+            : t(
+                "The event has started, so the bingo board is locked. Cell completions now come from the engine and the Review queue. Need to fix the board mid-event? Turn on “Allow live edits” on the General tab. Changes re-check every team's cells and line bonuses, and everything is audited.",
+              )}
         </Alert>
         {event.bingo ? (
           <div
@@ -420,7 +423,7 @@ export function EventBingoDesigner({
             ))}
           </div>
         ) : (
-          <p className="text-osrs-parchment-dark/60 text-sm">No board was configured for this event.</p>
+          <p className="text-osrs-parchment-dark/60 text-sm">{t("No board was configured for this event.")}</p>
         )}
       </div>
     );
@@ -430,7 +433,7 @@ export function EventBingoDesigner({
     <div className="space-y-4">
       <div className="flex flex-wrap items-end gap-4">
         <label className="block text-sm">
-          <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">Board size</span>
+          <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">{t("Board size")}</span>
           <select
             value={size}
             onChange={(e) => onSizeChange(Number(e.target.value))}
@@ -444,7 +447,7 @@ export function EventBingoDesigner({
           </select>
         </label>
         <label className="block text-sm">
-          <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">Line bonus (pts)</span>
+          <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">{t("Line bonus (pts)")}</span>
           <input
             type="number"
             min={0}
@@ -454,11 +457,11 @@ export function EventBingoDesigner({
               markDirty();
             }}
             className={`${field} w-28`}
-            title="Points a team earns for each completed row/column/diagonal. 0 disables."
+            title={t("Points a team earns for each completed row/column/diagonal. 0 disables.")}
           />
         </label>
         <label className="block text-sm">
-          <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">Blackout bonus (pts)</span>
+          <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">{t("Blackout bonus (pts)")}</span>
           <input
             type="number"
             min={0}
@@ -468,7 +471,7 @@ export function EventBingoDesigner({
               markDirty();
             }}
             className={`${field} w-28`}
-            title="Points for completing the whole board. 0 disables."
+            title={t("Points for completing the whole board. 0 disables.")}
           />
         </label>
         <div className="flex items-center gap-3 pb-2">
@@ -476,9 +479,9 @@ export function EventBingoDesigner({
             onClick={() => flushRef.current()}
             disabled={saveState === "saving" || saveState === "saved" || saveState === "idle"}
             className="border-osrs-bronze/40 text-osrs-parchment-dark/80 hover:border-osrs-gold hover:text-osrs-gold-bright rounded border px-3 py-2 text-sm disabled:opacity-50"
-            title="Changes save automatically — this forces an immediate save"
+            title={t("Changes save automatically — this forces an immediate save")}
           >
-            Save now
+            {t("Save now")}
           </button>
           <SaveStatus state={saveState} />
         </div>
@@ -491,9 +494,11 @@ export function EventBingoDesigner({
                 setShowGenerator(true);
               }}
               className="border-osrs-gold/50 text-osrs-gold hover:border-osrs-gold hover:text-osrs-gold-bright rounded border px-3 py-2 text-sm font-medium"
-              title="Build a balanced set of tasks for the empty cells"
+              title={t("Build a balanced set of tasks for the empty cells")}
             >
-              Fill {emptyCells.length === cells.length ? "the board" : `${emptyCells.length} empty cell${emptyCells.length === 1 ? "" : "s"}`} for me
+              {emptyCells.length === cells.length
+                ? t("Fill the board for me")
+                : t.plural(emptyCells.length, "Fill {count} empty cell for me", "Fill {count} empty cells for me")}
             </button>
           </div>
         )}
@@ -521,7 +526,7 @@ export function EventBingoDesigner({
             <button
               key={idx}
               onClick={() => (isSelected ? closeEditor() : setSelected(idx))}
-              title={cellBindingSummary(cell, tasks)}
+              title={cellBindingSummary(cell, tasks, t)}
               className={`flex aspect-square flex-col items-center justify-center rounded border p-1 text-center text-[11px] leading-tight transition-colors ${
                 isSelected
                   ? "border-osrs-gold bg-osrs-gold/10 text-osrs-parchment"
@@ -530,13 +535,13 @@ export function EventBingoDesigner({
                     : "border-osrs-bronze/40 bg-osrs-brown-dark/40 text-osrs-parchment-dark/90 hover:border-osrs-gold/60"
               }`}
             >
-              <span className="line-clamp-3">{cellDisplayLabel(cell, tasks)}</span>
+              <span className="line-clamp-3">{cellDisplayLabel(cell, tasks, t)}</span>
               {isFree ? (
-                <span className="mt-0.5 text-[9px] uppercase opacity-60">free</span>
+                <span className="mt-0.5 text-[9px] uppercase opacity-60">{t("free")}</span>
               ) : (
                 points != null && (
                   <span className="text-osrs-gold-bright/80 mt-0.5 text-[9px] tabular-nums">
-                    {points} pts
+                    {t("{points} pts", { points })}
                   </span>
                 )
               )}
@@ -563,33 +568,36 @@ export function EventBingoDesigner({
         </CellEditorModal>
       )}
       <p className="text-osrs-parchment-dark/50 text-xs">
-        Click a cell to bind it to a task, pick one from the library, or leave it free. Free cells
-        complete for every team the moment the event starts. Changes save automatically.
+        {t(
+          "Click a cell to bind it to a task, pick one from the library, or leave it free. Free cells complete for every team the moment the event starts. Changes save automatically.",
+        )}
       </p>
     </div>
   );
 }
 
 function SaveStatus({ state }: { state: "idle" | "dirty" | "saving" | "saved" | "error" }) {
+  const t = useT();
   if (state === "idle") {
-    return <span className="text-osrs-parchment-dark/50 text-xs">Autosaves as you edit</span>;
+    return <span className="text-osrs-parchment-dark/50 text-xs">{t("Autosaves as you edit")}</span>;
   }
   if (state === "saving") {
-    return <span className="text-osrs-parchment-dark/70 text-sm">Saving…</span>;
+    return <span className="text-osrs-parchment-dark/70 text-sm">{t("Saving…")}</span>;
   }
   if (state === "saved") {
-    return <span className="text-osrs-green text-sm">All changes saved ✓</span>;
+    return <span className="text-osrs-green text-sm">{t("All changes saved ✓")}</span>;
   }
   if (state === "error") {
-    return <span className="text-osrs-red text-sm">Autosave failed</span>;
+    return <span className="text-osrs-red text-sm">{t("Autosave failed")}</span>;
   }
-  return <span className="text-osrs-parchment-dark/70 text-sm">Unsaved changes…</span>;
+  return <span className="text-osrs-parchment-dark/70 text-sm">{t("Unsaved changes…")}</span>;
 }
 
 /** Floating card for the cell editor, so configuring a tile doesn't require
  * scrolling beneath the board. Backdrop click and Escape both close it (the
  * cell edits apply live to board state, so closing never loses work). */
 function CellEditorModal({ onClose, children }: { onClose: () => void; children: React.ReactNode }) {
+  const t = useT();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
@@ -609,7 +617,7 @@ function CellEditorModal({ onClose, children }: { onClose: () => void; children:
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Configure bingo cell"
+        aria-label={t("Configure bingo cell")}
         className="card-pop menu-in relative max-h-[85vh] w-full max-w-3xl overflow-y-auto p-4"
       >
         {children}
@@ -657,6 +665,7 @@ function CellEditor({
   onTaskUpdated?: (task: EventTask) => void;
   onClose: () => void;
 }) {
+  const t = useT();
   const row = Math.floor(idx / size);
   const col = idx % size;
   const [tab, setTab] = useState<"library" | "existing" | "custom">(
@@ -689,15 +698,15 @@ function CellEditor({
         setSearchError(null);
       } catch (err) {
         if (searchSeq.current !== mine) return;
-        setSearchError(getErrorMessage(err, "Library search failed. Please try again."));
+        setSearchError(getErrorMessage(err, t("Library search failed. Please try again.")));
       } finally {
         if (searchSeq.current === mine) setSearching(false);
       }
     }, 300);
     return () => clearTimeout(timer);
-  }, [tab, query, typeFilter, groupId]);
+  }, [tab, query, typeFilter, groupId, t]);
 
-  const boundTask = cell.taskId != null ? tasks.find((t) => t.id === cell.taskId) : undefined;
+  const boundTask = cell.taskId != null ? tasks.find((x) => x.id === cell.taskId) : undefined;
   const effectivePoints = cellPoints(cell, tasks);
 
   const tabBtn = (key: typeof tab, label: string) => (
@@ -717,23 +726,26 @@ function CellEditor({
     <div className="space-y-3">
       <div className="flex items-center justify-between">
         <h4 className="text-osrs-gold text-sm font-semibold">
-          Cell {idx} <span className="text-osrs-parchment-dark/50 font-normal">(row {row + 1}, col {col + 1})</span>
-          <span className="text-osrs-parchment-dark/60 ml-2 font-normal">— {cellBindingSummary(cell, tasks)}</span>
+          {t("Cell {idx}", { idx })}{" "}
+          <span className="text-osrs-parchment-dark/50 font-normal">
+            {t("(row {row}, col {col})", { row: row + 1, col: col + 1 })}
+          </span>
+          <span className="text-osrs-parchment-dark/60 ml-2 font-normal">— {cellBindingSummary(cell, tasks, t)}</span>
         </h4>
         <button onClick={onClose} className="text-osrs-parchment-dark/60 hover:text-osrs-gold-bright text-sm">
-          Close
+          {t("Close")}
         </button>
       </div>
 
       <label className="block text-sm">
         <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
-          Cell label (optional — defaults to the task name)
+          {t("Cell label (optional — defaults to the task name)")}
         </span>
         <input
           value={cell.label}
           onChange={(e) => onChange({ label: e.target.value })}
           maxLength={255}
-          placeholder="e.g. Any Barrows piece"
+          placeholder={t("e.g. Any Barrows piece")}
           className={`${field} w-full`}
         />
       </label>
@@ -741,7 +753,7 @@ function CellEditor({
       {/* What this tile is worth, wherever the number comes from — the three
           binding kinds each store points somewhere different. */}
       <div className="border-osrs-bronze/25 bg-osrs-brown-dark/30 flex flex-wrap items-center gap-3 rounded border px-2 py-1.5">
-        <span className="text-osrs-parchment-dark/70 text-xs">Cell points</span>
+        <span className="text-osrs-parchment-dark/70 text-xs">{t("Cell points")}</span>
         {cell.library ? (
           <>
             <QuantityInput
@@ -749,39 +761,42 @@ function CellEditor({
               value={cell.points ?? cell.library.default_points}
               onChange={(points) => onChange({ points })}
               className={`${field} w-24 py-1`}
-              aria-label="Points for this cell"
+              aria-label={t("Points for this cell")}
             />
             <span className="text-osrs-parchment-dark/50 text-xs">
-              Override for “{cell.library.name}” (preset default {cell.library.default_points}).
+              {t("Override for “{name}” (preset default {points}).", {
+                name: cell.library.name,
+                points: cell.library.default_points,
+              })}
             </span>
           </>
         ) : effectivePoints != null ? (
           <>
-            <span className="text-osrs-gold-bright text-sm tabular-nums">{effectivePoints} pts</span>
+            <span className="text-osrs-gold-bright text-sm tabular-nums">{t("{points} pts", { points: effectivePoints })}</span>
             <span className="text-osrs-parchment-dark/50 text-xs">
               {cell.newTask
-                ? "From the custom task below — change it in the form's Points field."
-                : "From the task itself — edit it under “Existing task”."}
+                ? t("From the custom task below — change it in the form's Points field.")
+                : t("From the task itself — edit it under “Existing task”.")}
             </span>
           </>
         ) : (
           <span className="text-osrs-parchment-dark/50 text-xs">
-            Free cell — no task, no points. It completes for every team at the start.
+            {t("Free cell — no task, no points. It completes for every team at the start.")}
           </span>
         )}
       </div>
 
       <div className="flex items-center gap-2">
-        {tabBtn("library", "Task library")}
-        {tabBtn("existing", "Existing task")}
-        {tabBtn("custom", "Custom task")}
+        {tabBtn("library", t("Task library"))}
+        {tabBtn("existing", t("Existing task"))}
+        {tabBtn("custom", t("Custom task"))}
         <span className="grow" />
         <button
           onClick={() => onChange({ taskId: null, library: null, newTask: null, points: null })}
           className="border-osrs-bronze/40 text-osrs-parchment-dark/80 hover:border-osrs-gold hover:text-osrs-gold-bright rounded border px-2 py-1 text-xs"
-          title="Label-only cell that counts as completed for every team from the start"
+          title={t("Label-only cell that counts as completed for every team from the start")}
         >
-          Make free cell
+          {t("Make free cell")}
         </button>
       </div>
 
@@ -791,20 +806,24 @@ function CellEditor({
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search presets by name…"
-              aria-label="Search the task library"
+              placeholder={t("Search presets by name…")}
+              aria-label={t("Search the task library")}
               className={`${field} min-w-40 flex-1`}
             />
             <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className={field}>
-              <option value="">All types</option>
-              {EVENT_TASK_TYPES.map((t) => (
-                <option key={t} value={t}>
-                  {TASK_TYPE_LABELS[t]}
+              <option value="">{t("All types")}</option>
+              {EVENT_TASK_TYPES.map((type) => (
+                <option key={type} value={type}>
+                  {t(TASK_TYPE_LABELS[type])}
                 </option>
               ))}
             </select>
             <span className="text-osrs-parchment-dark/50 self-center text-xs">
-              {searching ? "Searching…" : results ? `${results.length} preset${results.length === 1 ? "" : "s"}` : ""}
+              {searching
+                ? t("Searching…")
+                : results
+                  ? t.plural(results.length, "{count} preset", "{count} presets")
+                  : ""}
             </span>
           </div>
           {searchError && <p className="text-osrs-red text-xs">{searchError}</p>}
@@ -829,7 +848,7 @@ function CellEditor({
                       <span>
                         {item.name}
                         <span className="text-osrs-parchment-dark/50 ml-2 text-xs uppercase">
-                          {TASK_TYPE_LABELS[item.type]}
+                          {t(TASK_TYPE_LABELS[item.type])}
                         </span>
                         {/* item.difficulty (air/water/earth/fire) is the legacy
                             BoardGame tier — meaningless for bingo, so not shown.
@@ -837,20 +856,20 @@ function CellEditor({
                         {item.visibility === "private" && (
                           <span
                             className="border-osrs-bronze/40 text-osrs-parchment-dark/70 ml-2 rounded border px-1 text-[10px] uppercase"
-                            title="Saved privately by your clan — other clans can't see it"
+                            title={t("Saved privately by your clan — other clans can't see it")}
                           >
-                            private
+                            {t("private")}
                           </span>
                         )}
                       </span>
                       <span className="text-osrs-parchment-dark/60 shrink-0 text-xs">
-                        {item.default_points} pts
+                        {t("{points} pts", { points: item.default_points })}
                       </span>
                     </button>
                   </li>
                 ))
               ) : (
-                <li className="text-osrs-parchment-dark/50 px-3 py-2 text-xs">No matching presets.</li>
+                <li className="text-osrs-parchment-dark/50 px-3 py-2 text-xs">{t("No matching presets.")}</li>
               )}
             </ul>
           )}
@@ -867,8 +886,8 @@ function CellEditor({
                 onChange={(taskId) =>
                   onChange({ taskId, library: null, newTask: null, points: null })
                 }
-                placeholder="Type to find a task already on this event…"
-                clearLabel="Unbind"
+                placeholder={t("Type to find a task already on this event…")}
+                clearLabel={t("Unbind")}
               />
               {boundTask && (
                 <BoundTaskPanel
@@ -883,8 +902,9 @@ function CellEditor({
             </>
           ) : (
             <p className="text-osrs-parchment-dark/50 text-xs">
-              This event has no tasks yet — add one in the Tasks section, or use the library/custom
-              options here.
+              {t(
+                "This event has no tasks yet — add one in the Tasks section, or use the library/custom options here.",
+              )}
             </p>
           )}
         </div>
@@ -893,9 +913,9 @@ function CellEditor({
       {tab === "custom" && (
         <div className="space-y-2">
           <p className="text-osrs-parchment-dark/50 text-xs">
-            The full task form — item/NPC pickers, collection modes, admin review and library
-            sharing all work exactly like the Tasks section. The task is created when the board
-            saves and appears under Tasks too.
+            {t(
+              "The full task form — item/NPC pickers, collection modes, admin review and library sharing all work exactly like the Tasks section. The task is created when the board saves and appears under Tasks too.",
+            )}
           </p>
           <EventTaskFormWithAi
             groupId={groupId}
@@ -906,7 +926,7 @@ function CellEditor({
             }
             omitTypes={["loot_sweep"]}
             hideDifficulty
-            submitLabel={cell.newTask ? "Update cell task" : "Use this task"}
+            submitLabel={cell.newTask ? t("Update cell task") : t("Use this task")}
           />
         </div>
       )}

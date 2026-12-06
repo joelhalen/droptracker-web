@@ -30,9 +30,11 @@ import { Button, StatTile } from "@/components/ui";
 import { GpAmount } from "@/components/gp-amount";
 import { LocalTime } from "@/components/local-time";
 import { EventMemberList, SearchInput } from "@/components/event-member-list";
-import { isLargeField, teamNoun, TOP_TEAMS, topWithPinned } from "@/lib/event-scale";
+import { isLargeField, TOP_TEAMS, topWithPinned } from "@/lib/event-scale";
 import { rsnIncludes } from "@/lib/rsn";
 import { EheHoursChip, EheValue } from "@/components/event-ehe";
+import { useT } from "@/lib/i18n/areas/events";
+import { msg, rich, type Translator } from "@/lib/i18n";
 
 /** Rosters up to this size render inline; larger ones collapse. */
 const INLINE_MAX = 6;
@@ -41,13 +43,15 @@ const INLINE_MAX = 6;
 const FULL_PAGE = 25;
 
 /** One-line description of who's advertised to take the pot. */
-function distributionHint(pot: EventPrizePotSummary): string {
-  if (pot.distribution === "top_n" && pot.top_n > 1) return `Top ${pot.top_n} teams split it`;
-  if (pot.distribution === "custom_split") return "Split among the top teams";
-  return "Winner takes all";
+function distributionHint(pot: EventPrizePotSummary, t: Translator): string {
+  if (pot.distribution === "top_n" && pot.top_n > 1)
+    return t("Top {count} teams split it", { count: pot.top_n });
+  if (pot.distribution === "custom_split") return t("Split among the top teams");
+  return t("Winner takes all");
 }
 
 function MemberRow({ m }: { m: EventMember }) {
+  const t = useT();
   return (
     <li key={m.player_id} className="flex items-center justify-between gap-2">
       <Link
@@ -69,7 +73,9 @@ function MemberRow({ m }: { m: EventMember }) {
         ) : (
           m.joined_at != null && (
             <>
-              joined <LocalTime unix={m.joined_at} mode="date" />
+              {rich(t, "joined <time/>", {
+                time: () => <LocalTime unix={m.joined_at!} mode="date" />,
+              })}
             </>
           )
         )}
@@ -82,15 +88,15 @@ function MemberRow({ m }: { m: EventMember }) {
 
 /** Friendly labels for each notification a team's Discord channel can carry. */
 const TEAM_TOGGLE_LABELS: Record<TeamMessageToggleKey, string> = {
-  event_completion: "Task completions",
-  event_task_progress: "Task progress",
-  event_line: "Bingo lines",
-  event_blackout: "Blackouts",
-  event_lead_change: "Lead changes",
-  event_board_turn: "Board: dice rolls",
-  event_board_roll_prompt: "Board: roll prompts",
-  event_board_action: "Board: items & attacks",
-  event_conquest_alert: "Conquest: attack alerts",
+  event_completion: msg("Task completions"),
+  event_task_progress: msg("Task progress"),
+  event_line: msg("Bingo lines"),
+  event_blackout: msg("Blackouts"),
+  event_lead_change: msg("Lead changes"),
+  event_board_turn: msg("Board: dice rolls"),
+  event_board_roll_prompt: msg("Board: roll prompts"),
+  event_board_action: msg("Board: items & attacks"),
+  event_conquest_alert: msg("Conquest: attack alerts"),
 };
 
 function allOn(): Record<TeamMessageToggleKey, boolean> {
@@ -117,6 +123,7 @@ function TeamNotificationsDialog({
   teamName: string;
   onClose: () => void;
 }) {
+  const t = useT();
   const [toggles, setToggles] = useState<Record<TeamMessageToggleKey, boolean>>(allOn);
   const [pings, setPings] = useState<Record<TeamMessageToggleKey, boolean>>(allOn);
   const [taskProgress, setTaskProgress] = useState<EventTaskProgressMode>("milestones");
@@ -164,7 +171,7 @@ function TeamNotificationsDialog({
         });
       } catch (err) {
         if (!cancelled) {
-          setError(getErrorMessage(err, "Couldn't load the current settings."));
+          setError(getErrorMessage(err, t("Couldn't load the current settings.")));
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -173,7 +180,7 @@ function TeamNotificationsDialog({
     return () => {
       cancelled = true;
     };
-  }, [eventId, teamId]);
+  }, [eventId, teamId, t]);
 
   const save = () => {
     setError(null);
@@ -222,7 +229,7 @@ function TeamNotificationsDialog({
         });
         setSaved(true);
       } catch (err) {
-        setError(getErrorMessage(err, "Couldn't save the team notification settings."));
+        setError(getErrorMessage(err, t("Couldn't save the team notification settings.")));
       }
     });
   };
@@ -233,15 +240,15 @@ function TeamNotificationsDialog({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label={`Team notifications — ${teamName}`}
+        aria-label={t("Team notifications — {team}", { team: teamName })}
         className="border-osrs-bronze/30 bg-osrs-surface-1 relative w-full max-w-sm rounded-xl border shadow-2xl"
       >
         <div className="border-osrs-bronze/20 flex items-center justify-between gap-3 border-b px-4 py-3">
-          <h3 className="text-osrs-gold text-base font-semibold">Team notifications</h3>
+          <h3 className="text-osrs-gold text-base font-semibold">{t("Team notifications")}</h3>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close"
+            aria-label={t("Close")}
             className="text-osrs-parchment-dark/60 hover:text-osrs-gold-bright text-lg leading-none"
           >
             ×
@@ -249,32 +256,33 @@ function TeamNotificationsDialog({
         </div>
         <div className="space-y-3 px-4 py-3">
           <p className="text-osrs-parchment-dark/60 text-xs">
-            Applies to {teamName}&apos;s Discord channel. &ldquo;Send&rdquo; posts the message;
-            &ldquo;@&nbsp;ping&rdquo; also mentions the team role. Unchanged rows follow the
-            event&apos;s configured settings.
+            {t(
+              "Applies to {team}'s Discord channel. “Send” posts the message; “@ ping” also mentions the team role. Unchanged rows follow the event's configured settings.",
+              { team: teamName },
+            )}
           </p>
           {loading ? (
-            <p className="text-osrs-parchment-dark/60 text-xs">Loading current settings…</p>
+            <p className="text-osrs-parchment-dark/60 text-xs">{t("Loading current settings…")}</p>
           ) : (
             <ul className="space-y-1.5">
               <li
                 aria-hidden
                 className="text-osrs-parchment-dark/50 flex items-center justify-end gap-4 text-[10px] uppercase tracking-wide"
               >
-                <span className="w-8 text-center">Send</span>
-                <span className="w-8 text-center">@ ping</span>
+                <span className="w-8 text-center">{t("Send")}</span>
+                <span className="w-8 text-center">{t("@ ping")}</span>
               </li>
               {TEAM_MESSAGE_TOGGLE_KEYS.map((key) => (
                 <li key={key}>
                   <div className="flex items-center justify-between gap-4 text-sm">
                     <span className="flex items-center gap-1.5">
-                      {TEAM_TOGGLE_LABELS[key]}
+                      {t(TEAM_TOGGLE_LABELS[key])}
                       {!explicit.toggles.includes(key) && (
                         <span
-                          title="Following the event's configured setting"
+                          title={t("Following the event's configured setting")}
                           className="text-osrs-parchment-dark/40 text-[10px]"
                         >
-                          (event default)
+                          {t("(event default)")}
                         </span>
                       )}
                     </span>
@@ -282,7 +290,7 @@ function TeamNotificationsDialog({
                       <span className="flex w-8 justify-center">
                         <input
                           type="checkbox"
-                          aria-label={`Send ${TEAM_TOGGLE_LABELS[key]}`}
+                          aria-label={t("Send {notification}", { notification: t(TEAM_TOGGLE_LABELS[key]) })}
                           checked={toggles[key]}
                           onChange={(e) =>
                             setToggles((prev) => ({ ...prev, [key]: e.target.checked }))
@@ -293,7 +301,7 @@ function TeamNotificationsDialog({
                       <span className="flex w-8 justify-center">
                         <input
                           type="checkbox"
-                          aria-label={`Ping the team for ${TEAM_TOGGLE_LABELS[key]}`}
+                          aria-label={t("Ping the team for {notification}", { notification: t(TEAM_TOGGLE_LABELS[key]) })}
                           checked={pings[key]}
                           disabled={!toggles[key]}
                           onChange={(e) =>
@@ -310,9 +318,9 @@ function TeamNotificationsDialog({
           )}
           <label className="block text-sm">
             <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
-              Task progress detail{" "}
+              {t("Task progress detail")}{" "}
               {!explicit.task_progress && (
-                <span className="text-osrs-parchment-dark/40">(event default)</span>
+                <span className="text-osrs-parchment-dark/40">{t("(event default)")}</span>
               )}
             </span>
             <select
@@ -320,9 +328,9 @@ function TeamNotificationsDialog({
               onChange={(e) => setTaskProgress(e.target.value as EventTaskProgressMode)}
               className="border-osrs-bronze/40 bg-osrs-brown-dark/40 focus:border-osrs-gold w-full rounded border px-3 py-2 text-sm outline-none"
             >
-              <option value="off">Off</option>
-              <option value="milestones">Milestones (25/50/75%)</option>
-              <option value="all">Every update</option>
+              <option value="off">{t("Off")}</option>
+              <option value="milestones">{t("Milestones (25/50/75%)")}</option>
+              <option value="all">{t("Every update")}</option>
             </select>
           </label>
           {error && (
@@ -337,11 +345,11 @@ function TeamNotificationsDialog({
             size="sm"
             onClick={save}
             loading={pending}
-            loadingLabel="Saving…"
+            loadingLabel={t("Saving…")}
           >
-            Save
+            {t("Save")}
           </Button>
-          {saved && <span className="text-osrs-gold-bright text-xs">Saved.</span>}
+          {saved && <span className="text-osrs-gold-bright text-xs">{t("Saved.")}</span>}
         </div>
       </div>
     </div>
@@ -362,16 +370,17 @@ export function TeamNotificationsButton({
   teamName: string;
   className?: string;
 }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   return (
     <>
       <button
         type="button"
         onClick={() => setOpen(true)}
-        title="Team notifications — choose what your team's Discord channel receives"
+        title={t("Team notifications — choose what your team's Discord channel receives")}
         className={`text-osrs-parchment-dark/60 hover:text-osrs-gold-bright text-xs ${className}`}
       >
-        ⚙ Team notifications
+        ⚙ {t("Team notifications")}
       </button>
       {open && (
         <TeamNotificationsDialog
@@ -418,14 +427,14 @@ export function EventTeamsPanel({
    * player count and the one-name roster are noise and the copy says player. */
   solo?: boolean;
 }) {
+  const t = useT();
   const [showAll, setShowAll] = useState(false);
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(FULL_PAGE);
-  const noun = teamNoun(solo);
   // Colors resolve against the unsorted roster so palette fallbacks stay stable
   // as standings change.
   const teamColor = teamColorMap(teams);
-  const hasEhe = teams.some((t) => t.ehb_hours !== undefined);
+  const hasEhe = teams.some((team) => team.ehb_hours !== undefined);
   const sorted = [...teams].sort((a, b) =>
     showPoints || !hasEhe ? b.score - a.score : (b.ehb_hours ?? 0) - (a.ehb_hours ?? 0),
   );
@@ -437,14 +446,14 @@ export function EventTeamsPanel({
     return m;
   }, [progress]);
   const large = isLargeField(sorted.length);
-  const rankOf = new Map(sorted.map((t, i) => [t.id, i + 1]));
+  const rankOf = new Map(sorted.map((team, i) => [team.id, i + 1]));
 
   const potTile =
     showPot && prizePot ? (
       <StatTile
-        label="Prize Pot"
+        label={t("Prize Pot")}
         value={<GpAmount money={prizePot.total} suffix=" GP" />}
-        hint={distributionHint(prizePot)}
+        hint={distributionHint(prizePot, t)}
         className="mb-3"
       />
     ) : null;
@@ -480,13 +489,19 @@ export function EventTeamsPanel({
             >
               {team.name}
             </Link>
-            {isViewer && solo && <span className="text-osrs-gold/70 ml-1.5 text-xs">(you)</span>}
+            {isViewer && solo && <span className="text-osrs-gold/70 ml-1.5 text-xs">{t("(you)")}</span>}
             <span className="text-osrs-parchment-dark/50 ml-2 text-xs">
               {solo
                 ? done > 0
-                  ? `${done}/${taskCount} tasks`
+                  ? t("{done}/{total} tasks", { done, total: taskCount })
                   : ""
-                : `${team.member_count} players${done > 0 ? ` · ${done}/${taskCount} tasks` : ""}`}
+                : done > 0
+                  ? t("{count} players · {done}/{total} tasks", {
+                      count: team.member_count,
+                      done,
+                      total: taskCount,
+                    })
+                  : t("{count} players", { count: team.member_count })}
               {showPot && team.pot_total && team.pot_total.value > 0
                 ? ` · 💰 ${team.pot_total.value_formatted}`
                 : ""}
@@ -509,7 +524,7 @@ export function EventTeamsPanel({
             {showPoints && (
               <span className="text-osrs-gold-bright tabular-nums">
                 {team.score}
-                <span className="text-osrs-parchment-dark/40 ml-1 text-[10px] uppercase">pts</span>
+                <span className="text-osrs-parchment-dark/40 ml-1 text-[10px] uppercase">{t("pts")}</span>
               </span>
             )}
           </span>
@@ -532,8 +547,10 @@ export function EventTeamsPanel({
         {!solo && members.length > INLINE_MAX && (
           <details className="group mt-2">
             <summary className="text-osrs-gold/70 hover:text-osrs-gold-bright cursor-pointer list-none text-xs select-none [&::-webkit-details-marker]:hidden">
-              <span className="group-open:hidden">Show roster ({members.length})</span>
-              <span className="hidden group-open:inline">Hide roster</span>
+              <span className="group-open:hidden">
+                {t("Show roster ({count})", { count: members.length })}
+              </span>
+              <span className="hidden group-open:inline">{t("Hide roster")}</span>
             </summary>
             <div className="mt-2">
               <EventMemberList
@@ -564,19 +581,24 @@ export function EventTeamsPanel({
   const q = query.trim();
   const matches = q
     ? sorted.filter(
-        (t) =>
-          rsnIncludes(t.name, q) || (t.members ?? []).some((m) => rsnIncludes(m.player_name, q)),
+        (team) =>
+          rsnIncludes(team.name, q) ||
+          (team.members ?? []).some((m) => rsnIncludes(m.player_name, q)),
       )
     : sorted;
-  const scoring = sorted.filter((t) => (showPoints ? t.score > 0 : (t.ehb_hours ?? 0) > 0)).length;
+  const scoring = sorted.filter((team) =>
+    showPoints ? team.score > 0 : (team.ehb_hours ?? 0) > 0,
+  ).length;
 
   return (
     <>
       {potTile}
       <p className="text-osrs-parchment-dark/55 mb-2 text-xs">
-        {sorted.length.toLocaleString()} {noun.many}
+        {solo
+          ? t("{count} players", { count: sorted.length.toLocaleString() })
+          : t("{count} teams", { count: sorted.length.toLocaleString() })}
         {scoring > 0 && scoring < sorted.length
-          ? ` · ${scoring.toLocaleString()} on the board`
+          ? ` · ${t("{count} on the board", { count: scoring.toLocaleString() })}`
           : ""}
       </p>
       {!showAll ? (
@@ -587,7 +609,9 @@ export function EventTeamsPanel({
             onClick={() => setShowAll(true)}
             className="text-osrs-gold/80 hover:text-osrs-gold-bright mt-2 text-xs"
           >
-            Show all {sorted.length.toLocaleString()} {noun.many} →
+            {solo
+              ? t("Show all {count} players →", { count: sorted.length.toLocaleString() })
+              : t("Show all {count} teams →", { count: sorted.length.toLocaleString() })}
           </button>
         </>
       ) : (
@@ -600,7 +624,7 @@ export function EventTeamsPanel({
                   setQuery(v);
                   setLimit(FULL_PAGE);
                 }}
-                placeholder={`Find a ${noun.one}…`}
+                placeholder={solo ? t("Find a player…") : t("Find a team…")}
               />
             </div>
             <button
@@ -612,16 +636,18 @@ export function EventTeamsPanel({
               }}
               className="text-osrs-parchment-dark/60 hover:text-osrs-gold-bright shrink-0 text-xs"
             >
-              Top {TOP_TEAMS}
+              {t("Top {count}", { count: TOP_TEAMS })}
             </button>
           </div>
           {matches.length === 0 ? (
             <p className="text-osrs-parchment-dark/50 text-xs">
-              No {noun.one} matches “{q}”.
+              {solo
+                ? t("No player matches “{query}”.", { query: q })
+                : t("No team matches “{query}”.", { query: q })}
             </p>
           ) : (
             <ol className="space-y-2">
-              {matches.slice(0, limit).map((t) => renderRow(t, rankOf.get(t.id) ?? 0))}
+              {matches.slice(0, limit).map((team) => renderRow(team, rankOf.get(team.id) ?? 0))}
             </ol>
           )}
           {matches.length > limit && (
@@ -630,8 +656,10 @@ export function EventTeamsPanel({
               onClick={() => setLimit((n) => n + FULL_PAGE)}
               className="text-osrs-gold/80 hover:text-osrs-gold-bright text-xs"
             >
-              Show {Math.min(FULL_PAGE, matches.length - limit)} more (
-              {(matches.length - limit).toLocaleString()} left)
+              {t("Show {count} more ({left} left)", {
+                count: Math.min(FULL_PAGE, matches.length - limit),
+                left: (matches.length - limit).toLocaleString(),
+              })}
             </button>
           )}
         </div>

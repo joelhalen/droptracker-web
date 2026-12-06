@@ -18,6 +18,7 @@ import { Alert, Badge, Button, EmptyState, SkeletonRows } from "@/components/ui"
 import { inboxItemView, inboxRowMeta, inboxTabs, inboxTotalUnread } from "@/lib/chat-widget";
 import { getErrorMessage } from "@/lib/errors";
 import { formatRelativeTime } from "@/lib/format";
+import { useT } from "@/lib/i18n/areas/common";
 import { useChatWidget } from "./widget-context";
 
 export function InboxList() {
@@ -25,6 +26,7 @@ export function InboxList() {
     useChatWidget();
   const [markError, setMarkError] = useState<string | null>(null);
   const [marking, startMarking] = useTransition();
+  const t = useT();
 
   if (!inbox) {
     return (
@@ -33,7 +35,7 @@ export function InboxList() {
           <>
             <Alert variant="error">{inboxError}</Alert>
             <Button variant="ghost" size="sm" onClick={refreshInbox}>
-              Try again
+              {t("Try again")}
             </Button>
           </>
         ) : (
@@ -43,8 +45,8 @@ export function InboxList() {
     );
   }
 
-  const tabs = inboxTabs(inbox.items);
-  const active = tabs.find((t) => t.id === tab) ?? tabs[0]!;
+  const tabs = inboxTabs(inbox.items, t);
+  const active = tabs.find((candidate) => candidate.id === tab) ?? tabs[0]!;
   const items = active.items;
   const openTicketId = inbox.open_ticket_id ?? null;
   const isStaff = me.is_developer || me.is_superadmin;
@@ -60,7 +62,7 @@ export function InboxList() {
         clearAllUnread();
         refreshInbox();
       } catch (err) {
-        setMarkError(getErrorMessage(err, "Couldn't mark everything as read."));
+        setMarkError(getErrorMessage(err, t("Couldn't mark everything as read.")));
       }
     });
   };
@@ -70,28 +72,28 @@ export function InboxList() {
       <div
         className="border-osrs-bronze/25 flex shrink-0 items-center gap-1 border-b px-2 py-1.5"
         role="tablist"
-        aria-label="Messages and support"
+        aria-label={t("Messages and support")}
       >
-        {tabs.map((t) => (
+        {tabs.map((tabDef) => (
           <button
-            key={t.id}
+            key={tabDef.id}
             type="button"
             role="tab"
-            aria-selected={t.id === active.id}
-            onClick={() => setTab(t.id)}
+            aria-selected={tabDef.id === active.id}
+            onClick={() => setTab(tabDef.id)}
             className={`flex items-center gap-1.5 rounded px-2.5 py-1 text-xs transition-colors ${
-              t.id === active.id
+              tabDef.id === active.id
                 ? "bg-osrs-gold/15 text-osrs-gold font-semibold"
                 : "text-osrs-parchment-dark/70 hover:text-osrs-gold-bright"
             }`}
           >
-            {t.label}
-            {t.unread > 0 && (
+            {tabDef.label}
+            {tabDef.unread > 0 && (
               <span
                 className="bg-osrs-gold text-osrs-brown-dark rounded-full px-1.5 py-0.5 text-[10px] font-semibold"
-                aria-label={`${t.unread} unread`}
+                aria-label={t("{count} unread", { count: tabDef.unread })}
               >
-                {t.unread > 9 ? "9+" : t.unread}
+                {tabDef.unread > 9 ? "9+" : tabDef.unread}
               </span>
             )}
           </button>
@@ -101,10 +103,10 @@ export function InboxList() {
             type="button"
             onClick={markEverythingRead}
             disabled={marking}
-            title="Mark everything in both tabs as read"
+            title={t("Mark everything in both tabs as read")}
             className="text-osrs-parchment-dark/60 hover:text-osrs-gold-bright ml-auto shrink-0 rounded px-1.5 py-1 text-[11px] transition-colors disabled:opacity-50"
           >
-            {marking ? "Marking…" : "✓ Mark all read"}
+            {marking ? t("Marking…") : t("✓ Mark all read")}
           </button>
         )}
       </div>
@@ -123,25 +125,25 @@ export function InboxList() {
                 variant="secondary"
                 size="xs"
                 disabled
-                title="You already have an open ticket — one at a time keeps things tidy."
+                title={t("You already have an open ticket — one at a time keeps things tidy.")}
               >
-                New ticket
+                {t("New ticket")}
               </Button>
               <button
                 type="button"
                 onClick={() => push({ kind: "ticket", ticketId: openTicketId })}
                 className="text-osrs-gold-bright text-xs hover:underline"
               >
-                View your open ticket →
+                {t("View your open ticket →")}
               </button>
             </>
           ) : (
             <>
               <Button variant="secondary" size="xs" onClick={() => push({ kind: "new-ticket" })}>
-                New ticket
+                {t("New ticket")}
               </Button>
               <span className="text-osrs-parchment-dark/50 text-xs">
-                Need a hand? Open one and staff will answer here.
+                {t("Need a hand? Open one and staff will answer here.")}
               </span>
             </>
           )
@@ -152,9 +154,9 @@ export function InboxList() {
               size="xs"
               onClick={() => push({ kind: "new-suggestion" })}
             >
-              New suggestion
+              {t("New suggestion")}
             </Button>
-            <span className="text-osrs-parchment-dark/50 text-xs">Ideas and bug reports.</span>
+            <span className="text-osrs-parchment-dark/50 text-xs">{t("Ideas and bug reports.")}</span>
           </>
         )}
       </div>
@@ -164,17 +166,17 @@ export function InboxList() {
           <EmptyState
             className="m-3"
             icon={active.id === "inbox" ? "💬" : "💡"}
-            title={active.id === "inbox" ? "No messages yet" : "No suggestions yet"}
+            title={active.id === "inbox" ? t("No messages yet") : t("No suggestions yet")}
             hint={
               active.id === "inbox"
-                ? "Tickets and messages from the DropTracker team and your clan will show up here."
-                : "Suggest a feature or report a bug — every one gets read, and you'll see replies here."
+                ? t("Tickets and messages from the DropTracker team and your clan will show up here.")
+                : t("Suggest a feature or report a bug — every one gets read, and you'll see replies here.")
             }
           />
         ) : (
           <ul className="divide-osrs-bronze/15 divide-y">
             {items.map((item) => {
-              const meta = inboxRowMeta(item);
+              const meta = inboxRowMeta(item, t);
               return (
                 <li key={meta.key}>
                   <button
@@ -198,7 +200,7 @@ export function InboxList() {
                         </span>
                         {meta.timestamp != null && (
                           <span className="text-osrs-parchment-dark/50 shrink-0 text-[11px]">
-                            {formatRelativeTime(meta.timestamp)}
+                            {formatRelativeTime(meta.timestamp, t)}
                           </span>
                         )}
                       </span>
@@ -221,7 +223,7 @@ export function InboxList() {
                         {meta.unread > 0 && (
                           <span
                             className="bg-osrs-gold text-osrs-brown-dark ml-auto shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-semibold"
-                            aria-label={`${meta.unread} unread`}
+                            aria-label={t("{count} unread", { count: meta.unread })}
                           >
                             {meta.unread > 9 ? "9+" : meta.unread}
                           </span>

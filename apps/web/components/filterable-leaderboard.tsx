@@ -10,6 +10,7 @@ import { useState } from "react";
 import { LeaderboardPageSchema, type LeaderboardEntry } from "@droptracker/api-types";
 import { AccountTypeFilterBar } from "@/components/account-type-filter";
 import { LeaderboardTable } from "@/components/leaderboard-table";
+import { useT } from "@/lib/i18n/areas/players";
 
 type Board = { status: "loading" | "ready" | "error"; entries: LeaderboardEntry[] };
 
@@ -24,6 +25,7 @@ export function FilterableLeaderboard({
   period: string;
   limit: number;
 }) {
+  const t = useT();
   const [active, setActive] = useState<string | null>(null);
   const [boards, setBoards] = useState<Record<string, Board>>({});
 
@@ -46,14 +48,14 @@ export function FilterableLeaderboard({
 
   return (
     <div>
-      <AccountTypeFilterBar active={active} onSelect={select} size="sm" className="mb-2" />
+      <AccountTypeFilterBar active={active} onSelect={select} size="sm" className="mb-2" t={t} />
       {board?.status === "error" ? (
         <p className="text-osrs-parchment-dark/70 py-6 text-center text-sm">
-          Couldn&apos;t load this board. Try again in a moment.
+          {t("Couldn't load this board. Try again in a moment.")}
         </p>
       ) : board?.status === "loading" && shown.length === 0 ? (
         <p className="text-osrs-parchment-dark/60 py-6 text-center text-sm" aria-live="polite">
-          Loading…
+          {t("Loading…")}
         </p>
       ) : (
         <div className={board?.status === "loading" ? "opacity-60 transition-opacity" : undefined}>
@@ -61,7 +63,7 @@ export function FilterableLeaderboard({
             entries={shown}
             scope={scope}
             kind="players"
-            emptyHint={active ? "No players of this account type are ranked here yet." : undefined}
+            emptyHint={active ? t("No players of this account type are ranked here yet.") : undefined}
           />
         </div>
       )}

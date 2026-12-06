@@ -34,6 +34,7 @@ import { ChatMessageRow } from "@/components/chat/chat-message-row";
 import { MAX_PROOF_BYTES, PROOF_ACCEPT, uploadProofViaBff } from "@/components/proof-attach";
 import { Alert, Button } from "@/components/ui";
 import { LocalTime } from "@/components/local-time";
+import { useT } from "@/lib/i18n/areas/common";
 
 type PendingAttachment = { key: string; url: string; name: string };
 
@@ -41,6 +42,7 @@ type PendingAttachment = { key: string; url: string; name: string };
  * the built-in header (the support widget) can draw its own — sharing the same
  * `chat:{id}` stream via the refcounted `useEventStream` registry. */
 export function ChatLiveDot({ state }: { state: "connecting" | "open" | "closed" }) {
+  const t = useT();
   return (
     <span
       className={`shrink-0 text-xs ${
@@ -48,11 +50,11 @@ export function ChatLiveDot({ state }: { state: "connecting" | "open" | "closed"
       }`}
       title={
         state === "open"
-          ? "Live — new messages appear instantly"
-          : "Reconnecting; reload if this persists"
+          ? t("Live — new messages appear instantly")
+          : t("Reconnecting; reload if this persists")
       }
     >
-      {state === "open" ? "● Live" : "○ Connecting"}
+      {state === "open" ? t("● Live") : t("○ Connecting")}
     </span>
   );
 }
@@ -78,6 +80,7 @@ export function ChatThreadPanel({
    * a flex host passes e.g. `min-h-0 flex-1` to fill itself instead. */
   scrollerClassName?: string;
 }) {
+  const t = useT();
   const [messages, setMessages] = useState<ChatMessage[]>(initialMessages);
   const [hasMore, setHasMore] = useState(initialHasMore);
   const [draft, setDraft] = useState("");
@@ -93,8 +96,8 @@ export function ChatThreadPanel({
   // doesn't fire a POST each.
   const reportedRead = useRef(thread.last_read_message_id ?? 0);
 
-  const composer = composerState(thread);
-  const title = heading ?? `Conversation with ${counterpartyLabel(thread)}`;
+  const composer = composerState(thread, t);
+  const title = heading ?? t("Conversation with {name}", { name: counterpartyLabel(thread, t) });
 
   const scrollToBottom = useCallback(() => {
     bottomRef.current?.scrollIntoView({ block: "end" });
@@ -133,7 +136,7 @@ export function ChatThreadPanel({
         setMessages((prev) => mergeOlderPage(prev, page.messages));
         setHasMore(page.has_more);
       } catch (err) {
-        setError(getErrorMessage(err, "Couldn't load earlier messages."));
+        setError(getErrorMessage(err, t("Couldn't load earlier messages.")));
       }
     });
   };
@@ -143,14 +146,20 @@ export function ChatThreadPanel({
     setError(null);
     const room = CHAT_MAX_ATTACHMENTS - attachments.length;
     if (room <= 0) {
-      setError(`You can attach at most ${CHAT_MAX_ATTACHMENTS} images per message.`);
+      setError(
+        t.plural(
+          CHAT_MAX_ATTACHMENTS,
+          "You can attach at most {count} image per message.",
+          "You can attach at most {count} images per message.",
+        ),
+      );
       return;
     }
     setUploading(true);
     try {
       for (const file of Array.from(files).slice(0, room)) {
         if (file.size > MAX_PROOF_BYTES) {
-          throw new Error(`${file.name} is larger than 10 MB.`);
+          throw new Error(t("{name} is larger than 10 MB.", { name: file.name }));
         }
         // Two-step, same contract as proof screenshots: the bytes go to
         // storage first and only the returned KEY is posted, so a client can
@@ -162,7 +171,7 @@ export function ChatThreadPanel({
         ]);
       }
     } catch (err) {
-      setError(getErrorMessage(err, "Couldn't upload that image."));
+      setError(getErrorMessage(err, t("Couldn't upload that image.")));
     } finally {
       setUploading(false);
       if (fileRef.current) fileRef.current.value = "";
@@ -187,7 +196,7 @@ export function ChatThreadPanel({
         setDraft("");
         setAttachments([]);
       } catch (err) {
-        setError(getErrorMessage(err, "Couldn't send that message."));
+        setError(getErrorMessage(err, t("Couldn't send that message.")));
       }
     });
   };
@@ -202,7 +211,7 @@ export function ChatThreadPanel({
           ),
         );
       } catch (err) {
-        setError(getErrorMessage(err, "Couldn't remove that message."));
+        setError(getErrorMessage(err, t("Couldn't remove that message.")));
       }
     });
   };
@@ -230,14 +239,14 @@ export function ChatThreadPanel({
               disabled={loadingOlder}
               className="text-osrs-gold-bright text-xs hover:underline disabled:opacity-50"
             >
-              {loadingOlder ? "Loading…" : "Load earlier messages"}
+              {loadingOlder ? t("Loading…") : t("Load earlier messages")}
             </button>
           </div>
         )}
 
         {messages.length === 0 ? (
           <p className="text-osrs-parchment-dark/60 py-8 text-center text-sm">
-            No messages yet. Say hello — the other clan&apos;s leaders will see it straight away.
+            {t("No messages yet. Say hello — the other clan's leaders will see it straight away.")}
           </p>
         ) : (
           <ul>
@@ -291,7 +300,7 @@ export function ChatThreadPanel({
                         setAttachments((prev) => prev.filter((a) => a.key !== att.key))
                       }
                       className="bg-osrs-brown-dark text-osrs-parchment absolute -top-1.5 -right-1.5 h-5 w-5 rounded-full text-xs leading-none"
-                      aria-label={`Remove ${att.name}`}
+                      aria-label={t("Remove {name}", { name: att.name })}
                     >
                       ×
                     </button>
@@ -312,7 +321,7 @@ export function ChatThreadPanel({
                   }
                 }}
                 rows={2}
-                placeholder="Write a message…"
+                placeholder={t("Write a message…")}
                 disabled={busy}
                 className="border-osrs-bronze/30 bg-osrs-brown-dark/40 text-osrs-parchment placeholder:text-osrs-parchment-dark/40 focus:border-osrs-gold/50 min-w-0 flex-1 resize-y rounded border px-3 py-2 text-sm outline-none disabled:opacity-50"
               />
@@ -330,7 +339,7 @@ export function ChatThreadPanel({
                   onClick={() => fileRef.current?.click()}
                   disabled={busy || attachments.length >= CHAT_MAX_ATTACHMENTS}
                   className="border-osrs-bronze/30 text-osrs-parchment-dark/80 hover:border-osrs-gold/50 rounded border px-2 py-1 text-xs disabled:opacity-40"
-                  title="Attach an image"
+                  title={t("Attach an image")}
                 >
                   {uploading ? "…" : "📎"}
                 </button>
@@ -341,14 +350,17 @@ export function ChatThreadPanel({
                   onClick={send}
                   disabled={busy || overLimit || (!draft.trim() && !attachments.length)}
                 >
-                  {sending ? "Sending…" : "Send"}
+                  {sending ? t("Sending…") : t("Send")}
                 </Button>
               </div>
             </div>
 
             {overLimit && (
               <p className="text-osrs-red mt-1 text-xs">
-                {draft.length} / {CHAT_BODY_MAX_CHARS} characters — too long to send.
+                {t("{length} / {max} characters — too long to send.", {
+                  length: draft.length,
+                  max: CHAT_BODY_MAX_CHARS,
+                })}
               </p>
             )}
           </>

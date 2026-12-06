@@ -4,8 +4,12 @@ import { api } from "@/lib/api";
 import { requireGroupAdminPage } from "@/lib/auth";
 import { lowestTierWithEntitlement } from "@/lib/entitlements";
 import { PageBuilder } from "@/components/page-builder/page-builder";
+import { getT } from "@/lib/i18n/server";
 
-export const metadata: Metadata = { title: "Page design" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Page design") };
+}
 export const dynamic = "force-dynamic";
 
 /**
@@ -25,6 +29,7 @@ export default async function GroupPageBuilderPage({
   const groupId = Number(id);
   if (!Number.isFinite(groupId)) notFound();
   await requireGroupAdminPage(groupId);
+  const t = await getT();
   const members = (await searchParams).for === "members";
   const scope = members ? "member_default" : "group";
   const [group, state, tiers] = await Promise.all([
@@ -39,7 +44,7 @@ export default async function GroupPageBuilderPage({
       scope={scope}
       subjectId={groupId}
       initial={state}
-      title={members ? `${group.name}: member profiles` : group.name}
+      title={members ? t("{name}: member profiles", { name: group.name }) : group.name}
       previewUrl={`/groups/${groupId}/preview${members ? "?for=members" : ""}`}
       liveUrl={`/groups/${groupId}`}
       exitUrl={`/groups/${groupId}/admin`}
@@ -47,8 +52,8 @@ export default async function GroupPageBuilderPage({
       planName={lowestTierWithEntitlement(tiers, "custom_site")?.name}
       groupId={groupId}
       tabs={[
-        { label: "Group page", href: base, active: !members },
-        { label: "Member profiles", href: `${base}?for=members`, active: members },
+        { label: t("Group page"), href: base, active: !members },
+        { label: t("Member profiles"), href: `${base}?for=members`, active: members },
       ]}
     />
   );

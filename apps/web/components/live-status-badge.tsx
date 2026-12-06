@@ -6,6 +6,8 @@
  * connection — without it, a dropped stream looks identical to "nothing is
  * happening" until the page is reloaded.
  */
+import { useT } from "@/lib/i18n/areas/common";
+
 export function LiveStatusBadge({
   state,
   className = "",
@@ -13,6 +15,7 @@ export function LiveStatusBadge({
   state: "connecting" | "open" | "closed";
   className?: string;
 }) {
+  const t = useT();
   return (
     <span
       className={`text-xs whitespace-nowrap ${
@@ -20,7 +23,7 @@ export function LiveStatusBadge({
       } ${className}`}
       aria-live="polite"
     >
-      {state === "open" ? "● live" : state === "connecting" ? "○ connecting" : "○ offline"}
+      {state === "open" ? t("● live") : state === "connecting" ? t("○ connecting") : t("○ offline")}
     </span>
   );
 }

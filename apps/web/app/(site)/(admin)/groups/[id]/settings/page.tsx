@@ -12,8 +12,12 @@ import {
 } from "@/components/notification-blacklist-card";
 import { TimeframeBoardPanel } from "@/components/timeframe-board-card";
 import { BoardRepostPanel } from "@/components/board-repost-card";
+import { getT } from "@/lib/i18n/server";
 
-export const metadata: Metadata = { title: "Group settings" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Group settings") };
+}
 
 type Params = Promise<{ id: string }>;
 
@@ -23,6 +27,7 @@ export default async function GroupSettingsPage({ params }: { params: Params }) 
   const groupId = Number(id);
   if (!Number.isFinite(groupId)) notFound();
   await requireGroupAdminPage(groupId); // web64a: event managers only reach Events
+  const t = await getT();
 
   const noMemberMessages = (): GroupMemberDeathMessages => ({ enabled: false, members: [] });
   const [
@@ -72,8 +77,9 @@ export default async function GroupSettingsPage({ params }: { params: Params }) 
   return (
     <div>
       <p className="text-osrs-parchment-dark/70 mb-6 text-sm">
-        How your group looks, what it announces and where, and what it&apos;s connected to.
-        Settings save together — make your changes, then press Save.
+        {t(
+          "How your group looks, what it announces and where, and what it's connected to. Settings save together — make your changes, then press Save.",
+        )}
       </p>
       <ConfigEditor
         groupId={groupId}
@@ -92,14 +98,14 @@ export default async function GroupSettingsPage({ params }: { params: Params }) 
           blacklist: <NotificationBlacklistPanel groupId={groupId} initial={blacklist} />,
           always: <NotificationAlwaysListPanel groupId={groupId} initial={alwaysList} />,
           timeframeBoard: <TimeframeBoardPanel groupId={groupId} />,
-          lootboardRepost: <BoardRepostPanel groupId={groupId} board="lootboard" name="lootboard" />,
+          lootboardRepost: <BoardRepostPanel groupId={groupId} board="lootboard" name={t("lootboard")} />,
           pvpLootboardRepost: (
-            <BoardRepostPanel groupId={groupId} board="pvp_lootboard" name="PvP lootboard" />
+            <BoardRepostPanel groupId={groupId} board="pvp_lootboard" name={t("PvP lootboard")} />
           ),
           clanLogRepost: <BoardRepostPanel groupId={groupId} board="clan_log" name="Clan Log" />,
-          bankBoardRepost: <BoardRepostPanel groupId={groupId} board="bank_board" name="bank board" />,
+          bankBoardRepost: <BoardRepostPanel groupId={groupId} board="bank_board" name={t("bank board")} />,
           pointsBoardRepost: (
-            <BoardRepostPanel groupId={groupId} board="points_board" name="points board" />
+            <BoardRepostPanel groupId={groupId} board="points_board" name={t("points board")} />
           ),
           memberDeathMessages: (
             <MemberDeathMessagesReview groupId={groupId} initial={memberDeathMessages} />

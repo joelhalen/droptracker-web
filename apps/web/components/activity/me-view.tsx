@@ -24,8 +24,43 @@ import {
   SubmissionRow,
 } from "@/components/activity/bits";
 import { ActivityClaimRsn } from "@/components/activity/claim-rsn";
+import { useT } from "@/lib/i18n/areas/activity";
+import { useLocale } from "@/lib/i18n/client";
+import { LOCALES, LOCALE_NAMES } from "@/lib/i18n";
+import { useSetActivityLocale } from "@/lib/activity/locale";
+
+/** English / Nederlands toggle. The Activity renders client-side, so no reload. */
+function LanguageSwitch() {
+  const t = useT();
+  const locale = useLocale();
+  const setLocale = useSetActivityLocale();
+  return (
+    <div>
+      <SectionHeading>{t("Language")}</SectionHeading>
+      <div className="flex gap-1.5" role="group" aria-label={t("Language")}>
+        {LOCALES.map((l) => (
+          <button
+            key={l}
+            type="button"
+            lang={l}
+            onClick={() => setLocale(l)}
+            aria-pressed={locale === l}
+            className={`rounded-lg border px-3 py-1.5 text-[12.5px] transition-colors ${
+              locale === l
+                ? "border-osrs-gold bg-osrs-bronze text-osrs-parchment font-semibold"
+                : "border-osrs-bronze/40 text-osrs-parchment-dark/70 hover:text-osrs-gold-bright"
+            }`}
+          >
+            {LOCALE_NAMES[l]}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 export function MeView() {
+  const t = useT();
   const { sessionToken, user } = useActivityAuth();
   const nav = useActivityNav();
   const { me, recent, badges, totalLoot, bestRank, loading, failed, refresh } = useMyProfile();
@@ -33,18 +68,24 @@ export function MeView() {
   if (!sessionToken) {
     return (
       <div className="flex flex-col items-center gap-3 px-4 py-14 text-center">
-        <h1 className="text-osrs-gold font-serif text-xl font-semibold">Sign in to see your profile</h1>
+        <h1 className="text-osrs-gold font-serif text-xl font-semibold">
+          {t("Sign in to see your profile")}
+        </h1>
         <p className="text-osrs-parchment-dark/70 max-w-xs text-sm">
-          Approve the Discord sign-in prompt when the activity opens to see your accounts, loot,
-          and achievements here.
+          {t(
+            "Approve the Discord sign-in prompt when the activity opens to see your accounts, loot, and achievements here.",
+          )}
         </p>
+        <LanguageSwitch />
       </div>
     );
   }
   if (loading) return <LoadingBlock rows={6} />;
-  if (failed || !me) return <ErrorNote>Couldn&apos;t load your profile — relaunch the activity.</ErrorNote>;
+  if (failed || !me) {
+    return <ErrorNote>{t("Couldn't load your profile — relaunch the activity.")}</ErrorNote>;
+  }
 
-  const displayName = me.display_name ?? user?.global_name ?? user?.username ?? "You";
+  const displayName = me.display_name ?? user?.global_name ?? user?.username ?? t("You");
   const shownRecent: Submission[] = recent.slice(0, 10);
 
   return (
@@ -60,7 +101,7 @@ export function MeView() {
           <div className="min-w-0 flex-1">
             <p className="text-osrs-gold truncate font-serif text-lg font-semibold">{displayName}</p>
             <p className="text-osrs-parchment-dark/55 text-[11.5px]">
-              {me.players.length} linked account{me.players.length === 1 ? "" : "s"}
+              {t.plural(me.players.length, "{count} linked account", "{count} linked accounts")}
               {me.groups.length > 0 && ` · ${me.groups[0]!.name}`}
             </p>
             {me.is_supporter && (
@@ -73,20 +114,20 @@ export function MeView() {
       </Card>
 
       <div className="mt-2.5 grid grid-cols-3 gap-2">
-        <StatTile label="Loot (month)" value={<CountUp value={totalLoot} formatted={formatGp(totalLoot)} />} />
-        <StatTile label="Best rank" value={bestRank ? `#${bestRank.toLocaleString()}` : "—"} />
-        <StatTile label="Badges" value={badges.length.toLocaleString()} />
+        <StatTile label={t("Loot (month)")} value={<CountUp value={totalLoot} formatted={formatGp(totalLoot)} />} />
+        <StatTile label={t("Best rank")} value={bestRank ? `#${bestRank.toLocaleString()}` : "—"} />
+        <StatTile label={t("Badges")} value={badges.length.toLocaleString()} />
       </div>
 
       <div className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-6">
         <div>
-          <SectionHeading>Your accounts</SectionHeading>
+          <SectionHeading>{t("Your accounts")}</SectionHeading>
           {me.players.length > 0 && (
             <button
               onClick={() => nav.push({ name: "submit" })}
               className="border-osrs-bronze/40 hover:border-osrs-gold/60 text-osrs-parchment mb-2 flex w-full items-center justify-between rounded-lg border px-3 py-2 text-left text-[13px] font-semibold"
             >
-              <span>Submit a drop, pet or achievement manually</span>
+              <span>{t("Submit a drop, pet or achievement manually")}</span>
               <span aria-hidden className="text-osrs-parchment-dark/60">›</span>
             </button>
           )}
@@ -104,8 +145,10 @@ export function MeView() {
                   <span className="min-w-0 flex-1">
                     <span className="text-osrs-parchment block truncate text-[13.5px] font-semibold">{p.name}</span>
                     <span className="text-osrs-parchment-dark/55 block text-[11px]">
-                      {formatGp(gpAmount(p.total_loot))} this month
-                      {p.global_rank ? ` · global #${p.global_rank.toLocaleString()}` : ""}
+                      {t("{amount} this month", { amount: formatGp(gpAmount(p.total_loot)) })}
+                      {p.global_rank
+                        ? ` · ${t("global #{rank}", { rank: p.global_rank.toLocaleString() })}`
+                        : ""}
                     </span>
                   </span>
                   <span aria-hidden className="text-osrs-parchment-dark/40">
@@ -118,7 +161,7 @@ export function MeView() {
 
           {me.groups.length > 0 && (
             <div>
-              <SectionHeading>Your groups</SectionHeading>
+              <SectionHeading>{t("Your groups")}</SectionHeading>
               <div className="flex flex-wrap gap-1.5">
                 {me.groups.map((g) => (
                   <button key={g.id} onClick={() => nav.push({ name: "group", id: g.id })}>
@@ -133,7 +176,7 @@ export function MeView() {
 
           {badges.length > 0 && (
             <div>
-              <SectionHeading>Badge case</SectionHeading>
+              <SectionHeading>{t("Badge case")}</SectionHeading>
               <Card padding="p-3.5">
                 <PlayerBadgeList badges={badges.slice(0, 8)} />
               </Card>
@@ -143,7 +186,7 @@ export function MeView() {
 
         {shownRecent.length > 0 && (
           <div>
-            <SectionHeading>Recent achievements</SectionHeading>
+            <SectionHeading>{t("Recent achievements")}</SectionHeading>
             <Card padding="p-0">
               {shownRecent.map((s, i) => (
                 <SubmissionRow key={`${s.type}-${s.id}-${i}`} submission={s} />
@@ -153,8 +196,10 @@ export function MeView() {
         )}
       </div>
 
+      <LanguageSwitch />
+
       <ExternalButton href="https://www.droptracker.io/dashboard">
-        Dashboard & settings on droptracker.io
+        {t("Dashboard & settings on droptracker.io")}
       </ExternalButton>
     </div>
   );

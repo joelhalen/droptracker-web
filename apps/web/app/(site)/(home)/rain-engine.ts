@@ -16,6 +16,8 @@
  * directive of its own and is only ever imported by one).
  */
 import { formatGp } from "@/lib/format";
+import type { Translator } from "@/lib/i18n";
+// i18n-area: home
 import { formatAgo, itemIcon, rainWeight, valueTier, type NotableDrop, type ValueTier } from "./home-data";
 
 /** Hard cap on streaks in flight — a burst (or a bug) can never bog the page. */
@@ -99,7 +101,11 @@ function readPalette(el: HTMLElement): Palette {
   };
 }
 
-export function createRainEngine(canvas: HTMLCanvasElement, initialReel: NotableDrop[]): RainEngine {
+export function createRainEngine(
+  canvas: HTMLCanvasElement,
+  initialReel: NotableDrop[],
+  t?: Translator,
+): RainEngine {
   const ctx = canvas.getContext("2d");
   if (!ctx) {
     return { spawn() {}, feature() {}, setReel() {}, destroy() {} };
@@ -181,7 +187,13 @@ export function createRainEngine(canvas: HTMLCanvasElement, initialReel: Notable
         : -1;
     if (lane < 0) return false;
 
-    const age = live ? "just now" : `${formatAgo(drop.ts, Date.now() / 1000)} ago`;
+    const age = t
+      ? live
+        ? t("just now")
+        : t("{age} ago", { age: formatAgo(drop.ts, Date.now() / 1000, t) })
+      : live
+        ? "just now"
+        : `${formatAgo(drop.ts, Date.now() / 1000)} ago`;
     const text = `${drop.itemName} · ${formatGp(drop.value)} · ${age}`;
     const laneWidth = width / laneCount;
     const chrome = 27 + 8 + 12 + 10; // icon + gap + padding left/right

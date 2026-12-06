@@ -18,9 +18,11 @@ import { Alert, SkeletonRows } from "@/components/ui";
 import { counterpartyLabel } from "@/lib/chat";
 import { getErrorMessage } from "@/lib/errors";
 import { useEventStream } from "@/lib/use-event-stream";
+import { useT } from "@/lib/i18n/areas/common";
 import { useChatWidget } from "./widget-context";
 
 export function ChatView({ threadId }: { threadId: number }) {
+  const t = useT();
   const { clearUnread, hint } = useChatWidget();
   const [thread, setThread] = useState<ChatThread | null>(null);
   const [page, setPage] = useState<ChatMessagePage | null>(null);
@@ -32,21 +34,21 @@ export function ChatView({ threadId }: { threadId: number }) {
     setPage(null);
     setError(null);
     Promise.all([loadChatThread(threadId), loadChatMessages(threadId)])
-      .then(([t, p]) => {
+      .then(([loadedThread, p]) => {
         if (!active) return;
-        setThread(t);
+        setThread(loadedThread);
         setPage(p);
         // The panel reports the read pointer server-side; mirror it locally so
         // the badge drops without waiting for a refetch.
         clearUnread("chat", threadId);
       })
       .catch((err) => {
-        if (active) setError(getErrorMessage(err, "Couldn't load this conversation."));
+        if (active) setError(getErrorMessage(err, t("Couldn't load this conversation.")));
       });
     return () => {
       active = false;
     };
-  }, [threadId, clearUnread]);
+  }, [threadId, clearUnread, t]);
 
   // While this thread is on screen, its frames land in the panel — keep the
   // inbox row at zero rather than letting hints re-inflate it.
@@ -87,14 +89,14 @@ export function ChatView({ threadId }: { threadId: number }) {
     <div className="flex h-full flex-col">
       <div className="border-osrs-bronze/25 flex shrink-0 items-center gap-2 border-b px-4 py-1.5">
         <span className="text-osrs-parchment-dark/70 min-w-0 flex-1 truncate text-xs">
-          {thread.title ?? counterpartyLabel(thread)}
+          {thread.title ?? counterpartyLabel(thread, t)}
           {subject && <span className="text-osrs-parchment-dark/50"> · {subject}</span>}
         </span>
         <Link
           href={`/messages/${threadId}` as Route}
           className="text-osrs-gold-bright shrink-0 text-xs hover:underline"
         >
-          Open full page →
+          {t("Open full page →")}
         </Link>
         <ChatLiveDot state={streamState} />
       </div>

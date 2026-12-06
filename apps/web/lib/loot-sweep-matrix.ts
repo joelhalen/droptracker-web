@@ -10,7 +10,13 @@ import type {
   LootSweepGroup,
   LootSweepSet,
 } from "@droptracker/api-types";
+import type { Translator } from "@/lib/i18n";
+import { makeTranslator } from "@/lib/i18n/core";
 import { defaultMaxAwards, itemTotal, receiptPoints } from "./loot-sweep";
+// i18n-area: events
+
+/** English fallback for timeAgo's optional translator. */
+const EN = makeTranslator("en", null);
 
 export type LootSweepTeamEntry = LootSweepSet["teams"][number];
 export type LootSweepTeamGroupEntry = LootSweepTeamEntry["groups"][number];
@@ -180,17 +186,21 @@ const fmt = fmtPoints;
 /** Compact relative time for receipt rows: "just now", "5m ago", "3h ago",
  * "2d ago", "3w ago". Hours run to 48 before switching to days so "yesterday
  * evening" doesn't collapse into a bare "1d". */
-export function timeAgo(epochSec: number | null | undefined, nowMs = Date.now()): string {
+export function timeAgo(
+  epochSec: number | null | undefined,
+  nowMs = Date.now(),
+  t: Translator = EN,
+): string {
   if (!epochSec) return "";
   const s = Math.max(0, Math.floor(nowMs / 1000) - epochSec);
-  if (s < 60) return "just now";
+  if (s < 60) return t("just now");
   const m = Math.floor(s / 60);
-  if (m < 60) return `${m}m ago`;
+  if (m < 60) return t("{n}m ago", { n: m });
   const h = Math.floor(m / 60);
-  if (h < 48) return `${h}h ago`;
+  if (h < 48) return t("{n}h ago", { n: h });
   const d = Math.floor(h / 24);
-  if (d < 14) return `${d}d ago`;
-  return `${Math.floor(d / 7)}w ago`;
+  if (d < 14) return t("{n}d ago", { n: d });
+  return t("{n}w ago", { n: Math.floor(d / 7) });
 }
 
 /** Hover text for one item × team cell — receipts, banked points, and what

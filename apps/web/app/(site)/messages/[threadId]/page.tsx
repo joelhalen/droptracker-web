@@ -7,15 +7,20 @@ import { ChatThreadPanel } from "@/components/chat/chat-thread";
 import { ThreadDelivery } from "@/components/chat/thread-delivery";
 import { counterpartyLabel } from "@/lib/chat";
 import { Badge } from "@/components/ui";
+import { msg, rich } from "@/lib/i18n";
+import { getT } from "@/lib/i18n/server";
 
-export const metadata: Metadata = { title: "Messages" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Messages") };
+}
 
 type Params = Promise<{ threadId: string }>;
 
 const KIND_BADGE: Record<string, { label: string; variant: "gold" | "ember" | "sky" }> = {
-  staff_dm: { label: "DropTracker staff", variant: "gold" },
-  group_notice: { label: "Group notice", variant: "ember" },
-  event_invite: { label: "Clan challenge", variant: "sky" },
+  staff_dm: { label: msg("DropTracker staff"), variant: "gold" },
+  group_notice: { label: msg("Group notice"), variant: "ember" },
+  event_invite: { label: msg("Clan challenge"), variant: "sky" },
 };
 
 /**
@@ -38,6 +43,7 @@ export default async function MessageThreadPage({ params }: { params: Params }) 
   const threadId = Number(raw);
   const returnTo = `/messages/${Number.isFinite(threadId) ? threadId : ""}`;
   await requireUser(returnTo);
+  const t = await getT();
 
   let thread;
   let page;
@@ -52,9 +58,11 @@ export default async function MessageThreadPage({ params }: { params: Params }) 
       return (
         <AccessDenied
           icon="💬"
-          title="Conversation unavailable"
-          message="This conversation doesn't exist, or your account isn't part of it. If you followed a link from Discord, make sure you're signed in with the same Discord account that received it."
-          back={{ href: "/dashboard", label: "Dashboard" }}
+          title={t("Conversation unavailable")}
+          message={t(
+            "This conversation doesn't exist, or your account isn't part of it. If you followed a link from Discord, make sure you're signed in with the same Discord account that received it.",
+          )}
+          back={{ href: "/dashboard", label: t("Dashboard") }}
         />
       );
     }
@@ -62,7 +70,7 @@ export default async function MessageThreadPage({ params }: { params: Params }) 
   }
 
   const badge = KIND_BADGE[thread.kind];
-  const heading = thread.title ?? counterpartyLabel(thread);
+  const heading = thread.title ?? counterpartyLabel(thread, t);
   // A notice's title is the problem, identical for every clan that hits it, so
   // the clan it is about has to be said out loud. A challenge's title already
   // names both clans, and repeating one of them here would just be noise.
@@ -77,16 +85,18 @@ export default async function MessageThreadPage({ params }: { params: Params }) 
         href="/dashboard"
         className="text-osrs-parchment-dark/70 hover:text-osrs-gold text-sm"
       >
-        ← Dashboard
+        {t("← Dashboard")}
       </Link>
       <div className="space-y-1">
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="font-cinzel text-osrs-gold-bright text-2xl">{heading}</h1>
-          {badge && <Badge variant={badge.variant}>{badge.label}</Badge>}
+          {badge && <Badge variant={badge.variant}>{t(badge.label)}</Badge>}
         </div>
         {subject && (
           <p className="text-osrs-parchment-dark/70 text-sm">
-            About <span className="text-osrs-parchment font-medium">{subject}</span>
+            {rich(t, "About <name/>", {
+              name: () => <span className="text-osrs-parchment font-medium">{subject}</span>,
+            })}
           </p>
         )}
         <ThreadDelivery thread={thread} className="pt-0.5" />

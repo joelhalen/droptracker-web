@@ -5,9 +5,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { DocSummary } from "@droptracker/api-types";
 import { DocsSearch } from "@/components/docs-search";
+import { useT } from "@/lib/i18n/areas/account";
 
 export function DocsSidebar({ groups }: { groups: { category: string; docs: DocSummary[] }[] }) {
   const pathname = usePathname();
+  const t = useT();
 
   return (
     <nav className="space-y-5 text-sm">
@@ -16,7 +18,7 @@ export function DocsSidebar({ groups }: { groups: { category: string; docs: DocS
         href="/docs"
         className={`block font-medium ${pathname === "/docs" ? "text-osrs-gold" : "hover:text-osrs-gold-bright"}`}
       >
-        Overview
+        {t("Overview")}
       </Link>
       {groups.map((g) => (
         <div key={g.category}>
@@ -49,7 +51,7 @@ export function DocsSidebar({ groups }: { groups: { category: string; docs: DocS
           changes in the same review as the code. */}
       <div>
         <div className="text-osrs-parchment-dark/50 mb-1.5 text-xs font-semibold uppercase tracking-wide">
-          Developers
+          {t("Developers")}
         </div>
         <ul className="space-y-1">
           <li>
@@ -61,7 +63,7 @@ export function DocsSidebar({ groups }: { groups: { category: string; docs: DocS
                   : "text-osrs-parchment-dark/80 hover:text-osrs-gold-bright"
               }`}
             >
-              Data API
+              {t("Data API")}
             </Link>
           </li>
           <li>
@@ -73,7 +75,7 @@ export function DocsSidebar({ groups }: { groups: { category: string; docs: DocS
                   : "text-osrs-parchment-dark/80 hover:text-osrs-gold-bright"
               }`}
             >
-              Wise Old Man compatible API
+              {t("Wise Old Man compatible API")}
             </Link>
           </li>
         </ul>

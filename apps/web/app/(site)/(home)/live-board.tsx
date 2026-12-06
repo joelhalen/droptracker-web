@@ -15,6 +15,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { EntityHoverCard } from "@/components/entity-hover-card";
 import { EntityChip, RankMedal } from "@/components/ui";
 import { formatGp } from "@/lib/format";
+import { msg, rich } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/home";
 import { entityPath } from "@/lib/slug";
 import { useEventStream } from "@/lib/use-event-stream";
 import {
@@ -74,6 +76,7 @@ export function LiveFeed({ seed, renderedAt }: { seed: FeedItem[]; renderedAt: n
   const [items, setItems] = useState(() => seed.slice(0, FEED_ROWS));
   const [fresh, setFresh] = useState<ReadonlySet<string>>(new Set());
   const now = useNow(renderedAt);
+  const t = useT();
 
   // Server re-sync: back-fills anything the stream missed (sleep, reconnect).
   useEffect(() => {
@@ -97,15 +100,15 @@ export function LiveFeed({ seed, renderedAt }: { seed: FeedItem[]; renderedAt: n
   return (
     <section className="hp-panel" aria-labelledby="hp-feed-title">
       <header className="hp-panel-head">
-        <h3 id="hp-feed-title">Live feed</h3>
+        <h3 id="hp-feed-title">{t("Live feed")}</h3>
         <span className="hp-stream" data-state={state}>
           <i aria-hidden />
-          {state === "open" ? "streaming" : state === "connecting" ? "connecting" : "offline"}
+          {state === "open" ? t("streaming") : state === "connecting" ? t("connecting") : t("offline")}
         </span>
       </header>
 
       {items.length === 0 ? (
-        <p className="hp-empty">Waiting for the next big drop…</p>
+        <p className="hp-empty">{t("Waiting for the next big drop…")}</p>
       ) : (
         <ol className="hp-feed-list">
           {items.map((item) => (
@@ -125,7 +128,7 @@ export function LiveFeed({ seed, renderedAt }: { seed: FeedItem[]; renderedAt: n
 
               <span className="hp-feed-body">
                 <span className="hp-feed-line">
-                  <FeedText link={item.who} strong /> {item.verb}{" "}
+                  <FeedText link={item.who} strong /> {t(item.verb)}{" "}
                   {item.what && (
                     <span className="hp-feed-what">
                       <FeedText link={item.what} />
@@ -148,7 +151,7 @@ export function LiveFeed({ seed, renderedAt }: { seed: FeedItem[]; renderedAt: n
                   </span>
                 )}
                 <time dateTime={new Date(item.ts * 1000).toISOString()}>
-                  {formatAgo(item.ts, now)}
+                  {formatAgo(item.ts, now, t)}
                 </time>
               </span>
             </li>
@@ -157,7 +160,7 @@ export function LiveFeed({ seed, renderedAt }: { seed: FeedItem[]; renderedAt: n
       )}
 
       <footer className="hp-panel-foot">
-        <span>Drops of 10M+, pets, top-25 personal bests and new arrivals</span>
+        <span>{t("Drops of 10M+, pets, top-25 personal bests and new arrivals")}</span>
       </footer>
     </section>
   );
@@ -171,9 +174,19 @@ export function LiveFeed({ seed, renderedAt }: { seed: FeedItem[]; renderedAt: n
 const ROW_PX = 44;
 const DELTA_BADGE_MS = 2_600;
 
-const KINDS: { key: BoardKind; label: string; noun: string; tab: string }[] = [
-  { key: "players", label: "Players", noun: "players", tab: "players" },
-  { key: "clans", label: "Clans", noun: "clans", tab: "groups" },
+const KINDS: { key: BoardKind; label: string; ranked: string; tab: string }[] = [
+  {
+    key: "players",
+    label: msg("Players"),
+    ranked: msg("<b>{count}</b> players ranked {period}"),
+    tab: "players",
+  },
+  {
+    key: "clans",
+    label: msg("Clans"),
+    ranked: msg("<b>{count}</b> clans ranked {period}"),
+    tab: "groups",
+  },
 ];
 
 export function Leaderboard({ boards }: { boards: BoardSet }) {
@@ -181,6 +194,7 @@ export function Leaderboard({ boards }: { boards: BoardSet }) {
   const [kind, setKind] = useState<BoardKind>("players");
   const [live, setLive] = useState(boards);
   const [deltas, setDeltas] = useState<ReadonlyMap<number, number>>(new Map());
+  const t = useT();
 
   // Server re-sync is the authority: it carries clan totals and anyone who has
   // climbed into a top-N from below it, neither of which the stream can tell us.
@@ -228,7 +242,7 @@ export function Leaderboard({ boards }: { boards: BoardSet }) {
   });
 
   const board = live[period][kind];
-  const phrase = BOARD_PERIODS.find((p) => p.key === period)!.phrase;
+  const phrase = t(BOARD_PERIODS.find((p) => p.key === period)!.phrase);
   const meta = KINDS.find((k) => k.key === kind)!;
   const max = board.rows.reduce((m, r) => Math.max(m, r.value), 0);
 
@@ -246,15 +260,15 @@ export function Leaderboard({ boards }: { boards: BoardSet }) {
   return (
     <section className="hp-panel" aria-labelledby="hp-lb-title">
       <header className="hp-panel-head">
-        <h3 id="hp-lb-title">Top loot</h3>
+        <h3 id="hp-lb-title">{t("Top loot")}</h3>
         <span className="hp-stream" data-state={state}>
           <i aria-hidden />
-          {kind === "players" ? "live per drop" : "refreshes every 2 min"}
+          {kind === "players" ? t("live per drop") : t("refreshes every 2 min")}
         </span>
       </header>
 
       <div className="hp-lb-controls">
-        <div className="hp-seg" role="group" aria-label="Leaderboard period">
+        <div className="hp-seg" role="group" aria-label={t("Leaderboard period")}>
           {BOARD_PERIODS.map((p) => (
             <button
               key={p.key}
@@ -262,11 +276,11 @@ export function Leaderboard({ boards }: { boards: BoardSet }) {
               aria-pressed={period === p.key}
               onClick={() => setPeriod(p.key)}
             >
-              {p.label}
+              {t(p.label)}
             </button>
           ))}
         </div>
-        <div className="hp-seg" role="group" aria-label="Players or clans">
+        <div className="hp-seg" role="group" aria-label={t("Players or clans")}>
           {KINDS.map((k) => (
             <button
               key={k.key}
@@ -274,14 +288,16 @@ export function Leaderboard({ boards }: { boards: BoardSet }) {
               aria-pressed={kind === k.key}
               onClick={() => setKind(k.key)}
             >
-              {k.label}
+              {t(k.label)}
             </button>
           ))}
         </div>
       </div>
 
       {board.rows.length === 0 ? (
-        <p className="hp-empty">Nobody is on this board yet. It fills up as drops are tracked.</p>
+        <p className="hp-empty">
+          {t("Nobody is on this board yet. It fills up as drops are tracked.")}
+        </p>
       ) : (
         <ol className="hp-lb-rows" style={{ height: board.rows.length * ROW_PX }}>
           {placed.map(({ row, index }) => {
@@ -335,10 +351,13 @@ export function Leaderboard({ boards }: { boards: BoardSet }) {
 
       <footer className="hp-panel-foot">
         <span>
-          <b>{formatCount(board.ranked)}</b> {meta.noun} ranked {phrase}
+          {rich(t, meta.ranked, { b: (c) => <b>{c}</b> }, {
+            count: formatCount(board.ranked),
+            period: phrase,
+          })}
         </span>
         <Link href={`/leaderboards?tab=${meta.tab}&period=${period}` as Route} className="hp-more">
-          Full leaderboards →
+          {t("Full leaderboards →")}
         </Link>
       </footer>
     </section>
@@ -380,6 +399,7 @@ export function SessionPulse() {
     biggest: null,
     series: [],
   });
+  const t = useT();
 
   const { state } = useEventStream(["global"], (event) => {
     if (event.type !== "leaderboard_delta") return;
@@ -417,30 +437,30 @@ export function SessionPulse() {
   return (
     <section className="hp-panel" aria-labelledby="hp-session-title">
       <header className="hp-panel-head">
-        <h3 id="hp-session-title">Since you arrived</h3>
+        <h3 id="hp-session-title">{t("Since you arrived")}</h3>
         <span className="hp-stream" data-state={state}>
           <i aria-hidden />
-          counted in your browser
+          {t("counted in your browser")}
         </span>
       </header>
 
       <dl className="hp-session-stats">
         <div>
-          <dt>Drops tracked</dt>
+          <dt>{t("Drops tracked")}</dt>
           <dd>{formatCount(stats.drops)}</dd>
         </div>
         <div>
-          <dt>Worth</dt>
+          <dt>{t("Worth")}</dt>
           <dd>
             {formatGp(stats.gp)} <small>gp</small>
           </dd>
         </div>
         <div>
-          <dt>Players looting</dt>
+          <dt>{t("Players looting")}</dt>
           <dd>{formatCount(stats.players)}</dd>
         </div>
         <div>
-          <dt>Biggest so far</dt>
+          <dt>{t("Biggest so far")}</dt>
           <dd>
             {stats.biggest ? (
               <>
@@ -450,7 +470,7 @@ export function SessionPulse() {
                 <small>{stats.biggest.name}</small>
               </>
             ) : (
-              <small>waiting…</small>
+              <small>{t("waiting…")}</small>
             )}
           </dd>
         </div>
@@ -468,7 +488,7 @@ export function SessionPulse() {
           );
         })}
       </div>
-      <p className="hp-spark-label">drops per second, last minute</p>
+      <p className="hp-spark-label">{t("drops per second, last minute")}</p>
     </section>
   );
 }

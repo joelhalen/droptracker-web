@@ -7,6 +7,7 @@ import { defaultPlayerLayout } from "@/lib/page-layout/catalog";
 import { loadPlayerPageContext } from "@/lib/page-layout/load";
 import { EntityDisambiguation } from "@/components/entity-disambiguation";
 import { PlayerPageView } from "@/components/page-layout/player-page-view";
+import { getT } from "@/lib/i18n/server";
 
 export const revalidate = 30;
 
@@ -14,25 +15,32 @@ type Params = Promise<{ id: string }>;
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { id } = await params;
+  const t = await getT();
   const ref = await resolveRef("player", id).catch(() => null);
-  if (!ref || ref.ambiguous) return { title: "Player" };
+  if (!ref || ref.ambiguous) return { title: t("Player") };
   try {
     const player = await api.player(ref.id);
     const facts = [
-      player.total_loot ? `${player.total_loot.value_formatted} GP looted this month` : null,
-      player.global_rank != null ? `global rank #${player.global_rank.toLocaleString("en-US")}` : null,
+      player.total_loot
+        ? t("{value} GP looted this month", { value: player.total_loot.value_formatted })
+        : null,
+      player.global_rank != null
+        ? t("global rank #{rank}", { rank: player.global_rank.toLocaleString("en-US") })
+        : null,
     ].filter(Boolean);
     return {
       ...entitySocialMetadata("players", player.id, {
         title: player.name,
         description: facts.length
-          ? `${player.name} on DropTracker: ${facts.join(", ")}.`
-          : `${player.name}'s Old School RuneScape loot, personal bests and collection log on DropTracker.`,
+          ? t("{name} on DropTracker: {facts}.", { name: player.name, facts: facts.join(", ") })
+          : t("{name}'s Old School RuneScape loot, personal bests and collection log on DropTracker.", {
+              name: player.name,
+            }),
       }),
       alternates: entityCanonical("players", player.id, player.canonical_slug),
     };
   } catch {
-    return { title: "Player" };
+    return { title: t("Player") };
   }
 }
 

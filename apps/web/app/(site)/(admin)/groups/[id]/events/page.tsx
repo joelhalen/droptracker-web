@@ -10,8 +10,13 @@ import { FeatureGate } from "@/components/feature-gate";
 import { EmptyState } from "@/components/ui";
 import { DraftStartNote, EventWindow } from "@/components/local-time";
 import { sortEventsChronologically } from "@/lib/events";
+import { msg } from "@/lib/i18n";
+import { getT } from "@/lib/i18n/server";
 
-export const metadata: Metadata = { title: "Events" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Events") };
+}
 
 type Params = Promise<{ id: string }>;
 
@@ -21,10 +26,17 @@ const STATUS_CHIP: Record<string, string> = {
   past: "bg-osrs-brown-dark/60 text-osrs-parchment-dark/50",
 };
 
+const STATUS_LABEL: Record<string, string> = {
+  draft: msg("draft"),
+  active: msg("active"),
+  past: msg("past"),
+};
+
 export default async function GroupEventsPage({ params }: { params: Params }) {
   const { id } = await params;
   const groupId = Number(id);
   if (!Number.isFinite(groupId)) notFound();
+  const t = await getT();
 
   // Authed list so the backend includes this admin's drafts (Task 21).
   const [events, subscription, tiers, user, invitations, templates] = await Promise.all([
@@ -64,7 +76,7 @@ export default async function GroupEventsPage({ params }: { params: Params }) {
       {battles.length > 0 && (
         <section>
           <h2 className="heading-rule text-osrs-gold mb-4 pb-1 text-lg font-semibold">
-            Clan battles you&apos;re in
+            {t("Clan battles you're in")}
           </h2>
           <ul className="divide-osrs-bronze/20 divide-y">
             {battles.map((e) => (
@@ -79,7 +91,7 @@ export default async function GroupEventsPage({ params }: { params: Params }) {
                   <span
                     className={`${STATUS_CHIP[e.status] ?? ""} shrink-0 rounded px-1.5 py-0.5 text-xs font-medium uppercase tracking-wide`}
                   >
-                    {e.status}
+                    {STATUS_LABEL[e.status] ? t(STATUS_LABEL[e.status]!) : e.status}
                   </span>
                 </div>
                 <EventDates event={e} />
@@ -95,42 +107,39 @@ export default async function GroupEventsPage({ params }: { params: Params }) {
     <div className="space-y-8">
       <div className="grid gap-10 lg:grid-cols-2">
         <section>
-          <h2 className="heading-rule text-osrs-gold mb-4 pb-1 text-lg font-semibold">New event</h2>
+          <h2 className="heading-rule text-osrs-gold mb-4 pb-1 text-lg font-semibold">{t("New event")}</h2>
           <p className="text-osrs-parchment-dark/60 mb-3 text-sm">
-            Guided setup walks through everything one step at a time: name and format, schedule,
-            joining rules, tasks, teams and Discord, with nothing required up front. Stop anywhere
-            and your draft is saved. A draft goes live when you launch it, or on its own once its
-            start date arrives.
+            {t("Guided setup walks through everything one step at a time: name and format, schedule, joining rules, tasks, teams and Discord, with nothing required up front. Stop anywhere and your draft is saved. A draft goes live when you launch it, or on its own once its start date arrives.")}
           </p>
           <div className="flex flex-wrap items-center gap-3">
             <Link
               href={`/groups/${groupId}/events/new` as Route}
               className="bg-osrs-bronze text-osrs-parchment hover:bg-osrs-gold hover:text-osrs-brown-dark rounded px-4 py-2 text-sm font-medium"
             >
-              Create event →
+              {t("Create event →")}
             </Link>
             <span className="text-osrs-parchment-dark/50 text-xs">
-              Re-running a past event? Templates live there too.
+              {t("Re-running a past event? Templates live there too.")}
             </span>
           </div>
         </section>
 
         <section>
           <div className="heading-rule mb-4 flex items-baseline justify-between pb-1">
-            <h2 className="text-osrs-gold text-lg font-semibold">Events</h2>
+            <h2 className="text-osrs-gold text-lg font-semibold">{t("Events")}</h2>
             <span
               className="text-osrs-parchment-dark/60 text-xs"
-              title="Simultaneously active events allowed by the group's subscription tier"
+              title={t("Simultaneously active events allowed by the group's subscription tier")}
             >
-              active {activeCount} / {limitLabel} (tier limit)
+              {t("active {count} / {limit} (tier limit)", { count: activeCount, limit: limitLabel })}
             </span>
           </div>
           {ownEvents.length ? (
             <GroupedEventList groupId={groupId} events={ownEvents} />
           ) : (
             <EmptyState
-              title="No events yet"
-              hint="Create one to add tasks, teams, and bingo boards."
+              title={t("No events yet")}
+              hint={t("Create one to add tasks, teams, and bingo boards.")}
             />
           )}
         </section>
@@ -160,7 +169,8 @@ export default async function GroupEventsPage({ params }: { params: Params }) {
  * and for drafts how they go live. A draft with a start date starts on its own
  * at that time (the events worker needs no launch), so it is called out with a
  * link straight to the wizard's Schedule step (step 1 for every event kind). */
-function EventDates({ event: e, scheduleHref }: { event: EventSummary; scheduleHref?: string }) {
+async function EventDates({ event: e, scheduleHref }: { event: EventSummary; scheduleHref?: string }) {
+  const t = await getT();
   return (
     <div className="text-osrs-parchment-dark/55 mt-1 space-y-0.5 text-xs">
       <p>
@@ -173,7 +183,7 @@ function EventDates({ event: e, scheduleHref }: { event: EventSummary; scheduleH
             <>
               {" · "}
               <Link href={scheduleHref as Route} className="underline-offset-2 hover:underline">
-                {e.starts_at == null ? "Set a start date" : "Change start date"}
+                {e.starts_at == null ? t("Set a start date") : t("Change start date")}
               </Link>
             </>
           )}
@@ -190,7 +200,8 @@ const PAST_VISIBLE = 5;
  * date (which goes live on its own) can't hide among drafts that won't: Live,
  * Starts automatically, Drafts with no start date, Past. `events` arrive in
  * `sortEventsChronologically` order, which each bucket keeps. */
-function GroupedEventList({ groupId, events }: { groupId: number; events: EventSummary[] }) {
+async function GroupedEventList({ groupId, events }: { groupId: number; events: EventSummary[] }) {
+  const t = await getT();
   const live = events.filter((e) => e.status === "active");
   const autoStart = events.filter((e) => e.status === "draft" && e.starts_at != null);
   const undated = events.filter((e) => e.status === "draft" && e.starts_at == null);
@@ -199,15 +210,15 @@ function GroupedEventList({ groupId, events }: { groupId: number; events: EventS
   return (
     <div className="space-y-6">
       {live.length > 0 && (
-        <EventBucket title="Live" count={live.length}>
+        <EventBucket title={t("Live")} count={live.length}>
           {live.map(row)}
         </EventBucket>
       )}
       {autoStart.length > 0 && (
         <EventBucket
-          title="Starts automatically"
+          title={t("Starts automatically")}
           count={autoStart.length}
-          hint="Drafts with a start date go live on their own at that time. Change or clear the date if that isn't the plan."
+          hint={t("Drafts with a start date go live on their own at that time. Change or clear the date if that isn't the plan.")}
           accent
         >
           {autoStart.map(row)}
@@ -215,21 +226,21 @@ function GroupedEventList({ groupId, events }: { groupId: number; events: EventS
       )}
       {undated.length > 0 && (
         <EventBucket
-          title="Drafts with no start date"
+          title={t("Drafts with no start date")}
           count={undated.length}
-          hint="These only start when you launch them or give them a start date."
+          hint={t("These only start when you launch them or give them a start date.")}
         >
           {undated.map(row)}
         </EventBucket>
       )}
       {past.length > 0 && (
-        <EventBucket title="Past" count={past.length}>
+        <EventBucket title={t("Past")} count={past.length}>
           {past.slice(0, PAST_VISIBLE).map(row)}
           {past.length > PAST_VISIBLE && (
             <li>
               <details className="group">
                 <summary className="text-osrs-gold-bright cursor-pointer py-3 text-xs hover:underline">
-                  Show {past.length - PAST_VISIBLE} older
+                  {t("Show {count} older", { count: past.length - PAST_VISIBLE })}
                 </summary>
                 <ul className="divide-osrs-bronze/20 divide-y">
                   {past.slice(PAST_VISIBLE).map(row)}
@@ -270,7 +281,8 @@ function EventBucket({
   );
 }
 
-function GroupEventRow({ groupId, event: e }: { groupId: number; event: EventSummary }) {
+async function GroupEventRow({ groupId, event: e }: { groupId: number; event: EventSummary }) {
+  const t = await getT();
   return (
     <li className="py-3">
       <div className="flex items-center justify-between gap-2">
@@ -286,13 +298,13 @@ function GroupEventRow({ groupId, event: e }: { groupId: number; event: EventSum
               href={`/groups/${groupId}/events/new?event=${e.id}` as Route}
               className="text-osrs-gold-bright text-xs hover:underline"
             >
-              Continue setup →
+              {t("Continue setup →")}
             </Link>
           )}
           <span
             className={`${STATUS_CHIP[e.status] ?? ""} rounded px-1.5 py-0.5 text-xs font-medium uppercase tracking-wide`}
           >
-            {e.status}
+            {STATUS_LABEL[e.status] ? t(STATUS_LABEL[e.status]!) : e.status}
           </span>
         </span>
       </div>

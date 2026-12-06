@@ -9,11 +9,13 @@ import type { Route } from "next";
 import { usePathname, useRouter } from "next/navigation";
 import { useTransition } from "react";
 import { EVENTS_VIEW_COOKIE, type EventsView } from "@/lib/event-timeline";
+import { msg } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/events";
 
 const OPTIONS: { key: EventsView; label: string; icon: React.ReactNode }[] = [
   {
     key: "timeline",
-    label: "Timeline",
+    label: msg("Timeline"),
     icon: (
       <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" aria-hidden>
         <path d="M3 2v12" stroke="currentColor" strokeWidth="1.5" fill="none" />
@@ -25,7 +27,7 @@ const OPTIONS: { key: EventsView; label: string; icon: React.ReactNode }[] = [
   },
   {
     key: "list",
-    label: "List",
+    label: msg("List"),
     icon: (
       <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" aria-hidden>
         <rect x="1.5" y="2" width="5.5" height="5" rx="1" fill="currentColor" />
@@ -41,6 +43,7 @@ export function EventsViewSwitch({ current, group }: { current: EventsView; grou
   const router = useRouter();
   const pathname = usePathname();
   const [pending, startTransition] = useTransition();
+  const t = useT();
 
   function choose(view: EventsView) {
     if (view === current) return;
@@ -60,7 +63,7 @@ export function EventsViewSwitch({ current, group }: { current: EventsView; grou
   return (
     <div
       role="group"
-      aria-label="Events view"
+      aria-label={t("Events view")}
       className={`border-osrs-bronze/40 bg-osrs-surface-1 inline-flex shrink-0 rounded-lg border p-0.5 ${pending ? "opacity-70" : ""}`}
     >
       {OPTIONS.map((o) => {
@@ -78,7 +81,7 @@ export function EventsViewSwitch({ current, group }: { current: EventsView; grou
             }`}
           >
             {o.icon}
-            {o.label}
+            {t(o.label)}
           </button>
         );
       })}

@@ -20,6 +20,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { EventItemSourceNpc } from "@droptracker/api-types";
 import { formatRarity } from "@/lib/format";
+import { rich } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/players";
 
 const IMG_BASE = "https://www.droptracker.io/img";
 
@@ -51,6 +53,7 @@ export function ItemSourceRestriction({
   fetchSources: (itemName: string) => Promise<EventItemSourceNpc[]>;
   disabled?: boolean;
 }) {
+  const t = useT();
   const [open, setOpen] = useState(npcs.length > 0);
   const [sources, setSources] = useState<EventItemSourceNpc[] | null>(null);
   const [loading, setLoading] = useState(false);
@@ -152,7 +155,7 @@ export function ItemSourceRestriction({
           }}
           className="accent-osrs-gold"
         />
-        <span className="text-osrs-parchment-dark/80">Only count drops from specific NPCs</span>
+        <span className="text-osrs-parchment-dark/80">{t("Only count drops from specific NPCs")}</span>
         {open && sources && sources.length > 0 && (
           <span className="text-osrs-gold-bright ml-auto shrink-0">
             {sources.filter(chipOn).length}/{sources.length}
@@ -163,9 +166,9 @@ export function ItemSourceRestriction({
       {open && (
         <div className="mt-2">
           {loading ? (
-            <p className="text-osrs-parchment-dark/50 text-xs">Loading drop sources…</p>
+            <p className="text-osrs-parchment-dark/50 text-xs">{t("Loading drop sources…")}</p>
           ) : error ? (
-            <p className="text-osrs-red/80 text-xs">Couldn&apos;t load drop sources — try again.</p>
+            <p className="text-osrs-red/80 text-xs">{t("Couldn't load drop sources — try again.")}</p>
           ) : sources && sources.length ? (
             <>
               <div className="mb-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -173,8 +176,8 @@ export function ItemSourceRestriction({
                   <input
                     value={filter}
                     onChange={(e) => setFilter(e.target.value)}
-                    placeholder="Filter sources…"
-                    aria-label="Filter drop sources by name"
+                    placeholder={t("Filter sources…")}
+                    aria-label={t("Filter drop sources by name")}
                     disabled={disabled}
                     onKeyDown={(e) => {
                       // The control sits inside the task <form>; Enter here
@@ -191,7 +194,7 @@ export function ItemSourceRestriction({
                     disabled={disabled || visible.length === 0 || visibleOn === visible.length}
                     className={bulkBtnClass}
                   >
-                    {filtered ? "Select shown" : "Select all"}
+                    {filtered ? t("Select shown") : t("Select all")}
                   </button>
                   <span className="text-osrs-parchment-dark/30" aria-hidden>
                     ·
@@ -202,13 +205,13 @@ export function ItemSourceRestriction({
                     disabled={disabled || (filtered ? visibleOn === 0 : npcs.length === 0)}
                     className={bulkBtnClass}
                   >
-                    {filtered ? "Deselect shown" : "Deselect all"}
+                    {filtered ? t("Deselect shown") : t("Deselect all")}
                   </button>
                 </div>
               </div>
               {filtered && visible.length === 0 && (
                 <p className="text-osrs-parchment-dark/50 text-xs">
-                  No sources match &ldquo;{filter.trim()}&rdquo;.
+                  {t("No sources match “{query}”.", { query: filter.trim() })}
                 </p>
               )}
               <div className="flex flex-wrap gap-1.5">
@@ -221,9 +224,14 @@ export function ItemSourceRestriction({
                       onClick={() => toggle(src)}
                       aria-pressed={on}
                       disabled={disabled}
-                      title={`${src.name} · ${formatRarity(src.rarity)}${
-                        src.tracked ? "" : " · never seen in tracked drops"
-                      }`}
+                      title={
+                        src.tracked
+                          ? `${src.name} · ${formatRarity(src.rarity, t)}`
+                          : t("{name} · {rarity} · never seen in tracked drops", {
+                              name: src.name,
+                              rarity: formatRarity(src.rarity, t),
+                            })
+                      }
                       className={`flex items-center gap-1.5 rounded border px-2 py-1 text-xs ${
                         on
                           ? "border-osrs-gold bg-osrs-gold/15 text-osrs-gold-bright"
@@ -242,7 +250,7 @@ export function ItemSourceRestriction({
                       />
                       <span>{src.name}</span>
                       {!src.tracked && (
-                        <span className="text-amber-500" title="Never seen in tracked drops">
+                        <span className="text-amber-500" title={t("Never seen in tracked drops")}>
                           ⚠
                         </span>
                       )}
@@ -252,7 +260,7 @@ export function ItemSourceRestriction({
               </div>
               {filtered && visible.length > 0 && (
                 <p className="text-osrs-parchment-dark/50 mt-1 text-[11px]">
-                  Showing {visible.length} of {sources.length} sources.
+                  {t("Showing {shown} of {total} sources.", { shown: visible.length, total: sources.length })}
                 </p>
               )}
               {npcs.length === 0 && (
@@ -260,14 +268,17 @@ export function ItemSourceRestriction({
                   role="alert"
                   className="mt-1.5 rounded border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-[11px] text-amber-400"
                 >
-                  ⚠ No sources selected: this restriction is inactive and the item counts from{" "}
-                  <strong>any</strong> source. Pick at least one NPC above, or untick the box.
+                  {rich(
+                    t,
+                    "⚠ No sources selected: this restriction is inactive and the item counts from <strong>any</strong> source. Pick at least one NPC above, or untick the box.",
+                    { strong: (c) => <strong>{c}</strong> },
+                  )}
                 </p>
               )}
             </>
           ) : (
             <p className="text-osrs-parchment-dark/50 text-xs">
-              No known drop sources for this item — it can&apos;t be restricted by NPC.
+              {t("No known drop sources for this item — it can't be restricted by NPC.")}
             </p>
           )}
         </div>

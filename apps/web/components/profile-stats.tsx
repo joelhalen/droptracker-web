@@ -1,3 +1,5 @@
+"use client";
+
 /**
  * Stat blocks for the public group/player profile pages: ranked member lists,
  * most-farmed boss meters, and PB record showcases. Server components — all
@@ -12,12 +14,14 @@ import { EntityHoverCard } from "@/components/entity-hover-card";
 import { EmbedImg, EntityLink } from "@/components/entity-link";
 import { Badge, Card, EntityChip, RankMedal } from "@/components/ui";
 import { formatRelativeTime } from "@/lib/format";
+import { useT } from "@/lib/i18n/areas/groups";
 
 const IMG_BASE = "https://www.droptracker.io/img";
 const NEW_RECORD_WINDOW_S = 7 * 24 * 3600;
 
 /** Ranked members by monthly loot, with a relative meter per row. */
 export function TopPlayersList({ players }: { players: GroupTopPlayer[] }) {
+  const t = useT();
   const max = Math.max(...players.map((p) => p.loot.value), 1);
   return (
     <ol className="stagger-children divide-osrs-bronze/15 divide-y">
@@ -29,7 +33,7 @@ export function TopPlayersList({ players }: { players: GroupTopPlayer[] }) {
               kind="player"
               id={p.id}
               name={p.name}
-              seed={{ rank: p.rank, loot: p.loot.value_formatted, periodLabel: "this month" }}
+              seed={{ rank: p.rank, loot: p.loot.value_formatted, periodLabel: t("this month") }}
               className="flex min-w-0"
             >
               <EntityChip
@@ -57,6 +61,7 @@ export function TopPlayersList({ players }: { players: GroupTopPlayer[] }) {
 
 /** Most-farmed NPCs this month — icon, drop count, loot meter. */
 export function BossActivityList({ bosses }: { bosses: TopBoss[] }) {
+  const t = useT();
   const max = Math.max(...bosses.map((b) => b.loot.value), 1);
   return (
     <ul className="stagger-children space-y-3">
@@ -91,7 +96,7 @@ export function BossActivityList({ bosses }: { bosses: TopBoss[] }) {
                 />
               </div>
               <span className="text-osrs-parchment-dark/60 shrink-0 text-xs tabular-nums">
-                {b.drops.toLocaleString()} drops
+                {t.plural(b.drops, "{count} drop", "{count} drops", { count: b.drops.toLocaleString() })}
               </span>
             </div>
           </div>
@@ -103,6 +108,7 @@ export function BossActivityList({ bosses }: { bosses: TopBoss[] }) {
 
 /** Group records: the fastest kill per boss and who holds it. */
 export function RecordsShowcase({ records }: { records: GroupRecord[] }) {
+  const t = useT();
   const now = Math.floor(Date.now() / 1000);
   return (
     <div className="stagger-children grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -116,7 +122,7 @@ export function RecordsShowcase({ records }: { records: GroupRecord[] }) {
           >
             {isNew && (
               <Badge variant="gold" className="absolute top-2 right-2">
-                New
+                {t("New")}
               </Badge>
             )}
             <div className="flex items-center gap-2.5">
@@ -159,7 +165,7 @@ export function RecordsShowcase({ records }: { records: GroupRecord[] }) {
             </div>
             {r.date_ts > 0 && (
               <div className="text-osrs-parchment-dark/50 mt-1 text-xs">
-                {formatRelativeTime(r.date_ts)}
+                {formatRelativeTime(r.date_ts, t)}
               </div>
             )}
           </Card>

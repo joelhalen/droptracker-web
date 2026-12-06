@@ -5,6 +5,8 @@
  * so the config editor can tell, before an admin saves, whether the bot will
  * actually be able to run both counters. Keep the two in step.
  */
+// i18n-area: groups
+import { msg } from "@/lib/i18n";
 
 /** The snowflake in a `vc_to_display_*` value, or null if there isn't one.
  *
@@ -46,9 +48,9 @@ export function collidingVoiceCounterChannel(loot: unknown, members: unknown): s
  * then member count, then clan bank (suggestion #274). On a shared channel the
  * LAST one written is the name that shows. */
 export const VOICE_COUNTERS = [
-  { key: "vc_to_display_monthly_loot", label: "Monthly loot voice channel", shows: "monthly loot total" },
-  { key: "vc_to_display_droptracker_users", label: "Member count voice channel", shows: "member count" },
-  { key: "vc_to_display_bank_balance", label: "Clan bank voice channel", shows: "clan bank balance" },
+  { key: "vc_to_display_monthly_loot", label: msg("Monthly loot voice channel"), shows: msg("monthly loot total") },
+  { key: "vc_to_display_droptracker_users", label: msg("Member count voice channel"), shows: msg("member count") },
+  { key: "vc_to_display_bank_balance", label: msg("Clan bank voice channel"), shows: msg("clan bank balance") },
 ] as const;
 
 export type VoiceCounter = (typeof VOICE_COUNTERS)[number];

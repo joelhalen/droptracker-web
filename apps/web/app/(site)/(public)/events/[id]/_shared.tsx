@@ -13,6 +13,8 @@ import type { EventDetail, EventSummary } from "@droptracker/api-types";
 import { AccessDenied } from "@/components/access-denied";
 import { EventWindow, ScoringWindowBadge } from "@/components/local-time";
 import { TabNav } from "@/components/tab-nav";
+import { msg, type Translator } from "@/lib/i18n";
+import { getT } from "@/lib/i18n/server";
 
 type Viewer = { players: unknown[] } | null;
 
@@ -27,6 +29,7 @@ export async function loadEventForView(
   user: Viewer,
   returnTo: string,
 ): Promise<{ event: EventDetail } | { denied: React.ReactNode }> {
+  const t = await getT();
   try {
     const event = await (user ? api.eventForAdmin(eventId) : api.event(eventId));
     return { event };
@@ -39,9 +42,11 @@ export async function loadEventForView(
       return {
         denied: (
           <AccessDenied
-            title="This event isn't live yet"
-            message="The organizers haven't published this event, so it's only visible to event admins and members of participating clans. If your clan is taking part, ask a clan admin to add you to the group on DropTracker. Then this page will open right up."
-            back={{ href: "/events", label: "Browse events" }}
+            title={t("This event isn't live yet")}
+            message={t(
+              "The organizers haven't published this event, so it's only visible to event admins and members of participating clans. If your clan is taking part, ask a clan admin to add you to the group on DropTracker. Then this page will open right up.",
+            )}
+            back={{ href: "/events", label: t("Browse events") }}
           />
         ),
       };
@@ -50,9 +55,11 @@ export async function loadEventForView(
       return {
         denied: (
           <AccessDenied
-            title="This event is private"
-            message="The organizers have limited this event to members of participating clans. If your clan is taking part, ask a clan admin to add you to the group on DropTracker to get access."
-            back={{ href: "/events", label: "Browse events" }}
+            title={t("This event is private")}
+            message={t(
+              "The organizers have limited this event to members of participating clans. If your clan is taking part, ask a clan admin to add you to the group on DropTracker to get access.",
+            )}
+            back={{ href: "/events", label: t("Browse events") }}
           />
         ),
       };
@@ -62,10 +69,12 @@ export async function loadEventForView(
         return {
           denied: (
             <AccessDenied
-              title="Event not available"
-              message="This event doesn't exist, or it's restricted to participants. If someone shared this link with you, sign in with Discord and we'll bring you back here to check your access."
+              title={t("Event not available")}
+              message={t(
+                "This event doesn't exist, or it's restricted to participants. If someone shared this link with you, sign in with Discord and we'll bring you back here to check your access.",
+              )}
               signInReturnTo={returnTo}
-              back={{ href: "/events", label: "Browse events" }}
+              back={{ href: "/events", label: t("Browse events") }}
             />
           ),
         };
@@ -82,23 +91,30 @@ const STATUS_STYLES: Record<string, string> = {
   past: "text-osrs-parchment-dark/60",
 };
 
+const STATUS_LABELS: Record<string, string> = {
+  draft: msg("upcoming"),
+  active: msg("active"),
+  past: msg("past"),
+};
+
 /** Event header (name, status, window, description, draft note) + the
  * Overview / Players / Teams tab bar. Shared by all three tab pages.
  *
  * Takes a summary plus the detail's optional `schedule`: every caller loads
  * the full event, and a scheduled event's live/paused state is the first thing
  * a player needs off this header (web82a). */
-export function EventPageHeader({
+export async function EventPageHeader({
   event,
 }: {
   event: EventSummary & Partial<Pick<EventDetail, "schedule" | "competition">>;
 }) {
   // SOTW/BOTW (web105a): an individual race has no Teams surface; a team race
   // does (its race team table).
+  const t = await getT();
   const isCompetition = event.kind === "sotw" || event.kind === "botw";
   const tabs = [
-    { href: `/events/${event.id}`, label: "Overview" },
-    { href: `/events/${event.id}/players`, label: "Players" },
+    { href: `/events/${event.id}`, label: t("Overview") },
+    { href: `/events/${event.id}/players`, label: t("Players") },
     // matchPrefix keeps Teams active on the /teams/[teamId] drill-down.
     ...(isCompetition && event.competition?.format !== "teams"
       ? []
@@ -107,7 +123,7 @@ export function EventPageHeader({
             href: `/events/${event.id}/teams`,
             // A free-for-all's teams are its players, ranked: "Teams" would
             // promise groups that do not exist.
-            label: event.formation_mode === "solo" ? "Standings" : "Teams",
+            label: event.formation_mode === "solo" ? t("Standings") : t("Teams"),
             matchPrefix: true,
           },
         ]),
@@ -119,13 +135,13 @@ export function EventPageHeader({
           href={`/groups/${event.group_id}` as Route}
           className="text-osrs-parchment-dark/60 text-sm hover:text-osrs-gold-bright"
         >
-          ← Group
+          ← {t("Group")}
         </Link>
       )}
       <div className="mt-1 flex flex-wrap items-center gap-3">
         <h1 className="text-osrs-gold text-3xl font-bold">{event.name}</h1>
         <span className={`text-sm capitalize ${STATUS_STYLES[event.status] ?? ""}`}>
-          ● {event.status === "draft" ? "upcoming" : event.status}
+          ● {STATUS_LABELS[event.status] ? t(STATUS_LABELS[event.status]!) : event.status}
         </span>
       </div>
       <p className="text-osrs-parchment-dark/60 mt-1 text-sm">
@@ -136,11 +152,11 @@ export function EventPageHeader({
       {isCompetition && event.competition && (
         <p className="mt-1 flex flex-wrap items-center gap-2 text-sm">
           <span className="text-osrs-parchment">
-            {event.kind === "sotw" ? "⚔️ Skill of the Week" : "⚔️ Boss of the Week"}
-            {raceTarget(event.competition.metric)
-              ? `: ${raceTarget(event.competition.metric)}`
+            {event.kind === "sotw" ? `⚔️ ${t("Skill of the Week")}` : `⚔️ ${t("Boss of the Week")}`}
+            {raceTarget(event.competition.metric, t)
+              ? `: ${raceTarget(event.competition.metric, t)}`
               : ""}
-            {event.competition.format === "teams" ? " · in teams" : ""}
+            {event.competition.format === "teams" ? ` · ${t("in teams")}` : ""}
           </span>
           {event.competition.wom ? (
             <a
@@ -150,12 +166,12 @@ export function EventPageHeader({
               className="border-osrs-bronze/40 text-osrs-parchment-dark/70 hover:text-osrs-gold-bright rounded border px-1.5 py-px text-xs"
             >
               {event.competition.source_mode === "created"
-                ? "Created on WiseOldMan ↗"
-                : "Mirrors WiseOldMan ↗"}
+                ? t("Created on WiseOldMan ↗")
+                : t("Mirrors WiseOldMan ↗")}
             </a>
           ) : (
             <span className="border-osrs-bronze/40 text-osrs-parchment-dark/60 rounded border px-1.5 py-px text-xs">
-              Hosted on DropTracker
+              {t("Hosted on DropTracker")}
             </span>
           )}
         </p>
@@ -166,19 +182,20 @@ export function EventPageHeader({
       {(event.schedule || event.has_schedule) && (
         <p className="mt-1 flex flex-wrap items-center gap-2 text-sm">
           <span className="text-osrs-parchment-dark/60">
-            ⏱ {event.schedule?.summary ?? event.schedule_summary ?? "Runs on a recurring schedule"}
+            ⏱ {event.schedule?.summary ?? event.schedule_summary ?? t("Runs on a recurring schedule")}
           </span>
           <ScoringWindowBadge schedule={event.schedule} status={event.status} />
         </p>
       )}
-      {event.description && <EventDescription text={event.description} />}
+      {event.description && <EventDescription text={event.description} t={t} />}
       {/* Draft = not started. The page is open to anyone holding the link
           (web74a), so this reads for a stranger too — no "because you're a
           member" claim. */}
       {event.status === "draft" && (
         <p className="border-osrs-gold/30 bg-osrs-gold/10 text-osrs-parchment-dark/90 mt-3 max-w-2xl rounded border px-3 py-2 text-sm">
-          This event hasn&apos;t started yet, so this is a preview of the board and tasks. Sign up
-          now and you&apos;ll be ready the moment it goes live.
+          {t(
+            "This event hasn't started yet, so this is a preview of the board and tasks. Sign up now and you'll be ready the moment it goes live.",
+          )}
         </p>
       )}
       <TabNav tabs={tabs} className="mt-4" />
@@ -189,16 +206,19 @@ export function EventPageHeader({
 /** What a race is for, in the header line. A multi-boss race names its bosses
  * (the backend's `display` is only the first one, which read as a one-boss
  * race). */
-function raceTarget(metric: {
-  kind?: string | null;
-  display?: string | null;
-  npcs?: string[];
-}): string | null {
+function raceTarget(
+  metric: {
+    kind?: string | null;
+    display?: string | null;
+    npcs?: string[];
+  },
+  t: Translator,
+): string | null {
   const npcs = metric.kind === "boss" ? (metric.npcs ?? []) : [];
   if (npcs.length > 1) {
     const title = (n: string) => n.replace(/\b\w/g, (c) => c.toUpperCase());
     const shown = npcs.slice(0, 3).map(title).join(", ");
-    return npcs.length > 3 ? `${shown} +${npcs.length - 3} more` : shown;
+    return npcs.length > 3 ? t("{shown} +{count} more", { shown, count: npcs.length - 3 }) : shown;
   }
   return metric.display ?? null;
 }
@@ -209,7 +229,7 @@ const DESCRIPTION_LINES = 6;
 /** Organisers write descriptions with line breaks (rules, dates, links): keep
  * them, let a long link wrap, and fold a long one so the board isn't pushed
  * a screen down. Native <details>, so it stays a server component. */
-function EventDescription({ text }: { text: string }) {
+function EventDescription({ text, t }: { text: string; t: Translator }) {
   const lines = text.trim().split(/\r?\n/);
   const cls = "text-osrs-parchment-dark/80 mt-3 max-w-2xl break-words whitespace-pre-line";
   if (lines.length <= DESCRIPTION_LINES + 2) return <p className={cls}>{lines.join("\n")}</p>;
@@ -218,8 +238,8 @@ function EventDescription({ text }: { text: string }) {
       <p className={cls}>{lines.slice(0, DESCRIPTION_LINES).join("\n")}</p>
       <details className="group">
         <summary className="text-osrs-gold/80 hover:text-osrs-gold-bright mt-1 cursor-pointer list-none text-sm select-none [&::-webkit-details-marker]:hidden">
-          <span className="group-open:hidden">Read the full description</span>
-          <span className="hidden group-open:inline">Show less</span>
+          <span className="group-open:hidden">{t("Read the full description")}</span>
+          <span className="hidden group-open:inline">{t("Show less")}</span>
         </summary>
         <p className={`${cls} mt-0`}>{lines.slice(DESCRIPTION_LINES).join("\n")}</p>
       </details>

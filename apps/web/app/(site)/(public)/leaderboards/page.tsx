@@ -8,26 +8,32 @@ import { AccountTypeFilterBar } from "@/components/account-type-filter";
 import { accountTypeFilter } from "@/lib/account-types";
 import { PVP_METRICS, PVP_METRIC_LABELS, type PvpMetric } from "@droptracker/api-types";
 import { PERIOD_OPTIONS, DEFAULT_PERIOD, resolvePeriod } from "@/lib/period";
+import { getT } from "@/lib/i18n/server";
+import { msg } from "@/lib/i18n";
 
 export const revalidate = 15;
 
-export const metadata: Metadata = {
-  title: "Leaderboards",
-  description: "Global Old School RuneScape loot leaderboards for players and clans.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return {
+    title: t("Leaderboards"),
+    description: t("Global Old School RuneScape loot leaderboards for players and clans."),
+  };
+}
 
 type SearchParams = Promise<{ tab?: string; period?: string; page?: string; metric?: string; type?: string }>;
 
 const TABS = ["players", "groups", "pvp"] as const;
 const TAB_LABELS: Record<(typeof TABS)[number], string> = {
-  players: "Players",
-  groups: "Groups",
-  pvp: "PvP",
+  players: msg("Players"),
+  groups: msg("Groups"),
+  pvp: msg("PvP"),
 };
 
 export default async function LeaderboardsPage({ searchParams }: { searchParams: SearchParams }) {
   const sp = await searchParams;
-  const tab = TABS.find((t) => t === sp.tab) ?? "players";
+  const t = await getT();
+  const tab = TABS.find((tabKey) => tabKey === sp.tab) ?? "players";
   const metric: PvpMetric = PVP_METRICS.find((m) => m === sp.metric) ?? "loot";
   const periodKey = sp.period ?? DEFAULT_PERIOD;
   const period = resolvePeriod(periodKey);
@@ -67,19 +73,19 @@ export default async function LeaderboardsPage({ searchParams }: { searchParams:
 
   return (
     <div className="space-y-6">
-      <h1 className="text-osrs-gold text-3xl font-bold">Leaderboards</h1>
+      <h1 className="text-osrs-gold text-3xl font-bold">{t("Leaderboards")}</h1>
 
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex gap-1">
-          {TABS.map((t) => (
+          {TABS.map((tabKey) => (
             <Link
-              key={t}
-              href={qs({ tab: t, page: 1 })}
+              key={tabKey}
+              href={qs({ tab: tabKey, page: 1 })}
               className={`rounded px-3 py-1.5 text-sm ${
-                tab === t ? "bg-osrs-bronze text-osrs-parchment" : "text-osrs-parchment-dark/80 hover:text-osrs-gold-bright"
+                tab === tabKey ? "bg-osrs-bronze text-osrs-parchment" : "text-osrs-parchment-dark/80 hover:text-osrs-gold-bright"
               }`}
             >
-              {TAB_LABELS[t]}
+              {t(TAB_LABELS[tabKey])}
             </Link>
           ))}
         </div>
@@ -93,7 +99,7 @@ export default async function LeaderboardsPage({ searchParams }: { searchParams:
                 periodKey === p.key ? "bg-osrs-bronze text-osrs-parchment" : "text-osrs-parchment-dark/80 hover:text-osrs-gold-bright"
               }`}
             >
-              {p.label}
+              {t(p.label)}
             </Link>
           ))}
         </div>
@@ -109,7 +115,7 @@ export default async function LeaderboardsPage({ searchParams }: { searchParams:
                     metric === m ? "bg-osrs-bronze text-osrs-parchment" : "text-osrs-parchment-dark/80 hover:text-osrs-gold-bright"
                   }`}
                 >
-                  {PVP_METRIC_LABELS[m]}
+                  {t(PVP_METRIC_LABELS[m])}
                 </Link>
               ))}
             </div>
@@ -121,7 +127,7 @@ export default async function LeaderboardsPage({ searchParams }: { searchParams:
           <EntitySearch
             key={tab}
             kinds={[tab === "groups" ? "groups" : "players"]}
-            placeholder={tab === "groups" ? "Find a clan…" : "Find a player…"}
+            placeholder={tab === "groups" ? t("Find a clan…") : t("Find a player…")}
           />
         </div>
       </div>
@@ -129,8 +135,9 @@ export default async function LeaderboardsPage({ searchParams }: { searchParams:
       {tab === "pvp" ? (
         <>
           <p className="text-osrs-parchment-dark/70 text-sm">
-            Loot taken from other players. Kills in LMS and other PvP minigames, and kills of
-            your own accounts, don&apos;t count.
+            {t(
+              "Loot taken from other players. Kills in LMS and other PvP minigames, and kills of your own accounts, don't count.",
+            )}
           </p>
           <PvpStandingsTable entries={pvpBoard?.entries ?? []} metric={metric} />
         </>
@@ -140,13 +147,14 @@ export default async function LeaderboardsPage({ searchParams }: { searchParams:
             <AccountTypeFilterBar
               active={accountType}
               hrefFor={(key) => qs({ type: key, page: 1 })}
+              t={t}
             />
           )}
           <LeaderboardTable
             entries={lootBoard?.entries ?? []}
             scope="global"
             kind={tab}
-            emptyHint={accountType ? "No players of this account type are ranked for this period yet." : undefined}
+            emptyHint={accountType ? t("No players of this account type are ranked for this period yet.") : undefined}
           />
         </>
       )}
@@ -155,18 +163,19 @@ export default async function LeaderboardsPage({ searchParams }: { searchParams:
         <div className="flex items-center justify-between pt-2 text-sm">
           {page > 1 ? (
             <Link href={qs({ page: page - 1 })} className="hover:text-osrs-gold-bright">
-              ← Previous
+              ← {t("Previous")}
             </Link>
           ) : (
             <span />
           )}
           <span className="text-osrs-parchment-dark/70">
-            Page {page}
-            {totalPages ? ` of ${totalPages}` : ""}
+            {totalPages
+              ? t("Page {page} of {total}", { page, total: totalPages })
+              : t("Page {page}", { page })}
           </span>
           {hasNext ? (
             <Link href={qs({ page: page + 1 })} className="hover:text-osrs-gold-bright">
-              Next →
+              {t("Next")} →
             </Link>
           ) : (
             <span />

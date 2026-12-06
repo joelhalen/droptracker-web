@@ -1,17 +1,21 @@
+"use client";
+
 import type { Submission } from "@droptracker/api-types";
 import { formatRelativeTime } from "@/lib/format";
 import { EntityHoverCard } from "@/components/entity-hover-card";
 import { EmbedImg, EntityLink } from "@/components/entity-link";
 import { Badge, EmptyState, type BadgeVariant } from "@/components/ui";
+import { msg } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/common";
 
 const TYPE_META: Record<string, { label: string; tone: BadgeVariant }> = {
-  drop: { label: "Drop", tone: "gold" },
-  clog: { label: "Collection log", tone: "purple" },
-  pb: { label: "Personal best", tone: "sky" },
-  ca: { label: "Combat achievement", tone: "red" },
-  pet: { label: "Pet", tone: "ember" },
-  level: { label: "Level", tone: "green" },
-  quest: { label: "Quest", tone: "sky" },
+  drop: { label: msg("Drop"), tone: "gold" },
+  clog: { label: msg("Collection log"), tone: "purple" },
+  pb: { label: msg("Personal best"), tone: "sky" },
+  ca: { label: msg("Combat achievement"), tone: "red" },
+  pet: { label: msg("Pet"), tone: "ember" },
+  level: { label: msg("Level"), tone: "green" },
+  quest: { label: msg("Quest"), tone: "sky" },
 };
 
 /**
@@ -22,8 +26,8 @@ const TYPE_META: Record<string, { label: string; tone: BadgeVariant }> = {
 export function SubmissionList({
   submissions,
   showPlayer = false,
-  emptyTitle = "No recent submissions",
-  emptyHint = "Tracked drops and achievements will appear here.",
+  emptyTitle,
+  emptyHint,
 }: {
   submissions: Submission[];
   /** Show the receiving player's name/link — group-scope listings only. */
@@ -31,8 +35,14 @@ export function SubmissionList({
   emptyTitle?: string;
   emptyHint?: string;
 }) {
+  const t = useT();
   if (!submissions.length) {
-    return <EmptyState title={emptyTitle} hint={emptyHint} />;
+    return (
+      <EmptyState
+        title={emptyTitle ?? t("No recent submissions")}
+        hint={emptyHint ?? t("Tracked drops and achievements will appear here.")}
+      />
+    );
   }
 
   return (
@@ -48,7 +58,7 @@ export function SubmissionList({
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
               <Badge variant={TYPE_META[s.type]?.tone ?? "neutral"}>
-                {TYPE_META[s.type]?.label ?? s.type}
+                {t(TYPE_META[s.type]?.label ?? s.type)}
               </Badge>
               {s.item_id ? (
                 <EntityLink
@@ -100,7 +110,8 @@ export function SubmissionList({
                   <span aria-hidden>·</span>
                 </>
               )}
-              <span>{formatRelativeTime(s.ts)}</span>
+              {/* Relative to "now": the server's render and the browser's can differ. */}
+              <span suppressHydrationWarning>{formatRelativeTime(s.ts, t)}</span>
             </div>
           </div>
 

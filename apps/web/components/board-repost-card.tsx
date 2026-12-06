@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import type { RepostBoard } from "@droptracker/api-types";
 import { Button } from "@/components/ui";
 import { getErrorMessage } from "@/lib/errors";
+import { useT } from "@/lib/i18n/areas/groups";
 import { repostGroupBoard } from "@/app/(site)/(admin)/groups/[id]/settings/actions";
 
 /**
@@ -23,6 +24,7 @@ export function BoardRepostPanel({
   /** "lootboard", "PvP lootboard", "Clan Log" */
   name: string;
 }) {
+  const t = useT();
   const [pending, startTransition] = useTransition();
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -35,7 +37,7 @@ export function BoardRepostPanel({
         await repostGroupBoard(groupId, board);
         setDone(true);
       } catch (err) {
-        setError(getErrorMessage(err, `Couldn't re-post the ${name}. Please try again.`));
+        setError(getErrorMessage(err, t("Couldn't re-post the {name}. Please try again.", { name })));
       }
     });
   }
@@ -44,18 +46,19 @@ export function BoardRepostPanel({
     <div>
       <div className="flex flex-wrap items-center gap-4">
         <div className="min-w-0 flex-1">
-          <span className="block text-sm font-medium">Re-post the {name}</span>
+          <span className="block text-sm font-medium">{t("Re-post the {name}", { name })}</span>
           <span className="text-osrs-parchment-dark/60 block text-xs">
-            Missing, or not updating? The bot posts a fresh one in its channel within a minute or
-            two, and removes its old one.
+            {t(
+              "Missing, or not updating? The bot posts a fresh one in its channel within a minute or two, and removes its old one.",
+            )}
           </span>
         </div>
         <Button variant="secondary" size="sm" type="button" disabled={pending} onClick={onRepost}>
-          {pending ? "Working…" : "Re-post"}
+          {pending ? t("Working…") : t("Re-post")}
         </Button>
       </div>
       {done && (
-        <p className="text-osrs-green mt-3 text-sm">Done. The new {name} will appear shortly.</p>
+        <p className="text-osrs-green mt-3 text-sm">{t("Done. The new {name} will appear shortly.", { name })}</p>
       )}
       {error && <p className="text-osrs-red mt-3 text-sm">{error}</p>}
     </div>

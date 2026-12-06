@@ -51,6 +51,8 @@ import {
   resolveLines,
 } from "@/components/components-v2-preview";
 import { Alert, Button, Card, fieldInputClass } from "@/components/ui";
+import { msg } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/events";
 
 /* ------------------------------------------------------------------ */
 /* Scope + entry model                                                  */
@@ -173,9 +175,10 @@ function ComponentsPreview({
   meta: EventLayoutMeta;
   useSamples: boolean;
 }) {
+  const t = useT();
   const samples = useMemo(() => {
     const map = new Map<string, string>();
-    for (const t of typeMeta?.tokens ?? []) map.set(`{${t.token}}`, t.sample);
+    for (const tok of typeMeta?.tokens ?? []) map.set(`{${tok.token}}`, tok.sample);
     return map;
   }, [typeMeta]);
 
@@ -229,8 +232,7 @@ function ComponentsPreview({
           ))}
           {!typeMeta?.supports_standings && (
             <div className="text-xs italic text-[#949ba4]">
-              This message type doesn&apos;t receive standings — this block will show &quot;No
-              teams yet.&quot;
+              {t("This message type doesn't receive standings — this block will show \"No teams yet.\"")}
             </div>
           )}
         </div>,
@@ -263,12 +265,11 @@ function ComponentsPreview({
       {rendered.length ? (
         rendered
       ) : (
-        <div className="text-sm italic text-[#949ba4]">Add blocks to build this message.</div>
+        <div className="text-sm italic text-[#949ba4]">{t("Add blocks to build this message.")}</div>
       )}
       <hr className="my-2 border-[#3f4147]" />
       <div className="text-xs text-[#949ba4]">
-        📅 {useSamples ? "Summer Loot Sweep" : "{event_name}"} • the universal event footer is always
-        appended
+        📅 {useSamples ? "Summer Loot Sweep" : "{event_name}"} • {t("the universal event footer is always appended")}
       </div>
     </DiscordMessageFrame>
   );
@@ -278,11 +279,11 @@ function ComponentsPreview({
 /* Block form                                                           */
 /* ------------------------------------------------------------------ */
 const BLOCK_LABELS: Record<EventLayoutBlock["type"], string> = {
-  text: "Text",
-  section: "Text + thumbnail",
-  separator: "Divider",
-  standings: "Standings",
-  buttons: "Buttons",
+  text: msg("Text"),
+  section: msg("Text + thumbnail"),
+  separator: msg("Divider"),
+  standings: msg("Standings"),
+  buttons: msg("Buttons"),
 };
 
 function BlockForm({
@@ -302,6 +303,7 @@ function BlockForm({
   onMove: (dir: -1 | 1) => void;
   onRemove: () => void;
 }) {
+  const t = useT();
   const updateButton = (i: number, patch: Partial<ButtonDraft>) =>
     onChange({ buttons: block.buttons.map((b, j) => (j === i ? { ...b, ...patch } : b)) });
 
@@ -309,7 +311,7 @@ function BlockForm({
     <div className="border-osrs-bronze/25 rounded border p-2">
       <div className="mb-2 flex items-center gap-2">
         <span className="text-osrs-gold-bright text-xs font-semibold">
-          {BLOCK_LABELS[block.type]}
+          {t(BLOCK_LABELS[block.type])}
         </span>
         <span className="grow" />
         <button
@@ -317,7 +319,7 @@ function BlockForm({
           disabled={index === 0}
           onClick={() => onMove(-1)}
           className="text-osrs-parchment-dark/70 hover:text-osrs-parchment px-1 text-sm disabled:opacity-30"
-          aria-label="Move block up"
+          aria-label={t("Move block up")}
         >
           ↑
         </button>
@@ -326,7 +328,7 @@ function BlockForm({
           disabled={index === count - 1}
           onClick={() => onMove(1)}
           className="text-osrs-parchment-dark/70 hover:text-osrs-parchment px-1 text-sm disabled:opacity-30"
-          aria-label="Move block down"
+          aria-label={t("Move block down")}
         >
           ↓
         </button>
@@ -334,7 +336,7 @@ function BlockForm({
           type="button"
           onClick={onRemove}
           className="text-osrs-red/80 hover:text-osrs-red px-1 text-sm"
-          aria-label="Remove block"
+          aria-label={t("Remove block")}
         >
           ✕
         </button>
@@ -348,7 +350,7 @@ function BlockForm({
             rows={block.type === "section" ? 4 : 2}
             onChange={(e) => onChange({ content: e.target.value })}
             className={`${fieldInputClass} w-full`}
-            placeholder={"## Heading, **markdown**, {tokens}…\nLines with an unfilled {token} are dropped."}
+            placeholder={t("## Heading, **markdown**, {tokens}…\nLines with an unfilled {token} are dropped.")}
           />
           {block.type === "section" && (
             <input
@@ -357,7 +359,7 @@ function BlockForm({
               maxLength={500}
               onChange={(e) => onChange({ thumbnail: e.target.value })}
               className={`${fieldInputClass} mt-2 w-full`}
-              placeholder="Thumbnail URL or token, e.g. {completion_icon}"
+              placeholder={t("Thumbnail URL or token, e.g. {completion_icon}")}
             />
           )}
         </>
@@ -371,10 +373,10 @@ function BlockForm({
             maxLength={200}
             onChange={(e) => onChange({ title: e.target.value })}
             className={`${fieldInputClass} w-full`}
-            placeholder="**Standings** (optional title)"
+            placeholder={t("**Standings** (optional title)")}
           />
           <label className="text-osrs-parchment-dark/80 flex shrink-0 items-center gap-1 text-xs">
-            Top
+            {t("Top")}
             <select
               value={block.limit}
               onChange={(e) => onChange({ limit: Number(e.target.value) })}
@@ -400,7 +402,7 @@ function BlockForm({
                 maxLength={80}
                 onChange={(e) => updateButton(i, { label: e.target.value })}
                 className={`${fieldInputClass} w-32 grow`}
-                placeholder="Label"
+                placeholder={t("Label")}
               />
               {!b.launch && (
                 <input
@@ -409,12 +411,12 @@ function BlockForm({
                   maxLength={500}
                   onChange={(e) => updateButton(i, { url: e.target.value })}
                   className={`${fieldInputClass} w-40 grow-[2]`}
-                  placeholder="https://… or {event_url}"
+                  placeholder={t("https://… or {event_url}")}
                 />
               )}
               <label
                 className="text-osrs-parchment-dark/80 flex shrink-0 items-center gap-1 text-xs"
-                title="Opens the DropTracker Discord Activity deep-linked to the event"
+                title={t("Opens the DropTracker Discord Activity deep-linked to the event")}
               >
                 <input
                   type="checkbox"
@@ -422,13 +424,13 @@ function BlockForm({
                   onChange={(e) => updateButton(i, { launch: e.target.checked })}
                   className="accent-osrs-gold"
                 />
-                Open in app
+                {t("Open in app")}
               </label>
               <button
                 type="button"
                 onClick={() => onChange({ buttons: block.buttons.filter((_, j) => j !== i) })}
                 className="text-osrs-red/80 hover:text-osrs-red shrink-0 text-sm"
-                aria-label={`Remove button ${i + 1}`}
+                aria-label={t("Remove button {n}", { n: i + 1 })}
               >
                 ✕
               </button>
@@ -444,7 +446,7 @@ function BlockForm({
             }
             className="border-osrs-bronze/40 hover:bg-osrs-bronze/30 rounded border px-2 py-1 text-xs disabled:opacity-40"
           >
-            + Add button
+            {t("+ Add button")}
           </button>
         </div>
       )}
@@ -464,16 +466,17 @@ export function EventLayoutEditor({
   entries: LayoutEntry[];
   meta: EventLayoutMeta;
 }) {
+  const t = useT();
   const orderedTypes = useMemo(
-    () => meta.types.filter((t) => initialEntries.some((e) => e.message_type === t.key)),
+    () => meta.types.filter((type) => initialEntries.some((e) => e.message_type === type.key)),
     [meta, initialEntries],
   );
   const groups = useMemo(() => {
     const out: { group: string; types: EventLayoutTypeMeta[] }[] = [];
-    for (const t of orderedTypes) {
-      const bucket = out.find((g) => g.group === t.group);
-      if (bucket) bucket.types.push(t);
-      else out.push({ group: t.group, types: [t] });
+    for (const type of orderedTypes) {
+      const bucket = out.find((g) => g.group === type.group);
+      if (bucket) bucket.types.push(type);
+      else out.push({ group: type.group, types: [type] });
     }
     return out;
   }, [orderedTypes]);
@@ -493,24 +496,40 @@ export function EventLayoutEditor({
 
   const entry = entries.get(selected);
   const hasSaved = Boolean(entry?.saved);
-  const typeMeta = orderedTypes.find((t) => t.key === selected);
+  const typeMeta = orderedTypes.find((type) => type.key === selected);
   const maxBlocks = meta.limits.max_blocks ?? 15;
   const maxTextLen = meta.limits.max_text_len ?? 2000;
 
-  const savedNoun = {
-    group: "custom layout",
-    event: "event override",
-    defaults: "edited default",
+  // Whole sentences per scope, so each language can phrase the nouns its own way.
+  const usesSaved = {
+    group: msg("This type uses your custom layout."),
+    event: msg("This type uses your event override."),
+    defaults: msg("This type uses your edited default."),
   }[scope.kind];
-  const baseNoun = {
-    group: "system default",
-    event: "group layout",
-    defaults: "built-in layout",
+  const followsBase = {
+    group: msg("This type currently follows the system default."),
+    event: msg("This type currently follows the group layout."),
+    defaults: msg("This type currently follows the built-in layout."),
+  }[scope.kind];
+  const confirmReset = {
+    group: msg("Remove your custom layout and revert to the system default?"),
+    event: msg("Remove your event override and revert to the group layout?"),
+    defaults: msg("Remove your edited default and revert to the built-in layout?"),
+  }[scope.kind];
+  const revertedTo = {
+    group: msg("Reverted to the system default."),
+    event: msg("Reverted to the group layout."),
+    defaults: msg("Reverted to the built-in layout."),
+  }[scope.kind];
+  const revertLabel = {
+    group: msg("Revert to system default"),
+    event: msg("Revert to group layout"),
+    defaults: msg("Revert to built-in layout"),
   }[scope.kind];
   const typeLabel = typeMeta?.label.toLowerCase() ?? selected;
 
   const selectType = (key: string) => {
-    if (dirty && !window.confirm("Discard unsaved changes to this layout?")) return;
+    if (dirty && !window.confirm(t("Discard unsaved changes to this layout?"))) return;
     setSelected(key);
     const e = entries.get(key);
     setDraft(draftFrom(e?.saved ?? e?.base ?? null));
@@ -543,14 +562,16 @@ export function EventLayoutEditor({
 
   const save = () => {
     if (!draft.blocks.length) {
-      setMessage({ tone: "error", text: "The layout needs at least one block." });
+      setMessage({ tone: "error", text: t("The layout needs at least one block.") });
       return;
     }
     if (
       scope.kind === "defaults" &&
       !window.confirm(
-        `Save this as the default ${typeLabel} layout? Every group without its own is sent it ` +
-          "from the next message.",
+        t(
+          "Save this as the default {type} layout? Every group without its own is sent it from the next message.",
+          { type: typeLabel },
+        ),
       )
     )
       return;
@@ -577,12 +598,15 @@ export function EventLayoutEditor({
         setDirty(false);
         setMessage({
           tone: "success",
-          text: {
-            group: "Layout saved — it now applies to all of your events.",
-            event: "Override saved — it applies to this event only.",
-            defaults:
-              "Default saved — groups without their own layout get it from the next message.",
-          }[scope.kind],
+          text: t(
+            {
+              group: msg("Layout saved — it now applies to all of your events."),
+              event: msg("Override saved — it applies to this event only."),
+              defaults: msg(
+                "Default saved — groups without their own layout get it from the next message.",
+              ),
+            }[scope.kind],
+          ),
         });
       } catch (err) {
         setMessage({ tone: "error", text: getErrorMessage(err) });
@@ -591,7 +615,7 @@ export function EventLayoutEditor({
   };
 
   const reset = () => {
-    if (!window.confirm(`Remove your ${savedNoun} and revert to the ${baseNoun}?`)) return;
+    if (!window.confirm(t(confirmReset))) return;
     startTransition(async () => {
       try {
         const res =
@@ -612,7 +636,7 @@ export function EventLayoutEditor({
         });
         setDraft(draftFrom(entry?.base ?? null));
         setDirty(false);
-        setMessage({ tone: "success", text: `Reverted to the ${baseNoun}.` });
+        setMessage({ tone: "success", text: t(revertedTo) });
       } catch (err) {
         setMessage({ tone: "error", text: getErrorMessage(err) });
       }
@@ -640,19 +664,19 @@ export function EventLayoutEditor({
             <span className="text-osrs-parchment-dark/50 w-24 shrink-0 text-[11px] tracking-wide uppercase">
               {group}
             </span>
-            {types.map((t) => (
+            {types.map((type) => (
               <button
-                key={t.key}
+                key={type.key}
                 type="button"
-                onClick={() => selectType(t.key)}
+                onClick={() => selectType(type.key)}
                 className={`rounded px-2.5 py-1 text-sm transition-colors ${
-                  t.key === selected
+                  type.key === selected
                     ? "bg-osrs-bronze text-osrs-parchment"
                     : "hover:bg-osrs-bronze/30 text-osrs-parchment-dark/80"
                 }`}
               >
-                {t.label}
-                {entries.get(t.key)?.saved ? (
+                {type.label}
+                {entries.get(type.key)?.saved ? (
                   <span className="text-osrs-gold-bright ml-1">•</span>
                 ) : null}
               </button>
@@ -663,16 +687,13 @@ export function EventLayoutEditor({
 
       <p className="text-osrs-parchment-dark/60 text-xs">
         {typeMeta?.description}{" "}
-        {hasSaved
-          ? `This type uses your ${savedNoun}.`
-          : `This type currently follows the ${baseNoun}.`}
+        {hasSaved ? t(usesSaved) : t(followsBase)}
         {scope.kind === "defaults" &&
           ` ${defaultReach(`${typeLabel} layout`, scope.usage[selected])}`}
       </p>
       {scope.kind === "defaults" && (
         <p className="text-osrs-parchment-dark/50 text-xs">
-          A gold • marks a type whose default was edited here; the others are sent the built-in
-          layout.
+          {t("A gold • marks a type whose default was edited here; the others are sent the built-in layout.")}
         </p>
       )}
 
@@ -683,7 +704,7 @@ export function EventLayoutEditor({
         <Card padding="p-5" className="space-y-4">
           <div>
             <label className="text-osrs-parchment mb-1 block text-sm font-medium">
-              Accent color
+              {t("Accent color")}
             </label>
             <div className="flex items-center gap-2">
               <input
@@ -691,14 +712,14 @@ export function EventLayoutEditor({
                 value={/^#[0-9a-fA-F]{6}$/.test(draft.accent) ? draft.accent : "#1e1f22"}
                 onChange={(e) => update((d) => ({ ...d, accent: e.target.value }))}
                 className="border-osrs-bronze/40 h-9 w-10 cursor-pointer rounded border bg-transparent"
-                aria-label="Accent color"
+                aria-label={t("Accent color")}
               />
               <input
                 type="text"
                 value={draft.accent}
                 onChange={(e) => update((d) => ({ ...d, accent: e.target.value }))}
                 className={`${fieldInputClass} w-full`}
-                placeholder="#FFD700 (blank = none)"
+                placeholder={t("#FFD700 (blank = none)")}
               />
             </div>
           </div>
@@ -706,21 +727,21 @@ export function EventLayoutEditor({
           <div>
             <div className="mb-2 flex items-center justify-between">
               <span className="text-osrs-parchment text-sm font-medium">
-                Blocks
+                {t("Blocks")}
                 <span className="text-osrs-parchment-dark/50 ml-2 text-xs font-normal">
                   {draft.blocks.length}/{maxBlocks}
                 </span>
               </span>
               <div className="flex flex-wrap gap-1">
-                {addableTypes.map((t) => (
+                {addableTypes.map((type) => (
                   <button
-                    key={t}
+                    key={type}
                     type="button"
                     disabled={draft.blocks.length >= maxBlocks}
-                    onClick={() => addBlock(t)}
+                    onClick={() => addBlock(type)}
                     className="border-osrs-bronze/40 hover:bg-osrs-bronze/30 rounded border px-2 py-1 text-xs disabled:opacity-40"
                   >
-                    + {BLOCK_LABELS[t]}
+                    + {t(BLOCK_LABELS[type])}
                   </button>
                 ))}
               </div>
@@ -740,7 +761,7 @@ export function EventLayoutEditor({
               ))}
               {draft.blocks.length === 0 && (
                 <p className="text-osrs-parchment-dark/50 text-xs">
-                  No blocks yet — add a text block to get started.
+                  {t("No blocks yet — add a text block to get started.")}
                 </p>
               )}
             </div>
@@ -749,10 +770,14 @@ export function EventLayoutEditor({
           <div className="border-osrs-bronze/25 flex items-center gap-3 border-t pt-4">
             <Button variant="secondary" onClick={save} disabled={pending || !dirty}>
               {pending
-                ? "Saving…"
-                : { group: "Save layout", event: "Save override", defaults: "Save default" }[
-                    scope.kind
-                  ]}
+                ? t("Saving…")
+                : t(
+                    {
+                      group: msg("Save layout"),
+                      event: msg("Save override"),
+                      defaults: msg("Save default"),
+                    }[scope.kind],
+                  )}
             </Button>
             {hasSaved && (
               <button
@@ -761,10 +786,10 @@ export function EventLayoutEditor({
                 disabled={pending}
                 className="border-osrs-bronze/40 hover:bg-osrs-bronze/30 rounded border px-4 py-2 text-sm disabled:opacity-50"
               >
-                Revert to {baseNoun}
+                {t(revertLabel)}
               </button>
             )}
-            {dirty && <span className="text-osrs-parchment-dark/60 text-xs">Unsaved changes</span>}
+            {dirty && <span className="text-osrs-parchment-dark/60 text-xs">{t("Unsaved changes")}</span>}
           </div>
         </Card>
 
@@ -772,7 +797,7 @@ export function EventLayoutEditor({
         <div className="space-y-4">
           <Card padding="p-5">
             <div className="mb-3 flex items-center justify-between">
-              <h3 className="text-osrs-gold text-sm font-semibold">Live preview</h3>
+              <h3 className="text-osrs-gold text-sm font-semibold">{t("Live preview")}</h3>
               <label className="text-osrs-parchment-dark/80 flex items-center gap-2 text-xs">
                 <input
                   type="checkbox"
@@ -780,23 +805,21 @@ export function EventLayoutEditor({
                   onChange={(e) => setUseSamples(e.target.checked)}
                   className="accent-osrs-gold"
                 />
-                Fill tokens with sample data
+                {t("Fill tokens with sample data")}
               </label>
             </div>
             <ComponentsPreview draft={draft} typeMeta={typeMeta} meta={meta} useSamples={useSamples} />
             <p className="text-osrs-parchment-dark/50 mt-2 text-xs">
-              Lines containing a token with no value are dropped when the real message is sent —
-              use one token per line for clean fallbacks.
+              {t("Lines containing a token with no value are dropped when the real message is sent — use one token per line for clean fallbacks.")}
             </p>
           </Card>
 
           <Card padding="p-5">
             <h3 className="text-osrs-gold mb-2 text-sm font-semibold">
-              Tokens for {typeMeta?.label.toLowerCase() ?? selected}
+              {t("Tokens for {type}", { type: typeMeta?.label.toLowerCase() ?? selected })}
             </h3>
             <p className="text-osrs-parchment-dark/60 mb-3 text-xs">
-              Click a token to copy it, then paste it into any text, thumbnail, or button URL. It
-              is replaced with live data when the message is sent.
+              {t("Click a token to copy it, then paste it into any text, thumbnail, or button URL. It is replaced with live data when the message is sent.")}
             </p>
             <div className="space-y-1.5">
               {(typeMeta?.tokens ?? []).map((d) => (
@@ -804,7 +827,7 @@ export function EventLayoutEditor({
                   key={d.token}
                   type="button"
                   onClick={() => copyToken(d.token)}
-                  title="Click to copy"
+                  title={t("Click to copy")}
                   className="hover:bg-osrs-bronze/20 flex w-full items-baseline gap-2 rounded px-1.5 py-0.5 text-left"
                 >
                   <code className="text-osrs-gold-bright shrink-0 text-xs">{`{${d.token}}`}</code>
@@ -830,6 +853,7 @@ export function EventLayoutOverrides({
   groupId: number | null;
   eventId: number;
 }) {
+  const t = useT();
   const [state, setState] = useState<
     | { phase: "loading" }
     | { phase: "error"; error: string }
@@ -866,7 +890,7 @@ export function EventLayoutOverrides({
   }, [groupId, eventId]);
 
   if (state.phase === "loading")
-    return <p className="text-osrs-parchment-dark/60 text-sm">Loading layouts…</p>;
+    return <p className="text-osrs-parchment-dark/60 text-sm">{t("Loading layouts…")}</p>;
   if (state.phase === "error") return <Alert variant="error">{state.error}</Alert>;
   return (
     <EventLayoutEditor

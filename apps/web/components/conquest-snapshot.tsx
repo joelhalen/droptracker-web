@@ -9,6 +9,7 @@ import type { ConquestMap } from "@droptracker/api-types";
 import { ConquestMapCanvas, canvasFromMap } from "@/components/conquest-map";
 import { NEUTRAL_COLOR, conquestTeamColors, fmtPoints, holdingText } from "@/lib/conquest";
 import { TEAM_COLORS } from "@/lib/events";
+import { useT } from "@/lib/i18n/areas/events";
 
 export function ConquestSnapshot({
   map,
@@ -17,6 +18,7 @@ export function ConquestSnapshot({
   map: ConquestMap;
   highlightTeamId?: number | null;
 }) {
+  const t = useT();
   const colors = conquestTeamColors(map.teams, TEAM_COLORS);
   const canvas = canvasFromMap(map);
   const standings = [...map.teams]
@@ -56,13 +58,15 @@ export function ConquestSnapshot({
                   </span>
                 </td>
                 <td className="text-osrs-parchment py-1.5 text-right font-semibold tabular-nums">
-                  {fmtPoints(team.live_score)} pts
+                  {t("{points} pts", { points: fmtPoints(team.live_score) })}
                 </td>
                 <td className="text-osrs-parchment-dark/70 py-1.5 text-right tabular-nums">
-                  {team.tiles} tiles · {team.regions} regions
+                  {t.plural(team.tiles, "{count} tile · {regions}", "{count} tiles · {regions}", {
+                    regions: t.plural(team.regions, "{count} region", "{count} regions"),
+                  })}
                 </td>
                 <td className="text-osrs-parchment-dark/60 py-1.5 text-right text-xs tabular-nums">
-                  {holdingText(team, map.settings.scoring_mode)}
+                  {holdingText(team, map.settings.scoring_mode, t)}
                 </td>
               </tr>
             ))}

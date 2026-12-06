@@ -5,6 +5,7 @@ import { api } from "@/lib/api";
 import { resolveRef } from "@/lib/entity-ref";
 import { RecapCard, formatPeriod } from "@/components/recap-card";
 import { Card } from "@/components/ui";
+import { getT } from "@/lib/i18n/server";
 
 /**
  * A player's recap for one period — the personal counterpart to
@@ -55,20 +56,24 @@ async function resolvePeriod(playerId: number, requested: string | null): Promis
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { id, period: segments } = await params;
+  const t = await getT();
   const ref = await resolveRef("player", id).catch(() => null);
-  if (!ref || ref.ambiguous) return { title: "Recap" };
+  if (!ref || ref.ambiguous) return { title: t("Recap") };
 
   const requested = periodFromSegments(segments);
-  if (requested === false) return { title: "Recap" };
+  if (requested === false) return { title: t("Recap") };
   const period = await resolvePeriod(ref.id, requested);
   const recap = await api.recap("player", ref.id, period);
-  if (!recap) return { title: "Recap" };
+  if (!recap) return { title: t("Recap") };
 
-  const name = recap.subject?.name ?? "Player";
-  const title = `${name} — ${formatPeriod(period)} recap`;
+  const name = recap.subject?.name ?? t("Player");
+  const title = t("{name} — {period} recap", { name, period: formatPeriod(period, t) });
   return {
     title,
-    description: `What ${name} looted in ${formatPeriod(period)}, tracked by DropTracker.`,
+    description: t("What {name} looted in {period}, tracked by DropTracker.", {
+      name,
+      period: formatPeriod(period, t),
+    }),
     openGraph: { title, type: "article" },
   };
 }
@@ -86,6 +91,7 @@ export default async function PlayerRecapPage({ params }: { params: Params }) {
     api.recapIndex("player", ref.id),
   ]);
   if (!recap) notFound();
+  const t = await getT();
 
   const others = (index?.periods ?? []).filter((p) => p.period !== period).slice(0, 12);
 
@@ -94,12 +100,12 @@ export default async function PlayerRecapPage({ params }: { params: Params }) {
       {/* No <Card> wrapper — the poster carries its own frame; `fluid` renders
           the identical composition scaled to the container, so this page and the
           shareable PNG are the same artifact. */}
-      <RecapCard recap={recap} fluid />
+      <RecapCard t={t} recap={recap} fluid />
 
       {others.length > 0 && (
         <Card className="mt-4">
           <h2 className="text-osrs-parchment/80 mb-3 text-sm font-semibold tracking-wide uppercase">
-            Other periods
+            {t("Other periods")}
           </h2>
           <div className="flex flex-wrap gap-2">
             {others.map((p) => (
@@ -108,7 +114,7 @@ export default async function PlayerRecapPage({ params }: { params: Params }) {
                 href={`/players/${ref.id}/recap/${p.period}` as Route}
                 className="border-osrs-bronze/40 hover:border-osrs-gold text-osrs-parchment-dark hover:text-osrs-gold-bright rounded-lg border px-3 py-1.5 text-sm transition-colors"
               >
-                {formatPeriod(p.period)}
+                {formatPeriod(p.period, t)}
               </Link>
             ))}
           </div>
@@ -117,7 +123,9 @@ export default async function PlayerRecapPage({ params }: { params: Params }) {
 
       <div className="text-osrs-parchment-dark/50 mt-4 text-center text-xs">
         <Link href={`/players/${ref.id}`} className="hover:text-osrs-gold-bright">
-          Back to {recap.subject?.name ?? "the player"}
+          {recap.subject?.name
+            ? t("Back to {name}", { name: recap.subject.name })
+            : t("Back to the player")}
         </Link>
       </div>
     </div>

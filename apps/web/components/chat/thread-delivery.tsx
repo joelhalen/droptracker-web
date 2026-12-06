@@ -33,6 +33,7 @@ import { getErrorMessage } from "@/lib/errors";
 import { loadChatDelivery } from "@/app/(site)/chat-actions";
 import { Badge } from "@/components/ui";
 import { LocalTime } from "@/components/local-time";
+import { useT } from "@/lib/i18n/areas/common";
 
 /** Kinds that fan a message out to people who are not reading the thread. A
  * staff DM is a conversation with one person who is, by definition, already
@@ -48,12 +49,13 @@ function RecipientRow({
 }: {
   recipient: ChatDelivery["parties"][number]["recipients"][number];
 }) {
-  const status = recipientStatus(recipient);
-  const detail = recipientDetail(recipient);
+  const t = useT();
+  const status = recipientStatus(recipient, t);
+  const detail = recipientDetail(recipient, t);
   return (
     <li className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 py-1">
       <span className="text-osrs-parchment-dark/90 text-xs font-medium">
-        {recipient.name ?? (recipient.discord_id ? `Discord ${recipient.discord_id}` : "Unknown")}
+        {recipient.name ?? (recipient.discord_id ? `Discord ${recipient.discord_id}` : t("Unknown"))}
       </span>
       {recipient.role && (
         <span className="text-osrs-parchment-dark/45 text-[10px] uppercase tracking-wide">
@@ -76,12 +78,13 @@ function RecipientRow({
 }
 
 function PartyBlock({ party }: { party: ChatDeliveryParty }) {
+  const t = useT();
   return (
     <div className="border-osrs-bronze/15 border-t pt-2 first:border-t-0 first:pt-0">
       <div className="flex flex-wrap items-baseline gap-x-2">
-        <span className="text-osrs-parchment text-xs font-semibold">{partyLabel(party)}</span>
+        <span className="text-osrs-parchment text-xs font-semibold">{partyLabel(party, t)}</span>
         <span className="text-osrs-parchment-dark/55 text-[11px]">
-          {party.visible ? partySummary(party) : redactedSummary(party)}
+          {party.visible ? partySummary(party, t) : redactedSummary(party, t)}
         </span>
       </div>
       {party.visible && party.recipients.length > 0 && (
@@ -93,7 +96,7 @@ function PartyBlock({ party }: { party: ChatDeliveryParty }) {
       )}
       {party.hidden > 0 && (
         <p className="text-osrs-parchment-dark/45 mt-1 text-[11px]">
-          +{party.hidden} more not shown
+          {t("+{count} more not shown", { count: party.hidden })}
         </p>
       )}
     </div>
@@ -111,6 +114,7 @@ export function ThreadDelivery({
    * clan roster cannot push the conversation off its own panel. */
   bodyClassName?: string;
 }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const [delivery, setDelivery] = useState<ChatDelivery | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -136,7 +140,7 @@ export function ThreadDelivery({
 
   if (!threadHasDelivery(thread)) return null;
 
-  const chips = delivery ? deliveryChips(delivery) : [];
+  const chips = delivery ? deliveryChips(delivery, t) : [];
   const parties = delivery ? orderedParties(delivery) : [];
 
   return (
@@ -148,7 +152,7 @@ export function ThreadDelivery({
         className="text-osrs-parchment-dark/60 hover:text-osrs-parchment-dark flex w-full items-center gap-1.5 text-left text-[11px]"
       >
         <span aria-hidden>{open ? "▾" : "▸"}</span>
-        <span>{delivery ? deliveryHeadline(delivery) : "Who received this?"}</span>
+        <span>{delivery ? deliveryHeadline(delivery, t) : t("Who received this?")}</span>
         {chips.map((chip) => (
           <Badge key={chip.label} variant={chip.tone} size="sm">
             {chip.label}
@@ -161,21 +165,23 @@ export function ThreadDelivery({
           className={`border-osrs-bronze/15 bg-osrs-brown-dark/20 mt-1.5 space-y-2 rounded border p-2.5 ${bodyClassName}`}
         >
           {loading && !delivery && (
-            <p className="text-osrs-parchment-dark/50 text-[11px]">Checking…</p>
+            <p className="text-osrs-parchment-dark/50 text-[11px]">{t("Checking…")}</p>
           )}
           {error && <p className="text-osrs-red text-[11px]">{error}</p>}
           {delivery && !hasDeliveryDetail(delivery) && (
             <p className="text-osrs-parchment-dark/55 text-[11px]">
-              Nobody is currently set up to receive this — the clan has no admins or event
-              managers on DropTracker.
+              {t(
+                "Nobody is currently set up to receive this — the clan has no admins or event managers on DropTracker.",
+              )}
             </p>
           )}
           {delivery && hasDeliveryDetail(delivery) && (
             <>
               {!delivery.dm_expected && (
                 <p className="text-osrs-parchment-dark/55 text-[11px]">
-                  No notifications are sent for this conversation — everyone below reads it on the
-                  site.
+                  {t(
+                    "No notifications are sent for this conversation — everyone below reads it on the site.",
+                  )}
                 </p>
               )}
               {parties.map((party) => (
@@ -183,9 +189,9 @@ export function ThreadDelivery({
               ))}
               {delivery.others.length > 0 && (
                 <div className="border-osrs-bronze/15 border-t pt-2">
-                  <p className="text-osrs-parchment text-xs font-semibold">Other recipients</p>
+                  <p className="text-osrs-parchment text-xs font-semibold">{t("Other recipients")}</p>
                   <p className="text-osrs-parchment-dark/50 text-[11px]">
-                    Messaged, but they hold no current role on the clans above.
+                    {t("Messaged, but they hold no current role on the clans above.")}
                   </p>
                   <ul className="mt-1">
                     {delivery.others.map((r) => (
@@ -196,9 +202,11 @@ export function ThreadDelivery({
               )}
               {delivery.others.length === 0 && delivery.others_count > 0 && (
                 <p className="text-osrs-parchment-dark/50 border-osrs-bronze/15 border-t pt-2 text-[11px]">
-                  {delivery.others_count} other recipient
-                  {delivery.others_count === 1 ? " holds" : "s hold"} no current role on either
-                  clan.
+                  {t.plural(
+                    delivery.others_count,
+                    "{count} other recipient holds no current role on either clan.",
+                    "{count} other recipients hold no current role on either clan.",
+                  )}
                 </p>
               )}
             </>

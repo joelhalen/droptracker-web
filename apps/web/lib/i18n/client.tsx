@@ -48,6 +48,15 @@ export function makeUseT(nl: Dictionary): () => Translator {
 export function useSetLocale(): (next: Locale) => void {
   return useCallback((next: Locale) => {
     document.cookie = `${LOCALE_COOKIE}=${next}; Path=/; Max-Age=${LOCALE_COOKIE_MAX_AGE}; SameSite=Lax`;
-    window.location.reload();
+    // Also on the account, for the Discord bot (best-effort; signed out = 401,
+    // ignored). Bounded so a slow backend never holds up the reload.
+    const save = fetch("/api/me/language", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ language: next }),
+    }).catch(() => undefined);
+    void Promise.race([save, new Promise((r) => setTimeout(r, 1500))]).then(() =>
+      window.location.reload(),
+    );
   }, []);
 }

@@ -21,6 +21,7 @@ import {
   rebaseImg,
   type CaFilters,
 } from "@/lib/player-progress";
+import { useT } from "@/lib/i18n/areas/players";
 
 type Combat = PlayerAchievements["combat_achievements"];
 
@@ -73,6 +74,7 @@ export function CombatAchievementsBrowser({
   combat: Combat;
   imgBase?: string;
 }) {
+  const t = useT();
   const [view, setView] = useState<"tasks" | "bosses">("tasks");
   const [filters, setFilters] = useState<CaFilters>(NO_CA_FILTERS);
   const [open, setOpen] = useState<string | null>(null);
@@ -80,7 +82,7 @@ export function CombatAchievementsBrowser({
 
   const tasks = useMemo(() => flattenCaTasks(combat), [combat]);
   const visible = useMemo(() => filterCaTasks(tasks, filters), [tasks, filters]);
-  const types = useMemo(() => [...new Set(tasks.map((t) => t.type).filter(Boolean))].sort(), [tasks]);
+  const types = useMemo(() => [...new Set(tasks.map((task) => task.type).filter(Boolean))].sort(), [tasks]);
   const monsters = useMemo(
     () => [...combat.monsters].sort((a, b) => a.monster.localeCompare(b.monster)),
     [combat.monsters],
@@ -115,12 +117,18 @@ export function CombatAchievementsBrowser({
             <div className="font-osrs text-osrs-parchment absolute inset-0 flex items-center justify-center gap-1.5 px-2 text-sm [text-shadow:1px_1px_0_#000]">
               {combat.tier && <TierIcon tier={combat.tier} className="size-4" />}
               <span className="truncate">
-                Total points: {points.toLocaleString("en-US")}
                 {combat.next_tier && combat.points_to_next != null
-                  ? ` · ${combat.next_tier} in ${combat.points_to_next.toLocaleString("en-US")} points`
+                  ? t("Total points: {points} · {tier} in {count} points", {
+                      points: points.toLocaleString("en-US"),
+                      tier: combat.next_tier,
+                      count: combat.points_to_next.toLocaleString("en-US"),
+                    })
                   : combat.tier
-                    ? ` · ${combat.tier} tier`
-                    : ""}
+                    ? t("Total points: {points} · {tier} tier", {
+                        points: points.toLocaleString("en-US"),
+                        tier: combat.tier,
+                      })
+                    : t("Total points: {points}", { points: points.toLocaleString("en-US") })}
               </span>
             </div>
           </div>
@@ -130,7 +138,7 @@ export function CombatAchievementsBrowser({
       {/* Difficulty tiers. Clicking one filters the task list to it. */}
       <div className="border-osrs-bronze/30 grid grid-cols-3 gap-1.5 border-b p-2.5 sm:grid-cols-6">
         {CA_TIERS.map((name) => {
-          const tier = combat.tiers.find((t) => t.tier === name);
+          const tier = combat.tiers.find((tr) => tr.tier === name);
           if (!tier) return null;
           const active = filters.tier === name;
           const unlockAt = combat.thresholds?.[name];
@@ -146,7 +154,15 @@ export function CombatAchievementsBrowser({
               aria-pressed={active}
               title={
                 unlockAt != null
-                  ? `${name} rewards unlock at ${unlockAt.toLocaleString("en-US")} points${unlocked ? " (unlocked)" : ""}`
+                  ? unlocked
+                    ? t("{tier} rewards unlock at {points} points (unlocked)", {
+                        tier: name,
+                        points: unlockAt.toLocaleString("en-US"),
+                      })
+                    : t("{tier} rewards unlock at {points} points", {
+                        tier: name,
+                        points: unlockAt.toLocaleString("en-US"),
+                      })
                   : undefined
               }
               className={`rounded border px-1.5 pt-1 pb-1.5 text-center transition-colors ${
@@ -190,7 +206,7 @@ export function CombatAchievementsBrowser({
                 : "text-osrs-parchment-dark/70 hover:bg-osrs-bronze/15"
             }`}
           >
-            {v === "tasks" ? "Tasks" : "Bosses"}
+            {v === "tasks" ? t("Tasks") : t("Bosses")}
           </button>
         ))}
       </div>
@@ -242,57 +258,60 @@ export function CombatAchievementsBrowser({
         <div className="grid md:grid-cols-[11rem_minmax(0,1fr)]">
           <div className="border-osrs-bronze/25 grid grid-cols-2 gap-2 border-b p-2.5 md:block md:space-y-2 md:border-r md:border-b-0">
             <div className="font-osrs text-osrs-gold-bright col-span-2 hidden text-center text-base md:block">
-              Filters
+              {t("Filters")}
             </div>
             <Select
-              label="Tier"
+              label={t("Tier")}
               value={filters.tier}
               onChange={(tier) => set({ tier })}
-              options={[{ value: "all", label: "All" }, ...CA_TIERS.map((t) => ({ value: t, label: t }))]}
+              options={[{ value: "all", label: t("All") }, ...CA_TIERS.map((tr) => ({ value: tr, label: tr }))]}
             />
             <Select
-              label="Type"
+              label={t("Type")}
               value={filters.type}
               onChange={(type) => set({ type })}
-              options={[{ value: "all", label: "All" }, ...types.map((t) => ({ value: t, label: t }))]}
+              options={[{ value: "all", label: t("All") }, ...types.map((ty) => ({ value: ty, label: ty }))]}
             />
             <Select
-              label="Monster"
+              label={t("Monster")}
               value={filters.monster}
               onChange={(monster) => set({ monster })}
               options={[
-                { value: "all", label: "All" },
+                { value: "all", label: t("All") },
                 ...monsters.map((m) => ({ value: m.monster, label: m.monster })),
               ]}
             />
             <Select
-              label="Completed"
+              label={t("Completed")}
               value={filters.completed}
               onChange={(completed) => set({ completed })}
               options={[
-                { value: "all", label: "All" },
-                { value: "complete", label: "Complete" },
-                { value: "incomplete", label: "Incomplete" },
+                { value: "all", label: t("All") },
+                { value: "complete", label: t("Complete") },
+                { value: "incomplete", label: t("Incomplete") },
               ]}
             />
             <label className="col-span-2 block">
-              <span className="sr-only">Search tasks</span>
+              <span className="sr-only">{t("Search tasks")}</span>
               <input
                 type="search"
                 value={filters.query}
                 onChange={(e) => set({ query: e.target.value })}
-                placeholder="Search tasks"
+                placeholder={t("Search tasks")}
                 className="border-osrs-bronze/50 bg-osrs-surface-3 text-osrs-parchment placeholder:text-osrs-parchment-dark/40 block w-full rounded border px-2 py-1 text-sm"
               />
             </label>
             <div className="text-osrs-parchment-dark/60 col-span-2 text-xs tabular-nums">
-              {visible.filter((t) => t.completed).length}/{visible.length} shown complete
+              {t("{done}/{shown} shown complete", {
+                done: visible.filter((task) => task.completed).length,
+                shown: visible.length,
+              })}
             </div>
           </div>
 
           <div className="max-h-[30rem] overflow-y-auto">
             {visible.length === 0 ? (
-              <p className="text-osrs-parchment-dark/60 p-6 text-center text-sm">No tasks match these filters.</p>
+              <p className="text-osrs-parchment-dark/60 p-6 text-center text-sm">{t("No tasks match these filters.")}</p>
             ) : (
               <ul>
                 {visible.slice(0, shown).map((task, index) => {
@@ -319,7 +338,7 @@ export function CombatAchievementsBrowser({
                             {task.name}
                           </span>
                           <span className="font-osrs block truncate text-xs leading-tight">
-                            <span className="text-osrs-gold">Monster:</span>{" "}
+                            <span className="text-osrs-gold">{t("Monster:")}</span>{" "}
                             <span className="text-osrs-parchment/90">{task.monster}</span>
                           </span>
                         </span>
@@ -332,19 +351,19 @@ export function CombatAchievementsBrowser({
                       {expanded && (
                         <div className="font-osrs space-y-1 px-2.5 pb-2.5 pl-[3.1rem] text-sm leading-snug">
                           <p>
-                            <span className="text-osrs-gold">Type:</span>{" "}
+                            <span className="text-osrs-gold">{t("Type:")}</span>{" "}
                             <span className="text-osrs-parchment">
                               {task.type}
-                              {task.points ? ` (+${task.points} point${task.points === 1 ? "" : "s"})` : ""}
+                              {task.points ? ` ${t.plural(task.points, "(+{count} point)", "(+{count} points)")}` : ""}
                             </span>
                           </p>
                           <p>
-                            <span className="text-osrs-gold">Description:</span>{" "}
+                            <span className="text-osrs-gold">{t("Description:")}</span>{" "}
                             <span className="text-osrs-parchment">{task.description}</span>
                           </p>
                           {task.completed && (
                             <p>
-                              <span className="text-osrs-gold">Completed:</span>{" "}
+                              <span className="text-osrs-gold">{t("Completed:")}</span>{" "}
                               <span className="text-osrs-parchment" suppressHydrationWarning>
                                 {task.completed_at
                                   ? new Date(task.completed_at * 1000).toLocaleDateString(undefined, {
@@ -352,7 +371,7 @@ export function CombatAchievementsBrowser({
                                       month: "short",
                                       day: "numeric",
                                     })
-                                  : "before DropTracker was tracking this account"}
+                                  : t("before DropTracker was tracking this account")}
                               </span>
                             </p>
                           )}
@@ -369,7 +388,7 @@ export function CombatAchievementsBrowser({
                 onClick={() => setShown((n) => n + PAGE)}
                 className="text-osrs-parchment-dark/70 hover:text-osrs-gold-bright w-full py-2 text-xs tracking-wide uppercase transition-colors"
               >
-                Show more ({visible.length - shown} left)
+                {t("Show more ({count} left)", { count: visible.length - shown })}
               </button>
             )}
           </div>

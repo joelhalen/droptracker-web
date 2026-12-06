@@ -39,11 +39,13 @@ import { sitePaletteStyle } from "@/lib/site-themes";
 import { Button } from "@/components/ui";
 import { BLOCK_CATALOG, BLOCK_META, BlockForm, newBlockId, type Block } from "./block-forms";
 import { BlockPreview } from "./block-previews";
+import { useT } from "@/lib/i18n/areas/groups";
 
 const TRASH_ID = "__trash__";
 const CANVAS_ID = "__canvas__";
 
 function PaletteItem({ type }: { type: string }) {
+  const t = useT();
   const meta = BLOCK_META[type]!;
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: `palette:${type}`,
@@ -57,11 +59,11 @@ function PaletteItem({ type }: { type: string }) {
       className={`border-osrs-bronze/40 hover:border-osrs-gold/60 hover:bg-osrs-bronze/20 cursor-grab rounded-lg border p-2 transition-colors ${
         isDragging ? "opacity-40" : ""
       }`}
-      title={meta.description}
+      title={t(meta.description)}
     >
       <div className="flex items-center gap-2">
         <span className="text-base leading-none">{meta.icon}</span>
-        <span className="text-xs font-medium">{meta.label}</span>
+        <span className="text-xs font-medium">{t(meta.label)}</span>
       </div>
     </div>
   );
@@ -85,6 +87,7 @@ function SortableCanvasBlock({
     id,
     data: { source: "canvas" },
   });
+  const t = useT();
   const meta = BLOCK_META[block.type as string];
   return (
     <div
@@ -110,7 +113,7 @@ function SortableCanvasBlock({
           {...attributes}
           className="bg-osrs-surface-3 border-osrs-bronze/50 cursor-grab rounded border px-1.5 py-0.5 text-[10px] font-semibold uppercase"
         >
-          ⠿ {meta?.label ?? (block.type as string)}
+          ⠿ {meta ? t(meta.label) : (block.type as string)}
         </span>
         <button
           type="button"
@@ -129,6 +132,7 @@ function SortableCanvasBlock({
 }
 
 function TrashZone({ active }: { active: boolean }) {
+  const t = useT();
   const { setNodeRef, isOver } = useDroppable({ id: TRASH_ID });
   if (!active) return null;
   return (
@@ -138,12 +142,13 @@ function TrashZone({ active }: { active: boolean }) {
         isOver ? "border-osrs-red bg-osrs-red/20 text-osrs-red" : "border-osrs-red/40 text-osrs-red/70"
       }`}
     >
-      🗑 Drop here to remove
+      🗑 {t("Drop here to remove")}
     </div>
   );
 }
 
 function CanvasDropArea({ children, empty }: { children: React.ReactNode; empty: boolean }) {
+  const t = useT();
   const { setNodeRef, isOver } = useDroppable({ id: CANVAS_ID });
   return (
     <div
@@ -156,7 +161,7 @@ function CanvasDropArea({ children, empty }: { children: React.ReactNode; empty:
     >
       {empty ? (
         <p className="text-osrs-parchment-dark/60 text-sm">
-          Drag blocks here from the panel on the right →
+          {t("Drag blocks here from the panel on the right →")}
         </p>
       ) : (
         children
@@ -200,6 +205,7 @@ export function PageEditor({
   onClose: () => void;
   onDirtyChange?: (dirty: boolean) => void;
 }) {
+  const t = useT();
   const [blocks, setBlocks] = useState<Block[]>(initialBlocks);
   const [pageCss, setPageCss] = useState(initialPageCss);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -247,11 +253,13 @@ export function PageEditor({
   function handleDragStart(e: DragStartEvent) {
     const data = e.active.data.current as { source?: string; blockType?: string } | undefined;
     if (data?.source === "palette") {
-      setDragging({ label: BLOCK_META[data.blockType!]?.label ?? "Block", fromCanvas: false });
+      const paletteMeta = BLOCK_META[data.blockType!];
+      setDragging({ label: paletteMeta ? t(paletteMeta.label) : "Block", fromCanvas: false });
     } else {
       const b = blocks.find((x) => (x.id as string) === e.active.id);
+      const canvasMeta = BLOCK_META[(b?.type as string) ?? ""];
       setDragging({
-        label: BLOCK_META[(b?.type as string) ?? ""]?.label ?? "Block",
+        label: canvasMeta ? t(canvasMeta.label) : "Block",
         fromCanvas: true,
       });
     }
@@ -296,15 +304,17 @@ export function PageEditor({
       {/* Toolbar */}
       <div className="border-osrs-bronze/30 flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5">
         <div className="text-sm">
-          <span className="text-osrs-gold font-semibold">Editing: {pageTitle}</span>
+          <span className="text-osrs-gold font-semibold">
+            {t("Editing: {title}", { title: pageTitle })}
+          </span>
           {dirty ? (
-            <span className="text-osrs-ember ml-2 text-xs">unsaved changes</span>
+            <span className="text-osrs-ember ml-2 text-xs">{t("unsaved changes")}</span>
           ) : hasUnpublishedChanges && pagePublished ? (
             <span className="text-osrs-ember ml-2 text-xs">
-              saved draft not published yet
+              {t("saved draft not published yet")}
             </span>
           ) : !pagePublished ? (
-            <span className="text-osrs-parchment-dark/60 ml-2 text-xs">page is a draft</span>
+            <span className="text-osrs-parchment-dark/60 ml-2 text-xs">{t("page is a draft")}</span>
           ) : null}
         </div>
         <div className="flex gap-2">
@@ -317,30 +327,30 @@ export function PageEditor({
               setDirty(false);
             }}
           >
-            {saving ? "Saving…" : "Save draft"}
+            {saving ? t("Saving…") : t("Save draft")}
           </Button>
           <Button
             variant="secondary"
             size="sm"
             disabled={saving || (!dirty && !hasUnpublishedChanges && pagePublished)}
-            title="Saves your draft (if needed) and puts it live"
+            title={t("Saves your draft (if needed) and puts it live")}
             onClick={() => {
               onPublish(blocks, pageCss, dirty);
               setDirty(false);
             }}
           >
-            {pagePublished ? "Save & publish" : "Publish page"}
+            {pagePublished ? t("Save & publish") : t("Publish page")}
           </Button>
           <Button
             variant="ghost"
             size="sm"
             onClick={() => {
-              if (dirty && !window.confirm("Discard unsaved changes?")) return;
+              if (dirty && !window.confirm(t("Discard unsaved changes?"))) return;
               setDirty(false);
               onClose();
             }}
           >
-            Close
+            {t("Close")}
           </Button>
         </div>
       </div>
@@ -381,7 +391,7 @@ export function PageEditor({
                     {site.nav.length > 0 ? (
                       site.nav.map((n, i) => <span key={i}>{n.label}</span>)
                     ) : (
-                      <span className="italic">no nav entries yet</span>
+                      <span className="italic">{t("no nav entries yet")}</span>
                     )}
                   </span>
                 </div>
@@ -409,8 +419,8 @@ export function PageEditor({
 
               {/* Mock tenant footer. */}
               <div className="border-osrs-bronze/30 bg-osrs-surface-1/80 text-osrs-parchment-dark/60 flex justify-between border-t px-4 py-2 text-[10px]">
-                <span>Hosted by DropTracker</span>
-                <span className="underline">Report this site</span>
+                <span>{t("Hosted by DropTracker")}</span>
+                <span className="underline">{t("Report this site")}</span>
               </div>
             </div>
           </div>
@@ -424,12 +434,16 @@ export function PageEditor({
                 <div>
                   <div className="mb-2 flex items-center justify-between">
                     <h3 className="text-osrs-gold text-sm font-semibold">
-                      {BLOCK_META[selected.type as string]?.label ?? "Block"} settings
+                      {t("{block} settings", {
+                        block: BLOCK_META[selected.type as string]
+                          ? t(BLOCK_META[selected.type as string]!.label)
+                          : "Block",
+                      })}
                     </h3>
                     <div className="flex gap-1.5">
                       <button
                         type="button"
-                        title="Duplicate block"
+                        title={t("Duplicate block")}
                         className="border-osrs-bronze/50 hover:bg-osrs-bronze/30 rounded border px-2 py-0.5 text-xs"
                         disabled={!canAdd}
                         onClick={() => {
@@ -445,7 +459,7 @@ export function PageEditor({
                       </button>
                       <button
                         type="button"
-                        title="Deselect"
+                        title={t("Deselect")}
                         className="border-osrs-bronze/50 hover:bg-osrs-bronze/30 rounded border px-2 py-0.5 text-xs"
                         onClick={() => setSelectedId(null)}
                       >
@@ -463,15 +477,16 @@ export function PageEditor({
                     />
                   </div>
                   <p className="text-osrs-parchment-dark/50 mt-2 text-[11px]">
-                    Changes appear in the preview immediately; “Save draft” persists them.
+                    {t("Changes appear in the preview immediately; “Save draft” persists them.")}
                   </p>
                 </div>
               ) : (
                 <div>
-                  <h3 className="text-osrs-gold mb-1 text-sm font-semibold">Add blocks</h3>
+                  <h3 className="text-osrs-gold mb-1 text-sm font-semibold">{t("Add blocks")}</h3>
                   <p className="text-osrs-parchment-dark/60 mb-2 text-[11px]">
-                    Drag onto the page, or click to add at the end. Click a placed block to edit
-                    its settings.
+                    {t(
+                      "Drag onto the page, or click to add at the end. Click a placed block to edit its settings.",
+                    )}
                   </p>
                   <div className="grid grid-cols-2 gap-1.5">
                     {BLOCK_CATALOG.map((def) => {
@@ -483,7 +498,9 @@ export function PageEditor({
                           title={
                             allowed
                               ? undefined
-                              : `Limit reached (${htmlMax} per page) — remove one to add another.`
+                              : t("Limit reached ({max} per page) — remove one to add another.", {
+                                  max: htmlMax,
+                                })
                           }
                           onClick={() => allowed && insertFromPalette(def.type, null)}
                         >
@@ -494,12 +511,17 @@ export function PageEditor({
                   </div>
                   {htmlCount >= htmlMax && (
                     <p className="text-osrs-parchment-dark/60 mt-2 text-[11px]">
-                      Custom HTML: {htmlCount}/{htmlMax} used on this page.
+                      {t("Custom HTML: {count}/{max} used on this page.", {
+                        count: htmlCount,
+                        max: htmlMax,
+                      })}
                     </p>
                   )}
                   {!canAdd && (
                     <p className="text-osrs-red mt-2 text-xs">
-                      Page limit reached ({meta.limits.max_blocks_per_page} blocks).
+                      {t("Page limit reached ({max} blocks).", {
+                        max: meta.limits.max_blocks_per_page,
+                      })}
                     </p>
                   )}
                 </div>
@@ -509,11 +531,12 @@ export function PageEditor({
                   site-wide sheet in Appearance. */}
               <details className="border-osrs-bronze/30 rounded border p-2">
                 <summary className="text-osrs-parchment-dark/80 cursor-pointer text-xs font-medium">
-                  Page CSS {pageCss.trim() ? "(in use)" : "(optional)"}
+                  {pageCss.trim() ? t("Page CSS (in use)") : t("Page CSS (optional)")}
                 </summary>
                 <p className="text-osrs-parchment-dark/60 mt-2 text-[11px]">
-                  Styles just this page, applied after your site-wide CSS. Saved
-                  with the draft and validated server-side.
+                  {t(
+                    "Styles just this page, applied after your site-wide CSS. Saved with the draft and validated server-side.",
+                  )}
                 </p>
                 <textarea
                   className="border-osrs-bronze/50 bg-osrs-surface-2 text-osrs-parchment mt-2 min-h-28 w-full rounded border p-2 font-mono text-[11px]"

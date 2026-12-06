@@ -15,6 +15,7 @@
 import { useEffect, useState } from "react";
 import { PlayerDiariesSchema, type DiaryArea, type PlayerDiaries } from "@droptracker/api-types";
 import { DIARY_AREA_ITEM, SITE_IMG_BASE, progressTone } from "@/lib/player-progress";
+import { useT } from "@/lib/i18n/areas/players";
 
 const TIERS = ["Easy", "Medium", "Hard", "Elite"];
 
@@ -77,6 +78,7 @@ export function DiaryBrowser({
   diaries: DiaryArea[];
   imgBase?: string;
 }) {
+  const t = useT();
   const [journal, setJournal] = useState<PlayerDiaries | null>(null);
   const [failed, setFailed] = useState(false);
   const [areaId, setAreaId] = useState<number>(diaries[0]?.area_id ?? 0);
@@ -103,16 +105,16 @@ export function DiaryBrowser({
     ? journal.areas.map((a) => ({
         area_id: a.area_id,
         name: a.name,
-        tiers: a.tiers.map((t) => ({ tier: t.tier, name: t.name, completed: t.completed, total: t.total })),
+        tiers: a.tiers.map((tr) => ({ tier: tr.tier, name: tr.name, completed: tr.completed, total: tr.total })),
       }))
     : summarise(diaries);
   const selected = areas.find((a) => a.area_id === areaId) ?? areas[0];
   const selectedJournal = journal?.areas.find((a) => a.area_id === selected?.area_id);
 
-  const done = areas.reduce((n, a) => n + a.tiers.reduce((m, t) => m + (t.completed ?? 0), 0), 0);
-  const total = areas.reduce((n, a) => n + a.tiers.reduce((m, t) => m + (t.total ?? 0), 0), 0);
+  const done = areas.reduce((n, a) => n + a.tiers.reduce((m, tr) => m + (tr.completed ?? 0), 0), 0);
+  const total = areas.reduce((n, a) => n + a.tiers.reduce((m, tr) => m + (tr.total ?? 0), 0), 0);
   const tiersDone = areas.reduce(
-    (n, a) => n + a.tiers.filter((t) => t.total != null && (t.completed ?? 0) >= t.total).length,
+    (n, a) => n + a.tiers.filter((tr) => tr.total != null && (tr.completed ?? 0) >= tr.total).length,
     0,
   );
 
@@ -130,7 +132,12 @@ export function DiaryBrowser({
             <div className="font-osrs text-osrs-parchment absolute inset-0 flex items-center justify-center gap-1.5 px-2 text-sm [text-shadow:1px_1px_0_#000]">
               <img src="/osrs/diary.png" alt="" className="size-4 [image-rendering:pixelated]" />
               <span className="truncate">
-                Tasks completed: {done}/{total} · {tiersDone}/{areas.length * 4} diaries
+                {t("Tasks completed: {done}/{total} · {diariesDone}/{diaries} diaries", {
+                  done,
+                  total,
+                  diariesDone: tiersDone,
+                  diaries: areas.length * 4,
+                })}
               </span>
             </div>
           </div>
@@ -174,7 +181,7 @@ export function DiaryBrowser({
           </h3>
 
           {selected.tiers.map((tier) => {
-            const tierJournal = selectedJournal?.tiers.find((t) => t.tier === tier.tier);
+            const tierJournal = selectedJournal?.tiers.find((tr) => tr.tier === tier.tier);
             const tone = progressTone(tier.completed, tier.total);
             return (
               <section key={tier.tier} className="mb-3 last:mb-0">
@@ -215,9 +222,9 @@ export function DiaryBrowser({
                             >
                               <span className="sr-only">
                                 {task.completed === true
-                                  ? "Done: "
+                                  ? `${t("Done:")} `
                                   : task.completed === false
-                                    ? "Not done: "
+                                    ? `${t("Not done:")} `
                                     : ""}
                               </span>
                               {task.description}
@@ -233,14 +240,16 @@ export function DiaryBrowser({
                     </ul>
                     {!tierJournal.tasks_known && tierJournal.completed != null && (
                       <p className="text-osrs-parchment-dark/50 mt-1 text-xs">
-                        {tierJournal.completed} of these {tierJournal.total} are done. The game reports the
-                        count, not which ones.
+                        {t("{completed} of these {total} are done. The game reports the count, not which ones.", {
+                          completed: tierJournal.completed,
+                          total: tierJournal.total,
+                        })}
                       </p>
                     )}
                   </>
                 ) : (
                   <p className="text-osrs-parchment-dark/50 text-xs">
-                    {failed ? "The task list could not be loaded." : "Loading tasks…"}
+                    {failed ? t("The task list could not be loaded.") : t("Loading tasks…")}
                   </p>
                 )}
               </section>
@@ -249,8 +258,9 @@ export function DiaryBrowser({
 
           {journal?.wikisync_used && (
             <p className="text-osrs-parchment-dark/45 mt-3 text-[11px]">
-              Individual tasks in part-finished diaries come from this player&apos;s WikiSync data, used only
-              where it matches the count the DropTracker plugin synced.
+              {t(
+                "Individual tasks in part-finished diaries come from this player's WikiSync data, used only where it matches the count the DropTracker plugin synced.",
+              )}
             </p>
           )}
         </div>

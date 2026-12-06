@@ -9,6 +9,9 @@ import type {
   RankRoles,
   RankRoleStatus,
 } from "@droptracker/api-types";
+import type { Translator } from "@/lib/i18n";
+
+// i18n-area: groups
 
 /** One row of the editor: a rank, its members, and what it maps to. */
 export interface RankRow extends RankRoleEntry {
@@ -104,10 +107,11 @@ export function fallbackLabel(rows: readonly RankRow[], index: number): string |
 }
 
 /** Plain-language summary of the last pass. */
-export function statusSummary(status: RankRoleStatus | null): {
+export function statusSummary(status: RankRoleStatus | null, t?: Translator): {
   tone: "ok" | "warn" | "error";
   text: string;
 } {
+  if (t) return statusSummaryIn(status, t);
   if (!status)
     return {
       tone: "warn",
@@ -132,6 +136,48 @@ export function statusSummary(status: RankRoleStatus | null): {
         text: status.message || "The last sync failed. It will try again shortly.",
       };
   }
+}
+
+function statusSummaryIn(status: RankRoleStatus | null, t: Translator): { tone: "ok" | "warn" | "error"; text: string } {
+  if (!status) return { tone: "warn", text: t("The bot hasn't run a sync yet. It runs within a minute of saving.") };
+  switch (status.state) {
+    case "ok":
+      return { tone: "ok", text: syncCountsIn(status, t) };
+    case "problems":
+      return { tone: "warn", text: t("{summary} Some ranks need attention.", { summary: syncCountsIn(status, t) }) };
+    case "held_back":
+    case "waiting_for_ranks":
+    case "conflict":
+    case "no_guild":
+    case "missing_permission":
+      return { tone: "warn", text: status.message || t("The last sync couldn't run.") };
+    case "disabled":
+      return { tone: "warn", text: t("Rank roles are off.") };
+    default:
+      return { tone: "error", text: status.message || t("The last sync failed. It will try again shortly.") };
+  }
+}
+
+function syncCountsIn(s: RankRoleStatus, t: Translator): string {
+  const members = t.plural(s.checked, "{count} member", "{count} members");
+  const added = t.plural(s.added, "{count} role", "{count} roles");
+  const removed = t.plural(s.removed, "{count} role", "{count} roles");
+  let text =
+    s.added && s.removed
+      ? t("Checked {members}, gave {added}, took {removed} off.", { members, added, removed })
+      : s.added
+        ? t("Checked {members}, gave {added}.", { members, added })
+        : s.removed
+          ? t("Checked {members}, took {removed} off.", { members, removed })
+          : t("Checked {members}.", { members });
+  if (s.not_in_server) {
+    text +=
+      " " +
+      t.plural(s.not_in_server, "{count} linked member isn't in your server.", "{count} linked members aren't in your server.");
+  }
+  if (s.created.length) text += " " + t("Created: {names}.", { names: s.created.join(", ") });
+  if (s.deleted.length) text += " " + t("Deleted (empty): {names}.", { names: s.deleted.join(", ") });
+  return text;
 }
 
 function plural(n: number, word: string): string {

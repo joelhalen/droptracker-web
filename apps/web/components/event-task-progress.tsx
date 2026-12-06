@@ -31,6 +31,7 @@ import {
   type TaskDifficultyBucket,
 } from "@/lib/events";
 import { formatGp } from "@/lib/format";
+import { useT } from "@/lib/i18n/areas/events";
 import {
   isLargeField,
   rankTeamsOnTask,
@@ -234,6 +235,7 @@ export function TaskProgressBar({
   /** Optional leading label (team name on the event page). */
   label?: string;
 }) {
+  const t = useT();
   // Prefer the backend's team-aware threshold (whole_team pb tasks scale to
   // the roster); the pure client mirror covers rows with no progress yet.
   const target = cell?.target ?? taskThreshold(task);
@@ -285,14 +287,14 @@ export function TaskProgressBar({
       {pendingCount > 0 && !pendingDone && (
         <span
           className="inline-block size-1.5 shrink-0 rounded-full bg-amber-400"
-          title={`${pendingCount.toLocaleString()} awaiting review`}
-          aria-label={`${pendingCount.toLocaleString()} awaiting review`}
+          title={t("{count} awaiting review", { count: pendingCount.toLocaleString() })}
+          aria-label={t("{count} awaiting review", { count: pendingCount.toLocaleString() })}
         />
       )}
       {laps != null && laps > 0 && !done && (
         <span
           className="text-osrs-green shrink-0 tabular-nums"
-          title={`Completed ${laps.toLocaleString()} time${laps === 1 ? "" : "s"}`}
+          title={t.plural(laps, "Completed {n} time", "Completed {n} times", { n: laps.toLocaleString() })}
         >
           ✓×{laps.toLocaleString()}
         </span>
@@ -301,16 +303,16 @@ export function TaskProgressBar({
         className={`w-24 shrink-0 text-right tabular-nums ${
           done ? "text-osrs-green" : pendingDone ? "text-amber-400" : "text-osrs-parchment-dark/70"
         }`}
-        title={pendingDone ? "Done — awaiting review" : undefined}
+        title={pendingDone ? t("Done — awaiting review") : undefined}
       >
         {done
           ? laps != null && laps > 1
             ? `✓ ×${laps.toLocaleString()}`
-            : "✓ complete"
+            : t("✓ complete")
           : pendingDone
-            ? "awaiting review"
+            ? t("awaiting review")
             : binary && !(laps != null && laps > 0)
-              ? "not yet"
+              ? t("not yet")
               : anyPath
                 ? `${pct}%`
                 : `${formatProgressValue(task, lapProgress)} / ${formatProgressValue(task, target)}`}
@@ -343,6 +345,7 @@ function LargeFieldBars({
   nounOne: string;
   nounMany: string;
 }) {
+  const t = useT();
   const ranked = rankTeamsOnTask(
     teams,
     (id) => progressMap.get(key(task.id, id)),
@@ -378,7 +381,7 @@ function LargeFieldBars({
     <div className="mt-2 space-y-1.5">
       {ranked.length === 0 && !viewerTeam && (
         <p className="text-osrs-parchment-dark/45 text-xs">
-          No {nounOne} has progress on this yet.
+          {t("No {noun} has progress on this yet.", { noun: t(nounOne) })}
         </p>
       )}
       {rows.map((r) => bar(r.item, r.rank))}
@@ -392,8 +395,11 @@ function LargeFieldBars({
           className="text-osrs-gold/70 hover:text-osrs-gold-bright pl-10 text-xs"
         >
           {showAll
-            ? "Show leaders only"
-            : `+${hidden.toLocaleString()} more ${hidden === 1 ? nounOne : nounMany} with progress`}
+            ? t("Show leaders only")
+            : t("+{count} more {noun} with progress", {
+                count: hidden.toLocaleString(),
+                noun: t(hidden === 1 ? nounOne : nounMany),
+              })}
         </button>
       )}
     </div>
@@ -436,6 +442,7 @@ export function EventTaskBoard({
   /** Free-for-all: the teams are players, so the copy says players. */
   solo?: boolean;
 }) {
+  const t = useT();
   const progressMap = useLiveProgress(eventId, live, progress);
   const [expanded, setExpanded] = useState<number | null>(null);
   const [localDifficulty, setLocalDifficulty] = useState<TaskDifficultyBucket | null>(null);
@@ -466,56 +473,56 @@ export function EventTaskBoard({
 
   const taskList = (list: EventTask[]) => (
     <ul className="divide-osrs-bronze/20 divide-y">
-      {list.map((t) => {
-        const repeat = eventKind !== undefined ? taskRepeat(t, eventKind) : null;
+      {list.map((task) => {
+        const repeat = eventKind !== undefined ? taskRepeat(task, eventKind) : null;
         // A repeatable task below its cap counts once a team has a lap in.
         const doneCount = teams.filter((tm) => {
-          const cell = progressMap.get(key(t.id, tm.id));
+          const cell = progressMap.get(key(task.id, tm.id));
           return cell?.completed || (cell?.completions ?? 0) > 0;
         }).length;
         return (
-          <li key={t.id} className="py-3">
+          <li key={task.id} className="py-3">
             <div className="flex items-center justify-between gap-3 text-sm">
               <span className="min-w-0">
                 <span className="text-osrs-parchment-dark/50 mr-2 text-xs uppercase">
-                  {TASK_TYPE_LABELS[t.type]}
+                  {t(TASK_TYPE_LABELS[task.type])}
                 </span>
-                {t.label}
-                {taskGoal(t) && (
-                  <span className="text-osrs-parchment-dark/60"> — {taskGoal(t)}</span>
+                {task.label}
+                {taskGoal(task, t) && (
+                  <span className="text-osrs-parchment-dark/60"> — {taskGoal(task, t)}</span>
                 )}
                 {repeat && (
                   <span
                     className="border-osrs-gold/30 text-osrs-gold/80 ml-2 rounded border px-1.5 py-px text-[10px] whitespace-nowrap uppercase"
-                    title="Teams can complete this task more than once. Every completion pays the points again."
+                    title={t("Teams can complete this task more than once. Every completion pays the points again.")}
                   >
-                    {repeatBadge(repeat)}
+                    {repeatBadge(repeat, t)}
                   </span>
                 )}
                 <button
                   type="button"
-                  onClick={() => setExpanded((cur) => (cur === t.id ? null : t.id))}
+                  onClick={() => setExpanded((cur) => (cur === task.id ? null : task.id))}
                   className="text-osrs-gold/70 hover:text-osrs-gold-bright ml-2 text-xs whitespace-nowrap"
                 >
-                  {expanded === t.id ? "hide details" : "details"}
+                  {expanded === task.id ? t("hide details") : t("details")}
                 </button>
               </span>
               <span className="flex shrink-0 items-center gap-3">
                 {teams.length > 0 && (
                   <span className="text-osrs-parchment-dark/50 text-xs tabular-nums">
-                    {doneCount}/{teams.length} {noun.many}
+                    {doneCount}/{teams.length} {t(noun.many)}
                   </span>
                 )}
-                {t.points > 0 && (
-                  <span className="text-osrs-gold-bright text-sm tabular-nums">{t.points} pts</span>
+                {task.points > 0 && (
+                  <span className="text-osrs-gold-bright text-sm tabular-nums">{t("{points} pts", { points: task.points })}</span>
                 )}
               </span>
             </div>
-            {expanded === t.id && (
+            {expanded === task.id && (
               <div className="border-osrs-bronze/20 bg-osrs-brown-dark/30 mt-2 rounded border p-2.5">
                 <TaskDetailContent
                   eventId={eventId}
-                  task={t}
+                  task={task}
                   teams={teams}
                   teamColor={teamColor}
                   progressMap={progressMap}
@@ -532,8 +539,8 @@ export function EventTaskBoard({
                 {orderedTeams.map((tm) => (
                   <TaskProgressBar
                     key={tm.id}
-                    task={t}
-                    cell={progressMap.get(key(t.id, tm.id))}
+                    task={task}
+                    cell={progressMap.get(key(task.id, tm.id))}
                     color={teamColor.get(tm.id)}
                     label={tm.name + (tm.id === viewerTeamId ? " ★" : "")}
                   />
@@ -542,13 +549,13 @@ export function EventTaskBoard({
             )}
             {large && (
               <LargeFieldBars
-                task={t}
+                task={task}
                 teams={teams}
                 progressMap={progressMap}
                 teamColor={teamColor}
                 viewerTeamId={viewerTeamId}
-                showAll={openAll.has(t.id)}
-                onToggle={() => toggleAll(t.id)}
+                showAll={openAll.has(task.id)}
+                onToggle={() => toggleAll(task.id)}
                 nounMany={noun.many}
                 nounOne={noun.one}
               />
@@ -573,10 +580,10 @@ export function EventTaskBoard({
       <div
         className="flex flex-wrap items-center gap-1.5"
         role="group"
-        aria-label="Filter tasks by difficulty"
+        aria-label={t("Filter tasks by difficulty")}
       >
         <ToggleChip active={active == null} onClick={() => setDifficulty(null)}>
-          All <span className="text-osrs-parchment-dark/50 tabular-nums">{tasks.length}</span>
+          {t("All")} <span className="text-osrs-parchment-dark/50 tabular-nums">{tasks.length}</span>
         </ToggleChip>
         {sections.map((s) => (
           <ToggleChip
@@ -584,7 +591,7 @@ export function EventTaskBoard({
             active={active === s.difficulty}
             onClick={() => setDifficulty(active === s.difficulty ? null : s.difficulty)}
           >
-            {TASK_DIFFICULTY_BUCKET_LABELS[s.difficulty]}{" "}
+            {t(TASK_DIFFICULTY_BUCKET_LABELS[s.difficulty])}{" "}
             <span className="text-osrs-parchment-dark/50 tabular-nums">{s.tasks.length}</span>
           </ToggleChip>
         ))}
@@ -594,9 +601,9 @@ export function EventTaskBoard({
           {/* The chips already name a lone selected tier. */}
           {active == null && (
             <h3 className="text-osrs-gold border-osrs-bronze/20 border-b pb-1 text-sm font-semibold">
-              {TASK_DIFFICULTY_BUCKET_LABELS[s.difficulty]}
+              {t(TASK_DIFFICULTY_BUCKET_LABELS[s.difficulty])}
               <span className="text-osrs-parchment-dark/50 ml-2 text-xs font-normal tabular-nums">
-                {s.tasks.length} {s.tasks.length === 1 ? "task" : "tasks"}
+                {t.plural(s.tasks.length, "{count} task", "{count} tasks")}
               </span>
             </h3>
           )}

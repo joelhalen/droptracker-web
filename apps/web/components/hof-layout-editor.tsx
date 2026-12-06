@@ -39,6 +39,8 @@ import {
 import { getErrorMessage } from "@/lib/errors";
 import { DiscordMessageFrame, HiddenOnError, PreviewLines } from "@/components/components-v2-preview";
 import { Alert, Card, fieldInputClass } from "@/components/ui";
+import { msg, rich } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/groups";
 
 /* ------------------------------------------------------------------ */
 /* Draft model                                                          */
@@ -65,12 +67,12 @@ type BlockDraft = {
 type Draft = { accent: string; blocks: BlockDraft[] };
 
 const BLOCK_LABELS: Record<BlockType, string> = {
-  text: "Text",
-  section: "Text + picture",
-  leaderboard: "Leaderboard",
-  separator: "Divider",
-  media: "Images",
-  buttons: "Link buttons",
+  text: msg("Text"),
+  section: msg("Text + picture"),
+  leaderboard: msg("Leaderboard"),
+  separator: msg("Divider"),
+  media: msg("Images"),
+  buttons: msg("Link buttons"),
 };
 const ADDABLE: BlockType[] = ["text", "section", "leaderboard", "separator", "buttons", "media"];
 
@@ -249,6 +251,7 @@ function EmojiPicker({
   emojis: HofLayoutMeta["emojis"];
   onPick: (name: string) => void;
 }) {
+  const t = useT();
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState<"npc" | "item">("npc");
   const shown = useMemo(() => {
@@ -261,7 +264,7 @@ function EmojiPicker({
   if (!emojis.length)
     return (
       <p className="text-osrs-parchment-dark/60 text-xs">
-        The bot&apos;s boss and item icons are unavailable right now.
+        {t("The bot's boss and item icons are unavailable right now.")}
       </p>
     );
 
@@ -272,7 +275,7 @@ function EmojiPicker({
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search icons, e.g. Zulrah or Twisted bow"
+          placeholder={t("Search icons, e.g. Zulrah or Twisted bow")}
           className={`${fieldInputClass} min-w-0 grow`}
         />
         <div className="border-osrs-bronze/30 inline-flex gap-1 rounded border p-0.5">
@@ -287,7 +290,7 @@ function EmojiPicker({
                   : "hover:bg-osrs-bronze/30 text-osrs-parchment-dark/80"
               }`}
             >
-              {k === "npc" ? "Bosses & NPCs" : "Items"}
+              {k === "npc" ? t("Bosses & NPCs") : t("Items")}
             </button>
           ))}
         </div>
@@ -311,7 +314,7 @@ function EmojiPicker({
           </button>
         ))}
         {!shown.length && (
-          <p className="text-osrs-parchment-dark/60 col-span-full text-xs">No icons match.</p>
+          <p className="text-osrs-parchment-dark/60 col-span-full text-xs">{t("No icons match.")}</p>
         )}
       </div>
     </div>
@@ -344,6 +347,7 @@ function BlockForm({
   onFocusField: (field: TextField) => void;
   registerField: (field: TextField, el: HTMLInputElement | HTMLTextAreaElement | null) => void;
 }) {
+  const t = useT();
   const boardMeta = meta.boards.find((b) => b.key === block.board);
   const maxRows = meta.limits.max_rows ?? 10;
   const textProps = (field: TextField) => ({
@@ -361,10 +365,12 @@ function BlockForm({
       }`}
     >
       <div className="mb-2 flex flex-wrap items-center gap-2">
-        <span className="text-osrs-gold-bright text-xs font-semibold">{BLOCK_LABELS[block.type]}</span>
+        <span className="text-osrs-gold-bright text-xs font-semibold">{t(BLOCK_LABELS[block.type])}</span>
         <label
           className="text-osrs-parchment-dark/80 flex items-center gap-1 text-xs"
-          title="Raids share one message. A repeating block is drawn once for each mode (Normal, Challenge Mode, ...) with that mode's numbers. For other bosses it is drawn once."
+          title={t(
+            "Raids share one message. A repeating block is drawn once for each mode (Normal, Challenge Mode, ...) with that mode's numbers. For other bosses it is drawn once.",
+          )}
         >
           <input
             type="checkbox"
@@ -372,7 +378,7 @@ function BlockForm({
             onChange={(e) => onChange({ eachMode: e.target.checked })}
             className="accent-osrs-gold"
           />
-          Repeat for each raid mode
+          {t("Repeat for each raid mode")}
         </label>
         <span className="grow" />
         <button
@@ -380,7 +386,7 @@ function BlockForm({
           disabled={index === 0}
           onClick={() => onMove(-1)}
           className="text-osrs-parchment-dark/70 hover:text-osrs-parchment px-1 text-sm disabled:opacity-30"
-          aria-label="Move block up"
+          aria-label={t("Move block up")}
         >
           ↑
         </button>
@@ -389,7 +395,7 @@ function BlockForm({
           disabled={index === count - 1}
           onClick={() => onMove(1)}
           className="text-osrs-parchment-dark/70 hover:text-osrs-parchment px-1 text-sm disabled:opacity-30"
-          aria-label="Move block down"
+          aria-label={t("Move block down")}
         >
           ↓
         </button>
@@ -397,7 +403,7 @@ function BlockForm({
           type="button"
           onClick={onRemove}
           className="text-osrs-red/80 hover:text-osrs-red px-1 text-sm"
-          aria-label="Remove block"
+          aria-label={t("Remove block")}
         >
           ✕
         </button>
@@ -418,7 +424,7 @@ function BlockForm({
               type="text"
               maxLength={500}
               className={`${fieldInputClass} mt-2 w-full`}
-              placeholder="Picture beside the text: {boss_image_url} or an image link"
+              placeholder={t("Picture beside the text: {token} or an image link", { token: "{boss_image_url}" })}
             />
           )}
         </>
@@ -431,7 +437,7 @@ function BlockForm({
               value={block.board}
               onChange={(e) => onChange({ board: e.target.value as HofLeaderboardBoard })}
               className={`${fieldInputClass} w-auto`}
-              aria-label="What this leaderboard ranks"
+              aria-label={t("What this leaderboard ranks")}
             >
               {meta.boards.map((b) => (
                 <option key={b.key} value={b.key}>
@@ -440,7 +446,7 @@ function BlockForm({
               ))}
             </select>
             <label className="text-osrs-parchment-dark/80 flex items-center gap-1 text-xs">
-              Show top
+              {t("Show top")}
               <input
                 type="number"
                 min={1}
@@ -463,20 +469,20 @@ function BlockForm({
                   onChange={(e) => onChange({ count: e.target.checked ? null : 5 })}
                   className="accent-osrs-gold"
                 />
-                Use my &ldquo;Number of PBs to display&rdquo; setting
+                {t("Use my “Number of PBs to display” setting")}
               </label>
             )}
           </div>
           <p className="text-osrs-parchment-dark/60 text-xs">
             {boardMeta?.help}
-            {block.board === "pb" && " Each team size gets its own list."}
+            {block.board === "pb" && ` ${t("Each team size gets its own list.")}`}
           </p>
           <input
             {...textProps("title")}
             type="text"
             maxLength={500}
             className={`${fieldInputClass} w-full`}
-            placeholder="Heading (optional), e.g. **Most kills**"
+            placeholder={t("Heading (optional), e.g. {example}", { example: "**Most kills**" })}
           />
           {block.board === "pb" && (
             <textarea
@@ -484,7 +490,7 @@ function BlockForm({
               rows={2}
               maxLength={500}
               className={`${fieldInputClass} w-full font-mono text-xs`}
-              placeholder={`Above each team size: ${meta.default_bracket}`}
+              placeholder={t("Above each team size: {example}", { example: meta.default_bracket })}
             />
           )}
           <input
@@ -492,18 +498,21 @@ function BlockForm({
             type="text"
             maxLength={500}
             className={`${fieldInputClass} w-full font-mono text-xs`}
-            placeholder={`Each place: ${boardMeta?.default_line ?? "{medal} {player} {value}"}`}
+            placeholder={t("Each place: {example}", { example: boardMeta?.default_line ?? "{medal} {player} {value}" })}
           />
           <input
             {...textProps("empty")}
             type="text"
             maxLength={500}
             className={`${fieldInputClass} w-full`}
-            placeholder="When nobody is ranked yet (optional; leave blank to hide the block)"
+            placeholder={t("When nobody is ranked yet (optional; leave blank to hide the block)")}
           />
           <p className="text-osrs-parchment-dark/50 text-xs">
-            In a line: {meta.row_tokens.map((t) => `{${t.token}}`).join(" ")}. {"{value}"} is{" "}
-            {boardMeta?.value}.
+            {t("In a line: {tokens}. {valueToken} is {meaning}.", {
+              tokens: meta.row_tokens.map((rt) => `{${rt.token}}`).join(" "),
+              valueToken: "{value}",
+              meaning: boardMeta?.value ?? "",
+            })}
           </p>
         </div>
       )}
@@ -517,7 +526,7 @@ function BlockForm({
               onChange={(e) => onChange({ divider: e.target.checked })}
               className="accent-osrs-gold"
             />
-            Draw a line
+            {t("Draw a line")}
           </label>
           <label className="text-osrs-parchment-dark/80 flex items-center gap-1 text-xs">
             <input
@@ -526,7 +535,7 @@ function BlockForm({
               onChange={(e) => onChange({ largeGap: e.target.checked })}
               className="accent-osrs-gold"
             />
-            Large gap
+            {t("Large gap")}
           </label>
         </div>
       )}
@@ -543,13 +552,13 @@ function BlockForm({
                   onChange({ urls: block.urls.map((u, j) => (j === i ? e.target.value : u)) })
                 }
                 className={`${fieldInputClass} w-full`}
-                placeholder="https://… or {boss_image_url}"
+                placeholder={t("https://… or {token}", { token: "{boss_image_url}" })}
               />
               <button
                 type="button"
                 onClick={() => onChange({ urls: block.urls.filter((_, j) => j !== i) })}
                 className="text-osrs-red/80 hover:text-osrs-red shrink-0 text-sm"
-                aria-label={`Remove image ${i + 1}`}
+                aria-label={t("Remove image {n}", { n: i + 1 })}
               >
                 ✕
               </button>
@@ -561,7 +570,7 @@ function BlockForm({
             onClick={() => onChange({ urls: [...block.urls, ""] })}
             className="border-osrs-bronze/40 hover:bg-osrs-bronze/30 rounded border px-2 py-1 text-xs disabled:opacity-40"
           >
-            + Add image
+            {t("+ Add image")}
           </button>
         </div>
       )}
@@ -580,7 +589,7 @@ function BlockForm({
                   })
                 }
                 className={`${fieldInputClass} w-32 grow`}
-                placeholder="Label"
+                placeholder={t("Label")}
               />
               <input
                 type="text"
@@ -592,13 +601,13 @@ function BlockForm({
                   })
                 }
                 className={`${fieldInputClass} w-40 grow-[2]`}
-                placeholder="https://… or {boss_url}"
+                placeholder={t("https://… or {token}", { token: "{boss_url}" })}
               />
               <button
                 type="button"
                 onClick={() => onChange({ buttons: block.buttons.filter((_, j) => j !== i) })}
                 className="text-osrs-red/80 hover:text-osrs-red shrink-0 text-sm"
-                aria-label={`Remove button ${i + 1}`}
+                aria-label={t("Remove button {n}", { n: i + 1 })}
               >
                 ✕
               </button>
@@ -610,7 +619,7 @@ function BlockForm({
             onClick={() => onChange({ buttons: [...block.buttons, { label: "", url: "" }] })}
             className="border-osrs-bronze/40 hover:bg-osrs-bronze/30 rounded border px-2 py-1 text-xs disabled:opacity-40"
           >
-            + Add button
+            {t("+ Add button")}
           </button>
         </div>
       )}
@@ -630,6 +639,7 @@ export function HofLayoutEditor({
   initial: GroupHofLayoutResponse;
   meta: HofLayoutMeta;
 }) {
+  const t = useT();
   const [state, setState] = useState(initial);
   const [draft, setDraft] = useState<Draft>(() => draftFrom(initial.custom ?? initial.default));
   const [dirty, setDirty] = useState(false);
@@ -665,7 +675,7 @@ export function HofLayoutEditor({
       const alt = draft.blocks.map((b) => b.type).lastIndexOf("text");
       const pick = idx >= 0 ? idx : alt;
       if (pick < 0) {
-        setMessage({ tone: "error", text: "Add a text block, then click where the token should go." });
+        setMessage({ tone: "error", text: t("Add a text block, then click where the token should go.") });
         return;
       }
       target = { index: pick, field: "content" };
@@ -716,7 +726,7 @@ export function HofLayoutEditor({
   /* -- persistence ----------------------------------------------------- */
   const persist = (active: boolean, successText: string) => {
     if (!draft.blocks.length) {
-      setMessage({ tone: "error", text: "The layout needs at least one block." });
+      setMessage({ tone: "error", text: t("The layout needs at least one block.") });
       return;
     }
     startTransition(async () => {
@@ -740,24 +750,25 @@ export function HofLayoutEditor({
     persist(
       isLive,
       isLive
-        ? "Saved. Your Hall of Fame channel updates within about 10 minutes."
-        : "Saved as a draft. Your channel still uses the default layout.",
+        ? t("Saved. Your Hall of Fame channel updates within about 10 minutes.")
+        : t("Saved as a draft. Your channel still uses the default layout."),
     );
   const goLive = () => {
     if (
       !window.confirm(
-        "Rebuild every boss message in your Hall of Fame channel with this layout? " +
-          "You can switch back to the default at any time.",
+        t(
+          "Rebuild every boss message in your Hall of Fame channel with this layout? You can switch back to the default at any time.",
+        ),
       )
     )
       return;
-    persist(true, "Switched over. Your Hall of Fame channel updates within about 10 minutes.");
+    persist(true, t("Switched over. Your Hall of Fame channel updates within about 10 minutes."));
   };
   const goDefault = () =>
-    persist(false, "Switched back to the default layout. Your layout is kept as a draft.");
+    persist(false, t("Switched back to the default layout. Your layout is kept as a draft."));
 
   const revert = () => {
-    if (!window.confirm("Delete your layout and go back to the default?")) return;
+    if (!window.confirm(t("Delete your layout and go back to the default?"))) return;
     startTransition(async () => {
       const res = await resetHofLayoutAction(groupId);
       if (!res.ok) {
@@ -767,12 +778,12 @@ export function HofLayoutEditor({
       setState((s) => ({ ...s, custom: null, active: false }));
       setDraft(draftFrom(state.default));
       setDirty(false);
-      setMessage({ tone: "success", text: "Deleted. Your channel uses the default layout." });
+      setMessage({ tone: "success", text: t("Deleted. Your channel uses the default layout.") });
     });
   };
 
   const startFromDefault = () => {
-    if (dirty && !window.confirm("Replace your unsaved changes with the default layout?")) return;
+    if (dirty && !window.confirm(t("Replace your unsaved changes with the default layout?"))) return;
     update(() => draftFrom(state.default));
   };
 
@@ -783,17 +794,16 @@ export function HofLayoutEditor({
     <div className="space-y-4">
       <p className="text-osrs-parchment-dark/70 text-sm">
         {isLive
-          ? "Your Hall of Fame channel is built from your layout."
+          ? t("Your Hall of Fame channel is built from your layout.")
           : hasSaved
-            ? "Your channel uses the default layout. The layout saved here is a draft."
-            : "Your channel uses the default layout. Change the blocks below to make it your own."}
+            ? t("Your channel uses the default layout. The layout saved here is a draft.")
+            : t("Your channel uses the default layout. Change the blocks below to make it your own.")}
       </p>
       {!state.emoji_supported && (
         <Alert variant="info">
-          Boss and item icons only appear once the main DropTracker bot posts your Hall of Fame.
-          If the separate &ldquo;DropTracker Hall of Fame&rdquo; bot is still in your server,
-          remove it (see Settings → Personal bests &amp; Hall of Fame). Until then icons are left
-          out and everything else still shows.
+          {t(
+            "Boss and item icons only appear once the main DropTracker bot posts your Hall of Fame. If the separate “DropTracker Hall of Fame” bot is still in your server, remove it (see Settings → Personal bests & Hall of Fame). Until then icons are left out and everything else still shows.",
+          )}
         </Alert>
       )}
       {message && <Alert variant={message.tone}>{message.text}</Alert>}
@@ -802,21 +812,21 @@ export function HofLayoutEditor({
         {/* Blocks */}
         <Card padding="p-5" className="min-w-0 space-y-4">
           <div>
-            <label className="text-osrs-parchment mb-1 block text-sm font-medium">Accent color</label>
+            <label className="text-osrs-parchment mb-1 block text-sm font-medium">{t("Accent color")}</label>
             <div className="flex items-center gap-2">
               <input
                 type="color"
                 value={/^#[0-9a-fA-F]{6}$/.test(draft.accent) ? draft.accent : "#1e1f22"}
                 onChange={(e) => update((d) => ({ ...d, accent: e.target.value }))}
                 className="border-osrs-bronze/40 h-9 w-10 cursor-pointer rounded border bg-transparent"
-                aria-label="Accent color"
+                aria-label={t("Accent color")}
               />
               <input
                 type="text"
                 value={draft.accent}
                 onChange={(e) => update((d) => ({ ...d, accent: e.target.value }))}
                 className={`${fieldInputClass} w-full`}
-                placeholder="#c8aa6e (blank = none)"
+                placeholder={t("#c8aa6e (blank = none)")}
               />
             </div>
           </div>
@@ -824,21 +834,21 @@ export function HofLayoutEditor({
           <div>
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <span className="text-osrs-parchment text-sm font-medium">
-                Blocks
+                {t("Blocks")}
                 <span className="text-osrs-parchment-dark/50 ml-2 text-xs font-normal">
                   {draft.blocks.length}/{maxBlocks}
                 </span>
               </span>
               <div className="flex flex-wrap gap-1">
-                {ADDABLE.map((t) => (
+                {ADDABLE.map((type) => (
                   <button
-                    key={t}
+                    key={type}
                     type="button"
                     disabled={draft.blocks.length >= maxBlocks}
-                    onClick={() => update((d) => ({ ...d, blocks: [...d.blocks, blankBlock(t)] }))}
+                    onClick={() => update((d) => ({ ...d, blocks: [...d.blocks, blankBlock(type)] }))}
                     className="border-osrs-bronze/40 hover:bg-osrs-bronze/30 rounded border px-2 py-1 text-xs disabled:opacity-40"
                   >
-                    + {BLOCK_LABELS[t]}
+                    + {t(BLOCK_LABELS[type])}
                   </button>
                 ))}
               </div>
@@ -877,11 +887,13 @@ export function HofLayoutEditor({
               ))}
               {draft.blocks.length === 0 && (
                 <p className="text-osrs-parchment-dark/50 text-xs">
-                  No blocks yet. Add a text block, or{" "}
-                  <button type="button" onClick={startFromDefault} className="text-osrs-gold-bright underline">
-                    start from the default
-                  </button>
-                  .
+                  {rich(t, "No blocks yet. Add a text block, or <button>start from the default</button>.", {
+                    button: (c) => (
+                      <button type="button" onClick={startFromDefault} className="text-osrs-gold-bright underline">
+                        {c}
+                      </button>
+                    ),
+                  })}
                 </p>
               )}
             </div>
@@ -895,7 +907,7 @@ export function HofLayoutEditor({
                 disabled={pending || !dirty}
                 className="bg-osrs-bronze text-osrs-parchment hover:bg-osrs-gold hover:text-osrs-brown-dark rounded px-4 py-2 text-sm font-medium disabled:opacity-50"
               >
-                {pending ? "Saving…" : isLive ? "Save" : "Save draft"}
+                {pending ? t("Saving…") : isLive ? t("Save") : t("Save draft")}
               </button>
               {!isLive ? (
                 <button
@@ -904,7 +916,7 @@ export function HofLayoutEditor({
                   disabled={pending || !draft.blocks.length || !state.enabled}
                   className="border-osrs-gold/60 text-osrs-gold-bright hover:bg-osrs-gold/10 rounded border px-4 py-2 text-sm font-medium disabled:opacity-50"
                 >
-                  Use this layout in my channel
+                  {t("Use this layout in my channel")}
                 </button>
               ) : (
                 <button
@@ -913,7 +925,7 @@ export function HofLayoutEditor({
                   disabled={pending}
                   className="text-osrs-parchment-dark/80 hover:text-osrs-parchment px-2 py-2 text-sm disabled:opacity-50"
                 >
-                  Switch back to the default
+                  {t("Switch back to the default")}
                 </button>
               )}
               <button
@@ -922,7 +934,7 @@ export function HofLayoutEditor({
                 disabled={pending}
                 className="text-osrs-parchment-dark/70 hover:text-osrs-parchment px-2 py-2 text-sm disabled:opacity-50"
               >
-                Start over from the default
+                {t("Start over from the default")}
               </button>
               {hasSaved && (
                 <button
@@ -931,10 +943,10 @@ export function HofLayoutEditor({
                   disabled={pending}
                   className="text-osrs-red/80 hover:text-osrs-red px-2 py-2 text-sm disabled:opacity-50"
                 >
-                  Delete layout
+                  {t("Delete layout")}
                 </button>
               )}
-              {dirty && <span className="text-osrs-parchment-dark/60 text-xs">Unsaved changes</span>}
+              {dirty && <span className="text-osrs-parchment-dark/60 text-xs">{t("Unsaved changes")}</span>}
             </div>
           </div>
         </Card>
@@ -944,14 +956,15 @@ export function HofLayoutEditor({
           <Card padding="p-5">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-osrs-gold text-sm font-semibold">
-                Live preview {previewing && <span className="text-osrs-parchment-dark/50 text-xs">updating…</span>}
+                {t("Live preview")}{" "}
+                {previewing && <span className="text-osrs-parchment-dark/50 text-xs">{t("updating…")}</span>}
               </h3>
               {state.bosses.length > 0 && (
                 <select
                   value={boss ?? ""}
                   onChange={(e) => setBoss(e.target.value || null)}
                   className={`${fieldInputClass} w-auto max-w-[14rem]`}
-                  aria-label="Boss to preview"
+                  aria-label={t("Boss to preview")}
                 >
                   {state.bosses.map((b) => (
                     <option key={b} value={b}>
@@ -974,9 +987,10 @@ export function HofLayoutEditor({
             {preview && preview.ok && preview.message && <Alert variant="info">{preview.message}</Alert>}
             {preview && preview.ok && preview.used_default && (
               <Alert variant="info">
-                This layout doesn&apos;t fit Discord&apos;s size limit for {preview.boss}, even with
-                shorter leaderboards, so that boss would get the default layout. Try fewer places
-                or less text.
+                {t(
+                  "This layout doesn't fit Discord's size limit for {boss}, even with shorter leaderboards, so that boss would get the default layout. Try fewer places or less text.",
+                  { boss: preview.boss },
+                )}
               </Alert>
             )}
             {container ? (
@@ -988,39 +1002,40 @@ export function HofLayoutEditor({
               !(preview && !preview.ok) && (
                 <DiscordMessageFrame accent="#1e1f22">
                   <div className="text-sm italic text-[#949ba4]">
-                    {draft.blocks.length ? "Rendering…" : "Add blocks to build this message."}
+                    {draft.blocks.length ? t("Rendering…") : t("Add blocks to build this message.")}
                   </div>
                 </DiscordMessageFrame>
               )
             )}
             <p className="text-osrs-parchment-dark/50 mt-2 text-xs">
-              Drawn with your members&apos; real standings, exactly as the bot would post it. A line
-              whose value is missing for this boss (nobody has looted it yet, say) is left out.
+              {t(
+                "Drawn with your members' real standings, exactly as the bot would post it. A line whose value is missing for this boss (nobody has looted it yet, say) is left out.",
+              )}
             </p>
           </Card>
 
           <Card padding="p-5">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-osrs-gold text-sm font-semibold">Insert</h3>
+              <h3 className="text-osrs-gold text-sm font-semibold">{t("Insert")}</h3>
               <div className="border-osrs-bronze/30 inline-flex gap-1 rounded border p-0.5">
-                {(["tokens", "emoji"] as const).map((t) => (
+                {(["tokens", "emoji"] as const).map((tab) => (
                   <button
-                    key={t}
+                    key={tab}
                     type="button"
-                    onClick={() => setPaletteTab(t)}
+                    onClick={() => setPaletteTab(tab)}
                     className={`rounded px-2 py-1 text-xs ${
-                      paletteTab === t
+                      paletteTab === tab
                         ? "bg-osrs-bronze text-osrs-parchment"
                         : "hover:bg-osrs-bronze/30 text-osrs-parchment-dark/80"
                     }`}
                   >
-                    {t === "tokens" ? "Values" : "Icons"}
+                    {tab === "tokens" ? t("Values") : t("Icons")}
                   </button>
                 ))}
               </div>
             </div>
             <p className="text-osrs-parchment-dark/60 mb-3 text-xs">
-              Click into a box on the left, then pick something here to insert it at the cursor.
+              {t("Click into a box on the left, then pick something here to insert it at the cursor.")}
             </p>
             {paletteTab === "tokens" ? (
               <div className="space-y-3">
@@ -1047,7 +1062,7 @@ export function HofLayoutEditor({
                 ))}
                 <div>
                   <div className="text-osrs-parchment-dark/50 mb-1 text-[11px] tracking-wide uppercase">
-                    Leaderboard lines
+                    {t("Leaderboard lines")}
                   </div>
                   <div className="space-y-0.5">
                     {meta.row_tokens.map((d) => (
@@ -1069,8 +1084,8 @@ export function HofLayoutEditor({
               <div className="space-y-3">
                 <div className="flex flex-wrap gap-2">
                   {[
-                    { token: "{boss_emoji}", label: "This boss's icon" },
-                    { token: "{coins_emoji}", label: "Coins" },
+                    { token: "{boss_emoji}", label: t("This boss's icon") },
+                    { token: "{coins_emoji}", label: t("Coins") },
                   ].map((q) => (
                     <button
                       key={q.token}
@@ -1084,8 +1099,7 @@ export function HofLayoutEditor({
                   ))}
                 </div>
                 <p className="text-osrs-parchment-dark/60 text-xs">
-                  Or place any of the bot&apos;s own icons. Ordinary emoji can be typed or pasted
-                  straight into the text.
+                  {t("Or place any of the bot's own icons. Ordinary emoji can be typed or pasted straight into the text.")}
                 </p>
                 <EmojiPicker emojis={meta.emojis} onPick={(name) => insert(`{emoji:${name}}`)} />
               </div>

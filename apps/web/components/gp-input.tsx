@@ -24,6 +24,7 @@
  */
 import { describeGp, formatGpShorthand, MAX_GP, parseGp } from "@/lib/gp";
 import { useNumericField } from "@/lib/use-numeric-field";
+import { useT } from "@/lib/i18n/areas/common";
 
 export function GpInput({
   value,
@@ -63,6 +64,7 @@ export function GpInput({
   React.InputHTMLAttributes<HTMLInputElement>,
   "value" | "onChange" | "min" | "max" | "type" | "step"
 >) {
+  const t = useT();
   const field = useNumericField({
     value,
     onChange,
@@ -77,7 +79,7 @@ export function GpInput({
     ? (hint ?? "")
     : field.parsed != null
       ? describeGp(field.parsed, unit)
-      : `Try 1.5m, 100k or 2.5b`;
+      : t("Try 1.5m, 100k or 2.5b");
 
   return (
     <div className={`min-w-0 ${wrapperClassName}`}>

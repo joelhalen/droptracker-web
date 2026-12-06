@@ -16,6 +16,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { EventMetaEntry } from "@droptracker/api-types";
 import { QuantityInput } from "@/components/quantity-input";
+import { useT } from "@/lib/i18n/areas/players";
 
 // Relative on purpose: same-origin on the site, and the Discord Activity's
 // host proxies /img (an absolute droptracker.io URL is blocked by its CSP).
@@ -104,6 +105,7 @@ function BossDropsImport({
   onAddMany: (entries: EventMetaEntry[]) => void;
   disabled: boolean;
 }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [npcResults, setNpcResults] = useState<EventMetaEntry[]>([]);
@@ -127,7 +129,7 @@ function BossDropsImport({
       return;
     }
     const mine = ++seq.current;
-    const t = setTimeout(async () => {
+    const timer = setTimeout(async () => {
       try {
         const rows = await api.searchNpcs(q);
         if (seq.current === mine) {
@@ -138,7 +140,7 @@ function BossDropsImport({
         if (seq.current === mine) setNpcResults([]);
       }
     }, 250);
-    return () => clearTimeout(t);
+    return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query]);
 
@@ -190,7 +192,7 @@ function BossDropsImport({
         disabled={disabled}
         className="border-osrs-bronze/40 text-osrs-parchment-dark/80 hover:border-osrs-gold hover:text-osrs-gold-bright justify-self-start rounded border px-3 py-1.5 text-xs"
       >
-        + Import a boss&apos;s drop table
+        {t("+ Import a boss's drop table")}
       </button>
     );
   }
@@ -199,7 +201,7 @@ function BossDropsImport({
     <div className="border-osrs-bronze/25 bg-osrs-brown-dark/30 grid gap-2 rounded-lg border p-3">
       <div className="flex items-center gap-2">
         <span className="text-osrs-parchment-dark/80 text-xs font-medium">
-          Import a boss&apos;s drop table
+          {t("Import a boss's drop table")}
         </span>
         <button
           type="button"
@@ -212,7 +214,7 @@ function BossDropsImport({
           }}
           className="text-osrs-parchment-dark/50 hover:text-osrs-red ml-auto text-xs"
         >
-          Close
+          {t("Close")}
         </button>
       </div>
       <div className="relative">
@@ -227,7 +229,7 @@ function BossDropsImport({
               if (npcResults[0]) void pickNpc(npcResults[0]);
             }
           }}
-          placeholder="Search a boss… (e.g. Zulrah, Wintertodt)"
+          placeholder={t("Search a boss… (e.g. Zulrah, Wintertodt)")}
           disabled={disabled}
           className="bg-osrs-brown-dark/60 border-osrs-bronze/30 text-osrs-parchment placeholder:text-osrs-parchment-dark/40 focus:ring-osrs-gold/60 w-full rounded border px-3 py-2 text-sm focus:outline-none focus:ring-1"
         />
@@ -250,20 +252,20 @@ function BossDropsImport({
         )}
       </div>
       {loading ? (
-        <p className="text-osrs-parchment-dark/50 text-xs">Loading drop table…</p>
+        <p className="text-osrs-parchment-dark/50 text-xs">{t("Loading drop table…")}</p>
       ) : failed ? (
-        <p className="text-osrs-red/80 text-xs">Couldn&apos;t load the drop table — try again.</p>
+        <p className="text-osrs-red/80 text-xs">{t("Couldn't load the drop table — try again.")}</p>
       ) : npc && drops ? (
         drops.length ? (
           <>
             <div className="flex items-center gap-2">
               <EntityIcon kind="npc" id={npc.id} size={20} />
               <span className="text-osrs-gold-bright text-xs font-semibold">
-                {npc.name} — {total} item{total === 1 ? "" : "s"}
+                {t.plural(total, "{name} — {count} item", "{name} — {count} items", { name: npc.name })}
                 {needle && (
                   <span className="text-osrs-parchment-dark/60 font-normal">
                     {" "}
-                    · {visible.length} shown
+                    {t("· {count} shown", { count: visible.length })}
                   </span>
                 )}
               </span>
@@ -274,16 +276,16 @@ function BossDropsImport({
                 className="border-osrs-bronze/40 text-osrs-parchment-dark/80 hover:border-osrs-gold hover:text-osrs-gold-bright ml-auto rounded border px-2 py-1 text-xs disabled:opacity-50"
               >
                 {!missing.length
-                  ? "All added ✓"
+                  ? t("All added ✓")
                   : needle
-                    ? `Add matching (${missing.length})`
-                    : `Add all (${missing.length})`}
+                    ? t("Add matching ({count})", { count: missing.length })
+                    : t("Add all ({count})", { count: missing.length })}
               </button>
             </div>
             <input
               value={dropFilter}
               onChange={(e) => setDropFilter(e.target.value)}
-              placeholder={`Filter ${npc.name}'s drops…`}
+              placeholder={t("Filter {name}'s drops…", { name: npc.name })}
               disabled={disabled}
               className="bg-osrs-brown-dark/60 border-osrs-bronze/30 text-osrs-parchment placeholder:text-osrs-parchment-dark/40 focus:ring-osrs-gold/60 w-full rounded border px-2 py-1 text-xs focus:outline-none focus:ring-1"
             />
@@ -306,10 +308,10 @@ function BossDropsImport({
                       disabled={disabled}
                       title={
                         isSelected
-                          ? `Remove ${d.name}`
+                          ? t("Remove {name}", { name: d.name })
                           : untracked
-                            ? `${d.name} has never been recorded as a drop — a task requiring it may be impossible to complete`
-                            : `Add ${d.name}`
+                            ? t("{name} has never been recorded as a drop — a task requiring it may be impossible to complete", { name: d.name })
+                            : t("Add {name}", { name: d.name })
                       }
                       className={`flex items-center gap-1.5 rounded border px-2 py-1 text-xs ${
                         isSelected
@@ -320,7 +322,7 @@ function BossDropsImport({
                       <EntityIcon kind="item" id={d.id} size={16} />
                       <span>{d.name}</span>
                       {untracked && (
-                        <span className="text-amber-500" title="Never seen in tracked drops">
+                        <span className="text-amber-500" title={t("Never seen in tracked drops")}>
                           ⚠
                         </span>
                       )}
@@ -334,24 +336,24 @@ function BossDropsImport({
              * a partial list is indistinguishable from a complete one. Say so. */}
             {!visible.length ? (
               <p className="text-osrs-parchment-dark/50 text-xs">
-                No drop of {npc.name}&apos;s matches &ldquo;{dropFilter.trim()}&rdquo;.
+                {t("No drop of {name}'s matches “{query}”.", { name: npc.name, query: dropFilter.trim() })}
               </p>
             ) : overflowing ? (
               <p className="text-osrs-parchment-dark/50 text-[11px]">
                 {atEnd
-                  ? `End of list — ${visible.length} item${visible.length === 1 ? "" : "s"}.`
-                  : `↓ Scroll for the rest — ${visible.length} item${visible.length === 1 ? "" : "s"} in this list.`}
+                  ? t.plural(visible.length, "End of list — {count} item.", "End of list — {count} items.")
+                  : t.plural(visible.length, "↓ Scroll for the rest — {count} item in this list.", "↓ Scroll for the rest — {count} items in this list.")}
               </p>
             ) : null}
           </>
         ) : (
           <p className="text-osrs-parchment-dark/50 text-xs">
-            No known drops for {npc.name}.
+            {t("No known drops for {name}.", { name: npc.name })}
           </p>
         )
       ) : (
         <p className="text-osrs-parchment-dark/40 text-xs">
-          Pick a boss to list its drops, then add them one by one or all at once.
+          {t("Pick a boss to list its drops, then add them one by one or all at once.")}
         </p>
       )}
     </div>
@@ -403,7 +405,7 @@ export function ItemNpcPicker({
    * each drop once instead of its stack size. Pets never show it. */
   perDropToggle?: boolean;
 }) {
-  const noun = kind === "item" ? "item" : "NPC";
+  const t = useT();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<EventMetaEntry[]>([]);
   const [searching, setSearching] = useState(false);
@@ -434,7 +436,7 @@ export function ItemNpcPicker({
     }
     setSearching(true);
     const mine = ++seq.current;
-    const t = setTimeout(async () => {
+    const timer = setTimeout(async () => {
       try {
         const rows = await (petMode && searchPets ? searchPets(q) : search(q));
         if (seq.current === mine) {
@@ -447,7 +449,7 @@ export function ItemNpcPicker({
         if (seq.current === mine) setSearching(false);
       }
     }, 250);
-    return () => clearTimeout(t);
+    return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query, petMode]);
 
@@ -565,8 +567,8 @@ export function ItemNpcPicker({
                   aria-pressed={searchKind === k}
                   title={
                     k === "pet"
-                      ? "Search pets — a pet on the list is credited from its pet submission"
-                      : "Search the item database"
+                      ? t("Search pets — a pet on the list is credited from its pet submission")
+                      : t("Search the item database")
                   }
                   className={`px-2 py-1 ${
                     searchKind === k
@@ -574,7 +576,7 @@ export function ItemNpcPicker({
                       : "text-osrs-parchment-dark/60 hover:text-osrs-parchment"
                   }`}
                 >
-                  {k === "item" ? "Items" : "Pets"}
+                  {k === "item" ? t("Items") : t("Pets")}
                 </button>
               ))}
             </div>
@@ -590,7 +592,7 @@ export function ItemNpcPicker({
                   add({ name: results[0].name, id: results[0].id, isPet: petMode || undefined });
               }
             }}
-            placeholder={petMode ? "Search pets…" : (placeholder ?? `Search ${noun}s…`)}
+            placeholder={petMode ? t("Search pets…") : (placeholder ?? (kind === "item" ? t("Search items…") : t("Search NPCs…")))}
             disabled={disabled}
             className="bg-osrs-brown-dark/60 border-osrs-bronze/30 text-osrs-parchment placeholder:text-osrs-parchment-dark/40 focus:ring-osrs-gold/60 w-full rounded border px-3 py-2 text-sm focus:outline-none focus:ring-1"
           />
@@ -598,10 +600,10 @@ export function ItemNpcPicker({
         <ul className="max-h-56 flex-1 overflow-y-auto p-1">
           {dragging?.from === "selection" ? (
             <li className="text-osrs-red/80 px-2 py-6 text-center text-xs">
-              Drop here to remove
+              {t("Drop here to remove")}
             </li>
           ) : searching && !results.length ? (
-            <li className="text-osrs-parchment-dark/50 px-2 py-2 text-xs">Searching…</li>
+            <li className="text-osrs-parchment-dark/50 px-2 py-2 text-xs">{t("Searching…")}</li>
           ) : results.length ? (
             results.map((r) => {
               const isSelected = selectedNames.has(r.name);
@@ -630,10 +632,10 @@ export function ItemNpcPicker({
                     disabled={disabled}
                     title={
                       isSelected
-                        ? `Remove ${r.name}`
+                        ? t("Remove {name}", { name: r.name })
                         : untracked
-                          ? `${r.name} has never been recorded as a drop — a task requiring it may be impossible to complete`
-                          : `Add ${r.name} — click, or drag it across`
+                          ? t("{name} has never been recorded as a drop — a task requiring it may be impossible to complete", { name: r.name })
+                          : t("Add {name} — click, or drag it across", { name: r.name })
                     }
                     className={`flex w-full cursor-grab items-center gap-2 rounded px-2 py-1.5 text-left text-sm active:cursor-grabbing ${
                       isSelected
@@ -652,7 +654,7 @@ export function ItemNpcPicker({
                             : "text-osrs-parchment-dark/40"
                       }`}
                     >
-                      {isSelected ? "✓ added" : untracked ? "⚠ never dropped" : "+"}
+                      {isSelected ? t("✓ added") : untracked ? t("⚠ never dropped") : "+"}
                     </span>
                   </button>
                 </li>
@@ -660,11 +662,15 @@ export function ItemNpcPicker({
             })
           ) : searched && query.trim().length >= 2 ? (
             <li className="text-osrs-parchment-dark/50 px-2 py-2 text-xs">
-              No matches — exact in-game names only.
+              {t("No matches — exact in-game names only.")}
             </li>
           ) : (
             <li className="text-osrs-parchment-dark/40 px-2 py-2 text-xs">
-              Type at least 2 letters to search the {petMode ? "pet" : noun} database.
+              {petMode
+                ? t("Type at least 2 letters to search the pet database.")
+                : kind === "item"
+                  ? t("Type at least 2 letters to search the item database.")
+                  : t("Type at least 2 letters to search the NPC database.")}
             </li>
           )}
         </ul>
@@ -698,7 +704,14 @@ export function ItemNpcPicker({
       >
         <div className="border-osrs-bronze/20 flex items-center justify-between border-b p-2">
           <span className="text-osrs-parchment-dark/80 text-xs font-medium">
-            {selectionTitle ?? (mode === "single" ? `Selected ${noun}` : `Selected ${noun}s`)}
+            {selectionTitle ??
+              (mode === "single"
+                ? kind === "item"
+                  ? t("Selected item")
+                  : t("Selected NPC")
+                : kind === "item"
+                  ? t("Selected items")
+                  : t("Selected NPCs"))}
             {mode === "list" && selected.length > 0 && (
               <span className="text-osrs-gold-bright ml-1.5">({selected.length})</span>
             )}
@@ -709,7 +722,7 @@ export function ItemNpcPicker({
               onClick={() => onChange([])}
               className="text-osrs-parchment-dark/50 hover:text-osrs-red text-xs"
             >
-              Clear all
+              {t("Clear all")}
             </button>
           )}
         </div>
@@ -735,14 +748,14 @@ export function ItemNpcPicker({
                     dragEntry.current = null;
                   }}
                   className="hover:bg-osrs-bronze/10 flex cursor-grab items-center gap-2 rounded px-2 py-1.5 text-sm active:cursor-grabbing"
-                  title="Drag out (or ×) to remove"
+                  title={t("Drag out (or ×) to remove")}
                 >
                   <EntityIcon kind={kind} id={s.id} />
                   <span className="text-osrs-parchment min-w-0 flex-1 truncate">{s.name}</span>
                   {s.isPet && (
                     <span
                       className="border-osrs-gold/40 text-osrs-gold-bright/80 shrink-0 rounded border px-1 text-[10px] uppercase"
-                      title="Credited from a pet submission (not drops)"
+                      title={t("Credited from a pet submission (not drops)")}
                     >
                       pet
                     </span>
@@ -763,11 +776,11 @@ export function ItemNpcPicker({
                       }`}
                       title={
                         s.perDrop
-                          ? `Each drop of ${s.name} counts once, however many came in it. Click to count every one.`
-                          : `Count each drop of ${s.name} once, however many came in it (e.g. 3 hides in one drop = 1)`
+                          ? t("Each drop of {name} counts once, however many came in it. Click to count every one.", { name: s.name })
+                          : t("Count each drop of {name} once, however many came in it (e.g. 3 hides in one drop = 1)", { name: s.name })
                       }
                     >
-                      1 per drop
+                      {t("1 per drop")}
                     </button>
                   )}
                   {withPoints && (
@@ -779,9 +792,9 @@ export function ItemNpcPicker({
                         onClick={(e) => e.stopPropagation()}
                         onChange={(points) => setPoints(s.name, points)}
                         className="bg-osrs-brown-dark/80 border-osrs-bronze/30 text-osrs-parchment w-16 rounded border px-1 py-0.5 text-center text-xs"
-                        title={`Points one ${s.name} is worth`}
+                        title={t("Points one {name} is worth", { name: s.name })}
                       />
-                      <span className="text-osrs-parchment-dark/50 text-[10px]">pts</span>
+                      <span className="text-osrs-parchment-dark/50 text-[10px]">{t("pts")}</span>
                     </label>
                   )}
                   {!disabled && (
@@ -789,7 +802,7 @@ export function ItemNpcPicker({
                       type="button"
                       onClick={() => remove(s.name)}
                       className="text-osrs-parchment-dark/60 hover:text-osrs-red shrink-0 rounded px-1.5 text-sm"
-                      aria-label={`Remove ${s.name}`}
+                      aria-label={t("Remove {name}", { name: s.name })}
                     >
                       ×
                     </button>
@@ -808,8 +821,12 @@ export function ItemNpcPicker({
             <li className="text-osrs-parchment-dark/40 px-2 py-6 text-center text-xs">
               {emptyHint ??
                 (mode === "single"
-                  ? `Search on the left, then click or drag the ${noun} here.`
-                  : `Search on the left, then click or drag ${noun}s here to build the list.`)}
+                  ? kind === "item"
+                    ? t("Search on the left, then click or drag the item here.")
+                    : t("Search on the left, then click or drag the NPC here.")
+                  : kind === "item"
+                    ? t("Search on the left, then click or drag items here to build the list.")
+                    : t("Search on the left, then click or drag NPCs here to build the list."))}
             </li>
           )}
         </ul>

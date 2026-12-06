@@ -11,6 +11,7 @@ import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
 import type { Route } from "next";
+import { useT } from "@/lib/i18n/areas/common";
 
 export type NavTab = {
   href: string;
@@ -47,24 +48,25 @@ function TabLabel({ tab }: { tab: NavTab }) {
 }
 
 export function TabNav({ tabs, className = "" }: { tabs: NavTab[]; className?: string }) {
+  const t = useT();
   const pathname = usePathname();
   return (
     <nav className={`border-osrs-bronze/30 flex flex-wrap gap-1 border-b pb-2 text-sm ${className}`}>
-      {tabs.map((t) => {
-        const active = isActive(pathname, t);
+      {tabs.map((tab) => {
+        const active = isActive(pathname, tab);
         const className = `rounded px-3 py-1.5 transition-colors ${
           active
             ? "bg-osrs-bronze text-osrs-parchment"
             : "hover:bg-osrs-bronze/30 text-osrs-parchment-dark/80"
-        } ${t.locked ? "opacity-60" : ""}`;
-        const label = <TabLabel tab={t} />;
+        } ${tab.locked ? "opacity-60" : ""}`;
+        const label = <TabLabel tab={tab} />;
         return (
           <Link
-            key={t.href}
-            href={t.href as Route}
+            key={tab.href}
+            href={tab.href as Route}
             aria-current={active ? "page" : undefined}
             className={className}
-            title={t.locked ? "Requires a subscription upgrade" : undefined}
+            title={tab.locked ? t("Requires a subscription upgrade") : undefined}
           >
             {label}
           </Link>
@@ -93,16 +95,20 @@ export function activeArea(pathname: string, areas: NavArea[]): NavArea | null {
  * still visible from anywhere.
  */
 export function GroupedTabNav({ areas, className = "" }: { areas: NavArea[]; className?: string }) {
+  const t = useT();
   const pathname = usePathname();
   const current = activeArea(pathname, areas);
   return (
     <div className={`border-osrs-bronze/30 space-y-2 border-b pb-2 text-sm ${className}`}>
-      <nav aria-label="Group admin" className="flex flex-wrap gap-1">
+      <nav aria-label={t("Group admin")} className="flex flex-wrap gap-1">
         {areas.map((area) => {
           const first = area.tabs[0];
           if (!first) return null;
           const active = current === area;
-          const badge = area.tabs.reduce((n, t) => n + (t.badge && t.badge > 0 ? t.badge : 0), 0);
+          const badge = area.tabs.reduce(
+            (n, tab) => n + (tab.badge && tab.badge > 0 ? tab.badge : 0),
+            0,
+          );
           return (
             <Link
               key={area.label}
@@ -119,21 +125,21 @@ export function GroupedTabNav({ areas, className = "" }: { areas: NavArea[]; cla
       </nav>
       {current && current.tabs.length > 1 && (
         <nav aria-label={current.label} className="flex flex-wrap gap-1 pl-1">
-          {current.tabs.map((t) => {
-            const active = isActive(pathname, t);
+          {current.tabs.map((tab) => {
+            const active = isActive(pathname, tab);
             return (
               <Link
-                key={t.href}
-                href={t.href as Route}
+                key={tab.href}
+                href={tab.href as Route}
                 aria-current={active ? "page" : undefined}
-                title={t.locked ? "Requires a subscription upgrade" : t.description}
+                title={tab.locked ? t("Requires a subscription upgrade") : tab.description}
                 className={`rounded-full border px-3 py-1 text-xs transition-colors ${
                   active
                     ? "border-osrs-gold/60 text-osrs-gold-bright bg-osrs-bronze/25"
                     : "border-osrs-bronze/25 text-osrs-parchment-dark/80 hover:border-osrs-gold/40"
-                } ${t.locked ? "opacity-60" : ""}`}
+                } ${tab.locked ? "opacity-60" : ""}`}
               >
-                <TabLabel tab={t} />
+                <TabLabel tab={tab} />
               </Link>
             );
           })}
@@ -174,6 +180,7 @@ const crumbSeparator = (
 /** "← Dashboard ⌄" — the subtree root plus a dropdown of every tab, so the
  * collapsed row costs at most one extra click. */
 function RootCrumb({ tabs, root }: { tabs: NavTab[]; root: { href: string; label: string } }) {
+  const t = useT();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -204,7 +211,7 @@ function RootCrumb({ tabs, root }: { tabs: NavTab[]; root: { href: string; label
         type="button"
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={`All ${root.label} sections`}
+        aria-label={t("All {name} sections", { name: root.label })}
         onClick={() => setOpen((o) => !o)}
         className="hover:text-osrs-gold-bright rounded p-0.5"
       >
@@ -220,17 +227,17 @@ function RootCrumb({ tabs, root }: { tabs: NavTab[]; root: { href: string; label
       {open && (
         <div role="menu" className="absolute left-0 top-full z-50 w-56 pt-2">
           <div className="card-pop menu-in max-h-[70vh] overflow-y-auto p-1.5">
-            {tabs.map((t) => (
+            {tabs.map((tab) => (
               <Link
-                key={t.href}
-                href={t.href as Route}
+                key={tab.href}
+                href={tab.href as Route}
                 role="menuitem"
-                title={t.locked ? "Requires a subscription upgrade" : undefined}
+                title={tab.locked ? t("Requires a subscription upgrade") : undefined}
                 className={`hover:bg-osrs-bronze/25 block rounded-lg px-2.5 py-1.5 text-sm transition-colors ${
-                  isActive(pathname, t) ? "text-osrs-gold" : ""
-                } ${t.locked ? "opacity-60" : ""}`}
+                  isActive(pathname, tab) ? "text-osrs-gold" : ""
+                } ${tab.locked ? "opacity-60" : ""}`}
               >
-                <TabLabel tab={t} />
+                <TabLabel tab={tab} />
               </Link>
             ))}
           </div>
@@ -263,7 +270,8 @@ function DetailCrumbs({
   detailLabel: string | null;
   className?: string;
 }) {
-  const parent = tabs.find((t) => t.href === collapse.href);
+  const t = useT();
+  const parent = tabs.find((tab) => tab.href === collapse.href);
   const [id, ...sub] = segments;
   const detailHref = `${collapse.href}/${id}`;
   const trail = [
@@ -279,7 +287,7 @@ function DetailCrumbs({
 
   return (
     <nav
-      aria-label="Breadcrumb"
+      aria-label={t("Breadcrumb")}
       className={`text-osrs-parchment-dark/70 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm ${className}`}
     >
       {collapse.root && <RootCrumb tabs={tabs} root={collapse.root} />}

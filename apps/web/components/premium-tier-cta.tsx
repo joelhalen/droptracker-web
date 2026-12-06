@@ -14,12 +14,14 @@
 import Link from "next/link";
 import type { Route } from "next";
 import { useMe } from "@/lib/use-me";
+import { useT } from "@/lib/i18n/areas/account";
 
 const CTA_CLASS =
   "bg-osrs-bronze text-osrs-parchment hover:bg-osrs-gold hover:text-osrs-brown-dark mt-5 block truncate rounded px-3 py-2 text-center text-sm font-medium transition-colors";
 
 export function PremiumTierCta({ tierKey }: { tierKey: string }) {
   const me = useMe();
+  const t = useT();
 
   if (me === undefined) {
     return <span className="bg-osrs-bronze/20 mt-5 block h-9 animate-pulse rounded" aria-hidden />;
@@ -34,7 +36,7 @@ export function PremiumTierCta({ tierKey }: { tierKey: string }) {
         prefetch={false}
         className={CTA_CLASS}
       >
-        Sign in to upgrade
+        {t("Sign in to upgrade")}
       </Link>
     );
   }
@@ -47,20 +49,20 @@ export function PremiumTierCta({ tierKey }: { tierKey: string }) {
         href={`/groups/${group.id}/subscription?tier=${encodeURIComponent(tierKey)}` as Route}
         className={CTA_CLASS}
       >
-        Upgrade {group.name}
+        {t("Upgrade {name}", { name: group.name })}
       </Link>
     );
   }
   if (adminGroups.length > 1) {
     return (
       <Link href="/dashboard" className={CTA_CLASS}>
-        Choose a group to upgrade
+        {t("Choose a group to upgrade")}
       </Link>
     );
   }
   return (
     <Link href="/groups/new" className={CTA_CLASS}>
-      Create a group
+      {t("Create a group")}
     </Link>
   );
 }

@@ -86,6 +86,8 @@ import {
   TEAM_SCORING_LABELS,
 } from "@/lib/competition";
 import { confirmDiscard } from "@/lib/use-unsaved-changes";
+import { msg, rich } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/events";
 import { Alert, buttonVariants, EmptyState } from "@/components/ui";
 import { CompetitionSetup } from "@/components/competition-setup";
 import { DiscordRolePicker } from "@/components/discord-role-picker";
@@ -119,8 +121,9 @@ const ghostBtn =
 
 /* Unlike the manager's tab bar, leaving the Discord step really does unmount
  * the form — an unsaved draft is gone for good. */
-const DISCORD_STEP_LEAVE_MESSAGE =
-  "The Discord settings on this step have unsaved changes. Leaving the step discards them. Continue anyway?";
+const DISCORD_STEP_LEAVE_MESSAGE = msg(
+  "The Discord settings on this step have unsaved changes. Leaving the step discards them. Continue anyway?",
+);
 
 /** Unix seconds → a datetime-local input value in the viewer's timezone. */
 function toLocalInput(unix: number | null | undefined): string {
@@ -148,55 +151,60 @@ type StepKey =
  * metric, WOM linkage, ranking, bonus rules and participation. */
 const COMPETITION_STEP: { key: StepKey; label: string; blurb: string; docs?: string } = {
   key: "competition",
-  label: "Competition",
-  blurb:
+  label: msg("Competition"),
+  blurb: msg(
     "What the race tracks, where it runs (DropTracker, or mirrored on WiseOldMan), and any bonus points.",
+  ),
   docs: "/docs/events-competitions#setting-one-up",
 };
 
 const STEPS: { key: StepKey; label: string; blurb: string; docs?: string }[] = [
   {
     key: "basics",
-    label: "Basics",
-    blurb: "Name the event and pick its format. Everything here can change while it's a draft.",
+    label: msg("Basics"),
+    blurb: msg("Name the event and pick its format. Everything here can change while it's a draft."),
     docs: "/docs/events-create#basics",
   },
   {
     key: "schedule",
-    label: "Schedule",
-    blurb:
+    label: msg("Schedule"),
+    blurb: msg(
       "When it runs — one unbroken stretch, or repeating windows like every weekend. Dates are optional for now; a draft with a start time goes live on its own.",
+    ),
     docs: "/docs/events-create#schedule",
   },
   {
     key: "rules",
-    label: "Joining & rules",
-    blurb: "How players get onto teams, and which submissions count.",
+    label: msg("Joining & rules"),
+    blurb: msg("How players get onto teams, and which submissions count."),
     docs: "/docs/events-create#joining-and-rules",
   },
   {
     key: "tasks",
-    label: "Tasks & board",
-    blurb: "What players compete on. Add a few now or skip and build the list later.",
+    label: msg("Tasks & board"),
+    blurb: msg("What players compete on. Add a few now or skip and build the list later."),
     docs: "/docs/events-create#tasks",
   },
   {
     key: "teams",
-    label: "Teams & players",
-    blurb: "Who's competing. Type a name for live suggestions, or paste a whole comma-separated list.",
+    label: msg("Teams & players"),
+    blurb: msg(
+      "Who's competing. Type a name for live suggestions, or paste a whole comma-separated list.",
+    ),
     docs: "/docs/events-create#teams",
   },
   {
     key: "discord",
-    label: "Discord",
-    blurb:
+    label: msg("Discord"),
+    blurb: msg(
       "Where announcements and completion messages go. Defaults to your clan's linked server — skip if that's fine.",
+    ),
     docs: "/docs/events-create#discord",
   },
   {
     key: "review",
-    label: "Review & launch",
-    blurb: "A pre-flight of the launch checks. Launch now, or keep it as a draft.",
+    label: msg("Review & launch"),
+    blurb: msg("A pre-flight of the launch checks. Launch now, or keep it as a draft."),
     docs: "/docs/events-create#launch",
   },
 ];
@@ -237,6 +245,7 @@ export function EventSetupWizard({
   initialStep?: number;
 }) {
   const router = useRouter();
+  const t = useT();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   // The wizard's position lives in the URL, not just component state (see the
@@ -281,9 +290,9 @@ export function EventSetupWizard({
     const lo = parseRosterLimit(rosterMin);
     const hi = parseRosterLimit(rosterMax);
     if (lo === "bad" || hi === "bad") {
-      return "Players per clan must be a whole number from 1 to 500, or blank for no limit.";
+      return t("Players per clan must be a whole number from 1 to 500, or blank for no limit.");
     }
-    if (lo != null && hi != null && lo > hi) return "The minimum can't be larger than the maximum.";
+    if (lo != null && hi != null && lo > hi) return t("The minimum can't be larger than the maximum.");
     return { clan_roster_min: lo, clan_roster_max: hi, clan_roster_locked_at_start: rosterLocked };
   };
   const [startsAt, setStartsAt] = useState(toLocalInput(initialEvent?.starts_at));
@@ -483,7 +492,7 @@ export function EventSetupWizard({
   /** The Discord step saves through its own button — everything else here
    * commits on Continue, so this is the one step that can lose work. */
   const leavingDiscordStepIsSafe = () =>
-    step.key !== "discord" || confirmDiscard(discordDirty, DISCORD_STEP_LEAVE_MESSAGE);
+    step.key !== "discord" || confirmDiscard(discordDirty, t(DISCORD_STEP_LEAVE_MESSAGE));
 
   const gotoStep = (idx: number) => {
     // Later steps need the draft to exist; earlier steps are always fine.
@@ -503,7 +512,7 @@ export function EventSetupWizard({
       try {
         if (step.key === "basics") {
           if (!name.trim()) {
-            setError("Give the event a name first.");
+            setError(t("Give the event a name first."));
             return;
           }
           const roster = staffCvc ? rosterInput() : null;
@@ -542,6 +551,7 @@ export function EventSetupWizard({
               scheduleInput.rule,
               toUnix(startsAt),
               toUnix(endsAt),
+              t,
             ).error;
             if (problem) {
               setError(problem);
@@ -632,8 +642,8 @@ export function EventSetupWizard({
             // organizer believed the pot was on when the save failed (audit).
             setError(
               "message" in potRes && potRes.message
-                ? `The prize pot couldn't be saved: ${potRes.message}`
-                : "The prize pot couldn't be saved — check the pot settings and try again.",
+                ? t("The prize pot couldn't be saved: {message}", { message: potRes.message })
+                : t("The prize pot couldn't be saved — check the pot settings and try again."),
             );
             return;
           }
@@ -658,7 +668,7 @@ export function EventSetupWizard({
             });
             if (!cpRes.ok) {
               // Currency-facing, like the pot: never advance past a failed save.
-              setError(`The clan points couldn't be saved: ${cpRes.message}`);
+              setError(t("The clan points couldn't be saved: {message}", { message: cpRes.message }));
               return;
             }
             setCpWasEnabled(cpEnabled);
@@ -666,7 +676,7 @@ export function EventSetupWizard({
         }
         setStepIdx((i) => Math.min(i + 1, steps.length - 1));
       } catch (err) {
-        setError(getErrorMessage(err, "Couldn't save this step. Please try again."));
+        setError(getErrorMessage(err, t("Couldn't save this step. Please try again.")));
       }
     });
   };
@@ -703,8 +713,8 @@ export function EventSetupWizard({
       d
         ? {
             ...d,
-            tasks: d.tasks.some((t) => t.id === task.id)
-              ? d.tasks.map((t) => (t.id === task.id ? task : t))
+            tasks: d.tasks.some((tk) => tk.id === task.id)
+              ? d.tasks.map((tk) => (tk.id === task.id ? task : tk))
               : [...d.tasks, task],
           }
         : d,
@@ -716,9 +726,9 @@ export function EventSetupWizard({
       setError(null);
       try {
         await removeEventTask(groupId, detail.id, taskId);
-        setDetail((d) => (d ? { ...d, tasks: d.tasks.filter((t) => t.id !== taskId) } : d));
+        setDetail((d) => (d ? { ...d, tasks: d.tasks.filter((tk) => tk.id !== taskId) } : d));
       } catch (err) {
-        setError(getErrorMessage(err, "Couldn't remove the task."));
+        setError(getErrorMessage(err, t("Couldn't remove the task.")));
       }
     });
 
@@ -730,20 +740,20 @@ export function EventSetupWizard({
         await addEventTeamMember(groupId, detail.id, teamId, player.id);
         const joinedAt = Math.floor(Date.now() / 1000);
         patchTeams((prev) =>
-          prev.map((t) => {
-            const members = (t.members ?? []).filter((m) => m.player_id !== player.id);
-            if (t.id === teamId) {
+          prev.map((tm) => {
+            const members = (tm.members ?? []).filter((m) => m.player_id !== player.id);
+            if (tm.id === teamId) {
               members.push({
                 player_id: player.id,
                 player_name: player.name,
                 joined_at: joinedAt,
               });
             }
-            return { ...t, members, member_count: members.length };
+            return { ...tm, members, member_count: members.length };
           }),
         );
       } catch (err) {
-        setError(getErrorMessage(err, "Couldn't add the player."));
+        setError(getErrorMessage(err, t("Couldn't add the player.")));
       }
     });
 
@@ -756,15 +766,15 @@ export function EventSetupWizard({
     if (result.added.length) {
       const joinedAt = Math.floor(Date.now() / 1000);
       patchTeams((prev) =>
-        prev.map((t) => {
-          if (t.id !== teamId) return t;
-          const members = [...(t.members ?? [])];
+        prev.map((tm) => {
+          if (tm.id !== teamId) return tm;
+          const members = [...(tm.members ?? [])];
           for (const p of result.added) {
             if (!members.some((m) => m.player_id === p.id)) {
               members.push({ player_id: p.id, player_name: p.name, joined_at: joinedAt });
             }
           }
-          return { ...t, members, member_count: members.length };
+          return { ...tm, members, member_count: members.length };
         }),
       );
     }
@@ -778,14 +788,14 @@ export function EventSetupWizard({
       try {
         await removeEventTeamMember(groupId, detail.id, teamId, playerId);
         patchTeams((prev) =>
-          prev.map((t) => {
-            if (t.id !== teamId) return t;
-            const members = (t.members ?? []).filter((m) => m.player_id !== playerId);
-            return { ...t, members, member_count: members.length };
+          prev.map((tm) => {
+            if (tm.id !== teamId) return tm;
+            const members = (tm.members ?? []).filter((m) => m.player_id !== playerId);
+            return { ...tm, members, member_count: members.length };
           }),
         );
       } catch (err) {
-        setError(getErrorMessage(err, "Couldn't remove the player."));
+        setError(getErrorMessage(err, t("Couldn't remove the player.")));
       }
     });
 
@@ -795,9 +805,9 @@ export function EventSetupWizard({
       setError(null);
       try {
         await deleteEventTeam(groupId, detail.id, teamId);
-        patchTeams((prev) => prev.filter((t) => t.id !== teamId));
+        patchTeams((prev) => prev.filter((tm) => tm.id !== teamId));
       } catch (err) {
-        setError(getErrorMessage(err, "Couldn't delete the team."));
+        setError(getErrorMessage(err, t("Couldn't delete the team.")));
       }
     });
 
@@ -829,7 +839,7 @@ export function EventSetupWizard({
                           : "text-osrs-parchment-dark/30"
                   } disabled:cursor-default`}
                 >
-                  {i + 1}. {s.label}
+                  {i + 1}. {t(s.label)}
                 </button>
               </li>
             );
@@ -840,16 +850,16 @@ export function EventSetupWizard({
             href={managerPath(detail.id)}
             className="text-osrs-parchment-dark/70 hover:text-osrs-gold-bright text-xs"
           >
-            Save &amp; exit — finish later →
+            {t("Save & exit — finish later →")}
           </Link>
         )}
       </div>
 
       {/* Step header: one line of context, never an essay. */}
       <div>
-        <h3 className="text-osrs-gold text-lg font-semibold">{step.label}</h3>
+        <h3 className="text-osrs-gold text-lg font-semibold">{t(step.label)}</h3>
         <p className="text-osrs-parchment-dark/60 mt-0.5 text-sm">
-          {step.blurb}
+          {t(step.blurb)}
           {step.docs && (
             <>
               {" "}
@@ -857,7 +867,7 @@ export function EventSetupWizard({
                 href={step.docs as Route}
                 className="text-osrs-gold/80 hover:text-osrs-gold-bright"
               >
-                Docs ↗
+                {t("Docs ↗")}
               </Link>
             </>
           )}
@@ -870,23 +880,23 @@ export function EventSetupWizard({
       {step.key === "basics" && (
         <div className="max-w-2xl space-y-3">
           <label className="block text-sm">
-            <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">Event name</span>
+            <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">{t("Event name")}</span>
             <input
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder='e.g. "Winter Bingo 2026"'
+              placeholder={t('e.g. "Winter Bingo 2026"')}
               maxLength={120}
               className={field}
             />
           </label>
           <label className="block text-sm">
             <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
-              Description (optional)
+              {t("Description (optional)")}
             </span>
             <textarea
               value={description ?? ""}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Shown on the public event page."
+              placeholder={t("Shown on the public event page.")}
               rows={2}
               className={field}
             />
@@ -894,11 +904,12 @@ export function EventSetupWizard({
           {kinds && kinds.length > 0 && (
             <div className="text-sm">
               <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
-                Format
-                <HelpTip title="Format" docsHref="/docs/events-create#basics">
+                {t("Format")}
+                <HelpTip title={t("Format")} docsHref="/docs/events-create#basics">
                   <p>
-                    The game players see: a plain task list, a bingo board, or a dice board game.
-                    You can still switch while the event is a draft.
+                    {t(
+                      "The game players see: a plain task list, a bingo board, or a dice board game. You can still switch while the event is a draft.",
+                    )}
                   </p>
                 </HelpTip>
               </span>
@@ -927,7 +938,7 @@ export function EventSetupWizard({
                         {k.label}
                         {!k.creatable && (
                           <span className="text-osrs-parchment-dark/60 ml-1.5 text-[10px] uppercase tracking-wide">
-                            {k.admin_only ? "staff testing" : "unavailable"}
+                            {k.admin_only ? t("staff testing") : t("unavailable")}
                           </span>
                         )}
                       </span>
@@ -946,7 +957,7 @@ export function EventSetupWizard({
             <div className="space-y-3">
               <label className="block text-sm">
                 <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
-                  Who takes part
+                  {t("Who takes part")}
                 </span>
                 <select
                   value={mode}
@@ -954,33 +965,33 @@ export function EventSetupWizard({
                   disabled={detail != null && teams.length > 0}
                   className={field}
                 >
-                  <option value="standard">Any player, on teams you set up</option>
-                  <option value="clan_vs_clan">Clans you invite (clan vs clan)</option>
+                  <option value="standard">{t("Any player, on teams you set up")}</option>
+                  <option value="clan_vs_clan">{t("Clans you invite (clan vs clan)")}</option>
                 </select>
               </label>
               {mode === "clan_vs_clan" && (
                 <div className="space-y-2">
                   <p className="text-osrs-parchment-dark/60 text-xs">
-                    You run the event. Invited clans that accept get one team each, and their
-                    leaders pick who plays. A clan with fewer players than the minimum when the
-                    event starts is left out.
+                    {t(
+                      "You run the event. Invited clans that accept get one team each, and their leaders pick who plays. A clan with fewer players than the minimum when the event starts is left out.",
+                    )}
                   </p>
                   <div className="flex flex-wrap items-end gap-3">
                     <label className="text-osrs-parchment-dark/70 text-xs">
-                      Min players per clan
+                      {t("Min players per clan")}
                       <input
                         inputMode="numeric"
-                        placeholder="None"
+                        placeholder={t("None")}
                         value={rosterMin}
                         onChange={(e) => setRosterMin(e.target.value)}
                         className={`${field} mt-1 block w-28`}
                       />
                     </label>
                     <label className="text-osrs-parchment-dark/70 text-xs">
-                      Max players per clan
+                      {t("Max players per clan")}
                       <input
                         inputMode="numeric"
-                        placeholder="None"
+                        placeholder={t("None")}
                         value={rosterMax}
                         onChange={(e) => setRosterMax(e.target.value)}
                         className={`${field} mt-1 block w-28`}
@@ -993,7 +1004,7 @@ export function EventSetupWizard({
                       checked={rosterLocked}
                       onChange={(e) => setRosterLocked(e.target.checked)}
                     />
-                    Lock clan rosters when the event starts
+                    {t("Lock clan rosters when the event starts")}
                   </label>
                 </div>
               )}
@@ -1001,19 +1012,22 @@ export function EventSetupWizard({
           )}
           {groupId != null && isCompetitionKind(kind) && (
             <p className="text-osrs-parchment-dark/60 text-xs">
-              Skill/Boss of the Week events run within your clan. To race in squads, choose
-              Teams on the Competition step.
+              {t(
+                "Skill/Boss of the Week events run within your clan. To race in squads, choose Teams on the Competition step.",
+              )}
             </p>
           )}
           {groupId != null && !isCompetitionKind(kind) && (
             <label className="block text-sm">
               <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
-                Ownership
-                <HelpTip title="Ownership" docsHref="/docs/events-create#teams">
+                {t("Ownership")}
+                <HelpTip title={t("Ownership")} docsHref="/docs/events-create#teams">
                   <p>
-                    <strong>Standard</strong>: your clan competes among itself.{" "}
-                    <strong>Clan vs clan</strong>: you host and challenge another clan — you invite
-                    the opponent after this wizard&apos;s Teams step.
+                    {rich(
+                      t,
+                      "<b>Standard</b>: your clan competes among itself. <b>Clan vs clan</b>: you host and challenge another clan — you invite the opponent after this wizard's Teams step.",
+                      { b: (c) => <strong>{c}</strong> },
+                    )}
                   </p>
                 </HelpTip>
               </span>
@@ -1025,13 +1039,13 @@ export function EventSetupWizard({
               >
                 {EVENT_MODES.map((m) => (
                   <option key={m} value={m}>
-                    {EVENT_MODE_LABELS[m]}
+                    {t(EVENT_MODE_LABELS[m])}
                   </option>
                 ))}
               </select>
               {detail != null && teams.length > 0 && (
                 <p className="text-osrs-parchment-dark/50 mt-1 text-xs">
-                  Remove the event&apos;s teams before changing ownership.
+                  {t("Remove the event's teams before changing ownership.")}
                 </p>
               )}
             </label>
@@ -1045,11 +1059,12 @@ export function EventSetupWizard({
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <label className="block text-sm">
               <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
-                Starts
-                <HelpTip title="Start time">
+                {t("Starts")}
+                <HelpTip title={t("Start time")}>
                   <p>
-                    Optional for now. A draft with a start time goes live automatically when it
-                    arrives; without one, you launch it by hand from Review.
+                    {t(
+                      "Optional for now. A draft with a start time goes live automatically when it arrives; without one, you launch it by hand from Review.",
+                    )}
                   </p>
                 </HelpTip>
               </span>
@@ -1062,11 +1077,12 @@ export function EventSetupWizard({
             </label>
             <label className="block text-sm">
               <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
-                Ends
-                <HelpTip title="End time">
+                {t("Ends")}
+                <HelpTip title={t("End time")}>
                   <p>
-                    Required before launch — events end automatically at this time and final
-                    standings are announced.
+                    {t(
+                      "Required before launch — events end automatically at this time and final standings are announced.",
+                    )}
                   </p>
                 </HelpTip>
               </span>
@@ -1095,20 +1111,25 @@ export function EventSetupWizard({
           )}
           {isCompetitionKind(kind) && detail?.competition?.wom && (
             <p className="text-osrs-parchment-dark/60 text-xs">
-              This event mirrors a WiseOldMan competition — its dates follow the
-              competition and sync automatically.
+              {t(
+                "This event mirrors a WiseOldMan competition — its dates follow the competition and sync automatically.",
+              )}
             </p>
           )}
 
           {!detail && (
             <fieldset className="border-osrs-bronze/20 space-y-2 rounded border p-3">
               <legend className="text-osrs-gold px-1 text-sm font-semibold">
-                Discord announcement
+                {t("Discord announcement")}
               </legend>
               <p className="text-osrs-parchment-dark/60 text-xs">
-                A matching Discord scheduled event is created on the event&apos;s server
-                {groupId != null ? " (your clan's linked server by default)" : ""}. When should it
-                appear?
+                {groupId != null
+                  ? t(
+                      "A matching Discord scheduled event is created on the event's server (your clan's linked server by default). When should it appear?",
+                    )
+                  : t(
+                      "A matching Discord scheduled event is created on the event's server. When should it appear?",
+                    )}
               </p>
               <label className="flex items-start gap-2 text-sm">
                 <input
@@ -1119,9 +1140,9 @@ export function EventSetupWizard({
                   className="mt-0.5"
                 />
                 <span>
-                  When the event goes live
+                  {t("When the event goes live")}
                   <span className="text-osrs-parchment-dark/50 block text-xs">
-                    Nothing is posted to Discord while this is still a draft (recommended).
+                    {t("Nothing is posted to Discord while this is still a draft (recommended).")}
                   </span>
                 </span>
               </label>
@@ -1134,16 +1155,16 @@ export function EventSetupWizard({
                   className="mt-0.5"
                 />
                 <span>
-                  Right away
+                  {t("Right away")}
                   <span className="text-osrs-parchment-dark/50 block text-xs">
-                    Creates the Discord event immediately, even while you&apos;re still drafting.
+                    {t("Creates the Discord event immediately, even while you're still drafting.")}
                   </span>
                 </span>
               </label>
               {groupId != null && (
                 <div className="pt-1">
                   <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
-                    Ping these roles when the Discord event is created
+                    {t("Ping these roles when the Discord event is created")}
                   </span>
                   <DiscordRolePicker
                     roles={roles}
@@ -1160,8 +1181,11 @@ export function EventSetupWizard({
           )}
           {!detail && (
             <p className="text-osrs-parchment-dark/50 text-xs">
-              Continuing creates the event as a <strong>draft</strong> — nothing goes live and you
-              can stop and come back at any point.
+              {rich(
+                t,
+                "Continuing creates the event as a <b>draft</b> — nothing goes live and you can stop and come back at any point.",
+                { b: (c) => <strong>{c}</strong> },
+              )}
             </p>
           )}
         </div>
@@ -1188,7 +1212,7 @@ export function EventSetupWizard({
             } catch (err) {
               return {
                 ok: false,
-                message: getErrorMessage(err, "Couldn't save the competition settings."),
+                message: getErrorMessage(err, t("Couldn't save the competition settings.")),
               };
             }
           }}
@@ -1209,11 +1233,11 @@ export function EventSetupWizard({
         <div className="max-w-2xl space-y-1 pb-1 text-sm">
           <p className="text-osrs-parchment">
             {competitionInput.participation === "signup"
-              ? "Players opt in from the event page or the Discord sign-up button."
-              : "Every clan member is entered automatically."}
+              ? t("Players opt in from the event page or the Discord sign-up button.")
+              : t("Every clan member is entered automatically.")}
           </p>
           <p className="text-osrs-parchment-dark/50 text-xs">
-            Change who competes on the Competition step. The rules below still apply.
+            {t("Change who competes on the Competition step. The rules below still apply.")}
           </p>
         </div>
       )}
@@ -1221,14 +1245,15 @@ export function EventSetupWizard({
         <div className="max-w-2xl space-y-4">
           {detail.staff_hosted && (
             <p className="text-osrs-parchment-dark/70 text-sm">
-              Members sign up for the event, and each clan&apos;s leaders pick who plays from
-              their own sign-ups.
+              {t(
+                "Members sign up for the event, and each clan's leaders pick who plays from their own sign-ups.",
+              )}
             </p>
           )}
           {(!isCompetitionKind(detail.kind) || teamRace) && !detail.staff_hosted && (
           <div className="text-sm">
             <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
-              How do players get onto teams?
+              {t("How do players get onto teams?")}
             </span>
             <div className="space-y-2" role="radiogroup">
               {EVENT_FORMATION_MODES.filter(
@@ -1251,10 +1276,10 @@ export function EventSetupWizard({
                   />
                   <span>
                     <span className="text-osrs-parchment block text-sm font-medium">
-                      {FORMATION_MODE_LABELS[m]}
+                      {t(FORMATION_MODE_LABELS[m])}
                     </span>
                     <span className="text-osrs-parchment-dark/60 block text-xs">
-                      {FORMATION_MODE_HELP[m]}
+                      {t(FORMATION_MODE_HELP[m])}
                     </span>
                   </span>
                 </label>
@@ -1273,11 +1298,11 @@ export function EventSetupWizard({
                 className="mt-0.5"
               />
               <span>
-                Keep sign-ups open after the event starts
+                {t("Keep sign-ups open after the event starts")}
                 <span className="text-osrs-parchment-dark/50 block text-xs">
-                  Off by default: sign-ups close the moment the event begins, and the Discord
-                  sign-up post loses its button so nobody thinks they can still enter. Turn this
-                  on to let latecomers join mid-event. Admins can add players by hand either way.
+                  {t(
+                    "Off by default: sign-ups close the moment the event begins, and the Discord sign-up post loses its button so nobody thinks they can still enter. Turn this on to let latecomers join mid-event. Admins can add players by hand either way.",
+                  )}
                 </span>
               </span>
             </label>
@@ -1285,11 +1310,12 @@ export function EventSetupWizard({
           {formationMode === "self_join" && (
             <label className="block text-sm">
               <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
-                Join code (optional)
-                <HelpTip title="Join code">
+                {t("Join code (optional)")}
+                <HelpTip title={t("Join code")}>
                   <p>
-                    When set, players must enter this code to sign themselves up — handy for
-                    keeping an event to people who saw the announcement.
+                    {t(
+                      "When set, players must enter this code to sign themselves up — handy for keeping an event to people who saw the announcement.",
+                    )}
                   </p>
                 </HelpTip>
               </span>
@@ -1297,14 +1323,14 @@ export function EventSetupWizard({
                 value={joinCode ?? ""}
                 onChange={(e) => setJoinCode(e.target.value)}
                 maxLength={32}
-                placeholder="Leave empty for open sign-up"
+                placeholder={t("Leave empty for open sign-up")}
                 className={`${field} max-w-xs`}
               />
             </label>
           )}
           <label className="block text-sm">
             <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
-              Which submissions count?
+              {t("Which submissions count?")}
             </span>
             <select
               value={submissionPolicy}
@@ -1315,12 +1341,12 @@ export function EventSetupWizard({
             >
               {EVENT_SUBMISSION_POLICIES.map((p) => (
                 <option key={p} value={p}>
-                  {SUBMISSION_POLICY_LABELS[p]}
+                  {t(SUBMISSION_POLICY_LABELS[p])}
                 </option>
               ))}
             </select>
             <span className="text-osrs-parchment-dark/50 mt-1 block text-xs">
-              {SUBMISSION_POLICY_HELP[submissionPolicy]}
+              {t(SUBMISSION_POLICY_HELP[submissionPolicy])}
             </span>
           </label>
           <label className="flex items-start gap-2 text-sm">
@@ -1331,10 +1357,11 @@ export function EventSetupWizard({
               className="mt-0.5"
             />
             <span>
-              Every completion needs admin review
+              {t("Every completion needs admin review")}
               <span className="text-osrs-parchment-dark/50 block text-xs">
-                Completions queue in Review instead of counting instantly. You can also set this
-                per task — leave it off unless you want to check everything by hand.
+                {t(
+                  "Completions queue in Review instead of counting instantly. You can also set this per task — leave it off unless you want to check everything by hand.",
+                )}
               </span>
             </span>
           </label>
@@ -1346,11 +1373,11 @@ export function EventSetupWizard({
               className="mt-0.5"
             />
             <span>
-              Allow live edits after the event starts
+              {t("Allow live edits after the event starts")}
               <span className="text-osrs-parchment-dark/50 block text-xs">
-                Keeps the bingo board editable while the event runs. Tasks and teams are always
-                adjustable mid-event — scoring changes ask whether to re-score existing progress.
-                Every change is audited. You can flip this any time in event settings.
+                {t(
+                  "Keeps the bingo board editable while the event runs. Tasks and teams are always adjustable mid-event — scoring changes ask whether to re-score existing progress. Every change is audited. You can flip this any time in event settings.",
+                )}
               </span>
             </span>
           </label>
@@ -1367,10 +1394,11 @@ export function EventSetupWizard({
                 className="mt-0.5"
               />
               <span>
-                💰 Track a prize pot (buy-ins &amp; donations)
+                {t("💰 Track a prize pot (buy-ins & donations)")}
                 <span className="text-osrs-parchment-dark/50 block text-xs">
-                  Record GP buy-ins and donations and advertise a running pot. The tool tracks and
-                  advertises GP only — payouts are still traded in-game, like split-tracking.
+                  {t(
+                    "Record GP buy-ins and donations and advertise a running pot. The tool tracks and advertises GP only — payouts are still traded in-game, like split-tracking.",
+                  )}
                 </span>
               </span>
             </label>
@@ -1378,7 +1406,7 @@ export function EventSetupWizard({
               <div className="space-y-3 pl-6">
                 <label className="block text-sm">
                   <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
-                    Default buy-in (GP) — 0 for no fixed stake
+                    {t("Default buy-in (GP) — 0 for no fixed stake")}
                   </span>
                   <GpInput
                     min={0}
@@ -1386,13 +1414,13 @@ export function EventSetupWizard({
                     emptyAs={0}
                     onChange={setPotDefaultBuyin}
                     placeholder="0"
-                    hint="No fixed stake"
+                    hint={t("No fixed stake")}
                     className={`${field} max-w-[12rem]`}
                   />
                 </label>
                 <label className="block text-sm">
                   <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
-                    Who wins the pot?
+                    {t("Who wins the pot?")}
                   </span>
                   <select
                     value={potDistribution}
@@ -1402,10 +1430,10 @@ export function EventSetupWizard({
                     {EVENT_PRIZE_DISTRIBUTIONS.map((d) => (
                       <option key={d} value={d}>
                         {d === "first_only"
-                          ? "Winner takes all"
+                          ? t("Winner takes all")
                           : d === "top_n"
-                            ? "Top teams split it (set count later)"
-                            : "Custom split (configure later)"}
+                            ? t("Top teams split it (set count later)")
+                            : t("Custom split (configure later)")}
                       </option>
                     ))}
                   </select>
@@ -1418,9 +1446,11 @@ export function EventSetupWizard({
                     className="mt-0.5"
                   />
                   <span>
-                    Advertise the pot on Discord
+                    {t("Advertise the pot on Discord")}
                     <span className="text-osrs-parchment-dark/50 block text-xs">
-                      Shows a running pot total on the standings board and start/end announcements.
+                      {t(
+                        "Shows a running pot total on the standings board and start/end announcements.",
+                      )}
                     </span>
                   </span>
                 </label>
@@ -1442,11 +1472,13 @@ export function EventSetupWizard({
                   className="mt-0.5"
                 />
                 <span>
-                  {"\u{1FA99}"} Award clan points
+                  {"\u{1FA99}"} {t("Award clan points")}
                   <span className="text-osrs-parchment-dark/50 block text-xs">
                     {cpAvailable
-                      ? "Pay members clan points for where their team finishes and for the effort they put in (EHE — Efficient Hours towards Event). Fine-tune it later in the event's Clan Points tab."
-                      : "Needs the Clan Points feature on this group's subscription."}
+                      ? t(
+                          "Pay members clan points for where their team finishes and for the effort they put in (EHE — Efficient Hours towards Event). Fine-tune it later in the event's Clan Points tab.",
+                        )
+                      : t("Needs the Clan Points feature on this group's subscription.")}
                   </span>
                 </span>
               </label>
@@ -1456,8 +1488,15 @@ export function EventSetupWizard({
                     {[0, 1, 2].map((i) => (
                       <label key={i} className="text-sm">
                         <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
-                          {placeBadge(i + 1)} {ordinal(i + 1)} place
-                          {isCompetitionKind(detail.kind) && !teamRace ? "" : " · each member"}
+                          {isCompetitionKind(detail.kind) && !teamRace
+                            ? t("{badge} {ordinal} place", {
+                                badge: placeBadge(i + 1, t),
+                                ordinal: ordinal(i + 1, t),
+                              })
+                            : t("{badge} {ordinal} place · each member", {
+                                badge: placeBadge(i + 1, t),
+                                ordinal: ordinal(i + 1, t),
+                              })}
                         </span>
                         <QuantityInput
                           min={0}
@@ -1480,7 +1519,7 @@ export function EventSetupWizard({
                     {!isCompetitionKind(detail.kind) && (
                       <label className="text-sm">
                         <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
-                          Points per EHE hour
+                          {t("Points per EHE hour")}
                         </span>
                         <QuantityInput
                           min={0}
@@ -1495,7 +1534,7 @@ export function EventSetupWizard({
                     )}
                     <label className="text-sm">
                       <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
-                        Flat points for taking part
+                        {t("Flat points for taking part")}
                       </span>
                       <QuantityInput
                         min={0}
@@ -1514,9 +1553,9 @@ export function EventSetupWizard({
                       className="mt-0.5"
                     />
                     <span>
-                      Let me review the results before paying
+                      {t("Let me review the results before paying")}
                       <span className="text-osrs-parchment-dark/50 block text-xs">
-                        Otherwise points are paid automatically the moment the event ends.
+                        {t("Otherwise points are paid automatically the moment the event ends.")}
                       </span>
                     </span>
                   </label>
@@ -1551,16 +1590,18 @@ export function EventSetupWizard({
                 isHost={detail.group_id === groupId}
               />
               <p className="text-osrs-parchment-dark/60 text-sm">
-                Teams are optional for clan-vs-clan: leave them out and the event runs whole clan
-                vs whole clan automatically. Add teams only to split clans into named squads.
+                {t(
+                  "Teams are optional for clan-vs-clan: leave them out and the event runs whole clan vs whole clan automatically. Add teams only to split clans into named squads.",
+                )}
               </p>
             </>
           )}
           {detail.staff_hosted && (
             <>
               <p className="text-osrs-parchment-dark/60 text-sm">
-                Invite clans here. Each clan that accepts gets one team, and its leaders pick
-                their roster from their members&apos; sign-ups.
+                {t(
+                  "Invite clans here. Each clan that accepts gets one team, and its leaders pick their roster from their members' sign-ups.",
+                )}
               </p>
               <EventParticipantsPanel
                 groupId={null}
@@ -1627,68 +1668,74 @@ export function EventSetupWizard({
           <dl className="border-osrs-bronze/20 divide-osrs-bronze/10 divide-y rounded border text-sm">
             {(
               [
-                ["Name", detail.name],
+                [t("Name"), detail.name],
                 [
-                  "Format",
+                  t("Format"),
                   kinds?.find((k) => k.key === detail.kind)?.label ?? detail.kind,
                 ],
-                ...(groupId != null ? [["Ownership", EVENT_MODE_LABELS[detail.mode]]] : []),
+                ...(groupId != null ? [[t("Ownership"), t(EVENT_MODE_LABELS[detail.mode])]] : []),
                 ...(detail.staff_hosted
                   ? [
-                      ["Ownership", "Global clan vs clan, run by staff"],
+                      [t("Ownership"), t("Global clan vs clan, run by staff")],
                       [
-                        "Players per clan",
-                        rosterSizeText(detail.clan_roster_min, detail.clan_roster_max) ??
-                          "no limit",
+                        t("Players per clan"),
+                        rosterSizeText(detail.clan_roster_min, detail.clan_roster_max, t) ??
+                          t("no limit"),
                       ],
                     ]
                   : []),
                 [
-                  "Starts",
+                  t("Starts"),
                   detail.starts_at ? (
                     <LocalTime key="s" unix={detail.starts_at} />
                   ) : (
-                    "manual launch"
+                    t("manual launch")
                   ),
                 ],
                 [
-                  "Ends",
-                  detail.ends_at ? <LocalTime key="e" unix={detail.ends_at} /> : "not set",
+                  t("Ends"),
+                  detail.ends_at ? <LocalTime key="e" unix={detail.ends_at} /> : t("not set"),
                 ],
                 ...(isCompetitionKind(detail.kind) && !teamRace
                   ? [
                       [
-                        "Who competes",
+                        t("Who competes"),
                         detail.competition?.participation === "signup"
-                          ? "players who sign up"
-                          : "the whole clan",
+                          ? t("players who sign up")
+                          : t("the whole clan"),
                       ],
                     ]
-                  : [["Joining", FORMATION_MODE_LABELS[detail.formation_mode]]]),
-                ["Submissions", SUBMISSION_POLICY_LABELS[detail.submission_policy]],
+                  : [[t("Joining"), t(FORMATION_MODE_LABELS[detail.formation_mode])]]),
+                [t("Submissions"), t(SUBMISSION_POLICY_LABELS[detail.submission_policy])],
                 ...(isCompetitionKind(detail.kind)
                   ? [
-                      ["Race", metricSummary(detail.competition) ?? "not set"],
+                      [t("Race"), metricSummary(detail.competition, t) ?? t("not set")],
                       ...(teamRace
                         ? [
                             [
-                              "Team score",
-                              TEAM_SCORING_LABELS[detail.competition?.team_scoring ?? "total"],
+                              t("Team score"),
+                              t(TEAM_SCORING_LABELS[detail.competition?.team_scoring ?? "total"]),
                             ],
                           ]
                         : []),
                     ]
-                  : [["Tasks", String(tasks.length)]]),
+                  : [[t("Tasks"), String(tasks.length)]]),
                 ...(isCompetitionKind(detail.kind) && !teamRace
                   ? []
                   : [
                       [
-                        "Teams",
+                        t("Teams"),
                         teams.length
-                          ? `${teams.length} (${teams.reduce((n, t) => n + (t.members?.length ?? t.member_count), 0)} players)`
+                          ? t("{teams} ({players} players)", {
+                              teams: teams.length,
+                              players: teams.reduce(
+                                (n, tm) => n + (tm.members?.length ?? tm.member_count),
+                                0,
+                              ),
+                            })
                           : isClanVsClan
-                            ? "whole clan vs whole clan"
-                            : "none yet",
+                            ? t("whole clan vs whole clan")
+                            : t("none yet"),
                       ],
                     ]),
               ] as [string, ReactNode][]
@@ -1701,11 +1748,11 @@ export function EventSetupWizard({
           </dl>
 
           {checkingReadiness ? (
-            <p className="text-osrs-parchment-dark/60 text-sm">Checking launch readiness…</p>
+            <p className="text-osrs-parchment-dark/60 text-sm">{t("Checking launch readiness…")}</p>
           ) : readiness && !readiness.ready ? (
             <div className="border-osrs-red/30 bg-osrs-red/5 rounded border p-3 text-sm">
               <p className="text-osrs-parchment/90 mb-2 font-medium">
-                A few things before this can launch:
+                {t("A few things before this can launch:")}
               </p>
               <ul className="space-y-1.5">
                 {readiness.blockers.map((b) => {
@@ -1720,7 +1767,7 @@ export function EventSetupWizard({
                           onClick={() => gotoStep(idx)}
                           className="text-osrs-gold-bright shrink-0 text-xs hover:underline"
                         >
-                          Fix →
+                          {t("Fix →")}
                         </button>
                       )}
                     </li>
@@ -1730,9 +1777,11 @@ export function EventSetupWizard({
             </div>
           ) : readiness?.ready ? (
             <p className="text-osrs-green text-sm">
-              ✓ Ready to launch.
-              {readiness.auto_start &&
-                " It goes live on its own at the scheduled start time, and sign-ups are already open — you only need the button below to start it early."}
+              {readiness.auto_start
+                ? t(
+                    "✓ Ready to launch. It goes live on its own at the scheduled start time, and sign-ups are already open — you only need the button below to start it early.",
+                  )
+                : t("✓ Ready to launch.")}
             </p>
           ) : null}
 
@@ -1744,18 +1793,19 @@ export function EventSetupWizard({
               className={primaryBtn}
             >
               {pending
-                ? "Launching…"
+                ? t("Launching…")
                 : readiness?.auto_start
-                  ? "Start now (ahead of schedule)"
-                  : "Launch event now"}
+                  ? t("Start now (ahead of schedule)")
+                  : t("Launch event now")}
             </button>
             <Link href={managerPath(detail.id)} className={ghostBtn}>
-              Keep as draft — finish later
+              {t("Keep as draft — finish later")}
             </Link>
           </div>
           <p className="text-osrs-parchment-dark/50 text-xs">
-            Either way, everything stays editable from the event manager — that&apos;s also where
-            reviews, manual awards, and advanced team options live.
+            {t(
+              "Either way, everything stays editable from the event manager — that's also where reviews, manual awards, and advanced team options live.",
+            )}
           </p>
         </div>
       )}
@@ -1770,7 +1820,7 @@ export function EventSetupWizard({
               disabled={pending}
               className="text-osrs-parchment-dark/70 hover:text-osrs-parchment rounded px-2 py-2 text-sm"
             >
-              ← Back
+              {t("← Back")}
             </button>
           )}
           <button
@@ -1780,10 +1830,10 @@ export function EventSetupWizard({
             className={primaryBtn}
           >
             {pending
-              ? "Saving…"
+              ? t("Saving…")
               : step.key === "schedule" && !detail
-                ? "Create draft & continue"
-                : "Continue"}
+                ? t("Create draft & continue")
+                : t("Continue")}
           </button>
           {detail && step.key !== "basics" && step.key !== "schedule" && step.key !== "rules" && (
             <button
@@ -1792,7 +1842,7 @@ export function EventSetupWizard({
               disabled={pending}
               className="text-osrs-parchment-dark/60 hover:text-osrs-parchment rounded px-2 py-2 text-sm"
             >
-              Skip for now
+              {t("Skip for now")}
             </button>
           )}
         </div>
@@ -1822,6 +1872,7 @@ function WizardTasksStep({
   onRemoveTask: (taskId: number) => void;
   onDetail: (detail: EventDetail) => void;
 }) {
+  const t = useT();
   const [adding, setAdding] = useState(false);
   const [showLibrary, setShowLibrary] = useState(false);
   /** "Fill for me" generator — open by default on an empty non-bingo event,
@@ -1841,8 +1892,8 @@ function WizardTasksStep({
   const visibleTasks = useMemo(() => {
     const filtered = filterTasks(tasks, taskFilter);
     // Keep the row whose inline editor is open, whatever the filter says.
-    if (editingTaskId == null || filtered.some((t) => t.id === editingTaskId)) return filtered;
-    const editing = tasks.find((t) => t.id === editingTaskId);
+    if (editingTaskId == null || filtered.some((tk) => tk.id === editingTaskId)) return filtered;
+    const editing = tasks.find((tk) => tk.id === editingTaskId);
     return editing ? [editing, ...filtered] : filtered;
   }, [tasks, taskFilter, editingTaskId]);
 
@@ -1851,12 +1902,20 @@ function WizardTasksStep({
       {detail.kind !== "standard" && (
         <p className="text-osrs-parchment-dark/60 text-sm">
           {detail.kind === "bingo"
-            ? "Bingo boards are built from tasks: add tasks here (or let the board designer create them), then lay out the grid below."
+            ? t(
+                "Bingo boards are built from tasks: add tasks here (or let the board designer create them), then lay out the grid below.",
+              )
             : detail.kind === "loot_sweep"
-              ? "A Loot Sweep is a set of “Loot Sweep set” tasks — one per boss. Add them here; the live board is built from them automatically (no board to lay out)."
+              ? t(
+                  "A Loot Sweep is a set of “Loot Sweep set” tasks — one per boss. Add them here; the live board is built from them automatically (no board to lay out).",
+                )
               : detail.kind === "conquest"
-                ? "Conquest tiles bring their own tasks. Build the map below: the ready-made Gielinor map fills every tile. Any task you add here can be attached to a tile in the map designer."
-                : "The dice board draws from a task pool: add tasks here, then lay out the track below."}
+                ? t(
+                    "Conquest tiles bring their own tasks. Build the map below: the ready-made Gielinor map fills every tile. Any task you add here can be attached to a tile in the map designer.",
+                  )
+                : t(
+                    "The dice board draws from a task pool: add tasks here, then lay out the track below.",
+                  )}
         </p>
       )}
 
@@ -1872,7 +1931,7 @@ function WizardTasksStep({
             }}
             className={primaryBtn}
           >
-            {showGenerator ? "Close generator" : "Fill for me"}
+            {showGenerator ? t("Close generator") : t("Fill for me")}
           </button>
         )}
         <button
@@ -1885,7 +1944,7 @@ function WizardTasksStep({
           }}
           className={ghostBtn}
         >
-          {adding ? "Close task form" : "New task"}
+          {adding ? t("Close task form") : t("New task")}
         </button>
         <button
           type="button"
@@ -1897,13 +1956,13 @@ function WizardTasksStep({
           }}
           className={ghostBtn}
         >
-          From library
+          {t("From library")}
         </button>
-        <HelpTip title="Filling the task list">
+        <HelpTip title={t("Filling the task list")}>
           <p>
-            Fill for me builds a balanced set sized to your event from boss drop rates and kill
-            speeds. You can reroll or remove anything before adding. The library has ready-made
-            tasks, including anything your clan saved from past events.
+            {t(
+              "Fill for me builds a balanced set sized to your event from boss drop rates and kill speeds. You can reroll or remove anything before adding. The library has ready-made tasks, including anything your clan saved from past events.",
+            )}
           </p>
         </HelpTip>
       </div>
@@ -1921,8 +1980,8 @@ function WizardTasksStep({
           groupId={groupId}
           eventId={detail.id}
           repeatAllowed={(detail.kind ?? "standard") === "standard"}
-          onSaved={(t) => {
-            onTaskSaved(t);
+          onSaved={(task) => {
+            onTaskSaved(task);
             setAdding(false);
           }}
           onCancel={() => setAdding(false)}
@@ -1948,13 +2007,13 @@ function WizardTasksStep({
 
       {tasks.length ? (
         <ul className="divide-osrs-bronze/10 border-osrs-bronze/20 divide-y rounded border">
-          {visibleTasks.map((t) =>
-            editingTaskId === t.id ? (
-              <li key={t.id} className="px-3 py-2">
+          {visibleTasks.map((task) =>
+            editingTaskId === task.id ? (
+              <li key={task.id} className="px-3 py-2">
                 <EventTaskFormWithAi
                   groupId={groupId}
                   eventId={detail.id}
-                  initial={t}
+                  initial={task}
                   repeatAllowed={(detail.kind ?? "standard") === "standard"}
                   onSaved={(updated) => {
                     onTaskSaved(updated);
@@ -1964,35 +2023,35 @@ function WizardTasksStep({
                 />
               </li>
             ) : (
-              <li key={t.id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+              <li key={task.id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
                 <div className="min-w-0">
-                  <p className="text-osrs-parchment/90 truncate font-medium">{t.label}</p>
+                  <p className="text-osrs-parchment/90 truncate font-medium">{task.label}</p>
                   <p className="text-osrs-parchment-dark/50 truncate text-xs">
-                    {TASK_TYPE_LABELS[t.type]}
-                    {taskGoal(t) ? ` · ${taskGoal(t)}` : ""}
-                    {t.points ? ` · ${t.points} pts` : ""}
+                    {t(TASK_TYPE_LABELS[task.type])}
+                    {taskGoal(task, t) ? ` · ${taskGoal(task, t)}` : ""}
+                    {task.points ? ` · ${t("{points} pts", { points: task.points })}` : ""}
                   </p>
                 </div>
                 <span className="flex shrink-0 items-center gap-1">
                   <button
                     type="button"
                     onClick={() => {
-                      setEditingTaskId(t.id);
+                      setEditingTaskId(task.id);
                       setAdding(false);
                       setShowLibrary(false);
                     }}
                     disabled={pending}
                     className="text-osrs-parchment-dark/70 hover:bg-osrs-bronze/15 rounded px-2 py-1 text-xs disabled:opacity-50"
                   >
-                    Edit
+                    {t("Edit")}
                   </button>
                   <button
                     type="button"
-                    onClick={() => onRemoveTask(t.id)}
+                    onClick={() => onRemoveTask(task.id)}
                     disabled={pending}
                     className="text-osrs-red hover:bg-osrs-red/10 rounded px-2 py-1 text-xs disabled:opacity-50"
                   >
-                    Remove
+                    {t("Remove")}
                   </button>
                 </span>
               </li>
@@ -2000,27 +2059,29 @@ function WizardTasksStep({
           )}
           {!visibleTasks.length && (
             <li className="text-osrs-parchment-dark/60 px-3 py-3 text-sm">
-              No task matches this search.{" "}
+              {t("No task matches this search.")}{" "}
               <button
                 type="button"
                 onClick={() => setTaskFilter(EMPTY_TASK_FILTER)}
                 className="text-osrs-gold-bright hover:underline"
               >
-                Show all {tasks.length}
+                {t("Show all {count}", { count: tasks.length })}
               </button>
             </li>
           )}
         </ul>
       ) : (
         <EmptyState
-          title="No tasks yet"
-          hint="Add a task above, pull some from the library, or skip — the event manager can do this later too."
+          title={t("No tasks yet")}
+          hint={t(
+            "Add a task above, pull some from the library, or skip — the event manager can do this later too.",
+          )}
         />
       )}
 
       {detail.kind === "bingo" && (
         <div className="border-osrs-bronze/20 border-t pt-4">
-          <h4 className="text-osrs-gold mb-3 text-base font-semibold">Bingo board</h4>
+          <h4 className="text-osrs-gold mb-3 text-base font-semibold">{t("Bingo board")}</h4>
           <EventBingoDesigner
             groupId={groupId}
             event={detail}
@@ -2032,7 +2093,7 @@ function WizardTasksStep({
       )}
       {detail.kind === "board_game" && (
         <div className="border-osrs-bronze/20 border-t pt-4">
-          <h4 className="text-osrs-gold mb-3 text-base font-semibold">Game board</h4>
+          <h4 className="text-osrs-gold mb-3 text-base font-semibold">{t("Game board")}</h4>
           <EventBoardDesigner
             groupId={groupId}
             event={detail}
@@ -2043,7 +2104,7 @@ function WizardTasksStep({
       )}
       {detail.kind === "conquest" && (
         <div className="border-osrs-bronze/20 border-t pt-4">
-          <h4 className="text-osrs-gold mb-3 text-base font-semibold">Map</h4>
+          <h4 className="text-osrs-gold mb-3 text-base font-semibold">{t("Map")}</h4>
           <ConquestDesigner groupId={groupId} event={detail} tasks={tasks} onDetail={onDetail} />
         </div>
       )}
@@ -2079,6 +2140,7 @@ function WizardTeamsStep({
   onRemoveMember: (teamId: number, playerId: number) => void;
   onDeleteTeam: (teamId: number) => void;
 }) {
+  const t = useT();
   const [teamName, setTeamName] = useState("");
   const [teamClanId, setTeamClanId] = useState<number | "">("");
   const [addError, setAddError] = useState<string | null>(null);
@@ -2094,15 +2156,16 @@ function WizardTeamsStep({
     <div className="space-y-4">
       {solo ? (
         <p className="text-osrs-parchment-dark/60 text-sm">
-          This is a free-for-all, so there are no teams to set up. Every player who signs up
-          gets an entry of their own, named after their RSN. To enter the whole clan at once,
-          use &ldquo;Sign up all members&rdquo; on the event page.
+          {t(
+            "This is a free-for-all, so there are no teams to set up. Every player who signs up gets an entry of their own, named after their RSN. To enter the whole clan at once, use “Sign up all members” on the event page.",
+          )}
         </p>
       ) : (
         selfSignup && (
           <p className="text-osrs-parchment-dark/60 text-sm">
-            Players can also sign themselves up with this event&apos;s joining rules — you
-            don&apos;t have to place everyone by hand.
+            {t(
+              "Players can also sign themselves up with this event's joining rules — you don't have to place everyone by hand.",
+            )}
           </p>
         )
       )}
@@ -2114,7 +2177,7 @@ function WizardTeamsStep({
           const trimmed = teamName.trim();
           if (!trimmed || addingTeam) return;
           if (isClanVsClan && teamClanId === "") {
-            setAddError("Pick which clan this team belongs to.");
+            setAddError(t("Pick which clan this team belongs to."));
             return;
           }
           setAddError(null);
@@ -2122,7 +2185,7 @@ function WizardTeamsStep({
           onAddTeam(trimmed, teamClanId === "" ? null : teamClanId)
             .then(() => setTeamName(""))
             .catch((err) =>
-              setAddError(getErrorMessage(err, "Couldn't add the team. Please try again.")),
+              setAddError(getErrorMessage(err, t("Couldn't add the team. Please try again."))),
             )
             .finally(() => setAddingTeam(false));
         }}
@@ -2133,12 +2196,12 @@ function WizardTeamsStep({
             value={teamClanId}
             onChange={(e) => setTeamClanId(e.target.value ? Number(e.target.value) : "")}
             className={`${field} min-w-[10rem] flex-none sm:w-52`}
-            aria-label="Clan"
+            aria-label={t("Clan")}
           >
-            <option value="">Clan…</option>
+            <option value="">{t("Clan…")}</option>
             {participants.map((p) => (
               <option key={p.group_id} value={p.group_id}>
-                {p.group_name ?? `Clan ${p.group_id}`}
+                {p.group_name ?? t("Clan {id}", { id: p.group_id })}
               </option>
             ))}
           </select>
@@ -2146,12 +2209,12 @@ function WizardTeamsStep({
         <input
           value={teamName}
           onChange={(e) => setTeamName(e.target.value)}
-          placeholder="Team name"
+          placeholder={t("Team name")}
           maxLength={80}
           className={`${field} min-w-[10rem] flex-1`}
         />
         <button type="submit" disabled={addingTeam || !teamName.trim()} className={primaryBtn}>
-          {addingTeam ? "Adding…" : "Add team"}
+          {addingTeam ? t("Adding…") : t("Add team")}
         </button>
       </form>
       )}
@@ -2164,7 +2227,7 @@ function WizardTeamsStep({
             const clanLabel =
               team.group_id != null
                 ? (participants.find((p) => p.group_id === team.group_id)?.group_name ??
-                  `Clan ${team.group_id}`)
+                  t("Clan {id}", { id: team.group_id }))
                 : null;
             return (
               <li key={team.id} className="border-osrs-bronze/20 rounded border p-3">
@@ -2181,7 +2244,7 @@ function WizardTeamsStep({
                   </span>
                   <span className="flex items-center gap-1">
                     <span className="text-osrs-parchment-dark/60 mr-1 text-xs">
-                      {members.length} player{members.length === 1 ? "" : "s"}
+                      {t.plural(members.length, "{count} player", "{count} players")}
                     </span>
                     {confirmDeleteId === team.id ? (
                       <>
@@ -2194,14 +2257,14 @@ function WizardTeamsStep({
                           disabled={pending}
                           className="bg-osrs-red/80 hover:bg-osrs-red text-osrs-parchment rounded px-2 py-1 text-xs font-medium disabled:opacity-50"
                         >
-                          Confirm delete
+                          {t("Confirm delete")}
                         </button>
                         <button
                           type="button"
                           onClick={() => setConfirmDeleteId(null)}
                           className="text-osrs-parchment-dark/70 rounded px-2 py-1 text-xs"
                         >
-                          Cancel
+                          {t("Cancel")}
                         </button>
                       </>
                     ) : (
@@ -2211,7 +2274,7 @@ function WizardTeamsStep({
                         disabled={pending}
                         className="text-osrs-red hover:bg-osrs-red/10 rounded px-2 py-1 text-xs disabled:opacity-50"
                       >
-                        Delete
+                        {t("Delete")}
                       </button>
                     )}
                   </span>
@@ -2231,7 +2294,7 @@ function WizardTeamsStep({
                           disabled={pending}
                           className="text-osrs-red hover:bg-osrs-red/10 rounded px-2 py-1 text-xs disabled:opacity-50"
                         >
-                          Remove
+                          {t("Remove")}
                         </button>
                       </li>
                     ))}
@@ -2260,11 +2323,11 @@ function WizardTeamsStep({
         </ul>
       ) : solo ? null : (
         <EmptyState
-          title="No teams yet"
+          title={t("No teams yet")}
           hint={
             isClanVsClan
-              ? "Optional here — with no teams, it's whole clan vs whole clan."
-              : "Add at least one team before launch. One team is fine for a whole-clan event."
+              ? t("Optional here — with no teams, it's whole clan vs whole clan.")
+              : t("Add at least one team before launch. One team is fine for a whole-clan event.")
           }
         />
       )}

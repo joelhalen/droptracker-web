@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import type { ApiKeyRequest } from "@droptracker/api-types";
 import { api, ApiError } from "@/lib/api";
 import { canAdminGroup, getUser } from "@/lib/auth";
+import { getT } from "@/lib/i18n/server";
 
 /**
  * Data API access (web163a). Actions return `{ ok, ... }` instead of throwing:
@@ -35,8 +36,9 @@ export async function requestApiKey(
   input: { label: string; purpose: string },
   groupId?: number,
 ): Promise<RequestResult> {
+  const t = await getT();
   if (!(await mayAct(groupId))) {
-    return { ok: false, message: "Only this group's admins can ask for its API key." };
+    return { ok: false, message: t("Only this group's admins can ask for its API key.") };
   }
   try {
     const request =
@@ -46,7 +48,7 @@ export async function requestApiKey(
     revalidatePath(pathFor(groupId));
     return { ok: true, request };
   } catch (err) {
-    return failed(err, "Couldn't send the request. Please try again.");
+    return failed(err, t("Couldn't send the request. Please try again."));
   }
 }
 
@@ -54,18 +56,20 @@ export async function cancelApiKeyRequest(
   requestId: number,
   groupId?: number,
 ): Promise<RequestResult> {
+  const t = await getT();
   try {
     const request = await api.cancelApiKeyRequest(requestId);
     revalidatePath(pathFor(groupId));
     return { ok: true, request };
   } catch (err) {
-    return failed(err, "Couldn't withdraw the request. Please try again.");
+    return failed(err, t("Couldn't withdraw the request. Please try again."));
   }
 }
 
 export async function revokeApiKey(keyId: number, groupId?: number): Promise<DoneResult> {
+  const t = await getT();
   if (!(await mayAct(groupId))) {
-    return { ok: false, message: "Only this group's admins can revoke its keys." };
+    return { ok: false, message: t("Only this group's admins can revoke its keys.") };
   }
   try {
     if (groupId == null) await api.revokeMyApiKey(keyId);
@@ -73,6 +77,6 @@ export async function revokeApiKey(keyId: number, groupId?: number): Promise<Don
     revalidatePath(pathFor(groupId));
     return { ok: true };
   } catch (err) {
-    return failed(err, "Couldn't revoke the key. Please try again.");
+    return failed(err, t("Couldn't revoke the key. Please try again."));
   }
 }

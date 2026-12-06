@@ -35,10 +35,11 @@ import { SyncSettings } from "@/components/sync-settings";
 import {
   PLUGIN_SETTINGS,
   SOON_BADGE,
-  SOON_TITLE,
+  soonTitle,
   STATE_SYNC_RELEASED,
   stateSyncEmpty,
 } from "@/lib/plugin-features";
+import { useT } from "@/lib/i18n/areas/players";
 
 type TabKey =
   | "overview"
@@ -95,6 +96,7 @@ export function ProfileShowcase({
 }) {
   // Collapsing gives the tab content the whole width. Off by default: the
   // character is the first thing most people come to a profile to see.
+  const t = useT();
   const [panelOpen, setPanelOpen] = useState(true);
 
   const combat = achievements?.combat_achievements;
@@ -143,20 +145,20 @@ export function ProfileShowcase({
   const soonTone = "text-osrs-parchment-dark/50";
 
   const diaryDone = achievements?.diaries.reduce(
-    (n, area) => n + area.tiers.reduce((m, t) => m + t.completed, 0),
+    (n, area) => n + area.tiers.reduce((m, tier) => m + tier.completed, 0),
     0,
   );
   const diaryTotal = achievements?.diaries.reduce(
-    (n, area) => n + area.tiers.reduce((m, t) => m + (t.total ?? 0), 0),
+    (n, area) => n + area.tiers.reduce((m, tier) => m + (tier.total ?? 0), 0),
     0,
   );
 
   const tabs: { key: TabKey; label: string; badge?: string; tone?: string }[] = [
-    ...(overview ? [{ key: "overview" as const, label: "Overview" }] : []),
+    ...(overview ? [{ key: "overview" as const, label: t("Overview") }] : []),
     { key: "loot", label: "Loot" },
     {
       key: "submissions",
-      label: "Submissions",
+      label: t("Submissions"),
       badge: hasSubmissions ? String(submissions.length) : undefined,
     },
     ...(overview
@@ -216,7 +218,7 @@ export function ProfileShowcase({
       {/* One window for the whole account. The character used to sit in its own
           card beside this one, which read as two unrelated things and left the
           tabs boxed into a narrow column. */}
-      <OsrsWindow title="Account">
+      <OsrsWindow title={t("Account")}>
         <div className="lg:grid lg:grid-cols-[auto_minmax(0,1fr)]">
           <aside
             className={`border-osrs-bronze/40 shrink-0 border-b transition-[width] duration-200 lg:border-r lg:border-b-0 ${
@@ -228,7 +230,7 @@ export function ProfileShowcase({
               onClick={() => setPanelOpen((v) => !v)}
               aria-expanded={panelOpen}
               aria-controls="profile-character-panel"
-              title={panelOpen ? "Hide character panel" : "Show character panel"}
+              title={panelOpen ? t("Hide character panel") : t("Show character panel")}
               className="text-osrs-parchment-dark/70 hover:text-osrs-gold-bright flex w-full items-center gap-1.5 px-2.5 py-2 text-xs tracking-wide uppercase transition-colors"
             >
               <svg
@@ -250,7 +252,7 @@ export function ProfileShowcase({
               {/* Collapsed, the label would not fit the rail on desktop — but on
                   mobile the rail does not exist and the word is the only clue
                   as to what this expands. */}
-              <span className={panelOpen ? "" : "lg:sr-only"}>Character</span>
+              <span className={panelOpen ? "" : "lg:sr-only"}>{t("Character")}</span>
             </button>
 
             <div id="profile-character-panel" className={panelOpen ? "px-3 pb-3" : "hidden"}>
@@ -270,7 +272,8 @@ export function ProfileShowcase({
                     <EmptyState
                       {...stateSyncEmpty(
                         "Character model",
-                        "To show your character here, the DropTracker plugin needs both of these settings on:",
+                        t("To show your character here, the DropTracker plugin needs both of these settings on:"),
+                        t,
                       )}
                       action={<SyncSettings setting={PLUGIN_SETTINGS.sendModel} />}
                     />
@@ -286,25 +289,25 @@ export function ProfileShowcase({
 
           <div className="min-w-0">
             <div className="border-osrs-bronze/40 flex flex-wrap gap-1 border-b px-2 pt-2">
-              {tabs.map((t) => (
+              {tabs.map((tabItem) => (
                 <button
-                  key={t.key}
+                  key={tabItem.key}
                   type="button"
-                  onClick={() => setTab(t.key)}
-                  aria-current={tab === t.key}
+                  onClick={() => setTab(tabItem.key)}
+                  aria-current={tab === tabItem.key}
                   className={`font-osrs rounded-t px-3 py-1.5 text-sm transition-colors ${
-                    tab === t.key
+                    tab === tabItem.key
                       ? "bg-osrs-bronze/30 text-osrs-gold-bright"
                       : "text-osrs-parchment-dark/70 hover:bg-osrs-bronze/15"
                   }`}
                 >
-                  {t.label}
-                  {t.badge && (
+                  {tabItem.label}
+                  {tabItem.badge && (
                     <span
-                      className={`ml-2 text-xs ${t.tone ?? "text-osrs-parchment-dark/60"}`}
-                      title={t.badge === SOON_BADGE ? SOON_TITLE : undefined}
+                      className={`ml-2 text-xs ${tabItem.tone ?? "text-osrs-parchment-dark/60"}`}
+                      title={tabItem.badge === SOON_BADGE ? soonTitle(t) : undefined}
                     >
-                      {t.badge}
+                      {tabItem.badge === SOON_BADGE ? t(SOON_BADGE) : tabItem.badge}
                     </span>
                   )}
                 </button>
@@ -322,12 +325,12 @@ export function ProfileShowcase({
                   <SkillsPanel skills={overview.skills} gains={overview.skills.gains.week} imgBase={imgBase} />
                   {overview.skills.gains.week && overview.skills.gains.week.total > 0 && (
                     <p className="text-osrs-parchment-dark/50 mt-2 px-1 text-xs">
-                      Green figures are XP gained in the last 7 days.
+                      {t("Green figures are XP gained in the last 7 days.")}
                     </p>
                   )}
                 </div>
               ) : (
-                <Empty label="Skills" hint="Update to DropTracker plugin v6, with both of these settings on:" />
+                <Empty label="Skills" hint={t("Update to DropTracker plugin v6, with both of these settings on:")} />
               ))}
 
             {tab === "loot" &&
@@ -341,8 +344,8 @@ export function ProfileShowcase({
                 // help — and, right now, does not exist in the shipped build.
                 <div className="p-4">
                   <EmptyState
-                    title="No loot recorded"
-                    hint="Drops submitted through the DropTracker plugin show up here."
+                    title={t("No loot recorded")}
+                    hint={t("Drops submitted through the DropTracker plugin show up here.")}
                   />
                 </div>
               ))}
@@ -367,7 +370,7 @@ export function ProfileShowcase({
               ) : (
                 <Empty
                   label="Collection log"
-                  hint="Update to DropTracker plugin v6 and open the collection log in game, with both of these settings on:"
+                  hint={t("Update to DropTracker plugin v6 and open the collection log in game, with both of these settings on:")}
                 />
               ))}
 
@@ -377,7 +380,7 @@ export function ProfileShowcase({
               ) : (
                 <Empty
                   label="Combat achievements"
-                  hint="Update to DropTracker plugin v6, with both of these settings on:"
+                  hint={t("Update to DropTracker plugin v6, with both of these settings on:")}
                 />
               ))}
 
@@ -387,7 +390,7 @@ export function ProfileShowcase({
               ) : (
                 <Empty
                   label="Achievement diaries"
-                  hint="Update to DropTracker plugin v6, with both of these settings on:"
+                  hint={t("Update to DropTracker plugin v6, with both of these settings on:")}
                 />
               ))}
 
@@ -397,7 +400,7 @@ export function ProfileShowcase({
               ) : (
                 <Empty
                   label="Quests"
-                  hint="Update to DropTracker plugin v6, with both of these settings on:"
+                  hint={t("Update to DropTracker plugin v6, with both of these settings on:")}
                 />
               ))}
           </div>
@@ -409,10 +412,11 @@ export function ProfileShowcase({
 
 /** Empty state for one of the account-progress tabs. */
 function Empty({ label, hint }: { label: string; hint: string }) {
+  const t = useT();
   return (
     <div className="p-4">
       <EmptyState
-        {...stateSyncEmpty(label, hint)}
+        {...stateSyncEmpty(label, hint, t)}
         action={<SyncSettings setting={PLUGIN_SETTINGS.syncProgress} />}
       />
     </div>

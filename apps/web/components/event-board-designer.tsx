@@ -39,6 +39,8 @@ import {
 import { getErrorMessage } from "@/lib/errors";
 import { TASK_DIFFICULTY_LABELS } from "@/lib/events";
 import { Alert } from "@/components/ui";
+import { msg } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/events";
 import { BoundTaskPanel, EventTaskCombobox } from "@/components/event-task-search";
 import { ItemDbIcon } from "@/components/item-db-icon";
 import { QuantityInput } from "@/components/quantity-input";
@@ -81,8 +83,8 @@ type DesignerTile = {
 };
 
 const STYLE_LABELS: Record<BoardStyle, string> = {
-  race: "Race",
-  chutes_ladders: "Chutes & Ladders",
+  race: msg("Race"),
+  chutes_ladders: msg("Chutes & Ladders"),
 };
 
 /** The pure-rules view of the layout (lib/board-links). */
@@ -163,6 +165,7 @@ export function EventBoardDesigner({
   // Deliberately stricter than the bingo board's live-edit unlock (web68a):
   // piece positions reference tiles, so replacing the layout mid-game would
   // strand pieces. Board *settings* stay live-tunable in their own panel.
+  const t = useT();
   const editable = event.status === "draft";
   const [board, setBoard] = useState<BoardDetail | null>(null);
   const [tiles, setTiles] = useState<DesignerTile[]>([]);
@@ -238,14 +241,19 @@ export function EventBoardDesigner({
     onLayoutChange({
       kind: "board",
       editable,
-      slots: tiles.map((t, idx) => ({
+      slots: tiles.map((tile, idx) => ({
         idx,
-        name: `#${idx}${t.tileKind === "start" ? " (start)" : t.tileKind === "finish" ? " (finish)" : ""}`,
-        taskId: t.taskId,
-        empty: t.taskId == null && !t.difficulty,
+        name:
+          tile.tileKind === "start"
+            ? t("#{idx} (start)", { idx })
+            : tile.tileKind === "finish"
+              ? t("#{idx} (finish)", { idx })
+              : `#${idx}`,
+        taskId: tile.taskId,
+        empty: tile.taskId == null && !tile.difficulty,
       })),
     });
-  }, [loaded, tiles, editable, onLayoutChange]);
+  }, [loaded, tiles, editable, onLayoutChange, t]);
   const appliedPin = useRef<number | null>(null);
   useEffect(() => {
     if (!pinRequest || appliedPin.current === pinRequest.nonce) return;
@@ -336,9 +344,9 @@ export function EventBoardDesigner({
     if (revRef.current === savedRevRef.current) return;
     // The backend refuses an invalid link set (422); surface the same rule
     // here, next to the board, instead of a bare "Autosave failed".
-    const problems = validateBoardLinks(linkTiles(tilesRef.current));
+    const problems = validateBoardLinks(linkTiles(tilesRef.current), t);
     if (problems.length > 0) {
-      setError(`Fix the links before the board can save: ${problems[0]}`);
+      setError(t("Fix the links before the board can save: {problem}", { problem: problems[0] }));
       setSaveState("error");
       return;
     }
@@ -359,7 +367,7 @@ export function EventBoardDesigner({
       }
       onSaved?.(detail);
     } catch (err) {
-      setError(getErrorMessage(err, "Autosave failed."));
+      setError(getErrorMessage(err, t("Autosave failed.")));
       setSaveState("error");
     } finally {
       savingRef.current = false;
@@ -395,11 +403,11 @@ export function EventBoardDesigner({
         setPlaceMode(b.tiles.length === 0);
         clearHistory(); // fresh board load starts with an empty undo stack
       })
-      .catch((err) => !cancelled && setError(getErrorMessage(err, "Couldn't load the board.")));
+      .catch((err) => !cancelled && setError(getErrorMessage(err, t("Couldn't load the board."))));
     return () => {
       cancelled = true;
     };
-  }, [groupId, event.id]);
+  }, [groupId, event.id, t]);
 
   // --- Board interactions ----------------------------------------------------
   const imgRef = useRef<HTMLDivElement | null>(null);
@@ -501,7 +509,7 @@ export function EventBoardDesigner({
   };
 
   // --- Chutes & ladders tools (2026-09) --------------------------------------
-  const linkProblems = useMemo(() => validateBoardLinks(linkTiles(tiles)), [tiles]);
+  const linkProblems = useMemo(() => validateBoardLinks(linkTiles(tiles), t), [tiles, t]);
   const linkCount = tiles.filter((t) => t.jumpTo != null).length;
   const isChutes = board?.settings.style === "chutes_ladders";
 
@@ -513,7 +521,7 @@ export function EventBoardDesigner({
       const settings = await saveEventBoardSettings(groupId, event.id, { style });
       setBoard((prev) => (prev ? { ...prev, settings } : prev));
     } catch (err) {
-      setError(getErrorMessage(err, "Couldn't change the board style."));
+      setError(getErrorMessage(err, t("Couldn't change the board style.")));
     } finally {
       setStyleBusy(false);
     }
@@ -527,7 +535,7 @@ export function EventBoardDesigner({
     });
     if (placed.size === 0) {
       setError(
-        "No room for more links with those settings — lower the minimum span, add tiles, or clear some links.",
+        t("No room for more links with those settings — lower the minimum span, add tiles, or clear some links."),
       );
       return;
     }
@@ -543,7 +551,7 @@ export function EventBoardDesigner({
 
   const clearLinks = () => {
     if (linkCount === 0) return;
-    if (!window.confirm(`Remove all ${linkCount} chute(s) and ladder(s) from this board?`)) return;
+    if (!window.confirm(t("Remove all {count} chute(s) and ladder(s) from this board?", { count: linkCount }))) return;
     pushHistory();
     setTiles((prev) =>
       prev.map((t) => (t.jumpTo != null ? { ...t, jumpTo: null, jumpWhen: "land" as const } : t)),
@@ -565,8 +573,10 @@ export function EventBoardDesigner({
     if (
       mismatched > 0 &&
       !window.confirm(
-        `Auto-set will overwrite the difficulty on ${mismatched} tile(s) ` +
-          "(easy → medium → hard → elite, repeating). Pinned tasks are unpinned. Continue?",
+        t(
+          "Auto-set will overwrite the difficulty on {count} tile(s) (easy → medium → hard → elite, repeating). Pinned tasks are unpinned. Continue?",
+          { count: mismatched },
+        ),
       )
     ) {
       return;
@@ -581,7 +591,7 @@ export function EventBoardDesigner({
   const seedZigzag = () => {
     if (
       tiles.length > 0 &&
-      !window.confirm(`Replace the current ${tiles.length} tile(s) with a fresh 100-tile zig-zag layout?`)
+      !window.confirm(t("Replace the current {count} tile(s) with a fresh 100-tile zig-zag layout?", { count: tiles.length }))
     ) {
       return;
     }
@@ -608,7 +618,7 @@ export function EventBoardDesigner({
     if (!editable || tiles.length === 0) return;
     if (
       !window.confirm(
-        `Remove all ${tiles.length} tiles from this board? This cannot be undone except via Undo.`,
+        t("Remove all {count} tiles from this board? This cannot be undone except via Undo.", { count: tiles.length }),
       )
     ) {
       return;
@@ -661,12 +671,14 @@ export function EventBoardDesigner({
     // the seed hasn't changed, otherwise the destructive-replace warning.
     let confirmMsg = "";
     if (sameSeedRepeat) {
-      confirmMsg =
-        `The seed is still ${trimmedGenSeed} — regenerating with the same seed produces the ` +
-        `exact same board. Change or clear the seed for a different one. Regenerate anyway?`;
+      confirmMsg = t(
+        "The seed is still {seed} — regenerating with the same seed produces the exact same board. Change or clear the seed for a different one. Regenerate anyway?",
+        { seed: trimmedGenSeed },
+      );
     } else if (tiles.length > 0) {
-      confirmMsg =
-        `Replace the current ${tiles.length} tile(s) and background with a freshly generated board?`;
+      confirmMsg = t("Replace the current {count} tile(s) and background with a freshly generated board?", {
+        count: tiles.length,
+      });
     }
     if (confirmMsg && !window.confirm(confirmMsg)) return;
 
@@ -711,7 +723,9 @@ export function EventBoardDesigner({
     if (
       tiles.length > 0 &&
       !window.confirm(
-        `Replace the current ${tiles.length} tile(s) and background with a fresh 10×10 numbered grid?`,
+        t("Replace the current {count} tile(s) and background with a fresh 10×10 numbered grid?", {
+          count: tiles.length,
+        }),
       )
     ) {
       return;
@@ -745,7 +759,7 @@ export function EventBoardDesigner({
       const res = await uploadEventBoardBackground(groupId, event.id, form);
       setBoard((prev) => (prev ? { ...prev, ...res } : prev));
     } catch (err) {
-      setError(getErrorMessage(err, "Background upload failed."));
+      setError(getErrorMessage(err, t("Background upload failed.")));
     } finally {
       setUploading(false);
     }
@@ -759,7 +773,7 @@ export function EventBoardDesigner({
   if (!board) {
     return (
       <div className="text-osrs-parchment-dark/60 text-sm">
-        {error ? <Alert variant="error">{error}</Alert> : "Loading the board…"}
+        {error ? <Alert variant="error">{error}</Alert> : t("Loading the board…")}
       </div>
     );
   }
@@ -769,7 +783,7 @@ export function EventBoardDesigner({
       {error && <Alert variant="error">{error}</Alert>}
       {!editable && (
         <p className="text-osrs-parchment-dark/60 text-xs">
-          The board layout is locked while the event is live — settings below stay editable.
+          {t("The board layout is locked while the event is live — settings below stay editable.")}
         </p>
       )}
 
@@ -777,7 +791,7 @@ export function EventBoardDesigner({
 
       <div className="flex flex-wrap items-center gap-2">
         <label className="bg-osrs-bronze text-osrs-parchment hover:bg-osrs-gold hover:text-osrs-brown-dark cursor-pointer rounded px-3 py-1.5 text-sm font-medium">
-          {uploading ? "Uploading…" : board.background_url ? "Replace image" : "Upload board image"}
+          {uploading ? t("Uploading…") : board.background_url ? t("Replace image") : t("Upload board image")}
           <input
             type="file"
             accept="image/png,image/jpeg,image/webp"
@@ -796,9 +810,9 @@ export function EventBoardDesigner({
           disabled={!editable}
           className="border-osrs-gold/60 text-osrs-gold hover:bg-osrs-gold/10 rounded border px-3 py-1.5 text-sm font-medium disabled:opacity-50"
           aria-expanded={genOpen}
-          title="Procedurally generate a whole board — art and the tile track"
+          title={t("Procedurally generate a whole board — art and the tile track")}
         >
-          ✨ Generate board
+          {t("✨ Generate board")}
         </button>
         {isChutes && (
           <>
@@ -807,9 +821,9 @@ export function EventBoardDesigner({
               onClick={generateGrid}
               disabled={!editable || generating}
               className="border-osrs-gold/60 text-osrs-gold hover:bg-osrs-gold/10 rounded border px-3 py-1.5 text-sm font-medium disabled:opacity-50"
-              title="Generate the classic 10×10 numbered grid — art and 100 tiles"
+              title={t("Generate the classic 10×10 numbered grid — art and 100 tiles")}
             >
-              🪜 10×10 grid
+              {t("🪜 10×10 grid")}
             </button>
             <button
               type="button"
@@ -817,9 +831,9 @@ export function EventBoardDesigner({
               disabled={!editable || tiles.length < 10}
               className="border-osrs-bronze/40 hover:border-osrs-gold rounded border px-3 py-1.5 text-sm disabled:opacity-50"
               aria-expanded={linksOpen}
-              title="Place a set of chutes and ladders at random (needs at least 10 tiles)"
+              title={t("Place a set of chutes and ladders at random (needs at least 10 tiles)")}
             >
-              Add ladders &amp; chutes
+              {t("Add ladders & chutes")}
             </button>
             <button
               type="button"
@@ -827,7 +841,7 @@ export function EventBoardDesigner({
               disabled={!editable || linkCount === 0}
               className="border-osrs-bronze/40 hover:border-osrs-gold rounded border px-3 py-1.5 text-sm disabled:opacity-50"
             >
-              Clear links
+              {t("Clear links")}
             </button>
           </>
         )}
@@ -837,48 +851,48 @@ export function EventBoardDesigner({
           disabled={!editable}
           className="border-osrs-bronze/40 hover:border-osrs-gold rounded border px-3 py-1.5 text-sm disabled:opacity-50"
         >
-          Zig-zag 100 tiles
+          {t("Zig-zag 100 tiles")}
         </button>
         <button
           type="button"
           onClick={autoSetTileTypes}
           disabled={!editable || tiles.length === 0}
           className="border-osrs-bronze/40 hover:border-osrs-gold rounded border px-3 py-1.5 text-sm disabled:opacity-50"
-          title="Cycle easy → medium → hard → elite across every tile in order"
+          title={t("Cycle easy → medium → hard → elite across every tile in order")}
         >
-          Auto-set tile type
+          {t("Auto-set tile type")}
         </button>
         <button
           type="button"
           onClick={undo}
           disabled={!editable || !canUndo}
           className="border-osrs-bronze/40 hover:border-osrs-gold rounded border px-3 py-1.5 text-sm disabled:opacity-50"
-          title="Undo (Ctrl+Z)"
-          aria-label="Undo"
+          title={t("Undo (Ctrl+Z)")}
+          aria-label={t("Undo")}
         >
-          ↶ Undo
+          ↶ {t("Undo")}
         </button>
         <button
           type="button"
           onClick={redo}
           disabled={!editable || !canRedo}
           className="border-osrs-bronze/40 hover:border-osrs-gold rounded border px-3 py-1.5 text-sm disabled:opacity-50"
-          title="Redo (Ctrl+Y or Ctrl+Shift+Z)"
-          aria-label="Redo"
+          title={t("Redo (Ctrl+Y or Ctrl+Shift+Z)")}
+          aria-label={t("Redo")}
         >
-          ↷ Redo
+          ↷ {t("Redo")}
         </button>
         <button
           type="button"
           onClick={removeAll}
           disabled={!editable || tiles.length === 0}
           className="border-osrs-red/40 text-osrs-red/90 hover:border-osrs-red hover:bg-osrs-red/10 rounded border px-3 py-1.5 text-sm disabled:opacity-50"
-          title="Remove every tile from the board (undoable)"
+          title={t("Remove every tile from the board (undoable)")}
         >
-          Remove all
+          {t("Remove all")}
         </button>
         <span className="text-osrs-parchment-dark/60 ml-auto text-xs">
-          {tiles.length} tile{tiles.length === 1 ? "" : "s"}
+          {t.plural(tiles.length, "{count} tile", "{count} tiles")}
         </span>
         <SaveStatus state={saveState} onSave={() => flushRef.current()} />
       </div>
@@ -902,53 +916,53 @@ export function EventBoardDesigner({
                   : "text-osrs-parchment-dark/70 hover:text-osrs-gold-bright"
               }`}
             >
-              {v === "board" ? "Board" : "List"}
+              {v === "board" ? t("Board") : t("List")}
             </button>
           ))}
         </div>
         {view === "board" && editable && (
           <label
             className="flex items-center gap-1.5 text-sm"
-            title="While on, clicking an empty spot on the board adds a tile there"
+            title={t("While on, clicking an empty spot on the board adds a tile there")}
           >
             <input
               type="checkbox"
               checked={placeMode}
               onChange={(e) => setPlaceMode(e.target.checked)}
             />
-            Click to add tiles
+            {t("Click to add tiles")}
           </label>
         )}
         <span className="text-osrs-parchment-dark/50 text-xs">
           {view === "list"
-            ? "Pick each tile's task in order. Open a tile for links, tile type and points."
+            ? t("Pick each tile's task in order. Open a tile for links, tile type and points.")
             : placeMode
-              ? "Click an empty spot to add a tile. Click a tile to edit it."
-              : "Click a tile to edit it."}
+              ? t("Click an empty spot to add a tile. Click a tile to edit it.")
+              : t("Click a tile to edit it.")}
         </span>
       </div>
 
       {genOpen && editable && (
         <div className="border-osrs-gold/30 bg-osrs-brown-dark/40 space-y-3 rounded border p-3">
-          <h4 className="text-osrs-gold text-sm font-semibold">Procedural board generator</h4>
+          <h4 className="text-osrs-gold text-sm font-semibold">{t("Procedural board generator")}</h4>
           <p className="text-osrs-parchment-dark/60 text-xs">
-            Rolls a full board — winding path art plus every tile placed in order (start → finish,
-            difficulty cycling easy → medium → hard → elite). Replaces the current layout and
-            background; you can still edit any tile afterward.
+            {t(
+              "Rolls a full board — winding path art plus every tile placed in order (start → finish, difficulty cycling easy → medium → hard → elite). Replaces the current layout and background; you can still edit any tile afterward.",
+            )}
           </p>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <label className="block text-sm">
-              <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">Seed (blank = random)</span>
+              <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">{t("Seed (blank = random)")}</span>
               <input
                 type="number"
                 value={gen.seed}
-                placeholder="random"
+                placeholder={t("random")}
                 onChange={(e) => setGen((g) => ({ ...g, seed: e.target.value }))}
                 className="border-osrs-bronze/40 bg-osrs-brown-dark/40 focus:border-osrs-gold w-full rounded border px-2 py-1.5 text-sm outline-none"
               />
             </label>
             <label className="block text-sm">
-              <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">Tiles (10–400)</span>
+              <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">{t("Tiles (10–400)")}</span>
               <QuantityInput
                 min={10}
                 max={400}
@@ -959,7 +973,7 @@ export function EventBoardDesigner({
             </label>
             {gen.style !== "grid" && (
               <label className="block text-sm">
-                <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">Regions (2–11)</span>
+                <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">{t("Regions (2–11)")}</span>
                 <QuantityInput
                   min={2}
                   max={11}
@@ -970,7 +984,7 @@ export function EventBoardDesigner({
               </label>
             )}
             <label className="block text-sm">
-              <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">Style</span>
+              <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">{t("Style")}</span>
               <select
                 value={gen.style}
                 onChange={(e) =>
@@ -978,9 +992,9 @@ export function EventBoardDesigner({
                 }
                 className="border-osrs-bronze/40 bg-osrs-brown-dark/40 focus:border-osrs-gold w-full rounded border px-2 py-1.5 text-sm outline-none"
               >
-                <option value="path">Path (winding track)</option>
-                <option value="filled">Filled (dense map)</option>
-                <option value="grid">Numbered grid (Chutes &amp; Ladders)</option>
+                <option value="path">{t("Path (winding track)")}</option>
+                <option value="filled">{t("Filled (dense map)")}</option>
+                <option value="grid">{t("Numbered grid (Chutes & Ladders)")}</option>
               </select>
             </label>
           </div>
@@ -992,10 +1006,10 @@ export function EventBoardDesigner({
               className="bg-osrs-gold text-osrs-brown-dark hover:bg-osrs-gold/90 rounded px-3 py-1.5 text-sm font-semibold disabled:opacity-50"
             >
               {generating
-                ? "Generating…"
+                ? t("Generating…")
                 : lastGenSeed === null
-                  ? "Generate board"
-                  : "🎲 Regenerate"}
+                  ? t("Generate board")
+                  : t("🎲 Regenerate")}
             </button>
             <button
               type="button"
@@ -1003,18 +1017,19 @@ export function EventBoardDesigner({
               disabled={generating}
               className="text-osrs-parchment-dark/70 hover:text-osrs-gold text-xs disabled:opacity-50"
             >
-              {lastGenSeed === null ? "Cancel" : "Close"}
+              {lastGenSeed === null ? t("Cancel") : t("Close")}
             </button>
             {sameSeedRepeat ? (
               <span className="text-osrs-red/90 text-xs">
-                ⚠ Same seed as the last roll — you'll get an identical board. Clear or change
-                the seed for a new one.
+                {t(
+                  "⚠ Same seed as the last roll — you'll get an identical board. Clear or change the seed for a new one.",
+                )}
               </span>
             ) : (
               <span className="text-osrs-parchment-dark/50 text-xs">
                 {lastGenSeed === null
-                  ? "Generates exactly the tile count you enter. Don't like it? Re-roll — the panel stays open."
-                  : "Re-roll for a new board (blank seed = a fresh one each time)."}
+                  ? t("Generates exactly the tile count you enter. Don't like it? Re-roll — the panel stays open.")
+                  : t("Re-roll for a new board (blank seed = a fresh one each time).")}
               </span>
             )}
           </div>
@@ -1023,15 +1038,15 @@ export function EventBoardDesigner({
 
       {linksOpen && editable && isChutes && (
         <div className="border-osrs-gold/30 bg-osrs-brown-dark/40 space-y-3 rounded border p-3">
-          <h4 className="text-osrs-gold text-sm font-semibold">Add ladders &amp; chutes</h4>
+          <h4 className="text-osrs-gold text-sm font-semibold">{t("Add ladders & chutes")}</h4>
           <p className="text-osrs-parchment-dark/60 text-xs">
-            Places new links at random on normal tiles — never on the start, the finish or a
-            required tile — and keeps the ones you already have. Links never chain, and a ladder
-            never skips a required tile. Every link stays editable from its tile afterward.
+            {t(
+              "Places new links at random on normal tiles — never on the start, the finish or a required tile — and keeps the ones you already have. Links never chain, and a ladder never skips a required tile. Every link stays editable from its tile afterward.",
+            )}
           </p>
           <div className="grid max-w-md grid-cols-3 gap-3">
             <label className="block text-sm">
-              <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">Ladders</span>
+              <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">{t("Ladders")}</span>
               <QuantityInput
                 min={0}
                 max={50}
@@ -1041,7 +1056,7 @@ export function EventBoardDesigner({
               />
             </label>
             <label className="block text-sm">
-              <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">Chutes</span>
+              <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">{t("Chutes")}</span>
               <QuantityInput
                 min={0}
                 max={50}
@@ -1051,7 +1066,7 @@ export function EventBoardDesigner({
               />
             </label>
             <label className="block text-sm">
-              <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">Min. span (tiles)</span>
+              <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">{t("Min. span (tiles)")}</span>
               <QuantityInput
                 min={1}
                 max={99}
@@ -1067,17 +1082,17 @@ export function EventBoardDesigner({
               onClick={placeLinks}
               className="bg-osrs-gold text-osrs-brown-dark hover:bg-osrs-gold/90 rounded px-3 py-1.5 text-sm font-semibold"
             >
-              Place links
+              {t("Place links")}
             </button>
             <button
               type="button"
               onClick={() => setLinksOpen(false)}
               className="text-osrs-parchment-dark/70 hover:text-osrs-gold text-xs"
             >
-              Close
+              {t("Close")}
             </button>
             <span className="text-osrs-parchment-dark/50 text-xs">
-              {linkCount} link{linkCount === 1 ? "" : "s"} on the board
+              {t.plural(linkCount, "{count} link on the board", "{count} links on the board")}
             </span>
           </div>
         </div>
@@ -1085,7 +1100,7 @@ export function EventBoardDesigner({
 
       {linkProblems.length > 0 && (
         <Alert variant="error">
-          <span className="block text-xs font-semibold">Fix these before the board can save:</span>
+          <span className="block text-xs font-semibold">{t("Fix these before the board can save:")}</span>
           <ul className="mt-1 list-disc pl-4 text-xs">
             {linkProblems.slice(0, 5).map((problem) => (
               <li key={problem}>{problem}</li>
@@ -1117,10 +1132,10 @@ export function EventBoardDesigner({
         role="application"
         aria-label={
           linkPickFor != null
-            ? `Board designer — click the tile that tile ${linkPickFor} should link to`
+            ? t("Board designer — click the tile that tile {idx} should link to", { idx: linkPickFor })
             : placeMode
-              ? "Board designer: click to place a tile"
-              : "Board designer: click a tile to edit it"
+              ? t("Board designer: click to place a tile")
+              : t("Board designer: click a tile to edit it")
         }
       >
         {board.background_url ? (
@@ -1132,7 +1147,7 @@ export function EventBoardDesigner({
           />
         ) : (
           <div className="text-osrs-parchment-dark/40 pointer-events-none absolute inset-0 flex items-center justify-center text-sm">
-            Upload a board image, or use the zig-zag layout on a plain background.
+            {t("Upload a board image, or use the zig-zag layout on a plain background.")}
           </div>
         )}
         <BoardLinksOverlay
@@ -1149,13 +1164,13 @@ export function EventBoardDesigner({
         />
         {linkPickFor != null && (
           <div className="text-osrs-gold pointer-events-none absolute inset-x-0 top-0 z-30 bg-black/75 px-3 py-1.5 text-center text-xs">
-            Click the tile that tile {linkPickFor} should link to — click the board to cancel.
+            {t("Click the tile that tile {idx} should link to — click the board to cancel.", { idx: linkPickFor })}
           </div>
         )}
-        {tiles.map((t, i) => (
+        {tiles.map((tile, i) => (
           <TileMarker
             key={i}
-            tile={t}
+            tile={tile}
             idx={i}
             renderMode={render?.mode ?? "rune"}
             outlineWidth={render?.outline_width ?? 2}
@@ -1223,18 +1238,19 @@ function SaveStatus({
   state: "idle" | "dirty" | "saving" | "saved" | "error";
   onSave: () => void;
 }) {
+  const t = useT();
   return (
     <span className="flex items-center gap-2 text-xs">
-      {state === "saving" && <span className="text-osrs-parchment-dark/60">Saving…</span>}
-      {state === "saved" && <span className="text-osrs-green">All changes saved ✓</span>}
-      {state === "error" && <span className="text-osrs-red">Autosave failed</span>}
+      {state === "saving" && <span className="text-osrs-parchment-dark/60">{t("Saving…")}</span>}
+      {state === "saved" && <span className="text-osrs-green">{t("All changes saved ✓")}</span>}
+      {state === "error" && <span className="text-osrs-red">{t("Autosave failed")}</span>}
       {(state === "dirty" || state === "error") && (
         <button
           type="button"
           onClick={onSave}
           className="border-osrs-bronze/40 hover:border-osrs-gold rounded border px-2 py-1"
         >
-          Save now
+          {t("Save now")}
         </button>
       )}
     </span>
@@ -1264,6 +1280,7 @@ function TileMarker({
   onMouseDown: (e: React.MouseEvent) => void;
   onClick: (e: React.MouseEvent) => void;
 }) {
+  const t = useT();
   const isEndpoint = tile.tileKind === "start" || tile.tileKind === "finish";
   const isRequired = tile.tileKind === "required";
   // Only difficulty tiles in "rune" mode actually render a rune icon; the
@@ -1294,8 +1311,8 @@ function TileMarker({
   const linkNote =
     tile.jumpTo != null
       ? tile.jumpTo > idx
-        ? ` — ladder to ${tile.jumpTo}`
-        : ` — chute to ${tile.jumpTo}`
+        ? t("ladder to {tile}", { tile: tile.jumpTo })
+        : t("chute to {tile}", { tile: tile.jumpTo })
       : "";
 
   return (
@@ -1305,9 +1322,13 @@ function TileMarker({
       style={style}
       onMouseDown={onMouseDown}
       onClick={onClick}
-      title={`Tile ${idx}${isRequired ? " (required stop)" : ""}${linkNote}${
-        tile.label ? ` — ${tile.label}` : ""
-      }`}
+      title={[
+        isRequired ? t("Tile {idx} (required stop)", { idx }) : t("Tile {idx}", { idx }),
+        linkNote,
+        tile.label,
+      ]
+        .filter(Boolean)
+        .join(" — ")}
     >
       {showsRune ? (
         <ItemDbIcon itemId={RUNE_ITEM_IDS[tile.difficulty!]} size={iconSize} />
@@ -1356,6 +1377,7 @@ function TileEditor({
   picking: boolean;
   onPickOnBoard: () => void;
 }) {
+  const t = useT();
   const field =
     "border-osrs-bronze/40 bg-osrs-brown-dark/40 focus:border-osrs-gold w-full rounded border px-2 py-1.5 text-sm outline-none";
   const pinned = tile.taskId != null ? taskById.get(tile.taskId) : undefined;
@@ -1365,7 +1387,8 @@ function TileEditor({
     <div className="border-osrs-bronze/30 bg-osrs-brown-dark/50 space-y-3 rounded border p-3">
       <div className="flex items-center justify-between">
         <h4 className="text-osrs-gold text-sm font-semibold">
-          Tile {idx} <span className="text-osrs-parchment-dark/50 font-normal">of {count}</span>
+          {t("Tile {idx}", { idx })}{" "}
+          <span className="text-osrs-parchment-dark/50 font-normal">{t("of {count}", { count })}</span>
         </h4>
         <div className="flex gap-2">
           <button
@@ -1374,21 +1397,21 @@ function TileEditor({
             disabled={!editable}
             className="text-osrs-red/80 hover:text-osrs-red text-xs disabled:opacity-50"
           >
-            Delete tile
+            {t("Delete tile")}
           </button>
           <button
             type="button"
             onClick={onClose}
             className="text-osrs-parchment-dark/70 hover:text-osrs-gold text-xs"
           >
-            Done
+            {t("Done")}
           </button>
         </div>
       </div>
 
       <div className="text-sm">
         <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
-          Difficulty — a random task of this tier is rolled each time a team lands here
+          {t("Difficulty — a random task of this tier is rolled each time a team lands here")}
         </span>
         <div className="flex flex-wrap gap-1.5">
           {EVENT_TASK_DIFFICULTIES.map((d) => (
@@ -1404,7 +1427,7 @@ function TileEditor({
               } disabled:opacity-50`}
             >
               <ItemDbIcon itemId={RUNE_ITEM_IDS[d]} size={14} />
-              {DIFFICULTY_LABELS[d]}
+              {t(DIFFICULTY_LABELS[d])}
             </button>
           ))}
           <button
@@ -1417,14 +1440,14 @@ function TileEditor({
                 : "border-osrs-bronze/30 hover:border-osrs-gold/60"
             } disabled:opacity-50`}
           >
-            Rest tile (no task)
+            {t("Rest tile (no task)")}
           </button>
         </div>
       </div>
 
       <div className="space-y-2 text-sm">
         <span className="text-osrs-parchment-dark/70 block text-xs">
-          …or pin one specific task (every landing gets exactly this task)
+          {t("…or pin one specific task (every landing gets exactly this task)")}
         </span>
         <EventTaskCombobox
           tasks={tasks}
@@ -1433,12 +1456,12 @@ function TileEditor({
           onChange={(taskId) =>
             onChange(taskId != null ? { taskId, difficulty: null } : { taskId: null })
           }
-          placeholder="Type to find a task — leave empty for “not pinned”"
-          clearLabel="Unpin"
+          placeholder={t("Type to find a task — leave empty for “not pinned”")}
+          clearLabel={t("Unpin")}
         />
         {tile.taskId != null && !taskById.has(tile.taskId) && (
           <span className="text-osrs-red block text-xs">
-            Pinned task no longer exists — pick another or a difficulty.
+            {t("Pinned task no longer exists — pick another or a difficulty.")}
           </span>
         )}
         {/* Points live on the task, not the tile: the API's tile payload has
@@ -1456,8 +1479,10 @@ function TileEditor({
         ) : (
           tile.difficulty != null && (
             <p className="text-osrs-parchment-dark/50 text-xs">
-              Points come from whichever {DIFFICULTY_LABELS[tile.difficulty].toLowerCase()} task
-              this tile rolls — set them on the tasks themselves in the Tasks tab.
+              {t(
+                "Points come from whichever {difficulty} task this tile rolls — set them on the tasks themselves in the Tasks tab.",
+                { difficulty: t(DIFFICULTY_LABELS[tile.difficulty]).toLowerCase() },
+              )}
             </p>
           )
         )}
@@ -1466,8 +1491,9 @@ function TileEditor({
       {canLink && (
         <div className="border-osrs-bronze/25 space-y-2 rounded border p-2 text-sm">
           <span className="text-osrs-parchment-dark/70 block text-xs">
-            Chute or ladder — the tile a landing here sends the piece to (lower = chute, higher =
-            ladder)
+            {t(
+              "Chute or ladder — the tile a landing here sends the piece to (lower = chute, higher = ladder)",
+            )}
           </span>
           <div className="flex flex-wrap items-center gap-2">
             <input
@@ -1475,7 +1501,7 @@ function TileEditor({
               min={0}
               max={count - 1}
               value={tile.jumpTo ?? ""}
-              placeholder="tile #"
+              placeholder={t("tile #")}
               disabled={!editable}
               onChange={(e) => {
                 const raw = e.target.value.trim();
@@ -1500,7 +1526,7 @@ function TileEditor({
                   : "border-osrs-bronze/40 hover:border-osrs-gold"
               }`}
             >
-              {picking ? "Click a tile on the board…" : "Pick on board"}
+              {picking ? t("Click a tile on the board…") : t("Pick on board")}
             </button>
             <button
               type="button"
@@ -1508,29 +1534,31 @@ function TileEditor({
               disabled={!editable || tile.jumpTo == null}
               className="border-osrs-bronze/40 hover:border-osrs-gold rounded border px-2 py-1 text-xs disabled:opacity-50"
             >
-              Clear
+              {t("Clear")}
             </button>
             {tile.jumpTo != null && (
               <span className={`text-xs ${isLadder ? "text-emerald-300" : "text-red-300"}`}>
-                {isLadder ? `🪜 Ladder to tile ${tile.jumpTo}` : `🕳️ Chute to tile ${tile.jumpTo}`}
+                {isLadder
+                  ? t("🪜 Ladder to tile {tile}", { tile: tile.jumpTo })
+                  : t("🕳️ Chute to tile {tile}", { tile: tile.jumpTo })}
               </span>
             )}
           </div>
           {isLadder && (
             <label className="block text-sm">
-              <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">Climb when</span>
+              <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">{t("Climb when")}</span>
               <select
                 value={tile.jumpWhen}
                 disabled={!editable}
                 onChange={(e) => onChange({ jumpWhen: e.target.value as "land" | "complete" })}
                 className={field}
               >
-                <option value="land">A team lands here (classic)</option>
-                <option value="complete">A team completes this tile&apos;s task (earn the climb)</option>
+                <option value="land">{t("A team lands here (classic)")}</option>
+                <option value="complete">{t("A team completes this tile's task (earn the climb)")}</option>
               </select>
               {tile.jumpWhen === "complete" && tile.taskId == null && tile.difficulty == null && (
                 <span className="text-osrs-red block text-xs">
-                  An earned ladder needs a task — give this tile a difficulty or pin a task.
+                  {t("An earned ladder needs a task — give this tile a difficulty or pin a task.")}
                 </span>
               )}
             </label>
@@ -1539,8 +1567,9 @@ function TileEditor({
             tile.jumpWhen === "land" &&
             (tile.taskId != null || tile.difficulty) && (
               <span className="text-osrs-parchment-dark/50 block text-xs">
-                A landing-triggered link moves the piece straight on, so this tile&apos;s own task
-                is never drawn — the destination&apos;s is.
+                {t(
+                  "A landing-triggered link moves the piece straight on, so this tile's own task is never drawn — the destination's is.",
+                )}
               </span>
             )}
         </div>
@@ -1548,7 +1577,7 @@ function TileEditor({
 
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <label className="block text-sm">
-          <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">Label (optional)</span>
+          <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">{t("Label (optional)")}</span>
           <input
             value={tile.label}
             disabled={!editable}
@@ -1558,29 +1587,30 @@ function TileEditor({
           />
         </label>
         <label className="block text-sm">
-          <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">Tile kind</span>
+          <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">{t("Tile kind")}</span>
           <select
             value={tile.tileKind}
             disabled={!editable}
             onChange={(e) => onChange({ tileKind: e.target.value as DesignerTile["tileKind"] })}
             className={field}
           >
-            <option value="start">Start</option>
-            <option value="normal">Normal</option>
-            <option value="required">Required stop</option>
-            <option value="finish">Finish</option>
+            <option value="start">{t("Start")}</option>
+            <option value="normal">{t("Normal")}</option>
+            <option value="required">{t("Required stop")}</option>
+            <option value="finish">{t("Finish")}</option>
           </select>
           {tile.tileKind === "required" && (
             <span className="text-osrs-parchment-dark/60 mt-1 block text-xs">
-              A team whose roll would pass this tile stops on it and must complete its task
-              before moving on. Cleared once per team.
+              {t(
+                "A team whose roll would pass this tile stops on it and must complete its task before moving on. Cleared once per team.",
+              )}
             </span>
           )}
           {tile.tileKind === "finish" && (
             <span className="text-osrs-parchment-dark/60 mt-1 block text-xs">
               {tile.difficulty || tile.taskId != null
-                ? "Reaching the finish assigns this task — completing it wins."
-                : "Reaching the finish wins. Give it a difficulty or a pinned task to make teams complete one first."}
+                ? t("Reaching the finish assigns this task — completing it wins.")
+                : t("Reaching the finish wins. Give it a difficulty or a pinned task to make teams complete one first.")}
             </span>
           )}
         </label>
@@ -1600,10 +1630,11 @@ function BoardStylePicker({
   busy: boolean;
   onChange: (style: BoardStyle) => void;
 }) {
+  const t = useT();
   return (
     <div className="border-osrs-bronze/20 flex flex-wrap items-center gap-3 rounded border p-3">
-      <span className="text-osrs-gold text-sm font-semibold">Board style</span>
-      <div className="flex gap-1" role="radiogroup" aria-label="Board style">
+      <span className="text-osrs-gold text-sm font-semibold">{t("Board style")}</span>
+      <div className="flex gap-1" role="radiogroup" aria-label={t("Board style")}>
         {BOARD_STYLES.map((style) => (
           <button
             key={style}
@@ -1618,14 +1649,16 @@ function BoardStylePicker({
                 : "border-osrs-bronze/40 hover:border-osrs-gold"
             }`}
           >
-            {STYLE_LABELS[style]}
+            {t(STYLE_LABELS[style])}
           </button>
         ))}
       </div>
       <span className="text-osrs-parchment-dark/60 text-xs">
         {value === "chutes_ladders"
-          ? "A numbered grid with chutes and ladders. Generate the 10×10 grid, then place links — or add one to any tile by hand. For the classic feel, turn coins and the shop off in the settings below."
-          : "The winding dice track: every tile draws a task, the first team to the finish wins."}
+          ? t(
+              "A numbered grid with chutes and ladders. Generate the 10×10 grid, then place links — or add one to any tile by hand. For the classic feel, turn coins and the shop off in the settings below.",
+            )
+          : t("The winding dice track: every tile draws a task, the first team to the finish wins.")}
       </span>
     </div>
   );
@@ -1644,6 +1677,7 @@ function BoardSettingsSection({
   settings: BoardSettings;
   onSaved: (s: BoardSettings) => void;
 }) {
+  const t = useT();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -1653,7 +1687,7 @@ function BoardSettingsSection({
     try {
       onSaved(await saveEventBoardSettings(groupId, event.id, p));
     } catch (err) {
-      setError(getErrorMessage(err, "Couldn't save the settings."));
+      setError(getErrorMessage(err, t("Couldn't save the settings.")));
     } finally {
       setBusy(false);
     }
@@ -1673,24 +1707,24 @@ function BoardSettingsSection({
 
   return (
     <fieldset className="border-osrs-bronze/20 space-y-3 rounded border p-3" disabled={busy}>
-      <legend className="text-osrs-gold px-1 text-sm font-semibold">Board settings</legend>
+      <legend className="text-osrs-gold px-1 text-sm font-semibold">{t("Board settings")}</legend>
       {error && <Alert variant="error">{error}</Alert>}
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <label className="block text-sm">
-          <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">Movement</span>
+          <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">{t("Movement")}</span>
           <select
             value={m.mode}
             onChange={(e) => patch({ movement: { mode: e.target.value } })}
             className={`${field} w-full`}
           >
-            <option value="dice">Dice roll</option>
-            <option value="fixed_step">Fixed step</option>
+            <option value="dice">{t("Dice roll")}</option>
+            <option value="fixed_step">{t("Fixed step")}</option>
           </select>
         </label>
         {m.mode === "dice" ? (
           <label className="block text-sm">
-            <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">Dice</span>
+            <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">{t("Dice")}</span>
             <span className="flex items-center gap-1.5">
               <QuantityInput
                 min={1}
@@ -1711,12 +1745,12 @@ function BoardSettingsSection({
               />
             </span>
             <span className="text-osrs-parchment-dark/50 mt-1 block text-xs">
-              1-sided dice have no randomness, so they save as a fixed step of the same size.
+              {t("1-sided dice have no randomness, so they save as a fixed step of the same size.")}
             </span>
           </label>
         ) : (
           <label className="block text-sm">
-            <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">Tiles per turn</span>
+            <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">{t("Tiles per turn")}</span>
             <QuantityInput
               min={1}
               max={20}
@@ -1728,71 +1762,71 @@ function BoardSettingsSection({
           </label>
         )}
         <label className="block text-sm">
-          <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">Roll trigger</span>
+          <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">{t("Roll trigger")}</span>
           <select
             value={m.trigger}
             onChange={(e) => patch({ movement: { trigger: e.target.value } })}
             className={`${field} w-full`}
           >
-            <option value="manual">Manual — someone presses Roll</option>
-            <option value="auto">Automatic on completion</option>
+            <option value="manual">{t("Manual — someone presses Roll")}</option>
+            <option value="auto">{t("Automatic on completion")}</option>
           </select>
         </label>
         {m.trigger === "manual" && (
           <label className="block text-sm">
-            <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">Who may roll</span>
+            <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">{t("Who may roll")}</span>
             <select
               value={m.manual_roller}
               onChange={(e) => patch({ movement: { manual_roller: e.target.value } })}
               className={`${field} w-full`}
             >
-              <option value="team">Team members</option>
-              <option value="group_admin">Group admins only</option>
-              <option value="either">Either</option>
+              <option value="team">{t("Team members")}</option>
+              <option value="group_admin">{t("Group admins only")}</option>
+              <option value="either">{t("Either")}</option>
             </select>
           </label>
         )}
         <label className="block text-sm">
-          <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">Exact finish</span>
+          <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">{t("Exact finish")}</span>
           <select
             value={settings.win.exact_finish ?? "off"}
             onChange={(e) => patch({ win: { exact_finish: e.target.value } })}
             className={`${field} w-full`}
           >
-            <option value="off">Off — an overshoot lands on the finish</option>
-            <option value="stay">Stay — an overshoot loses the move (roll again)</option>
-            <option value="bounce">Bounce — an overshoot bounces back from the finish</option>
+            <option value="off">{t("Off — an overshoot lands on the finish")}</option>
+            <option value="stay">{t("Stay — an overshoot loses the move (roll again)")}</option>
+            <option value="bounce">{t("Bounce — an overshoot bounces back from the finish")}</option>
           </select>
         </label>
         <label className="block text-sm">
-          <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">Tile rendering</span>
+          <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">{t("Tile rendering")}</span>
           <select
             value={r.mode}
             onChange={(e) => patch({ tile_render: { mode: e.target.value } })}
             className={`${field} w-full`}
           >
-            <option value="rune">Rune icons (by difficulty)</option>
-            <option value="invisible">Invisible (my image shows the tiles)</option>
-            <option value="outline">Outline hotspots</option>
+            <option value="rune">{t("Rune icons (by difficulty)")}</option>
+            <option value="invisible">{t("Invisible (my image shows the tiles)")}</option>
+            <option value="outline">{t("Outline hotspots")}</option>
           </select>
         </label>
         <label className="block text-sm">
-          <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">Standings banner</span>
+          <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">{t("Standings banner")}</span>
           <select
             value={r.standings_position ?? "bottom-right"}
             onChange={(e) => patch({ tile_render: { standings_position: e.target.value } })}
             className={`${field} w-full`}
           >
-            <option value="bottom-right">Bottom right</option>
-            <option value="bottom-left">Bottom left</option>
-            <option value="top-right">Top right</option>
-            <option value="top-left">Top left</option>
-            <option value="hidden">Hidden (standings still show below the board)</option>
+            <option value="bottom-right">{t("Bottom right")}</option>
+            <option value="bottom-left">{t("Bottom left")}</option>
+            <option value="top-right">{t("Top right")}</option>
+            <option value="top-left">{t("Top left")}</option>
+            <option value="hidden">{t("Hidden (standings still show below the board)")}</option>
           </select>
         </label>
         {r.mode === "outline" && (
           <label className="block text-sm">
-            <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">Outline</span>
+            <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">{t("Outline")}</span>
             <span className="flex items-center gap-1.5">
               <QuantityInput
                 min={1}
@@ -1817,7 +1851,7 @@ function BoardSettingsSection({
         {r.mode === "rune" && (
           <label className="block text-sm">
             <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
-              Rune icon size ({r.icon_size ?? 20}px)
+              {t("Rune icon size ({size}px)", { size: r.icon_size ?? 20 })}
             </span>
             <span className="flex items-center gap-2">
               <input
@@ -1858,12 +1892,12 @@ function BoardSettingsSection({
             checked={c.enabled}
             onChange={(e) => patch({ coins: { enabled: e.target.checked } })}
           />
-          Coins enabled
+          {t("Coins enabled")}
         </label>
         {c.enabled && (
           <div className="text-sm lg:col-span-2">
             <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
-              Coins per completed task (by tile difficulty)
+              {t("Coins per completed task (by tile difficulty)")}
             </span>
             <span className="flex flex-wrap items-center gap-2">
               {EVENT_TASK_DIFFICULTIES.map((d) => (
@@ -1887,12 +1921,12 @@ function BoardSettingsSection({
             checked={settings.mercy.enabled}
             onChange={(e) => patch({ mercy: { enabled: e.target.checked } })}
           />
-          Mercy rule (auto-complete stuck tasks)
+          {t("Mercy rule (auto-complete stuck tasks)")}
         </label>
         {settings.mercy.enabled && (
           <label className="block text-sm">
             <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
-              Hours before mercy
+              {t("Hours before mercy")}
             </span>
             <QuantityInput
               min={1}
@@ -1910,20 +1944,20 @@ function BoardSettingsSection({
             checked={settings.shop.enabled}
             onChange={(e) => patch({ shop: { enabled: e.target.checked } })}
           />
-          Shop enabled{" "}
+          {t("Shop enabled")}{" "}
           <span className="text-osrs-parchment-dark/50 text-xs">
-            (coins, power-ups &amp; PvP — configure items under Shop)
+            {t("(coins, power-ups & PvP — configure items under Shop)")}
           </span>
         </label>
       </div>
 
       {settings.shop.enabled && (
         <div className="border-osrs-bronze/20 space-y-2 rounded border p-3">
-          <h4 className="text-osrs-gold text-xs font-semibold">Power-up behavior</h4>
+          <h4 className="text-osrs-gold text-xs font-semibold">{t("Power-up behavior")}</h4>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <label className="block text-sm">
               <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
-                Dinh&apos;s Bulwark (roadblock) — when does it break?
+                {t("Dinh's Bulwark (roadblock) — when does it break?")}
               </span>
               <select
                 value={roadblock.break_on ?? "pass"}
@@ -1932,14 +1966,14 @@ function BoardSettingsSection({
                 }
                 className={`${field} w-full`}
               >
-                <option value="pass">Breaks when a team is stopped passing through it</option>
-                <option value="land">Breaks only when a team lands exactly on it</option>
-                <option value="both">Breaks on either</option>
+                <option value="pass">{t("Breaks when a team is stopped passing through it")}</option>
+                <option value="land">{t("Breaks only when a team lands exactly on it")}</option>
+                <option value="both">{t("Breaks on either")}</option>
               </select>
             </label>
             <label className="block text-sm">
               <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
-                Turns the blocked team loses
+                {t("Turns the blocked team loses")}
               </span>
               <QuantityInput
                 min={0}
@@ -1967,16 +2001,17 @@ function GamePiecesSection({
   groupId: number | null;
   event: EventDetail;
 }) {
+  const t = useT();
   const [error, setError] = useState<string | null>(null);
   const [savingTeam, setSavingTeam] = useState<number | null>(null);
   const [pieces, setPieces] = useState<Record<number, number | null>>(() =>
-    Object.fromEntries((event.teams ?? []).map((t) => [t.id, t.piece_item_id ?? null])),
+    Object.fromEntries((event.teams ?? []).map((team) => [team.id, team.piece_item_id ?? null])),
   );
 
   const setPiece = async (teamId: number, itemIdRaw: string) => {
     const itemId = itemIdRaw.trim() ? Number(itemIdRaw.trim()) : null;
     if (itemId != null && (!Number.isInteger(itemId) || itemId <= 0)) {
-      setError("Piece must be a positive OSRS item id.");
+      setError(t("Piece must be a positive OSRS item id."));
       return;
     }
     setSavingTeam(teamId);
@@ -1985,7 +2020,7 @@ function GamePiecesSection({
       await updateEventTeam(groupId, event.id, teamId, { piece_item_id: itemId });
       setPieces((prev) => ({ ...prev, [teamId]: itemId }));
     } catch (err) {
-      setError(getErrorMessage(err, "Couldn't save the piece."));
+      setError(getErrorMessage(err, t("Couldn't save the piece.")));
     } finally {
       setSavingTeam(null);
     }
@@ -1996,35 +2031,36 @@ function GamePiecesSection({
 
   return (
     <fieldset className="border-osrs-bronze/20 space-y-2 rounded border p-3">
-      <legend className="text-osrs-gold px-1 text-sm font-semibold">Game pieces</legend>
+      <legend className="text-osrs-gold px-1 text-sm font-semibold">{t("Game pieces")}</legend>
       <p className="text-osrs-parchment-dark/60 text-xs">
-        Each team&apos;s piece is an OSRS item icon (enter an item id — e.g. 13652 for a dragon
-        claw). Leave empty for the team&apos;s color dot.
+        {t(
+          "Each team's piece is an OSRS item icon (enter an item id — e.g. 13652 for a dragon claw). Leave empty for the team's color dot.",
+        )}
       </p>
       {error && <Alert variant="error">{error}</Alert>}
       <ul className="space-y-1.5">
-        {teams.map((t) => (
-          <li key={t.id} className="flex items-center gap-2 text-sm">
+        {teams.map((team) => (
+          <li key={team.id} className="flex items-center gap-2 text-sm">
             <span
               className="size-2 shrink-0 rounded-full"
-              style={{ backgroundColor: t.color ?? "#c8a25a" }}
+              style={{ backgroundColor: team.color ?? "#c8a25a" }}
             />
-            <span className="w-40 truncate">{t.name}</span>
-            <ItemDbIcon itemId={pieces[t.id]} size={22} />
+            <span className="w-40 truncate">{team.name}</span>
+            <ItemDbIcon itemId={pieces[team.id]} size={22} />
             <input
               type="number"
               min={1}
-              placeholder="item id"
-              defaultValue={pieces[t.id] ?? ""}
+              placeholder={t("item id")}
+              defaultValue={pieces[team.id] ?? ""}
               onBlur={(e) => {
                 const next = e.target.value.trim() ? Number(e.target.value.trim()) : null;
-                if (next !== (pieces[t.id] ?? null)) setPiece(t.id, e.target.value);
+                if (next !== (pieces[team.id] ?? null)) setPiece(team.id, e.target.value);
               }}
-              disabled={savingTeam === t.id}
+              disabled={savingTeam === team.id}
               className="border-osrs-bronze/40 bg-osrs-brown-dark/40 focus:border-osrs-gold w-28 rounded border px-2 py-1 text-sm outline-none"
             />
-            {savingTeam === t.id && (
-              <span className="text-osrs-parchment-dark/50 text-xs">Saving…</span>
+            {savingTeam === team.id && (
+              <span className="text-osrs-parchment-dark/50 text-xs">{t("Saving…")}</span>
             )}
           </li>
         ))}

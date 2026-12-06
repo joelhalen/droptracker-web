@@ -17,6 +17,8 @@ import type { RankRoleMode, RankRoles } from "@droptracker/api-types";
 import { Alert, Button, Checkbox, Input, Select } from "@/components/ui";
 import { getErrorMessage } from "@/lib/errors";
 import { formatRelativeTime } from "@/lib/format";
+import { msg, rich } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/groups";
 import {
   CREATE_CHOICE,
   applyRoleChoice,
@@ -35,18 +37,17 @@ import {
 } from "@/app/(site)/(admin)/groups/[id]/authorized/actions";
 
 const MODE_OPTIONS: { value: RankRoleMode; label: string }[] = [
-  { value: "single", label: "One role (their rank's)" },
-  { value: "cumulative", label: "Ladder (their rank and below)" },
-  { value: "exact", label: "1:1 (only their own rank's role)" },
+  { value: "single", label: msg("One role (their rank's)") },
+  { value: "cumulative", label: msg("Ladder (their rank and below)") },
+  { value: "exact", label: msg("1:1 (only their own rank's role)") },
 ];
 
 const MODE_HELP: Record<RankRoleMode, string> = {
-  single:
-    "A rank with no role gets the role of the next rank below it in the list.",
-  cumulative:
-    "A ladder lets you lock channels to a rank and everyone above it.",
-  exact:
+  single: msg("A rank with no role gets the role of the next rank below it in the list."),
+  cumulative: msg("A ladder lets you lock channels to a rank and everyone above it."),
+  exact: msg(
     "Each rank gets only the role you pick for it. A rank with no role gets none, so the list order doesn't matter.",
+  ),
 };
 
 export function RankRolesPanel({
@@ -56,6 +57,7 @@ export function RankRolesPanel({
   groupId: number;
   initial: RankRoles | null;
 }) {
+  const t = useT();
   const [data, setData] = useState<RankRoles | null>(initial);
   const [enabled, setEnabled] = useState(initial?.config.enabled ?? false);
   const [mode, setMode] = useState<RankRoleMode>(initial?.config.mode ?? "single");
@@ -78,11 +80,11 @@ export function RankRolesPanel({
   );
 
   if (!data) {
-    return <Alert>Couldn&apos;t load rank roles. Refresh the page to try again.</Alert>;
+    return <Alert>{t("Couldn't load rank roles. Refresh the page to try again.")}</Alert>;
   }
 
   const roles = data.roles;
-  const status = statusSummary(data.status);
+  const status = statusSummary(data.status, t);
   const turningOn = enabled && !data.config.enabled;
 
   function reset(next: RankRoles) {
@@ -121,7 +123,7 @@ export function RankRolesPanel({
     run(async () => {
       const result = await saveRankRoles(groupId, config, true);
       setPreview(result.preview);
-    }, "Couldn't preview the changes.");
+    }, t("Couldn't preview the changes."));
   }
 
   function onSave() {
@@ -131,7 +133,7 @@ export function RankRolesPanel({
         const result = await saveRankRoles(groupId, config, true);
         setPreview(result.preview);
         setConfirming(true);
-      }, "Couldn't preview the changes.");
+      }, t("Couldn't preview the changes."));
       return;
     }
     run(async () => {
@@ -141,32 +143,39 @@ export function RankRolesPanel({
       setConfirming(false);
       setMessage(
         result.config.enabled
-          ? "Saved. The bot will update roles within a minute or two."
-          : "Saved. Rank roles are off, and the bot leaves members' roles as they are.",
+          ? t("Saved. The bot will update roles within a minute or two.")
+          : t("Saved. Rank roles are off, and the bot leaves members' roles as they are."),
       );
-    }, "Couldn't save rank roles.");
+    }, t("Couldn't save rank roles."));
   }
 
   function onSyncNow() {
     run(async () => {
       await syncRankRoles(groupId);
-      setMessage("The bot will run a full sync within a minute.");
-    }, "Couldn't start a sync.");
+      setMessage(t("The bot will run a full sync within a minute."));
+    }, t("Couldn't start a sync."));
   }
 
   function onRefresh() {
     run(async () => {
       const next = await loadRankRoles(groupId);
       setData(next);
-    }, "Couldn't refresh.");
+    }, t("Couldn't refresh."));
   }
 
   const blockers: string[] = [];
-  if (!data.guild_linked) blockers.push("Link a Discord server to this group first.");
-  if (!data.wom_linked) blockers.push("Link a WiseOldMan group first. Clan ranks come from it.");
+  if (!data.guild_linked) blockers.push(t("Link a Discord server to this group first."));
+  if (!data.wom_linked) blockers.push(t("Link a WiseOldMan group first. Clan ranks come from it."));
   if (data.conflict) {
     blockers.push(
-      `${data.conflict.group_name || "Another group"} already syncs rank roles in this Discord server. Only one group per server can.`,
+      data.conflict.group_name
+        ? t(
+            "{name} already syncs rank roles in this Discord server. Only one group per server can.",
+            { name: data.conflict.group_name },
+          )
+        : t(
+            "Another group already syncs rank roles in this Discord server. Only one group per server can.",
+          ),
     );
   }
 
@@ -187,10 +196,11 @@ export function RankRolesPanel({
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0 flex-1">
               <span className="block font-medium">
-                Last sync{" "}
-                <span className="text-osrs-parchment-dark/60 font-normal">
-                  {data.status ? formatRelativeTime(data.status.at) : "not yet"}
-                </span>
+                {rich(t, "Last sync <when>{time}</when>", {
+                  when: (c) => (
+                    <span className="text-osrs-parchment-dark/60 font-normal">{c}</span>
+                  ),
+                }, { time: data.status ? formatRelativeTime(data.status.at, t) : t("not yet") })}
               </span>
               <span
                 className={`mt-0.5 block text-xs ${
@@ -217,7 +227,7 @@ export function RankRolesPanel({
               disabled={pending}
               onClick={onSyncNow}
             >
-              Sync now
+              {t("Sync now")}
             </Button>
           </div>
         </div>
@@ -225,21 +235,25 @@ export function RankRolesPanel({
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 [&>*]:min-w-0">
         <SwitchRow
-          label="Sync rank roles"
-          help="Give members the Discord role for their clan rank, and keep it matched as ranks change."
+          label={t("Sync rank roles")}
+          help={t(
+            "Give members the Discord role for their clan rank, and keep it matched as ranks change.",
+          )}
           value={enabled}
           onChange={(v) => edit(() => setEnabled(v))}
         />
         <SwitchRow
-          label="Create missing roles"
-          help="Let the bot create a role for a rank you set to “Create a new role”. New roles have no permissions."
+          label={t("Create missing roles")}
+          help={t(
+            "Let the bot create a role for a rank you set to “Create a new role”. New roles have no permissions.",
+          )}
           value={createRoles}
           onChange={(v) => edit(() => setCreateRoles(v))}
         />
         <label className="block min-w-0">
-          <span className="block text-sm font-medium">Roles per member</span>
+          <span className="block text-sm font-medium">{t("Roles per member")}</span>
           <span className="text-osrs-parchment-dark/60 mb-1 block text-xs">
-            {MODE_HELP[mode]}
+            {t(MODE_HELP[mode])}
           </span>
           <Select
             className="w-full min-w-0"
@@ -248,22 +262,22 @@ export function RankRolesPanel({
           >
             {MODE_OPTIONS.map((o) => (
               <option key={o.value} value={o.value}>
-                {o.label}
+                {t(o.label)}
               </option>
             ))}
           </Select>
         </label>
         <label className="block min-w-0">
-          <span className="block text-sm font-medium">Exempt role</span>
+          <span className="block text-sm font-medium">{t("Exempt role")}</span>
           <span className="text-osrs-parchment-dark/60 mb-1 block text-xs">
-            Members with this role are left alone, so staff can hand out rank roles themselves.
+            {t("Members with this role are left alone, so staff can hand out rank roles themselves.")}
           </span>
           <Select
             className="w-full min-w-0"
             value={exemptRoleId}
             onChange={(e) => edit(() => setExemptRoleId(e.target.value))}
           >
-            <option value="">None</option>
+            <option value="">{t("None")}</option>
             {roles.map((r) => (
               <option key={r.id} value={r.id}>
                 {r.name}
@@ -274,47 +288,48 @@ export function RankRolesPanel({
       </div>
 
       <p className="text-osrs-parchment-dark/60 text-xs">
-        Ranks come from your WiseOldMan group, which updates when someone syncs it from the
-        WiseOldMan plugin in game. Only members who have claimed their RSN can get a role:{" "}
-        <span className="text-osrs-parchment">
-          {data.roster.linked} of {data.roster.members}
-        </span>{" "}
-        accounts have. A member with several accounts gets the role for their highest rank. Roles
-        that can manage your server (admin, roles, channels, kicks or bans) can&apos;t be synced.
-        Roles you don&apos;t map here are never touched.
+        {rich(
+          t,
+          "Ranks come from your WiseOldMan group, which updates when someone syncs it from the WiseOldMan plugin in game. Only members who have claimed their RSN can get a role: <b>{linked} of {members}</b> accounts have. A member with several accounts gets the role for their highest rank. Roles that can manage your server (admin, roles, channels, kicks or bans) can't be synced. Roles you don't map here are never touched.",
+          { b: (c) => <span className="text-osrs-parchment">{c}</span> },
+          { linked: data.roster.linked, members: data.roster.members },
+        )}
       </p>
 
       {!data.has_rank_data && data.wom_linked && (
         <Alert variant="info">
-          No clan ranks from WiseOldMan yet. They arrive with the next member sync once your
-          WiseOldMan group has been synced in game.
+          {t(
+            "No clan ranks from WiseOldMan yet. They arrive with the next member sync once your WiseOldMan group has been synced in game.",
+          )}
         </Alert>
       )}
       {data.roles_stale && (
         <Alert variant="info">
-          The bot is still loading your server&apos;s roles.{" "}
+          {t("The bot is still loading your server's roles.")}{" "}
           <button
             type="button"
             className="text-osrs-gold underline"
             onClick={onRefresh}
             disabled={pending}
           >
-            Refresh
+            {t("Refresh")}
           </button>
         </Alert>
       )}
 
       <div>
         <div className="mb-2 flex items-baseline justify-between gap-3">
-          <span className="text-sm font-medium">Ranks, highest first</span>
+          <span className="text-sm font-medium">{t("Ranks, highest first")}</span>
           <span className="text-osrs-parchment-dark/50 text-xs">
             {mode === "exact"
-              ? "Order only matters for someone with accounts in more than one rank: the higher one wins"
-              : "Highest rank first. Use the arrows to match your clan's order"}
+              ? t(
+                  "Order only matters for someone with accounts in more than one rank: the higher one wins",
+                )
+              : t("Highest rank first. Use the arrows to match your clan's order")}
           </span>
         </div>
         {rows.length === 0 ? (
-          <p className="text-osrs-parchment-dark/60 text-sm">No ranks yet.</p>
+          <p className="text-osrs-parchment-dark/60 text-sm">{t("No ranks yet.")}</p>
         ) : (
           <ol className="space-y-2">
             {rows.map((row, i) => (
@@ -339,9 +354,11 @@ export function RankRolesPanel({
 
       {preview && (
         <Alert variant="info">
-          {preview.with_role} of {preview.linked} linked members would get a rank role. The counts
-          next to each rank show how many.
-          {confirming && " Press Confirm to turn the sync on."}
+          {t(
+            "{with_role} of {linked} linked members would get a rank role. The counts next to each rank show how many.",
+            { with_role: preview.with_role, linked: preview.linked },
+          )}
+          {confirming && ` ${t("Press Confirm to turn the sync on.")}`}
         </Alert>
       )}
       {error && <Alert>{error}</Alert>}
@@ -349,10 +366,10 @@ export function RankRolesPanel({
 
       <div className="flex flex-wrap justify-end gap-2">
         <Button variant="ghost" size="sm" type="button" disabled={pending} onClick={onPreview}>
-          Preview
+          {t("Preview")}
         </Button>
         <Button size="sm" type="button" disabled={pending} onClick={onSave}>
-          {pending ? "Working…" : confirming ? "Confirm and turn on" : "Save rank roles"}
+          {pending ? t("Working…") : confirming ? t("Confirm and turn on") : t("Save rank roles")}
         </Button>
       </div>
     </div>
@@ -423,6 +440,7 @@ function RankRowEditor({
   onMove: (delta: -1 | 1) => void;
   onChange: (patch: (row: RankRow) => RankRow) => void;
 }) {
+  const t = useT();
   const choice = roleChoice(row);
   const creating = choice === CREATE_CHOICE;
   const canDelete = row.created || creating;
@@ -432,7 +450,7 @@ function RankRowEditor({
         <div className="flex shrink-0 flex-col">
           <button
             type="button"
-            aria-label={`Move ${row.label} up`}
+            aria-label={t("Move {rank} up", { rank: row.label })}
             disabled={index === 0}
             onClick={() => onMove(-1)}
             className="text-osrs-parchment-dark/60 hover:text-osrs-gold px-1 text-xs leading-none disabled:opacity-30"
@@ -441,7 +459,7 @@ function RankRowEditor({
           </button>
           <button
             type="button"
-            aria-label={`Move ${row.label} down`}
+            aria-label={t("Move {rank} down", { rank: row.label })}
             disabled={index === count - 1}
             onClick={() => onMove(1)}
             className="text-osrs-parchment-dark/60 hover:text-osrs-gold px-1 text-xs leading-none disabled:opacity-30"
@@ -458,10 +476,18 @@ function RankRowEditor({
           <span className="min-w-0">
             <span className="block truncate text-sm font-medium">{row.label}</span>
             <span className="text-osrs-parchment-dark/50 block text-xs">
-              {row.members} in clan, {row.linked_members} linked
+              {t("{members} in clan, {linked} linked", {
+                members: row.members,
+                linked: row.linked_members,
+              })}
               {previewCount !== null && (
                 <span className="text-osrs-gold">
-                  , {previewCount} {previewCount === 1 ? "person" : "people"} would get this role
+                  ,{" "}
+                  {t.plural(
+                    previewCount,
+                    "{count} person would get this role",
+                    "{count} people would get this role",
+                  )}
                 </span>
               )}
             </span>
@@ -470,20 +496,20 @@ function RankRowEditor({
         <div className="w-full min-w-0 sm:w-64">
           <Select
             className="w-full min-w-0"
-            aria-label={`Role for ${row.label}`}
+            aria-label={t("Role for {rank}", { rank: row.label })}
             value={choice}
             onChange={(e) => onChange((r) => applyRoleChoice(r, e.target.value))}
           >
-            <option value="">{fallback ? `No role (use ${fallback}'s)` : "No role"}</option>
-            {(createRoles || creating) && <option value={CREATE_CHOICE}>Create a new role</option>}
+            <option value="">{fallback ? t("No role (use {rank}'s)", { rank: fallback }) : t("No role")}</option>
+            {(createRoles || creating) && <option value={CREATE_CHOICE}>{t("Create a new role")}</option>}
             {roles.map((r) => (
               <option key={r.id} value={r.id} disabled={Boolean(r.blocked)}>
                 {r.name}
-                {r.blocked ? " (can't sync)" : ""}
+                {r.blocked ? ` ${t("(can't sync)")}` : ""}
               </option>
             ))}
             {row.role_id && !roles.some((r) => r.id === row.role_id) && (
-              <option value={row.role_id}>Unknown role {row.role_id}</option>
+              <option value={row.role_id}>{t("Unknown role {id}", { id: row.role_id })}</option>
             )}
           </Select>
         </div>
@@ -492,7 +518,7 @@ function RankRowEditor({
         <div className="mt-2 flex flex-wrap items-center gap-3 sm:pl-7">
           {creating && (
             <label className="flex w-full min-w-0 flex-1 items-center gap-2 text-xs sm:w-auto">
-              <span className="text-osrs-parchment-dark/60 shrink-0">Role name</span>
+              <span className="text-osrs-parchment-dark/60 shrink-0">{t("Role name")}</span>
               <Input
                 className="w-full min-w-0"
                 value={row.name}
@@ -514,7 +540,13 @@ function RankRowEditor({
                   onChange((r) => ({ ...r, delete_when_empty: checked }));
                 }}
               />
-              <span>Delete the role after {graceDays} days with no members</span>
+              <span>
+                {t.plural(
+                  graceDays,
+                  "Delete the role after {count} day with no members",
+                  "Delete the role after {count} days with no members",
+                )}
+              </span>
             </label>
           )}
         </div>

@@ -5,8 +5,12 @@ import { canAdminGroup, getUser } from "@/lib/auth";
 import { orAccessDenied } from "@/lib/fetch";
 import { EventCreateEntry } from "@/components/event-create-entry";
 import { FeatureGate } from "@/components/feature-gate";
+import { getT } from "@/lib/i18n/server";
 
-export const metadata: Metadata = { title: "New event" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("New event") };
+}
 
 type Params = Promise<{ id: string }>;
 type SearchParams = Promise<{ event?: string; step?: string }>;
@@ -24,6 +28,7 @@ export default async function NewEventPage({
   const groupId = Number(id);
   if (!Number.isFinite(groupId)) notFound();
   const { event: eventParam, step: stepParam } = await searchParams;
+  const t = await getT();
 
   const [subscription, tiers, user] = await Promise.all([
     api.groupSubscription(groupId).catch(() => null),
@@ -53,7 +58,7 @@ export default async function NewEventPage({
     >
       <div className="max-w-3xl space-y-4">
         <h2 className="heading-rule text-osrs-gold pb-1 text-lg font-semibold">
-          {initialEvent ? `Set up: ${initialEvent.name}` : "New event"}
+          {initialEvent ? t("Set up: {name}", { name: initialEvent.name }) : t("New event")}
         </h2>
         <EventCreateEntry
           groupId={groupId}

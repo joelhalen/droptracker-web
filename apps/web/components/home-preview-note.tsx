@@ -18,6 +18,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { HOME_COOKIE, HOME_COOKIE_MAX_AGE } from "@/lib/home-preview";
+import { rich } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/common";
 
 function readCookie(): string | undefined {
   const hit = document.cookie.split("; ").find((c) => c.startsWith(`${HOME_COOKIE}=`));
@@ -32,6 +34,7 @@ function choose(value: "new" | "classic") {
 }
 
 export function HomePreviewNote({ on }: { on: "new" | "classic" }) {
+  const t = useT();
   const [show, setShow] = useState(false);
 
   useEffect(() => {
@@ -45,32 +48,35 @@ export function HomePreviewNote({ on }: { on: "new" | "classic" }) {
   return (
     <aside
       className="border-osrs-bronze/40 bg-osrs-surface-1 text-osrs-parchment-dark relative z-10 mt-4 mb-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 rounded-md border px-4 py-2 text-center text-sm"
-      aria-label="Homepage preview"
+      aria-label={t("Homepage preview")}
     >
       {on === "new" ? (
         <>
           <span>
-            <b className="text-osrs-gold-bright font-semibold">You are seeing the new homepage early</b>, as a
-            thank-you for supporting the DropTracker.
+            {rich(
+              t,
+              "<b>You are seeing the new homepage early</b>, as a thank-you for supporting the DropTracker.",
+              { b: (c) => <b className="text-osrs-gold-bright font-semibold">{c}</b> },
+            )}
           </span>
           <span className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
             <Link href="/feedback" className="text-osrs-gold-bright font-semibold hover:underline">
-              Tell us what you think
+              {t("Tell us what you think")}
             </Link>
             <button type="button" onClick={() => choose("classic")} className="hover:text-osrs-gold-bright underline">
-              Use the classic homepage
+              {t("Use the classic homepage")}
             </button>
           </span>
         </>
       ) : (
         <>
-          <span>You are on the classic homepage.</span>
+          <span>{t("You are on the classic homepage.")}</span>
           <button
             type="button"
             onClick={() => choose("new")}
             className="text-osrs-gold-bright font-semibold hover:underline"
           >
-            Switch back to the new one
+            {t("Switch back to the new one")}
           </button>
         </>
       )}

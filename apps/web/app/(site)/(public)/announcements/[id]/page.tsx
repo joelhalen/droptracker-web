@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { api } from "@/lib/api";
 import { Markdown } from "@/components/markdown";
 import { ScrollPanel } from "@/components/scroll-panel";
+import { getT } from "@/lib/i18n/server";
+import { intlLocale } from "@/lib/i18n";
 
 export const revalidate = 30;
 
@@ -12,7 +14,8 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const { id } = await params;
   const { items } = await api.announcements("global");
   const item = items.find((a) => a.id === Number(id));
-  return { title: item?.title ?? "Announcement", description: item?.body_md.slice(0, 160) };
+  const t = await getT();
+  return { title: item?.title ?? t("Announcement"), description: item?.body_md.slice(0, 160) };
 }
 
 export default async function AnnouncementPage({ params }: { params: Params }) {
@@ -20,6 +23,7 @@ export default async function AnnouncementPage({ params }: { params: Params }) {
   const { items } = await api.announcements("global");
   const item = items.find((a) => a.id === Number(id));
   if (!item) notFound();
+  const t = await getT();
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -36,7 +40,7 @@ export default async function AnnouncementPage({ params }: { params: Params }) {
         <header className="mb-6 text-center">
           <h1 className="ink-heading text-2xl font-bold sm:text-3xl">{item.title}</h1>
           <p className="ink-muted mt-2 text-sm">
-            {new Date(item.published_at * 1000).toLocaleDateString()}
+            {new Date(item.published_at * 1000).toLocaleDateString(intlLocale(t.locale))}
             {item.author_name ? ` · ${item.author_name}` : ""}
           </p>
         </header>

@@ -5,10 +5,15 @@ import { AuthorizedUsersManager } from "@/components/authorized-users-manager";
 import { GroupDataRemovalPanel } from "@/components/data-removal";
 import { RankRolesPanel } from "@/components/rank-roles-card";
 import { SettingsSectionShell } from "@/components/settings-section";
+import { rich } from "@/lib/i18n";
+import { getT } from "@/lib/i18n/server";
 
 type Params = Promise<{ id: string }>;
 
-export const metadata = { title: "Roles & access" };
+export async function generateMetadata() {
+  const t = await getT();
+  return { title: t("Roles & access") };
+}
 
 export default async function AuthorizedUsersPage({ params }: { params: Params }) {
   const { id } = await params;
@@ -20,6 +25,7 @@ export default async function AuthorizedUsersPage({ params }: { params: Params }
   // Owner-only actions inside are gated per-control on `can_manage_admins`
   // from the API — admins land here for the read-only roster.
   const user = await requireGroupAdminPage(groupId);
+  const t = await getT();
   const [initial, group, removal, rankRoles] = await Promise.all([
     api.groupAuthorizedUsers(groupId),
     api.group(groupId),
@@ -33,16 +39,17 @@ export default async function AuthorizedUsersPage({ params }: { params: Params }
     <div className="space-y-4">
       <SettingsSectionShell
         id="rank-roles"
-        label="Clan rank roles"
-        blurb="Give members the Discord role for their in-game clan rank, from your WiseOldMan group, and keep it matched as ranks change."
+        label={t("Clan rank roles")}
+        blurb={t("Give members the Discord role for their in-game clan rank, from your WiseOldMan group, and keep it matched as ranks change.")}
       >
         <RankRolesPanel groupId={groupId} initial={rankRoles} />
       </SettingsSectionShell>
       <p className="text-osrs-parchment-dark/80 max-w-2xl text-sm">
-        Admins manage this group — its settings, notifications, members, events, and the Discord
-        bot&apos;s admin commands — without needing Discord server permissions. The{" "}
-        <strong>owner</strong> is the only one who can change this list or hand the group to
-        someone else.
+        {rich(
+          t,
+          "Admins manage this group — its settings, notifications, members, events, and the Discord bot's admin commands — without needing Discord server permissions. The <strong>owner</strong> is the only one who can change this list or hand the group to someone else.",
+          { strong: (c) => <strong>{c}</strong> },
+        )}
       </p>
       <AuthorizedUsersManager
         groupId={groupId}

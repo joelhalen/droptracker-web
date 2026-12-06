@@ -23,6 +23,7 @@ import type {
 } from "@droptracker/api-types";
 import { api } from "@/lib/api";
 import { getUser } from "@/lib/auth";
+import { getT } from "@/lib/i18n/server";
 
 /**
  * Cheap "is there a session?" gate. Deliberately NOT `requireUser`, which
@@ -32,7 +33,10 @@ import { getUser } from "@/lib/auth";
  */
 async function assertSignedIn() {
   const user = await getUser();
-  if (!user) throw new Error("Sign in to use chat.");
+  if (!user) {
+    const t = await getT();
+    throw new Error(t("Sign in to use chat."));
+  }
   return user;
 }
 

@@ -19,18 +19,21 @@ import { useActivityNav } from "@/lib/activity/nav";
 import { ErrorNote, LoadingBlock, PressRow } from "@/components/activity/bits";
 import { ActivitySearch } from "@/components/activity/entity-search";
 import { npcIcon } from "@/lib/activity/img";
+import { useT } from "@/lib/i18n/areas/activity";
+import { msg } from "@/lib/i18n";
 
 type RankTab = "players" | "groups" | "pbs";
 
 const NO_ENTRIES: LeaderboardEntry[] = [];
 
 const SUB_TABS: { key: RankTab; label: string }[] = [
-  { key: "players", label: "Players" },
-  { key: "groups", label: "Groups" },
-  { key: "pbs", label: "Personal bests" },
+  { key: "players", label: msg("Players") },
+  { key: "groups", label: msg("Groups") },
+  { key: "pbs", label: msg("Personal bests") },
 ];
 
 export function RanksView({ tab }: { tab: RankTab }) {
+  const t = useT();
   const nav = useActivityNav();
   const { group } = useActivityData();
 
@@ -90,20 +93,20 @@ export function RanksView({ tab }: { tab: RankTab }) {
   return (
     <div>
       {/* Sub-tabs */}
-      <div className="flex gap-1.5" role="tablist" aria-label="Leaderboard type">
-        {SUB_TABS.map((t) => (
+      <div className="flex gap-1.5" role="tablist" aria-label={t("Leaderboard type")}>
+        {SUB_TABS.map((sub) => (
           <button
-            key={t.key}
+            key={sub.key}
             role="tab"
-            aria-selected={tab === t.key}
-            onClick={() => nav.setRoot({ name: "ranks", tab: t.key })}
+            aria-selected={tab === sub.key}
+            onClick={() => nav.setRoot({ name: "ranks", tab: sub.key })}
             className={`flex-1 rounded-xl border px-2 py-2 text-[12.5px] transition-colors ${
-              tab === t.key
+              tab === sub.key
                 ? "border-osrs-bronze/60 bg-osrs-surface-3 text-osrs-gold-bright font-semibold"
                 : "border-osrs-bronze/30 bg-osrs-surface-1 text-osrs-parchment-dark/60"
             }`}
           >
-            {t.label}
+            {t(sub.label)}
           </button>
         ))}
       </div>
@@ -116,7 +119,7 @@ export function RanksView({ tab }: { tab: RankTab }) {
               onClick={() => setClanScope(false)}
               className={`px-2.5 py-1.5 ${!clanScope ? "bg-osrs-surface-3 text-osrs-gold-bright font-semibold" : "text-osrs-parchment-dark/60"}`}
             >
-              Global
+              {t("Global")}
             </button>
             {tab !== "groups" && (
               <button
@@ -134,12 +137,12 @@ export function RanksView({ tab }: { tab: RankTab }) {
           <select
             value={period}
             onChange={(e) => setPeriod(e.target.value as PeriodKey)}
-            aria-label="Period"
+            aria-label={t("Period")}
             className="border-osrs-bronze/40 bg-osrs-surface-1 text-osrs-parchment rounded-lg border px-2 py-1.5 text-[11.5px] outline-none"
           >
             {PERIOD_OPTIONS.map((o) => (
               <option key={o.key} value={o.key}>
-                {o.label}
+                {t(o.label)}
               </option>
             ))}
           </select>
@@ -147,7 +150,7 @@ export function RanksView({ tab }: { tab: RankTab }) {
       </div>
 
       <div className="mt-2.5">
-        {failed && <ErrorNote>Couldn&apos;t load the board — try again shortly.</ErrorNote>}
+        {failed && <ErrorNote>{t("Couldn't load the board — try again shortly.")}</ErrorNote>}
 
         {/* Search covers the whole board: the leaderboard only holds the top
             ranks, so a clanmate outside them is otherwise unreachable in here.
@@ -155,14 +158,14 @@ export function RanksView({ tab }: { tab: RankTab }) {
         {tab !== "pbs" && !failed && (
           <ActivitySearch
             kinds={[tab]}
-            placeholder={tab === "groups" ? "Find a clan…" : "Find a player…"}
+            placeholder={tab === "groups" ? t("Find a clan…") : t("Find a player…")}
           >
           <Card padding="p-0">
             {!page ? (
               <LoadingBlock rows={6} />
             ) : page.entries.length === 0 ? (
               <p className="text-osrs-parchment-dark/55 px-4 py-8 text-center text-sm">
-                Nothing tracked for this period yet.
+                {t("Nothing tracked for this period yet.")}
               </p>
             ) : (
               live.rows.map((e) => (
@@ -217,7 +220,7 @@ export function RanksView({ tab }: { tab: RankTab }) {
             <input
               value={bossFilter}
               onChange={(e) => setBossFilter(e.target.value)}
-              placeholder="Filter bosses…"
+              placeholder={t("Filter bosses…")}
               className="border-osrs-bronze/40 bg-osrs-surface-1 focus:border-osrs-gold text-osrs-parchment placeholder:text-osrs-parchment-dark/40 mb-2 w-full rounded-xl border px-3.5 py-2 text-sm outline-none"
             />
             <Card padding="p-0">
@@ -225,7 +228,7 @@ export function RanksView({ tab }: { tab: RankTab }) {
                 <LoadingBlock rows={6} />
               ) : bosses.length === 0 ? (
                 <p className="text-osrs-parchment-dark/55 px-4 py-8 text-center text-sm">
-                  No bosses match.
+                  {t("No bosses match.")}
                 </p>
               ) : (
                 bosses.slice(0, 40).map((b) => (
@@ -246,10 +249,13 @@ export function RanksView({ tab }: { tab: RankTab }) {
                       title={
                         <span className="flex items-center gap-1.5">
                           <span className="truncate">{b.name}</span>
-                          {b.featured && <span className="text-osrs-gold text-[10px]" aria-label="Featured">★</span>}
+                          {b.featured && <span className="text-osrs-gold text-[10px]" aria-label={t("Featured")}>★</span>}
                         </span>
                       }
-                      subtitle={`${b.player_count.toLocaleString()} players · ${b.entry_count.toLocaleString()} times`}
+                      subtitle={t("{players} players · {times} times", {
+                        players: b.player_count.toLocaleString(),
+                        times: b.entry_count.toLocaleString(),
+                      })}
                       right={
                         b.best ? (
                           <span>

@@ -13,8 +13,10 @@ import { generateLootboardImage } from "@/app/(site)/(public)/groups/[id]/lootbo
 import { ItemContributors } from "@/components/lootboard-item-tooltip";
 import { Button, EmptyState } from "@/components/ui";
 import { useEmbedHost } from "@/lib/embed-host";
+import { useT } from "@/lib/i18n/areas/players";
 
 export function LootboardGrid({ board }: { board: Lootboard }) {
+  const t = useT();
   const [pending, startTransition] = useTransition();
   const [notice, setNotice] = useState<string | null>(null);
   const host = useEmbedHost();
@@ -28,27 +30,27 @@ export function LootboardGrid({ board }: { board: Lootboard }) {
         if (host) host.openExternal(url);
         else window.open(url, "_blank");
       }
-      else setNotice("Image generation isn't configured in this environment (mock mode).");
+      else setNotice(t("Image generation isn't configured in this environment (mock mode)."));
     });
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <span className="text-osrs-parchment-dark/70 text-sm">Total loot</span>
+          <span className="text-osrs-parchment-dark/70 text-sm">{t("Total loot")}</span>
           <span className="text-osrs-gold-bright ml-2 text-xl font-bold tabular-nums">
             {board.total.value_formatted}
           </span>
         </div>
         <Button variant="ghost" size="sm" onClick={onDownload} disabled={pending}>
-          {pending ? "Generating…" : "Download image"}
+          {pending ? t("Generating…") : t("Download image")}
         </Button>
       </div>
 
       {notice && <p className="text-osrs-parchment-dark/70 text-sm">{notice}</p>}
 
       {board.items.length === 0 ? (
-        <EmptyState title="No loot tracked for this period yet" />
+        <EmptyState title={t("No loot tracked for this period yet")} />
       ) : (
         <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-6">
           {board.items.map((it) => (

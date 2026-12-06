@@ -8,6 +8,15 @@
  * rather than eyeballed. Nothing here touches React or the network.
  */
 import type { Inbox, InboxItem, RealtimeEvent, TicketType } from "@droptracker/api-types";
+import { msg, type Translator } from "@/lib/i18n";
+import { interpolate, type Vars } from "@/lib/i18n/core";
+
+// i18n-area: common
+
+/** Translate when a translator is given; otherwise the English, filled in. */
+function say(t: Translator | undefined, english: string, vars?: Vars): string {
+  return t ? t(english, vars) : interpolate(english, vars);
+}
 
 /* -------------------------------------------------------------------------- */
 /* View stack                                                                 */
@@ -54,20 +63,21 @@ export function replaceView(stack: WidgetView[], view: WidgetView): WidgetView[]
 
 /** Panel-header title per view. Views that need richer context (the thread's
  * counterparty, the ticket subject) draw it inside their own body. */
-export function viewTitle(view: WidgetView): string {
+export function viewTitle(view: WidgetView, t?: Translator): string {
   switch (view.kind) {
     case "inbox":
-      return "Messages & support";
+      return say(t, msg("Messages & support"));
     case "chat":
-      return "Conversation";
+      return say(t, msg("Conversation"));
     case "ticket":
-      return `Ticket #${view.ticketId}`;
+      return say(t, msg("Ticket #{id}"), { id: view.ticketId });
     case "suggestion":
-      return "Suggestion";
+      return say(t, msg("Suggestion"));
     case "new-ticket":
-      return "Open a ticket";
+      return say(t, msg("Open a ticket"));
     case "new-suggestion":
-      return "New suggestion";
+      return say(t, msg("New suggestion"));
+    // Staff-only views stay English (staff UI is not translated).
     case "staff-new-chat":
       return "Message a user";
     case "staff-notices":
@@ -160,8 +170,8 @@ export const INBOX_TAB_ORDER: readonly InboxTab[] = ["inbox", "suggestions"];
 export const DEFAULT_INBOX_TAB: InboxTab = "inbox";
 
 export const INBOX_TAB_LABELS: Record<InboxTab, string> = {
-  inbox: "Inbox",
-  suggestions: "Suggestions",
+  inbox: msg("Inbox"),
+  suggestions: msg("Suggestions"),
 };
 
 /** Which tab an item files under. Chats (staff DMs, group notices, clan-vs-clan
@@ -199,12 +209,12 @@ export interface InboxTabMeta {
 }
 
 /** Everything the tab strip and the active list need, in one partition pass. */
-export function inboxTabs(items: InboxItem[]): InboxTabMeta[] {
+export function inboxTabs(items: InboxItem[], t?: Translator): InboxTabMeta[] {
   const buckets = new Map<InboxTab, InboxItem[]>(INBOX_TAB_ORDER.map((tab) => [tab, []]));
   for (const item of items) buckets.get(inboxItemTab(item))!.push(item);
   return INBOX_TAB_ORDER.map((id) => {
     const own = sortInboxItems(buckets.get(id)!);
-    return { id, label: INBOX_TAB_LABELS[id], items: own, unread: inboxTotalUnread(own) };
+    return { id, label: say(t, INBOX_TAB_LABELS[id]), items: own, unread: inboxTotalUnread(own) };
   });
 }
 
@@ -239,16 +249,16 @@ export interface InboxRowMeta {
   context: string | null;
 }
 
-function ticketBadge(status: string): { label: string; tone: InboxBadgeTone } {
+function ticketBadge(status: string, t?: Translator): { label: string; tone: InboxBadgeTone } {
   switch (status) {
     case "open":
-      return { label: "Open", tone: "green" };
+      return { label: say(t, msg("Open")), tone: "green" };
     case "pending":
-      return { label: "Setting up", tone: "sky" };
+      return { label: say(t, msg("Setting up")), tone: "sky" };
     case "closing":
-      return { label: "Closing", tone: "ember" };
+      return { label: say(t, msg("Closing")), tone: "ember" };
     default:
-      return { label: "Closed", tone: "neutral" };
+      return { label: say(t, msg("Closed")), tone: "neutral" };
   }
 }
 
@@ -271,12 +281,15 @@ export function noticeSeverityTone(severity: string): InboxBadgeTone {
   }
 }
 
-function noticeBadge(notice: { severity: string; status: string } | null | undefined): {
+function noticeBadge(
+  notice: { severity: string; status: string } | null | undefined,
+  t?: Translator,
+): {
   label: string;
   tone: InboxBadgeTone;
 } {
-  if (!notice) return { label: "Notice", tone: "bronze" };
-  if (notice.status === "resolved") return { label: "Resolved", tone: "green" };
+  if (!notice) return { label: say(t, msg("Notice")), tone: "bronze" };
+  if (notice.status === "resolved") return { label: say(t, msg("Resolved")), tone: "green" };
   return { label: notice.severity, tone: noticeSeverityTone(notice.severity) };
 }
 
@@ -290,7 +303,7 @@ function threadGroupName(item: Extract<InboxItem, { kind: "chat" }>): string | n
 }
 
 /** Everything an inbox row renders, per kind. */
-export function inboxRowMeta(item: InboxItem): InboxRowMeta {
+export function inboxRowMeta(item: InboxItem, t?: Translator): InboxRowMeta {
   const base = {
     key: inboxItemKey(item),
     timestamp: inboxItemTime(item) || null,
@@ -299,13 +312,13 @@ export function inboxRowMeta(item: InboxItem): InboxRowMeta {
   };
   switch (item.kind) {
     case "ticket": {
-      const type = TICKET_TYPES.find((t) => t.value === item.ticket.type);
+      const type = TICKET_TYPES.find((tt) => tt.value === item.ticket.type);
       return {
         ...base,
         icon: type?.emoji ?? "\u{1F4E9}",
-        title: item.ticket.subject ?? `Ticket #${item.ticket.ticket_id}`,
+        title: item.ticket.subject ?? say(t, msg("Ticket #{id}"), { id: item.ticket.ticket_id }),
         preview: item.preview ?? null,
-        badge: ticketBadge(item.ticket.status),
+        badge: ticketBadge(item.ticket.status, t),
       };
     }
     case "suggestion": {
@@ -315,7 +328,9 @@ export function inboxRowMeta(item: InboxItem): InboxRowMeta {
         icon: bug ? "\u{1F41B}" : "\u{1F4A1}",
         title: item.suggestion.title,
         preview: item.suggestion.excerpt ?? null,
-        badge: bug ? { label: "Bug", tone: "red" } : { label: "Suggestion", tone: "purple" },
+        badge: bug
+          ? { label: say(t, msg("Bug")), tone: "red" }
+          : { label: say(t, msg("Suggestion")), tone: "purple" },
       };
     }
     case "chat": {
@@ -325,17 +340,17 @@ export function inboxRowMeta(item: InboxItem): InboxRowMeta {
           return {
             ...base,
             icon: "\u{1F6E1}\u{FE0F}",
-            title: item.thread.title ?? "DropTracker staff",
+            title: item.thread.title ?? say(t, msg("DropTracker staff")),
             preview,
-            badge: { label: "Staff", tone: "gold" },
+            badge: { label: say(t, msg("Staff")), tone: "gold" },
           };
         case "group_notice":
           return {
             ...base,
             icon: "⚠\u{FE0F}",
-            title: item.thread.title ?? "Group notice",
+            title: item.thread.title ?? say(t, msg("Group notice")),
             preview,
-            badge: noticeBadge(item.notice),
+            badge: noticeBadge(item.notice, t),
             context: threadGroupName(item),
           };
         default:
@@ -343,9 +358,10 @@ export function inboxRowMeta(item: InboxItem): InboxRowMeta {
           return {
             ...base,
             icon: "⚔\u{FE0F}",
-            title: item.thread.title ?? "Conversation",
+            title: item.thread.title ?? say(t, msg("Conversation")),
             preview,
-            badge: item.thread.kind === "event_invite" ? { label: "Event", tone: "sky" } : null,
+            badge:
+              item.thread.kind === "event_invite" ? { label: say(t, msg("Event")), tone: "sky" } : null,
           };
       }
     }
@@ -509,32 +525,32 @@ export const TICKET_TYPES: {
 }[] = [
   {
     value: "players",
-    label: "Player Support",
+    label: msg("Player Support"),
     emoji: "\u{1F9CD}",
-    hint: "Something not tracking right on one of your accounts? Let's get it sorted.",
+    hint: msg("Something not tracking right on one of your accounts? Let's get it sorted."),
   },
   {
     value: "clans",
-    label: "Clan / Group Support",
+    label: msg("Clan / Group Support"),
     emoji: "\u{1F3F0}",
-    hint: "Questions about your group's setup, configuration, or tracking? We can help.",
+    hint: msg("Questions about your group's setup, configuration, or tracking? We can help."),
   },
   {
     value: "support",
-    label: "Technical Support",
+    label: msg("Technical Support"),
     emoji: "\u{1F6E0}\u{FE0F}",
-    hint: "Hit a bug or something behaving strangely? Tell us about it.",
+    hint: msg("Hit a bug or something behaving strangely? Tell us about it."),
   },
   {
     value: "api_token",
-    label: "API Token Request",
+    label: msg("API Token Request"),
     emoji: "\u{1F511}",
-    hint: "Want to pull DropTracker data into your own app or site? Tell us what you're building.",
+    hint: msg("Want to pull DropTracker data into your own app or site? Tell us what you're building."),
   },
   {
     value: "other",
-    label: "General Inquiry",
+    label: msg("General Inquiry"),
     emoji: "\u{1F4E9}",
-    hint: "Whatever it is, we're listening.",
+    hint: msg("Whatever it is, we're listening."),
   },
 ];

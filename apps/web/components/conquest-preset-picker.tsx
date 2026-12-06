@@ -13,6 +13,7 @@
 import { useEffect, useRef } from "react";
 import type { ConquestPresetRegion, ConquestPresetTile } from "@droptracker/api-types";
 import { REGION_COLORS, presetAvailableTiles, presetSelectionText } from "@/lib/conquest";
+import { useT } from "@/lib/i18n/areas/events";
 
 function tileIcon(tile: ConquestPresetTile): string | null {
   if (tile.icon_item_id) return `/img/itemdb/${tile.icon_item_id}.png`;
@@ -60,6 +61,7 @@ export function ConquestPresetPicker({
   picked: ReadonlySet<string>;
   onChange: (next: Set<string>) => void;
 }) {
+  const t = useT();
   const setMany = (keys: string[], on: boolean) => {
     const next = new Set(picked);
     for (const k of keys) {
@@ -73,27 +75,27 @@ export function ConquestPresetPicker({
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
         <span className="text-osrs-parchment font-semibold">
-          {presetSelectionText(regions, picked)}
+          {presetSelectionText(regions, picked, t)}
         </span>
         <button
           type="button"
           className="text-osrs-parchment-dark/70 hover:text-osrs-gold-bright underline-offset-2 hover:underline"
           onClick={() => onChange(presetAvailableTiles(regions))}
         >
-          Pick everything
+          {t("Pick everything")}
         </button>
         <button
           type="button"
           className="text-osrs-parchment-dark/70 hover:text-osrs-gold-bright underline-offset-2 hover:underline"
           onClick={() => onChange(new Set())}
         >
-          Clear
+          {t("Clear")}
         </button>
       </div>
       <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
         {regions.map((r, i) => {
           const color = r.color ?? REGION_COLORS[i % REGION_COLORS.length]!;
-          const available = r.tiles.filter((t) => t.available).map((t) => t.key);
+          const available = r.tiles.filter((tile) => tile.available).map((tile) => tile.key);
           const on = available.filter((k) => picked.has(k)).length;
           return (
             <div
@@ -106,7 +108,7 @@ export function ConquestPresetPicker({
                   checked={on > 0 && on === available.length}
                   mixed={on > 0 && on < available.length}
                   disabled={!available.length}
-                  label={`Include ${r.name}`}
+                  label={t("Include {region}", { region: r.name })}
                   onChange={(v) => setMany(available, v)}
                 />
                 <span
@@ -120,17 +122,19 @@ export function ConquestPresetPicker({
                 </span>
               </label>
               <div className="mt-2 flex flex-wrap gap-1.5">
-                {r.tiles.map((t) => {
-                  const active = picked.has(t.key);
-                  const icon = tileIcon(t);
+                {r.tiles.map((tile) => {
+                  const active = picked.has(tile.key);
+                  const icon = tileIcon(tile);
                   return (
                     <button
-                      key={t.key}
+                      key={tile.key}
                       type="button"
                       aria-pressed={active}
-                      disabled={!t.available}
-                      title={t.available ? undefined : "This server can't build this tile yet."}
-                      onClick={() => setMany([t.key], !active)}
+                      disabled={!tile.available}
+                      title={
+                        tile.available ? undefined : t("This server can't build this tile yet.")
+                      }
+                      onClick={() => setMany([tile.key], !active)}
                       className={`flex items-center gap-1 rounded border px-1.5 py-0.5 text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
                         active
                           ? "border-osrs-gold/60 bg-osrs-gold/15 text-osrs-parchment"
@@ -140,7 +144,7 @@ export function ConquestPresetPicker({
                       {icon && (
                         <img src={icon} alt="" className="h-4 w-4 object-contain" loading="lazy" />
                       )}
-                      {t.label}
+                      {tile.label}
                     </button>
                   );
                 })}
@@ -150,9 +154,9 @@ export function ConquestPresetPicker({
         })}
       </div>
       <p className="text-osrs-parchment-dark/50 text-xs">
-        Untick a region or tile to leave it out and the map is redrawn without it: neighbouring
-        regions take over the land, islands with nothing left on them disappear, and the map is
-        cropped to fit. Redrawing takes about half a minute.
+        {t(
+          "Untick a region or tile to leave it out and the map is redrawn without it: neighbouring regions take over the land, islands with nothing left on them disappear, and the map is cropped to fit. Redrawing takes about half a minute.",
+        )}
       </p>
     </div>
   );

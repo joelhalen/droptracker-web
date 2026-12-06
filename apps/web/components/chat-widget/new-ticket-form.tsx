@@ -12,11 +12,14 @@ import { DiscordJoinNudge } from "@/components/discord-join-nudge";
 import { Alert, Button } from "@/components/ui";
 import { TICKET_TYPES } from "@/lib/chat-widget";
 import { getErrorMessage } from "@/lib/errors";
+import { rich } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/common";
 import { useChatWidget } from "./widget-context";
 
 const MIN_BODY_CHARS = 10;
 
 export function NewTicketForm() {
+  const t = useT();
   const { inbox, push, replace, refreshInbox } = useChatWidget();
   const [type, setType] = useState<TicketType>("players");
   const [body, setBody] = useState("");
@@ -43,7 +46,7 @@ export function NewTicketForm() {
         setError(
           getErrorMessage(
             err,
-            "Couldn't open that ticket. If you already have one open, reply there instead.",
+            t("Couldn't open that ticket. If you already have one open, reply there instead."),
           ),
         );
       }
@@ -54,59 +57,67 @@ export function NewTicketForm() {
     <div className="flex h-full flex-col overflow-y-auto p-4">
       {openTicketId != null && (
         <Alert variant="info" className="mb-3">
-          You already have an open ticket —{" "}
-          <button
-            type="button"
-            onClick={() => push({ kind: "ticket", ticketId: openTicketId })}
-            className="text-osrs-gold-bright hover:underline"
-          >
-            continue it here
-          </button>
-          .
+          {rich(t, "You already have an open ticket — <button>continue it here</button>.", {
+            button: (c) => (
+              <button
+                type="button"
+                onClick={() => push({ kind: "ticket", ticketId: openTicketId })}
+                className="text-osrs-gold-bright hover:underline"
+              >
+                {c}
+              </button>
+            ),
+          })}
         </Alert>
       )}
 
-      <p className="text-osrs-parchment-dark/70 mb-2 text-xs">What do you need help with?</p>
-      <div className="mb-3 grid grid-cols-2 gap-2" role="radiogroup" aria-label="Ticket type">
-        {TICKET_TYPES.map((t) => (
+      <p className="text-osrs-parchment-dark/70 mb-2 text-xs">{t("What do you need help with?")}</p>
+      <div className="mb-3 grid grid-cols-2 gap-2" role="radiogroup" aria-label={t("Ticket type")}>
+        {TICKET_TYPES.map((tt) => (
           <button
-            key={t.value}
+            key={tt.value}
             type="button"
             role="radio"
-            aria-checked={type === t.value}
-            onClick={() => setType(t.value)}
-            title={t.hint}
+            aria-checked={type === tt.value}
+            onClick={() => setType(tt.value)}
+            title={t(tt.hint)}
             className={`rounded border px-2.5 py-2 text-left text-xs transition-colors ${
-              type === t.value
+              type === tt.value
                 ? "border-osrs-gold/60 bg-osrs-gold/10 text-osrs-parchment"
                 : "border-osrs-bronze/30 text-osrs-parchment-dark/80 hover:border-osrs-gold/40"
             }`}
           >
             <span className="mr-1" aria-hidden>
-              {t.emoji}
+              {tt.emoji}
             </span>
-            {t.label}
+            {t(tt.label)}
           </button>
         ))}
       </div>
       <p className="text-osrs-parchment-dark/50 mb-3 text-xs">
-        {TICKET_TYPES.find((t) => t.value === type)?.hint}
+        {(() => {
+          const hint = TICKET_TYPES.find((tt) => tt.value === type)?.hint;
+          return hint ? t(hint) : null;
+        })()}
       </p>
 
       <textarea
         value={body}
         onChange={(e) => setBody(e.target.value)}
         rows={5}
-        placeholder="Describe the problem — what happened, which account or group, and roughly when."
+        placeholder={t("Describe the problem — what happened, which account or group, and roughly when.")}
         disabled={submitting}
-        aria-label="Ticket message"
+        aria-label={t("Ticket message")}
         className="border-osrs-bronze/30 bg-osrs-brown-dark/40 text-osrs-parchment placeholder:text-osrs-parchment-dark/40 focus:border-osrs-gold/50 mb-1 w-full resize-y rounded border px-3 py-2 text-sm outline-none disabled:opacity-50"
       />
       <p className={`mb-3 text-xs ${overLimit ? "text-osrs-red" : "text-osrs-parchment-dark/50"}`}>
         {overLimit
-          ? `${body.length} / ${TICKET_BODY_MAX_CHARS} characters — too long to send.`
+          ? t("{length} / {max} characters — too long to send.", {
+              length: body.length,
+              max: TICKET_BODY_MAX_CHARS,
+            })
           : tooShort
-            ? `At least ${MIN_BODY_CHARS} characters.`
+            ? t("At least {min} characters.", { min: MIN_BODY_CHARS })
             : `${body.length} / ${TICKET_BODY_MAX_CHARS}`}
       </p>
 
@@ -120,7 +131,7 @@ export function NewTicketForm() {
 
       <div className="mt-auto flex items-center justify-between gap-2">
         <p className="text-osrs-parchment-dark/50 text-xs">
-          Staff will reply here and in a private Discord channel.
+          {t("Staff will reply here and in a private Discord channel.")}
         </p>
         <Button
           variant="secondary"
@@ -128,7 +139,7 @@ export function NewTicketForm() {
           onClick={submit}
           disabled={submitting || tooShort || overLimit || openTicketId != null}
         >
-          {submitting ? "Opening…" : "Open ticket"}
+          {submitting ? t("Opening…") : t("Open ticket")}
         </Button>
       </div>
     </div>

@@ -5,6 +5,8 @@ import { generateTimeframeBoard } from "@/app/(site)/(admin)/groups/[id]/setting
 import { getErrorMessage } from "@/lib/errors";
 import { Alert, Button, Input } from "@/components/ui";
 import { SettingsSubheading } from "@/components/settings-section";
+import { rich } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/players";
 
 /** Earliest day any loot data exists (rollup epoch, backend-enforced too). */
 const MIN_DATE = "2024-10-01";
@@ -30,6 +32,7 @@ function isoDaysAgo(days: number): string {
  * from the backend, which is surfaced verbatim here.
  */
 export function TimeframeBoardPanel({ groupId }: { groupId: number }) {
+  const t = useT();
   const today = useMemo(isoToday, []);
   const [startDate, setStartDate] = useState(isoDaysAgo(7));
   const [endDate, setEndDate] = useState(today);
@@ -38,12 +41,12 @@ export function TimeframeBoardPanel({ groupId }: { groupId: number }) {
   const [pending, startTransition] = useTransition();
 
   const invalidReason = useMemo(() => {
-    if (!startDate || !endDate) return "Pick both dates.";
-    if (startDate > endDate) return "Start date must be on or before the end date.";
-    if (endDate > today) return "End date cannot be in the future.";
-    if (startDate < MIN_DATE) return `No loot data exists before ${MIN_DATE}.`;
+    if (!startDate || !endDate) return t("Pick both dates.");
+    if (startDate > endDate) return t("Start date must be on or before the end date.");
+    if (endDate > today) return t("End date cannot be in the future.");
+    if (startDate < MIN_DATE) return t("No loot data exists before {date}.", { date: MIN_DATE });
     return null;
-  }, [startDate, endDate, today]);
+  }, [startDate, endDate, today, t]);
 
   const onGenerate = () => {
     if (invalidReason) {
@@ -57,20 +60,20 @@ export function TimeframeBoardPanel({ groupId }: { groupId: number }) {
         setResult({ url: res.url, label: `${res.start_date} → ${res.end_date}` });
       } catch (err) {
         setResult(null);
-        setError(getErrorMessage(err, "Couldn't generate the board. Please try again."));
+        setError(getErrorMessage(err, t("Couldn't generate the board. Please try again.")));
       }
     });
   };
 
   return (
     <div>
-      <SettingsSubheading hint="Generate a shareable lootboard image covering any date range — for events, competitions, or a look back. Uses your group's configured board style.">
-        Custom timeframe lootboard
+      <SettingsSubheading hint={t("Generate a shareable lootboard image covering any date range — for events, competitions, or a look back. Uses your group's configured board style.")}>
+        {t("Custom timeframe lootboard")}
       </SettingsSubheading>
 
       <div className="flex flex-wrap items-end gap-3">
         <label className="block">
-          <span className="block text-sm font-medium">Start date</span>
+          <span className="block text-sm font-medium">{t("Start date")}</span>
           <Input
             type="date"
             value={startDate}
@@ -81,7 +84,7 @@ export function TimeframeBoardPanel({ groupId }: { groupId: number }) {
           />
         </label>
         <label className="block">
-          <span className="block text-sm font-medium">End date</span>
+          <span className="block text-sm font-medium">{t("End date")}</span>
           <Input
             type="date"
             value={endDate}
@@ -97,7 +100,7 @@ export function TimeframeBoardPanel({ groupId }: { groupId: number }) {
           disabled={pending || Boolean(invalidReason)}
           className="rounded-lg"
         >
-          {pending ? "Generating…" : "Generate board"}
+          {pending ? t("Generating…") : t("Generate board")}
         </Button>
       </div>
 
@@ -113,20 +116,29 @@ export function TimeframeBoardPanel({ groupId }: { groupId: number }) {
       {result && (
         <div className="mt-4">
           <p className="text-osrs-parchment-dark/70 mb-2 text-xs">
-            Board for <span className="font-medium">{result.label}</span> —{" "}
-            <a
-              href={result.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-osrs-gold-bright hover:underline"
-            >
-              open full size ↗
-            </a>
+            {rich(
+              t,
+              "Board for <b>{range}</b> — <a>open full size ↗</a>",
+              {
+                b: (c) => <span className="font-medium">{c}</span>,
+                a: (c) => (
+                  <a
+                    href={result.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-osrs-gold-bright hover:underline"
+                  >
+                    {c}
+                  </a>
+                ),
+              },
+              { range: result.label },
+            )}
           </p>
           {/* Plain <img>: the PNG lives on the external image host. */}
           <img
             src={result.url}
-            alt={`Lootboard ${result.label}`}
+            alt={t("Lootboard {range}", { range: result.label })}
             className="border-osrs-bronze/30 w-full max-w-2xl rounded-lg border"
           />
         </div>

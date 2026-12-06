@@ -13,7 +13,8 @@
  * completed the cell. Completions patch live from the event SSE channel.
  */
 import { useMemo, useState } from "react";
-import { isLargeField, teamNoun } from "@/lib/event-scale";
+import { isLargeField } from "@/lib/event-scale";
+import { useT } from "@/lib/i18n/areas/events";
 import { TeamSelect } from "@/components/team-select";
 import type {
   BingoBoard as BingoBoardData,
@@ -117,10 +118,11 @@ function CompletedBy({
   completions: BingoCellCompletion[];
   teamColor: Map<number, string>;
 }) {
+  const t = useT();
   return (
     <div className={CARD_SECTION_CLASS}>
       <p className="text-osrs-parchment-dark/50 mb-1.5 text-[10px] font-semibold tracking-wider uppercase">
-        Completed by
+        {t("Completed by")}
       </p>
       <ul className="space-y-0.5 text-xs">
         {completions.slice(0, COMPLETED_BY_MAX).map((c, i) => (
@@ -133,9 +135,11 @@ function CompletedBy({
                   aria-hidden
                 />
               )}
-              <span className="truncate">{c.team_name ?? c.player_name ?? "Unknown"}</span>
+              <span className="truncate">{c.team_name ?? c.player_name ?? t("Unknown")}</span>
               {c.player_name && c.team_name && (
-                <span className="text-osrs-parchment-dark/50 truncate">by {c.player_name}</span>
+                <span className="text-osrs-parchment-dark/50 truncate">
+                  {t("by {name}", { name: c.player_name })}
+                </span>
               )}
             </span>
             {c.completed_at != null && (
@@ -147,7 +151,9 @@ function CompletedBy({
         ))}
         {completions.length > COMPLETED_BY_MAX && (
           <li className="text-osrs-parchment-dark/45 text-[10px]">
-            +{(completions.length - COMPLETED_BY_MAX).toLocaleString()} more
+            {t("+{count} more", {
+              count: (completions.length - COMPLETED_BY_MAX).toLocaleString(),
+            })}
           </li>
         )}
       </ul>
@@ -190,13 +196,14 @@ function CellCard({
   fetchRequirements?: RequirementsFetcher;
   solo?: boolean;
 }) {
+  const t = useT();
   return (
     <div className="p-3 text-sm">
       <div className="flex items-start justify-between gap-2">
         <span className="text-osrs-gold min-w-0 font-medium">{task?.label ?? cell.label}</span>
         {task != null && task.points > 0 && (
           <span className="text-osrs-gold-bright shrink-0 text-xs tabular-nums">
-            {task.points} pts
+            {t("{points} pts", { points: task.points })}
           </span>
         )}
       </div>
@@ -204,23 +211,27 @@ function CellCard({
       {task ? (
         <p className="text-osrs-parchment-dark/70 mt-1 text-xs">
           <span className="text-osrs-parchment-dark/50 mr-1 uppercase">
-            {TASK_TYPE_LABELS[task.type]}
+            {t(TASK_TYPE_LABELS[task.type])}
           </span>
-          {taskGoal(task) || null}
+          {taskGoal(task, t) || null}
         </p>
       ) : (
         <p className="text-osrs-parchment-dark/50 mt-1 text-xs">
-          Free cell — completed for every {solo ? "player" : "team"} from the start of the event.
+          {solo
+            ? t("Free cell — completed for every player from the start of the event.")
+            : t("Free cell — completed for every team from the start of the event.")}
         </p>
       )}
 
       {pendingState === "complete" && (
         <p className="mt-1 text-xs text-amber-400">
-          Awaiting review — confirming would finish this tile.
+          {t("Awaiting review — confirming would finish this tile.")}
         </p>
       )}
       {pendingState === "partial" && (
-        <p className="mt-1 text-xs text-amber-400/80">Part of this tile is awaiting review.</p>
+        <p className="mt-1 text-xs text-amber-400/80">
+          {t("Part of this tile is awaiting review.")}
+        </p>
       )}
 
       {task && eventId != null && (
@@ -279,8 +290,8 @@ export function BingoBoard({
   /** Free-for-all: the teams are players, so the copy says players. */
   solo?: boolean;
 }) {
+  const t = useT();
   const large = isLargeField(teams.length);
-  const noun = teamNoun(solo);
   const [completions, setCompletions] = useState(() => initialCompletions(board));
   const [pending, setPending] = useState(() => initialPending(board));
   // In a large field "all teams" paints a tile once ANY of hundreds has it,
@@ -291,7 +302,7 @@ export function BingoBoard({
   const [sheetIdx, setSheetIdx] = useState<number | null>(null);
   const coarse = useCoarsePointer();
 
-  const teamName = useMemo(() => new Map(teams.map((t) => [t.id, t.name])), [teams]);
+  const teamName = useMemo(() => new Map(teams.map((team) => [team.id, team.name])), [teams]);
   const tileProgress = (task: EventTask, teamId: number) =>
     tileProgressLabel(task, progressMap.get(progressKey(task.id, teamId)));
   const teamColor = useMemo(() => teamColorMap(teams), [teams]);
@@ -299,7 +310,7 @@ export function BingoBoard({
     const map = new Map<number, EventTask>();
     for (const cell of board.cells) {
       if (cell.task_id != null) {
-        const task = tasks.find((t) => t.id === cell.task_id);
+        const task = tasks.find((tk) => tk.id === cell.task_id);
         if (task) map.set(cell.index, task);
       }
     }
@@ -335,7 +346,7 @@ export function BingoBoard({
             ...existing,
             {
               team_id: teamId,
-              team_name: teamId != null ? (teamName.get(teamId) ?? `Team ${teamId}`) : null,
+              team_name: teamId != null ? (teamName.get(teamId) ?? t("Team {id}", { id: teamId })) : null,
               player_name: data.player_name ?? null,
               completed_at: Math.floor(Date.now() / 1000),
             },
@@ -435,18 +446,24 @@ export function BingoBoard({
       ) : null}
       {large && (
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="text-osrs-parchment-dark/55">Showing</span>
+          <span className="text-osrs-parchment-dark/55">{t("Showing")}</span>
           <TeamSelect
             teams={teams}
             value={selectedTeam}
             onChange={setSelectedTeam}
-            allLabel={`Every ${noun.one} (${teams.length.toLocaleString()})`}
+            allLabel={
+              solo
+                ? t("Every player ({count})", { count: teams.length.toLocaleString() })
+                : t("Every team ({count})", { count: teams.length.toLocaleString() })
+            }
             viewerTeamId={viewerTeamId}
-            label={`Show the board for one ${noun.one}`}
+            label={solo ? t("Show the board for one player") : t("Show the board for one team")}
           />
           {selectedTeam == null ? (
             <span className="text-osrs-parchment-dark/45">
-              Counts show how many {noun.many} finished each tile.
+              {solo
+                ? t("Counts show how many players finished each tile.")
+                : t("Counts show how many teams finished each tile.")}
             </span>
           ) : (
             <button
@@ -454,7 +471,7 @@ export function BingoBoard({
               onClick={() => setSelectedTeam(null)}
               className="text-osrs-parchment-dark/60 hover:text-osrs-gold-bright"
             >
-              Clear
+              {t("Clear")}
             </button>
           )}
         </div>
@@ -469,24 +486,24 @@ export function BingoBoard({
                 : "text-osrs-parchment-dark/60 hover:text-osrs-gold-bright"
             }`}
           >
-            All teams
+            {t("All teams")}
           </button>
-          {teams.map((t) => (
+          {teams.map((team) => (
             <button
-              key={t.id}
-              onClick={() => setSelectedTeam(selectedTeam === t.id ? null : t.id)}
+              key={team.id}
+              onClick={() => setSelectedTeam(selectedTeam === team.id ? null : team.id)}
               className={`flex items-center gap-1.5 rounded px-2 py-1 ${
-                selectedTeam === t.id
+                selectedTeam === team.id
                   ? "bg-osrs-bronze/30 text-osrs-gold-bright"
                   : "text-osrs-parchment-dark/60 hover:text-osrs-gold-bright"
               }`}
             >
               <span
                 className="inline-block size-2 rounded-full"
-                style={{ backgroundColor: teamColor.get(t.id) }}
+                style={{ backgroundColor: teamColor.get(team.id) }}
                 aria-hidden
               />
-              {t.name}
+              {team.name}
             </button>
           ))}
         </div>
@@ -528,8 +545,8 @@ export function BingoBoard({
                 <span
                   className="absolute top-0.5 left-1 text-[10px]"
                   style={{ textShadow: "1px 1px 0 #000" }}
-                  title="Done — awaiting review"
-                  aria-label="Done — awaiting review"
+                  title={t("Done — awaiting review")}
+                  aria-label={t("Done — awaiting review")}
                 >
                   ⏳
                 </span>
@@ -537,8 +554,8 @@ export function BingoBoard({
               {!done && pend === "partial" && (
                 <span
                   className="absolute top-1 right-1 inline-block size-1.5 rounded-full bg-amber-400/90"
-                  title="Part of this tile is awaiting review"
-                  aria-label="Part of this tile is awaiting review"
+                  title={t("Part of this tile is awaiting review")}
+                  aria-label={t("Part of this tile is awaiting review")}
                 />
               )}
               {/* One team's board: how far it is on an unfinished tile
@@ -547,7 +564,7 @@ export function BingoBoard({
               {selectedTeam != null && !done && task && tileProgress(task, selectedTeam) && (
                 <span
                   className="bg-osrs-brown-dark/85 text-osrs-gold/90 absolute right-1 bottom-1 rounded px-1 text-[10px] tabular-nums"
-                  title={`${teamName.get(selectedTeam) ?? noun.one}: ${tileProgress(task, selectedTeam)}`}
+                  title={`${teamName.get(selectedTeam) ?? (solo ? t("player") : t("team"))}: ${tileProgress(task, selectedTeam)}`}
                 >
                   {tileProgress(task, selectedTeam)}
                 </span>
@@ -555,7 +572,21 @@ export function BingoBoard({
               {large && selectedTeam == null && !free && doneTeams.length > 0 && (
                 <span
                   className="bg-osrs-brown-dark/80 text-osrs-parchment/90 absolute right-1 bottom-1 rounded px-1 text-[10px] tabular-nums"
-                  title={`${doneTeams.length.toLocaleString()} ${noun.many} finished this tile`}
+                  title={
+                    solo
+                      ? t.plural(
+                          doneTeams.length,
+                          "{count} player finished this tile",
+                          "{count} players finished this tile",
+                          { count: doneTeams.length.toLocaleString() },
+                        )
+                      : t.plural(
+                          doneTeams.length,
+                          "{count} team finished this tile",
+                          "{count} teams finished this tile",
+                          { count: doneTeams.length.toLocaleString() },
+                        )
+                  }
                 >
                   ×{doneTeams.length.toLocaleString()}
                 </span>

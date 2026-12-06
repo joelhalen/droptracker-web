@@ -23,15 +23,17 @@ import {
   resumeLeg,
   startCheckout,
 } from "@/app/(site)/(admin)/groups/[id]/subscription/actions";
+import { useT } from "@/lib/i18n/areas/groups";
+import type { Translator } from "@/lib/i18n";
 
 const fmtUsd = (cents: number) => `$${(cents / 100).toFixed(cents % 100 ? 2 : 0)}`;
 
-function legPayerLabel(leg: GroupSubscriptionLeg): string {
-  if (leg.provider === "nitro") return "Member Nitro boosts";
+function legPayerLabel(leg: GroupSubscriptionLeg, t: Translator): string {
+  if (leg.provider === "nitro") return t("Member Nitro boosts");
   if (leg.user_name) return leg.user_name;
-  if (leg.provider === "manual") return "Comped (staff grant)";
-  if (leg.provider === "paypal") return "Legacy PayPal agreement";
-  return "Unknown payer";
+  if (leg.provider === "manual") return t("Comped (staff grant)");
+  if (leg.provider === "paypal") return t("Legacy PayPal agreement");
+  return t("Unknown payer");
 }
 
 export function SubscriptionManager({
@@ -46,12 +48,13 @@ export function SubscriptionManager({
   /** Tier deep-linked from /premium (`?tier=`) — its plan card gets a gold ring. */
   highlightTierKey?: string;
 }) {
+  const t = useT();
   const [sub, setSub] = useState(initial);
   const [pending, startTransition] = useTransition();
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const paidTiers = tiers.filter((t) => t.price_cents > 0);
+  const paidTiers = tiers.filter((tier) => tier.price_cents > 0);
   const isActive = sub.status === "active" || sub.status === "trialing";
   const poolTotal = sub.total_monthly_cents ?? 0;
   const legs = sub.legs ?? [];
@@ -61,7 +64,7 @@ export function SubscriptionManager({
     if (url) {
       window.location.href = url;
     } else {
-      setNotice("Billing is not configured in this environment yet.");
+      setNotice(t("Billing is not configured in this environment yet."));
     }
   };
 
@@ -73,7 +76,7 @@ export function SubscriptionManager({
         const { url } = await startCheckout(groupId, tierKey);
         redirectOrNotice(url);
       } catch (err) {
-        setError(getErrorMessage(err, "Couldn't start checkout. Please try again."));
+        setError(getErrorMessage(err, t("Couldn't start checkout. Please try again.")));
       }
     });
 
@@ -85,7 +88,7 @@ export function SubscriptionManager({
         const { url } = await openBillingPortal(groupId);
         redirectOrNotice(url);
       } catch (err) {
-        setError(getErrorMessage(err, "Couldn't open the billing portal. Please try again."));
+        setError(getErrorMessage(err, t("Couldn't open the billing portal. Please try again.")));
       }
     });
 
@@ -95,7 +98,7 @@ export function SubscriptionManager({
       try {
         setSub(await cancelLeg(groupId, legId));
       } catch (err) {
-        setError(getErrorMessage(err, "Couldn't cancel the contribution. Please try again."));
+        setError(getErrorMessage(err, t("Couldn't cancel the contribution. Please try again.")));
       }
     });
 
@@ -105,7 +108,7 @@ export function SubscriptionManager({
       try {
         setSub(await resumeLeg(groupId, legId));
       } catch (err) {
-        setError(getErrorMessage(err, "Couldn't resume the contribution. Please try again."));
+        setError(getErrorMessage(err, t("Couldn't resume the contribution. Please try again.")));
       }
     });
 
@@ -116,35 +119,43 @@ export function SubscriptionManager({
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <div className="text-osrs-parchment-dark/70 text-xs uppercase tracking-wide">
-              Current plan
+              {t("Current plan")}
             </div>
             <div className="text-osrs-gold flex flex-wrap items-center gap-2 text-2xl font-bold">
-              {tiers.find((t) => t.key === sub.tier_key)?.name ?? "Free"}
+              {tiers.find((tier) => tier.key === sub.tier_key)?.name ?? t("Free")}
               <TierBadge
                 tierKey={sub.tier_key}
-                name={tiers.find((t) => t.key === sub.tier_key)?.name}
+                name={tiers.find((tier) => tier.key === sub.tier_key)?.name}
               />
             </div>
             <div className="mt-1.5 flex flex-wrap items-center gap-2 text-sm">
               {sub.status !== "none" && <SubscriptionStatusBadge status={sub.status} />}
               {poolTotal > 0 && (
                 <span className="text-osrs-parchment-dark/80">
-                  {fmtUsd(poolTotal)}/mo pooled from {liveLegs.length} contribution
-                  {liveLegs.length === 1 ? "" : "s"}
+                  {t.plural(
+                    liveLegs.length,
+                    "{amount}/mo pooled from {count} contribution",
+                    "{amount}/mo pooled from {count} contributions",
+                    { amount: fmtUsd(poolTotal) },
+                  )}
                 </span>
               )}
               {/* Boosts, not boosters — one member can place several. */}
               {sub.nitro && (sub.nitro.boost_count ?? sub.nitro.booster_count) > 0 && (
                 <span className="text-osrs-parchment-dark/80">
-                  incl. {fmtUsd(sub.nitro.monthly_cents)}/mo from{" "}
-                  {sub.nitro.boost_count ?? sub.nitro.booster_count} Discord boost
-                  {(sub.nitro.boost_count ?? sub.nitro.booster_count) === 1 ? "" : "s"}
+                  {t.plural(
+                    sub.nitro.boost_count ?? sub.nitro.booster_count,
+                    "incl. {amount}/mo from {count} Discord boost",
+                    "incl. {amount}/mo from {count} Discord boosts",
+                    { amount: fmtUsd(sub.nitro.monthly_cents) },
+                  )}
                 </span>
               )}
               {sub.current_period_end && (
                 <span className="text-osrs-parchment-dark/60">
-                  {sub.cancel_at_period_end ? "ends" : "next renewal"}{" "}
-                  {formatDate(sub.current_period_end)}
+                  {sub.cancel_at_period_end
+                    ? t("ends {date}", { date: formatDate(sub.current_period_end, t) })
+                    : t("next renewal {date}", { date: formatDate(sub.current_period_end, t) })}
                 </span>
               )}
             </div>
@@ -152,15 +163,16 @@ export function SubscriptionManager({
 
           {isActive && (
             <Button variant="ghost" size="sm" onClick={onPortal} disabled={pending}>
-              Manage my billing
+              {t("Manage my billing")}
             </Button>
           )}
         </div>
 
         {sub.cancel_at_period_end && (
           <p className="text-osrs-red mt-3 text-sm">
-            Every contribution is winding down — the plan ends on{" "}
-            {formatDate(sub.current_period_end)}.
+            {t("Every contribution is winding down — the plan ends on {date}.", {
+              date: formatDate(sub.current_period_end, t),
+            })}
           </p>
         )}
         {notice && <p className="text-osrs-parchment-dark/70 mt-3 text-sm">{notice}</p>}
@@ -171,32 +183,33 @@ export function SubscriptionManager({
       {legs.length > 0 && (
         <section>
           <h2 className="heading-rule text-osrs-gold mb-4 pb-1 text-lg font-semibold">
-            Contributions
+            {t("Contributions")}
           </h2>
           <p className="text-osrs-parchment-dark/70 mb-3 text-sm">
-            Independent recurring payments that add up to the group&apos;s plan. If one lapses,
-            the plan drops to whatever the remaining contributions still cover.
+            {t(
+              "Independent recurring payments that add up to the group's plan. If one lapses, the plan drops to whatever the remaining contributions still cover.",
+            )}
           </p>
           <div className="border-osrs-bronze/20 overflow-x-auto rounded border">
             <table className="w-full border-collapse text-sm">
               <thead>
                 <tr className="text-osrs-gold/80 text-left">
-                  <th className="px-3 py-2">Payer</th>
-                  <th className="px-3 py-2 text-right">Amount</th>
-                  <th className="px-3 py-2">Provider</th>
-                  <th className="px-3 py-2">Status</th>
-                  <th className="px-3 py-2">Renews</th>
-                  <th className="px-3 py-2 text-right">Actions</th>
+                  <th className="px-3 py-2">{t("Payer")}</th>
+                  <th className="px-3 py-2 text-right">{t("Amount")}</th>
+                  <th className="px-3 py-2">{t("Provider")}</th>
+                  <th className="px-3 py-2">{t("Status")}</th>
+                  <th className="px-3 py-2">{t("Renews")}</th>
+                  <th className="px-3 py-2 text-right">{t("Actions")}</th>
                 </tr>
               </thead>
               <tbody>
                 {legs.map((leg) => (
                   <tr key={leg.id} className="border-osrs-bronze/20 border-t">
                     <td className="px-3 py-2">
-                      {legPayerLabel(leg)}
+                      {legPayerLabel(leg, t)}
                       {leg.mine && (
                         <Badge variant="sky" className="ml-2">
-                          You
+                          {t("You")}
                         </Badge>
                       )}
                     </td>
@@ -210,8 +223,9 @@ export function SubscriptionManager({
                     <td className="px-3 py-2 whitespace-nowrap">
                       {leg.current_period_end ? (
                         <span className={leg.cancel_at_period_end ? "text-osrs-red" : ""}>
-                          {leg.cancel_at_period_end ? "ends " : ""}
-                          {formatDate(leg.current_period_end)}
+                          {leg.cancel_at_period_end
+                            ? t("ends {date}", { date: formatDate(leg.current_period_end, t) })
+                            : formatDate(leg.current_period_end, t)}
                         </span>
                       ) : (
                         "—"
@@ -227,7 +241,7 @@ export function SubscriptionManager({
                             disabled={pending}
                             className="text-osrs-gold-bright text-xs hover:underline disabled:opacity-50"
                           >
-                            Resume
+                            {t("Resume")}
                           </button>
                         ) : (
                           <button
@@ -235,7 +249,7 @@ export function SubscriptionManager({
                             disabled={pending}
                             className="text-osrs-red text-xs hover:underline disabled:opacity-50"
                           >
-                            Cancel
+                            {t("Cancel")}
                           </button>
                         ))}
                     </td>
@@ -249,40 +263,40 @@ export function SubscriptionManager({
 
       {/* Available tiers (difference-priced) */}
       <section>
-        <h2 className="heading-rule text-osrs-gold mb-4 pb-1 text-lg font-semibold">Plans</h2>
-        {paidTiers.length === 0 && <EmptyState title="No paid plans are available right now" />}
+        <h2 className="heading-rule text-osrs-gold mb-4 pb-1 text-lg font-semibold">{t("Plans")}</h2>
+        {paidTiers.length === 0 && <EmptyState title={t("No paid plans are available right now")} />}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {paidTiers.map((t) => {
-            const covered = poolTotal >= t.price_cents && isActive;
-            const delta = t.price_cents - poolTotal;
-            const current = sub.tier_key === t.key && isActive;
+          {paidTiers.map((tier) => {
+            const covered = poolTotal >= tier.price_cents && isActive;
+            const delta = tier.price_cents - poolTotal;
+            const current = sub.tier_key === tier.key && isActive;
             return (
               <div
-                key={t.key}
+                key={tier.key}
                 className={`bg-osrs-surface-1 shadow-osrs-card flex flex-col rounded-xl border p-5 ${
-                  t.key === highlightTierKey
+                  tier.key === highlightTierKey
                     ? "border-osrs-gold ring-osrs-gold/40 ring-1"
-                    : t.recommended
+                    : tier.recommended
                       ? "border-osrs-gold/60"
                       : "border-osrs-bronze/30"
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-osrs-gold-bright text-lg font-semibold">{t.name}</span>
+                  <span className="text-osrs-gold-bright text-lg font-semibold">{tier.name}</span>
                   {current ? (
-                    <Badge variant="green">Current</Badge>
+                    <Badge variant="green">{t("Current")}</Badge>
                   ) : covered ? (
-                    <Badge variant="green">Covered</Badge>
+                    <Badge variant="green">{t("Covered")}</Badge>
                   ) : (
-                    t.recommended && <Badge variant="gold">Popular</Badge>
+                    tier.recommended && <Badge variant="gold">{t("Popular")}</Badge>
                   )}
                 </div>
-                <div className="text-osrs-parchment mt-1 text-2xl font-bold">{formatPrice(t)}</div>
-                {t.description && (
-                  <p className="text-osrs-parchment-dark/70 mt-1 text-sm">{t.description}</p>
+                <div className="text-osrs-parchment mt-1 text-2xl font-bold">{formatPrice(tier, t)}</div>
+                {tier.description && (
+                  <p className="text-osrs-parchment-dark/70 mt-1 text-sm">{tier.description}</p>
                 )}
                 <ul className="mt-4 flex-1 space-y-1.5 text-sm">
-                  {t.features.map((f) => (
+                  {tier.features.map((f) => (
                     <li key={f} className="flex gap-2">
                       <span className="text-osrs-green">✓</span>
                       <InlineMarkdown>{f}</InlineMarkdown>
@@ -291,17 +305,17 @@ export function SubscriptionManager({
                 </ul>
                 <Button
                   variant="secondary"
-                  onClick={() => onCheckout(t.key)}
+                  onClick={() => onCheckout(tier.key)}
                   disabled={pending || covered}
                   className="mt-5 px-3 disabled:cursor-default"
                 >
                   {covered
                     ? current
-                      ? "Current plan"
-                      : "Already covered"
+                      ? t("Current plan")
+                      : t("Already covered")
                     : poolTotal > 0
-                      ? `Upgrade — +${fmtUsd(delta)}/mo`
-                      : "Subscribe"}
+                      ? t("Upgrade — +{amount}/mo", { amount: fmtUsd(delta) })
+                      : t("Subscribe")}
                 </Button>
               </div>
             );

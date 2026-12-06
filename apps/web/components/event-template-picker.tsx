@@ -25,6 +25,7 @@ import {
   searchEventTemplates,
 } from "@/app/(site)/(admin)/groups/[id]/events/actions";
 import { getErrorMessage } from "@/lib/errors";
+import { useT } from "@/lib/i18n/areas/events";
 import { TASK_TYPE_LABELS } from "@/lib/events";
 import { Alert, Button, buttonVariants } from "@/components/ui";
 import { TimezoneNote } from "@/components/local-time";
@@ -44,6 +45,7 @@ function eventPath(groupId: number | null, eventId: number): Route {
 
 export function EventTemplatePicker({ groupId }: { groupId: number | null }) {
   const router = useRouter();
+  const t = useT();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<EventTemplateSummary[] | null>(null);
   const [searching, setSearching] = useState(false);
@@ -70,7 +72,7 @@ export function EventTemplatePicker({ groupId }: { groupId: number | null }) {
     try {
       setResults(await searchEventTemplates(groupId, { query: query.trim() || undefined }));
     } catch (err) {
-      setError(getErrorMessage(err, "Template search failed. Please try again."));
+      setError(getErrorMessage(err, t("Template search failed. Please try again.")));
     } finally {
       setSearching(false);
     }
@@ -116,7 +118,7 @@ export function EventTemplatePicker({ groupId }: { groupId: number | null }) {
           router.push(eventPath(groupId, res.id));
         }
       } catch (err) {
-        setError(getErrorMessage(err, "Couldn't create the event. Please try again."));
+        setError(getErrorMessage(err, t("Couldn't create the event. Please try again.")));
       }
     });
   };
@@ -128,17 +130,17 @@ export function EventTemplatePicker({ groupId }: { groupId: number | null }) {
         {created.skipped_tasks.length > 0 && (
           <>
             <Alert variant="info">
-              The event was created, but {created.skipped_tasks.length} task
-              {created.skipped_tasks.length === 1 ? "" : "s"} from the template no longer validate
-              and
-              {created.skipped_tasks.length === 1 ? " was" : " were"} skipped. Their bingo cells
-              (if any) are unbound — rebind or replace them in the event manager.
+              {t.plural(
+                created.skipped_tasks.length,
+                "The event was created, but {count} task from the template no longer validates and was skipped. Its bingo cell (if any) is unbound — rebind or replace it in the event manager.",
+                "The event was created, but {count} tasks from the template no longer validate and were skipped. Their bingo cells (if any) are unbound — rebind or replace them in the event manager.",
+              )}
             </Alert>
             <ul className="border-osrs-bronze/20 divide-osrs-bronze/10 divide-y rounded border text-sm">
-              {created.skipped_tasks.map((t) => (
-                <li key={t.index} className="px-3 py-2">
-                  <span className="font-medium">{t.label}</span>
-                  <span className="text-osrs-parchment-dark/60 block text-xs">{t.reason}</span>
+              {created.skipped_tasks.map((task) => (
+                <li key={task.index} className="px-3 py-2">
+                  <span className="font-medium">{task.label}</span>
+                  <span className="text-osrs-parchment-dark/60 block text-xs">{task.reason}</span>
                 </li>
               ))}
             </ul>
@@ -146,22 +148,24 @@ export function EventTemplatePicker({ groupId }: { groupId: number | null }) {
         )}
         {discord && !discord.applied && (
           <Alert variant="info">
-            The saved Discord settings weren&apos;t used.{" "}
-            {discord.reason ?? "Set them up on the event's Discord tab."}
+            {t("The saved Discord settings weren't used.")}{" "}
+            {discord.reason ?? t("Set them up on the event's Discord tab.")}
           </Alert>
         )}
         {discord?.applied && discord.dropped > 0 && (
           <Alert variant="info">
-            The saved Discord settings were used, but {discord.dropped} channel
-            {discord.dropped === 1 ? " or role is" : "s or roles are"} no longer on the server and
-            {discord.dropped === 1 ? " was" : " were"} left out. Check the event&apos;s Discord tab.
+            {t.plural(
+              discord.dropped,
+              "The saved Discord settings were used, but {count} channel or role is no longer on the server and was left out. Check the event's Discord tab.",
+              "The saved Discord settings were used, but {count} channels or roles are no longer on the server and were left out. Check the event's Discord tab.",
+            )}
           </Alert>
         )}
         <Link
           href={eventPath(groupId, created.id)}
           className={buttonVariants({ variant: "primary" })}
         >
-          Open the new event →
+          {t("Open the new event →")}
         </Link>
       </div>
     );
@@ -174,7 +178,7 @@ export function EventTemplatePicker({ groupId }: { groupId: number | null }) {
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search templates by name…"
+          placeholder={t("Search templates by name…")}
           className={`${field} flex-1`}
         />
         <button
@@ -182,7 +186,7 @@ export function EventTemplatePicker({ groupId }: { groupId: number | null }) {
           disabled={searching}
           className="border-osrs-bronze/40 text-osrs-parchment-dark/80 hover:border-osrs-gold hover:text-osrs-gold-bright rounded border px-3 py-2 text-sm disabled:opacity-50"
         >
-          {searching ? "Searching…" : "Search"}
+          {searching ? t("Searching…") : t("Search")}
         </button>
       </form>
 
@@ -208,23 +212,25 @@ export function EventTemplatePicker({ groupId }: { groupId: number | null }) {
                       }`}
                       title={
                         tmpl.visibility === "private"
-                          ? "Saved privately — only your clan sees it"
-                          : "Shared publicly — any clan can run it"
+                          ? t("Saved privately — only your clan sees it")
+                          : t("Shared publicly — any clan can run it")
                       }
                     >
-                      {tmpl.visibility}
+                      {tmpl.visibility === "private" ? t("Private") : t("Public")}
                     </span>
                     {tmpl.times_used > 0 && (
                       <span className="text-osrs-parchment-dark/50 ml-auto text-xs">
-                        used {tmpl.times_used}×
+                        {t("used {count}×", { count: tmpl.times_used })}
                       </span>
                     )}
                   </span>
                   <span className="text-osrs-parchment-dark/60 block text-xs">
-                    {tmpl.task_count} task{tmpl.task_count === 1 ? "" : "s"}
-                    {tmpl.has_bingo ? ` · ${tmpl.board_size}×${tmpl.board_size} bingo board` : ""}
+                    {t.plural(tmpl.task_count, "{count} task", "{count} tasks")}
+                    {tmpl.has_bingo
+                      ? ` · ${t("{size}×{size} bingo board", { size: tmpl.board_size })}`
+                      : ""}
                     {tmpl.team_count
-                      ? ` · ${tmpl.team_count} team${tmpl.team_count === 1 ? "" : "s"}`
+                      ? ` · ${t.plural(tmpl.team_count, "{count} team", "{count} teams")}`
                       : ""}
                     {tmpl.description ? ` — ${tmpl.description}` : ""}
                   </span>
@@ -233,7 +239,7 @@ export function EventTemplatePicker({ groupId }: { groupId: number | null }) {
             ))
           ) : (
             <li className="text-osrs-parchment-dark/50 px-3 py-2 text-xs">
-              No templates yet. Open a finished event and use “Save as template” to create one.
+              {t("No templates yet. Open a finished event and use “Save as template” to create one.")}
             </li>
           )}
         </ul>
@@ -244,24 +250,28 @@ export function EventTemplatePicker({ groupId }: { groupId: number | null }) {
           onSubmit={onCreate}
           className="border-osrs-bronze/25 bg-osrs-brown-dark/30 grid gap-3 rounded-lg border p-4"
         >
-          <h4 className="text-osrs-gold text-sm font-semibold">New event from “{selected.name}”</h4>
+          <h4 className="text-osrs-gold text-sm font-semibold">
+            {t("New event from “{name}”", { name: selected.name })}
+          </h4>
           {detail && (
             <div className="text-osrs-parchment-dark/70 space-y-1 text-xs">
               {detail.preview.tasks.length > 0 && (
                 <p className="line-clamp-3">
-                  <span className="text-osrs-parchment-dark/50">Tasks:</span>{" "}
+                  <span className="text-osrs-parchment-dark/50">{t("Tasks:")}</span>{" "}
                   {detail.preview.tasks
-                    .map((t) =>
-                      t.label
-                        ? `${t.label}`
-                        : ((TASK_TYPE_LABELS as Record<string, string>)[t.type] ?? t.type),
+                    .map((task) =>
+                      task.label
+                        ? `${task.label}`
+                        : (TASK_TYPE_LABELS as Record<string, string>)[task.type]
+                          ? t((TASK_TYPE_LABELS as Record<string, string>)[task.type]!)
+                          : task.type,
                     )
                     .join(", ")}
                 </p>
               )}
               {detail.preview.teams.length > 0 && (
                 <p>
-                  <span className="text-osrs-parchment-dark/50">Teams:</span>{" "}
+                  <span className="text-osrs-parchment-dark/50">{t("Teams:")}</span>{" "}
                   {detail.preview.teams.join(", ")}
                 </p>
               )}
@@ -271,12 +281,12 @@ export function EventTemplatePicker({ groupId }: { groupId: number | null }) {
             value={name}
             onChange={(e) => setName(e.target.value)}
             maxLength={120}
-            placeholder="Event name"
+            placeholder={t("Event name")}
             className={field}
           />
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <label className="block text-sm">
-              <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">Starts</span>
+              <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">{t("Starts")}</span>
               <input
                 type="datetime-local"
                 value={startsAt}
@@ -285,7 +295,7 @@ export function EventTemplatePicker({ groupId }: { groupId: number | null }) {
               />
             </label>
             <label className="block text-sm">
-              <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">Ends</span>
+              <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">{t("Ends")}</span>
               <input
                 type="datetime-local"
                 value={endsAt}
@@ -304,9 +314,9 @@ export function EventTemplatePicker({ groupId }: { groupId: number | null }) {
                 className="mt-0.5 size-4"
               />
               <span>
-                Create the template&apos;s teams ({selected.team_count})
+                {t("Create the template's teams ({count})", { count: selected.team_count })}
                 <span className="text-osrs-parchment-dark/50 block text-xs">
-                  Empty teams with the saved names — members always start fresh.
+                  {t("Empty teams with the saved names — members always start fresh.")}
                 </span>
               </span>
             </label>
@@ -320,32 +330,32 @@ export function EventTemplatePicker({ groupId }: { groupId: number | null }) {
                 className="mt-0.5 size-4"
               />
               <span>
-                Use the saved Discord settings
+                {t("Use the saved Discord settings")}
                 <span className="text-osrs-parchment-dark/50 block text-xs">
-                  {detail.preview.discord.channels} channel
-                  {detail.preview.discord.channels === 1 ? "" : "s"}
+                  {t.plural(detail.preview.discord.channels, "{count} channel", "{count} channels")}
                   {detail.preview.discord.pings > 0
-                    ? `, ${detail.preview.discord.pings} ping role${detail.preview.discord.pings === 1 ? "" : "s"}`
+                    ? `, ${t.plural(detail.preview.discord.pings, "{count} ping role", "{count} ping roles")}`
                     : ""}
-                  {detail.preview.discord.team_channels ? ", team channels" : ""}. Only used if you
-                  can post to the server they were saved for.
+                  {detail.preview.discord.team_channels ? `, ${t("team channels")}` : ""}.{" "}
+                  {t("Only used if you can post to the server they were saved for.")}
                 </span>
               </span>
             </label>
           )}
           <p className="text-osrs-parchment-dark/50 text-xs">
-            The new event starts as a draft — tweak anything (tasks, board, teams, Discord) before
-            activating it.
+            {t(
+              "The new event starts as a draft — tweak anything (tasks, board, teams, Discord) before activating it.",
+            )}
           </p>
           <Button
             type="submit"
             variant="secondary"
             className="justify-self-start"
             loading={pending}
-            loadingLabel="Creating…"
+            loadingLabel={t("Creating…")}
             disabled={!name.trim()}
           >
-            Create event from template
+            {t("Create event from template")}
           </Button>
         </form>
       )}

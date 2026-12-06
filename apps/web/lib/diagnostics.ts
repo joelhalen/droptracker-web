@@ -8,8 +8,13 @@
  * than inside the chart component.
  */
 
+import { intlLocale, msg, type Translator } from "@/lib/i18n";
+import { DEFAULT_LOCALE } from "@/lib/i18n/core";
+
+// i18n-area: groups
+
 /** Weekday index used throughout: 0 = Monday … 6 = Sunday (SQL `WEEKDAY()`). */
-export const DAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
+export const DAY_LABELS = [msg("Mon"), msg("Tue"), msg("Wed"), msg("Thu"), msg("Fri"), msg("Sat"), msg("Sun")] as const;
 
 /**
  * Rotate a UTC `[weekday][hour]` matrix into a viewer's local frame.
@@ -61,7 +66,16 @@ export function peakHour(matrix: number[][]): [number, number] | null {
 }
 
 /** 12-hour clock label for an hour index ("12am", "7pm"). */
-export function hourLabel(h: number): string {
+export function hourLabel(h: number, t?: Translator): string {
+  // Other locales read the 24-hour clock ("19:00").
+  if (t && t.locale !== DEFAULT_LOCALE) {
+    return new Date(Date.UTC(2000, 0, 1, h)).toLocaleTimeString(intlLocale(t.locale), {
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+      timeZone: "UTC",
+    });
+  }
   if (h === 0) return "12am";
   if (h === 12) return "12pm";
   return h < 12 ? `${h}am` : `${h - 12}pm`;
@@ -74,8 +88,9 @@ export function hourLabel(h: number): string {
  * which renders as the *previous* day for every viewer west of Greenwich — the
  * axis would disagree with the tooltip beside it.
  */
-export function shortDate(iso: string): string {
+export function shortDate(iso: string, t?: Translator): string {
   const [, m, d] = iso.split("-");
+  if (t) return t("{month}/{day}", { month: Number(m), day: Number(d) });
   return `${Number(m)}/${Number(d)}`;
 }
 
@@ -84,9 +99,13 @@ export function shortDate(iso: string): string {
  * null when that window was empty — a clan's first month has no baseline, and
  * "+∞%" is not a diagnostic.
  */
-export function trendLabel(current: number, previous: number | null | undefined): string | null {
+export function trendLabel(current: number, previous: number | null | undefined, t?: Translator): string | null {
   if (previous == null || previous === 0) return null;
   const pct = Math.round(((current - previous) / previous) * 100);
+  if (t) {
+    if (pct === 0) return t("level with previous period");
+    return t("{pct}% vs previous period", { pct: `${pct > 0 ? "+" : ""}${pct}` });
+  }
   if (pct === 0) return "level with previous period";
   return `${pct > 0 ? "+" : ""}${pct}% vs previous period`;
 }

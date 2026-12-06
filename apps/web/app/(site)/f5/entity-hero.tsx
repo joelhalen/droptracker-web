@@ -5,6 +5,7 @@
  */
 import Link from "next/link";
 import type { Route } from "next";
+import { getT } from "@/lib/i18n/server";
 import { entityPath } from "@/lib/slug";
 import { ASSET_BASE } from "./content";
 import { ModelStage } from "./model-stage";
@@ -12,32 +13,33 @@ import { ModelViews } from "./model-views";
 import { itemBosses, itemModel, npcStage } from "./site-models";
 import "./f5.css";
 
-export function NpcHero({ npcId, name }: { npcId: number; name: string }) {
+export async function NpcHero({ npcId, name }: { npcId: number; name: string }) {
   const stage = npcStage(npcId, name);
   if (!stage) return null;
+  const t = await getT();
   const loot = (stage.boss?.drops ?? []).map((item) => ({
     item,
     href: entityPath("items", item.itemId, item.name),
   }));
   return (
-    <section className="f5-entity f5-entity-npc" aria-label={`${name} in 3D`}>
+    <section className="f5-entity f5-entity-npc" aria-label={t("{name} in 3D", { name })}>
       <ModelStage
         spec={stage.spec}
         formNames={stage.formNames}
         loot={loot}
         npc={{ id: npcId, name }}
-        label={`${name}, as it appears in game`}
+        label={t("{name}, as it appears in game", { name })}
       />
       {stage.boss && loot.length > 0 && (
         <div className="f5-entity-side">
-          <p className="f5-info-label">Hunted for</p>
+          <p className="f5-info-label">{t("Hunted for")}</p>
           <ul className="f5-loot">
             {loot.map(({ item, href }) => (
               <li key={item.itemId}>
                 <Link
                   href={href as Route}
-                  title={item.pet ? `${item.name} (pet)` : item.name}
-                  aria-label={item.pet ? `${item.name} (pet)` : item.name}
+                  title={item.pet ? t("{name} (pet)", { name: item.name }) : item.name}
+                  aria-label={item.pet ? t("{name} (pet)", { name: item.name }) : item.name}
                   data-pet={item.pet || undefined}
                 >
                   <img src={`/img/itemdb/${item.itemId}.png`} alt="" width={36} height={32} loading="lazy" />
@@ -51,9 +53,10 @@ export function NpcHero({ npcId, name }: { npcId: number; name: string }) {
   );
 }
 
-export function ItemHero({ itemId, name }: { itemId: number; name: string }) {
+export async function ItemHero({ itemId, name }: { itemId: number; name: string }) {
   const model = itemModel(itemId, name);
   if (!model) return null;
+  const t = await getT();
   const { file, creature } = model;
   const sources = itemBosses(itemId);
   return (
@@ -65,7 +68,7 @@ export function ItemHero({ itemId, name }: { itemId: number; name: string }) {
       </div>
       {sources.length > 0 && (
         <div className="f5-entity-side">
-          <p className="f5-info-label">Hunted from</p>
+          <p className="f5-info-label">{t("Hunted from")}</p>
           <ul className="f5-entity-bosses">
             {sources.map(({ boss }) => {
               const base = boss.forms[0]!;
@@ -81,7 +84,7 @@ export function ItemHero({ itemId, name }: { itemId: number; name: string }) {
           </ul>
         </div>
       )}
-      <p className="f5-mstage-hint">Hover to spin</p>
+      <p className="f5-mstage-hint">{t("Hover to spin")}</p>
     </ModelViews>
   );
 }

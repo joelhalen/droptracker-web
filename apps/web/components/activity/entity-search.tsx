@@ -21,6 +21,7 @@
  * "is the user searching?" condition itself.
  */
 import { useEffect, useState } from "react";
+import { msg } from "@/lib/i18n";
 import { searchAll } from "@/lib/activity/api";
 import { useActivityNav } from "@/lib/activity/nav";
 import { Card, NameTile } from "@/components/ui";
@@ -33,6 +34,7 @@ import {
   type SearchKind,
   type Suggestion,
 } from "@/lib/search-suggestions";
+import { useT } from "@/lib/i18n/areas/activity";
 
 
 export function ActivitySearch({
@@ -44,6 +46,7 @@ export function ActivitySearch({
   placeholder: string;
   children?: React.ReactNode;
 }) {
+  const t = useT();
   const nav = useActivityNav();
   const [q, setQ] = useState("");
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
@@ -70,7 +73,7 @@ export function ActivitySearch({
       searchAll(query)
         .then((results) => {
           if (cancelled) return;
-          setSuggestions(toSuggestions(results, kindsKey.split(",") as SearchKind[]));
+          setSuggestions(toSuggestions(results, kindsKey.split(",") as SearchKind[], t));
           setLoading(false);
         })
         .catch(() => {
@@ -83,7 +86,7 @@ export function ActivitySearch({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [query, kindsKey]);
+  }, [query, kindsKey, t]);
 
   const pick = (s: Suggestion) => {
     if (s.kind === "players") nav.push({ name: "player", id: s.id });
@@ -110,7 +113,7 @@ export function ActivitySearch({
         {q && (
           <button
             onClick={() => setQ("")}
-            aria-label="Clear search"
+            aria-label={t("Clear search")}
             className="text-osrs-parchment-dark/50 hover:text-osrs-gold-bright absolute top-1/2 right-1 size-7 -translate-y-1/2 text-base leading-none"
           >
             ✕
@@ -122,11 +125,11 @@ export function ActivitySearch({
         {!searching ? (
           children
         ) : failed ? (
-          <ErrorNote>Couldn&apos;t search just now — try again shortly.</ErrorNote>
+          <ErrorNote>{t("Couldn't search just now — try again shortly.")}</ErrorNote>
         ) : loading ? (
           <LoadingBlock rows={4} />
         ) : suggestions.length === 0 ? (
-          <EmptyNote>No matches for “{query}”.</EmptyNote>
+          <EmptyNote>{t("No matches for “{query}”.", { query })}</EmptyNote>
         ) : (
           <Card padding="p-0">
             {suggestions.map((s) => {
@@ -160,7 +163,14 @@ export function ActivitySearch({
                       // Every kind has an in-app view, so nothing leaves.
                       kinds.length > 1 ? (
                         <span className="text-osrs-parchment-dark/45 border-osrs-bronze/30 rounded border px-1.5 py-0.5 text-[10px] tracking-wide uppercase">
-                          {SEARCH_KIND_LABELS[s.kind]}
+                          {t(
+                            {
+                              players: msg("Player"),
+                              groups: msg("Clan"),
+                              npcs: msg("Boss"),
+                              items: msg("Item"),
+                            }[s.kind] ?? SEARCH_KIND_LABELS[s.kind],
+                          )}
                         </span>
                       ) : undefined
                     }

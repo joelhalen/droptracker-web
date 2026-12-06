@@ -6,15 +6,17 @@
  * as "the hero search" rather than a bag of props.
  */
 import { EntitySearch } from "@/components/entity-search";
+import { useT } from "@/lib/i18n/areas/common";
 
 export function HeroSearch() {
+  const t = useT();
   return (
     <EntitySearch
       size="lg"
       withButton
       includeDocs
       className="max-w-xl"
-      placeholder="Find a player, clan, boss or item…"
+      placeholder={t("Find a player, clan, boss or item…")}
     />
   );
 }

@@ -14,6 +14,7 @@
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { EntitySearch } from "@/components/entity-search";
+import { useT } from "@/lib/i18n/areas/common";
 
 function isEditable(target: EventTarget | null) {
   if (!(target instanceof HTMLElement)) return false;
@@ -42,6 +43,7 @@ export function HeaderSearch({
   /** Fired when the field opens — the header closes its mobile menu. */
   onOpen?: () => void;
 }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -85,7 +87,7 @@ export function HeaderSearch({
     <EntitySearch
       size="sm"
       autoFocus
-      placeholder="Search players, clans, items, docs…"
+      placeholder={t("Search players, clans, items, docs…")}
       includeDocs
       onEscape={close}
       onNavigate={() => setOpen(false)}
@@ -99,7 +101,7 @@ export function HeaderSearch({
         <button
           ref={triggerRef}
           type="button"
-          aria-label="Search"
+          aria-label={t("Search")}
           aria-expanded={open}
           onClick={() => {
             if (!open) onOpen?.();
@@ -124,7 +126,7 @@ export function HeaderSearch({
       <button
         ref={triggerRef}
         type="button"
-        aria-label="Search"
+        aria-label={t("Search")}
         aria-keyshortcuts="/ Control+K Meta+K"
         aria-expanded={open}
         onClick={() => setOpen(true)}
@@ -133,7 +135,7 @@ export function HeaderSearch({
         }`}
       >
         <SearchGlyph className="size-4 shrink-0" />
-        <span className="hidden flex-1 text-left xl:inline">Search</span>
+        <span className="hidden flex-1 text-left xl:inline">{t("Search")}</span>
         <kbd className="border-osrs-bronze/40 text-osrs-parchment-dark/60 hidden rounded border px-1.5 font-sans text-[10px] leading-4 xl:inline">
           /
         </kbd>

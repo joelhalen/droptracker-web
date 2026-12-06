@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { api } from "@/lib/api";
 import { requireUser } from "@/lib/auth";
 import { FileTransferPanel } from "@/components/file-transfer-panel";
+import { getT } from "@/lib/i18n/server";
 
 /**
  * Unlisted file hand-off page (web95a). Any signed-in user may use it, but
@@ -20,24 +21,29 @@ import { FileTransferPanel } from "@/components/file-transfer-panel";
  * `noindex` keeps the URL out of search results if it ever gets shared
  * somewhere public.
  */
-export const metadata: Metadata = {
-  title: "Send a file",
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return {
+    title: t("Send a file"),
+    robots: { index: false, follow: false },
+  };
+}
 export const dynamic = "force-dynamic";
 
 export default async function FileTransferPage() {
   await requireUser("/file-transfer");
   const data = await api.myFileTransfers();
+  const t = await getT();
 
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-osrs-gold text-xl font-bold">Send a file</h1>
+        <h1 className="text-osrs-gold text-xl font-bold">{t("Send a file")}</h1>
         <p className="text-osrs-parchment-dark/70 mt-1 text-sm">
-          Upload a file for site staff to look at. They can send back an updated copy, and every
-          version stays downloadable here. Files are deleted {data.retention_days} days after the
-          most recent version — download anything you want to keep.
+          {t(
+            "Upload a file for site staff to look at. They can send back an updated copy, and every version stays downloadable here. Files are deleted {days} days after the most recent version — download anything you want to keep.",
+            { days: data.retention_days },
+          )}
         </p>
       </div>
 

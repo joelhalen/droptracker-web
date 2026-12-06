@@ -4,8 +4,12 @@ import { api } from "@/lib/api";
 import { getUser, requireGroupAdminPage } from "@/lib/auth";
 import { FeatureGate } from "@/components/feature-gate";
 import { BotProfileEditor, BotProfileLapsedNote } from "@/components/bot-profile-editor";
+import { getT } from "@/lib/i18n/server";
 
-export const metadata: Metadata = { title: "Bot appearance" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Bot appearance") };
+}
 
 type Params = Promise<{ id: string }>;
 
@@ -16,6 +20,7 @@ export default async function GroupBotProfilePage({ params }: { params: Params }
   const groupId = Number(id);
   if (!Number.isFinite(groupId)) notFound();
   await requireGroupAdminPage(groupId);
+  const t = await getT();
 
   const [subscription, tiers, user, profile] = await Promise.all([
     api.groupSubscription(groupId).catch(() => null),
@@ -27,10 +32,11 @@ export default async function GroupBotProfilePage({ params }: { params: Params }
   return (
     <div className="space-y-4">
       <div>
-        <h2 className="text-osrs-gold text-lg font-semibold">Bot appearance</h2>
+        <h2 className="text-osrs-gold text-lg font-semibold">{t("Bot appearance")}</h2>
         <p className="text-osrs-parchment-dark/70 mt-1 text-sm">
-          Give the DropTracker bot its own name, picture, banner and bio in your Discord server.
-          Every message it posts there uses this look. Other servers are not affected.
+          {t(
+            "Give the DropTracker bot its own name, picture, banner and bio in your Discord server. Every message it posts there uses this look. Other servers are not affected.",
+          )}
         </p>
       </div>
       {profile && !user?.is_superadmin && <BotProfileLapsedNote groupId={groupId} profile={profile} />}
@@ -45,7 +51,7 @@ export default async function GroupBotProfilePage({ params }: { params: Params }
           <BotProfileEditor groupId={groupId} initial={profile} />
         ) : (
           <p className="text-osrs-parchment-dark/70 text-sm">
-            Bot appearance settings are unavailable right now. Try again shortly.
+            {t("Bot appearance settings are unavailable right now. Try again shortly.")}
           </p>
         )}
       </FeatureGate>

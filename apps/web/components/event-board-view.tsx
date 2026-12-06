@@ -83,10 +83,19 @@ const RUNE_ELEMENT: Record<string, string> = {
   fire: "Fire",
 };
 const RUNE_TIER: Record<string, string> = {
-  air: "easy",
-  water: "medium",
-  earth: "hard",
-  fire: "elite",
+  air: msg("easy"),
+  water: msg("medium"),
+  earth: msg("hard"),
+  fire: msg("elite"),
+};
+
+/** Shop item families (the API's `item_type` enum), as shown on the cards. */
+const ITEM_TYPE_LABELS: Record<string, string> = {
+  movement: msg("movement"),
+  offensive: msg("offensive"),
+  defensive: msg("defensive"),
+  economy: msg("economy"),
+  utility: msg("utility"),
 };
 
 /** Effects whose USE targets a rival team (reuse the team picker). */
@@ -112,43 +121,49 @@ const VALUE_EFFECTS = new Set(["choose_roll"]);
  * generated from the event's RESOLVED behavior — these are generic, so a
  * board that tuned "freeze" to 3 turns would be mis-described by this table. */
 const EFFECT_DESCRIPTIONS: Record<string, string> = {
-  extra_dice: "Adds an extra die to your next roll.",
-  reroll_move: "Reroll your last dice roll and move again.",
-  choose_roll: "Choose exactly how many tiles to advance on your next move.",
-  ward: "Shields your team from the next offensive item aimed at you.",
-  cleanse: "Clears a freeze or debuff currently on your team.",
-  coin_toll: "Charges rivals a coin toll when they pass your piece.",
-  reroll_task: "Swap your current task for a fresh one of the same tier.",
-  boost_coins: "Boosts the coins you earn from your next completed task.",
-  skip_task: "Instantly completes your current task.",
-  choose_task: "Draw several candidate tasks, then pick which one to attempt.",
-  steal_item: "Steal a random power-up from a rival team.",
-  reroll_opponent_task: "Force a rival team to reroll their current task.",
-  knockback: "Knock a rival team back several tiles.",
-  freeze_opponent: "Freeze a rival so their next roll doesn't move them.",
-  roadblock: "Drop a roadblock on a tile to stall whoever hits it.",
-  advance: "Teleport forward without completing a task.",
-  shield: "Absorbs the next offensive item aimed at you.",
+  extra_dice: msg("Adds an extra die to your next roll."),
+  reroll_move: msg("Reroll your last dice roll and move again."),
+  choose_roll: msg("Choose exactly how many tiles to advance on your next move."),
+  ward: msg("Shields your team from the next offensive item aimed at you."),
+  cleanse: msg("Clears a freeze or debuff currently on your team."),
+  coin_toll: msg("Charges rivals a coin toll when they pass your piece."),
+  reroll_task: msg("Swap your current task for a fresh one of the same tier."),
+  boost_coins: msg("Boosts the coins you earn from your next completed task."),
+  skip_task: msg("Instantly completes your current task."),
+  choose_task: msg("Draw several candidate tasks, then pick which one to attempt."),
+  steal_item: msg("Steal a random power-up from a rival team."),
+  reroll_opponent_task: msg("Force a rival team to reroll their current task."),
+  knockback: msg("Knock a rival team back several tiles."),
+  freeze_opponent: msg("Freeze a rival so their next roll doesn't move them."),
+  roadblock: msg("Drop a roadblock on a tile to stall whoever hits it."),
+  advance: msg("Teleport forward without completing a task."),
+  shield: msg("Absorbs the next offensive item aimed at you."),
 };
 
 /** What the player picks when using an item (mirrors the backend's TARGETING). */
 const TARGETING_LABELS: Record<string, string> = {
-  self: "your team",
-  team: "aim at a rival",
-  tile: "place on a tile",
-  value: "pick a number",
+  self: msg("your team"),
+  team: msg("aim at a rival"),
+  tile: msg("place on a tile"),
+  value: msg("pick a number"),
 };
 
 /** The best available explanation for an item: the server's event-accurate
  * summary, then the catalog prose, then the static fallback table. */
-function effectText(item: {
-  effect: string;
-  effect_summary?: string | null;
-  description?: string | null;
-}): string | undefined {
-  return item.effect_summary || item.description || EFFECT_DESCRIPTIONS[item.effect];
+function effectText(
+  item: {
+    effect: string;
+    effect_summary?: string | null;
+    description?: string | null;
+  },
+  t: Translator,
+): string | undefined {
+  const fallback = EFFECT_DESCRIPTIONS[item.effect];
+  return item.effect_summary || item.description || (fallback ? t(fallback) : undefined);
 }
 import { getErrorMessage } from "@/lib/errors";
+import { msg, type Translator } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/events";
 import { teamColorMap } from "@/lib/events";
 import { useEventStream } from "@/lib/use-event-stream";
 import { LiveStatusBadge } from "@/components/live-status-badge";
@@ -183,6 +198,7 @@ export function EventBoardView({
    * `target="_blank"` link does nothing inside the iframe. Site: unset. */
   openLink?: (url: string) => void;
 }) {
+  const t = useT();
   const [board, setBoard] = useState<BoardDetail>(initialBoard);
   const [error, setError] = useState<string | null>(null);
   const [rolling, startRoll] = useTransition();
@@ -278,7 +294,7 @@ export function EventBoardView({
     return m;
   }, [board.positions]);
 
-  const tileAt = useMemo(() => new Map(board.tiles.map((t) => [t.idx, t])), [board.tiles]);
+  const tileAt = useMemo(() => new Map(board.tiles.map((bt) => [bt.idx, bt])), [board.tiles]);
 
   // Placed tile-bound effects (roadblocks/bulwarks) grouped by their tile so a
   // tile's detail card can note obstacles sitting on it.
@@ -301,29 +317,36 @@ export function EventBoardView({
         const res = await actions.roll(event.id, teamId);
         setLastDice(res.dice);
         const notes: string[] = [];
-        if (res.frozen) notes.push("❄️ Frozen — the piece didn't move!");
-        if (res.roadblock) notes.push(`🚧 Stopped short by a roadblock on tile ${res.roadblock.tile_idx}!`);
+        if (res.frozen) notes.push(`❄️ ${t("Frozen — the piece didn't move!")}`);
+        if (res.roadblock)
+          notes.push(
+            `🚧 ${t("Stopped short by a roadblock on tile {tile}!", { tile: res.roadblock.tile_idx })}`,
+          );
         if (res.required_stop)
           notes.push(
-            `⛔ Stopped at required tile ${res.required_stop.tile_idx} — complete it to move on.`,
+            `⛔ ${t("Stopped at required tile {tile} — complete it to move on.", {
+              tile: res.required_stop.tile_idx,
+            })}`,
           );
         if (res.jump)
           notes.push(
             res.jump.kind === "ladder"
-              ? `🪜 Ladder! ${res.jump.from} → ${res.jump.to}`
-              : `🕳️ Chute! ${res.jump.from} → ${res.jump.to}`,
+              ? `🪜 ${t("Ladder!")} ${res.jump.from} → ${res.jump.to}`
+              : `🕳️ ${t("Chute!")} ${res.jump.from} → ${res.jump.to}`,
           );
         if (res.overshoot)
           notes.push(
             res.overshoot.mode === "stay"
-              ? "↩️ Overshot the finish — the move is lost, roll again."
-              : `↩️ Overshot the finish and bounced back to tile ${res.overshoot.to}.`,
+              ? `↩️ ${t("Overshot the finish — the move is lost, roll again.")}`
+              : `↩️ ${t("Overshot the finish and bounced back to tile {tile}.", {
+                  tile: res.overshoot.to,
+                })}`,
           );
-        if (res.finish_task) notes.push("🏁 On the finish tile — complete its task to win!");
+        if (res.finish_task) notes.push(`🏁 ${t("On the finish tile — complete its task to win!")}`);
         setRollNote(notes.length ? notes.join("  ") : null);
         refetch();
       } catch (err) {
-        setError(getErrorMessage(err, "Couldn't roll."));
+        setError(getErrorMessage(err, t("Couldn't roll.")));
       }
     });
   };
@@ -335,7 +358,7 @@ export function EventBoardView({
   // event admin — `event.can_manage`) may roll and shop for the team.
   const leaderGated =
     (leadership?.enabled ?? false) && event.can_manage !== true && viewerRole == null;
-  const leaderNoun = leadership?.co_leaders ? "leader or co-leader" : "leader";
+  const coLeaders = leadership?.co_leaders ?? false;
 
   return (
     <div className="space-y-3">
@@ -344,8 +367,10 @@ export function EventBoardView({
       <div className="flex items-center justify-between gap-2">
         <p className="text-osrs-parchment-dark/60 text-[11px]">
           {board.settings.style === "chutes_ladders"
-            ? "Complete your task → roll → move. Ladders lift you, chutes drop you. First to the finish wins."
-            : "Complete your task → earn coins → roll → move. First to the finish wins."}
+            ? t(
+                "Complete your task → roll → move. Ladders lift you, chutes drop you. First to the finish wins.",
+              )
+            : t("Complete your task → earn coins → roll → move. First to the finish wins.")}
         </p>
         <LiveStatusBadge state={streamState} />
         {openLink ? (
@@ -354,7 +379,7 @@ export function EventBoardView({
             onClick={() => openLink(HOW_TO_PLAY_URL)}
             className="text-osrs-parchment-dark/70 hover:text-osrs-gold shrink-0 text-[11px] underline"
           >
-            How to play ↗
+            {t("How to play ↗")}
           </button>
         ) : (
           <a
@@ -363,7 +388,7 @@ export function EventBoardView({
             rel="noopener noreferrer"
             className="text-osrs-parchment-dark/70 hover:text-osrs-gold shrink-0 text-[11px] underline"
           >
-            How to play ↗
+            {t("How to play ↗")}
           </a>
         )}
       </div>
@@ -375,7 +400,7 @@ export function EventBoardView({
         {board.background_url && (
           <img
             src={board.background_url}
-            alt={`${event.name} board`}
+            alt={t("{name} board", { name: event.name })}
             className="pointer-events-none absolute inset-0 h-full w-full object-fill"
             draggable={false}
           />
@@ -389,22 +414,22 @@ export function EventBoardView({
         />
 
         {/* Tiles */}
-        {board.tiles.map((t) => {
-          const isEndpoint = t.tile_kind === "start" || t.tile_kind === "finish";
-          const isRequired = t.tile_kind === "required";
+        {board.tiles.map((bt) => {
+          const isEndpoint = bt.tile_kind === "start" || bt.tile_kind === "finish";
+          const isRequired = bt.tile_kind === "required";
           // Required stops stay visible even when the art draws the tiles —
           // a checkpoint nobody can see is a trap, not a rule.
           if (render.mode === "invisible" && !isEndpoint && !isRequired) return null;
           // The rune-icon tiles grow with the configured icon size; every
           // other tile keeps the fixed 28px circle.
-          const showsRune = render.mode === "rune" && !!t.difficulty;
+          const showsRune = render.mode === "rune" && !!bt.difficulty;
           const dim = showsRune ? iconSize + 12 : 28;
           // Positioning lives on the interactive anchor; the visual circle
           // fills it. `z-10` keeps the hit target above the background image.
           const anchorStyle: React.CSSProperties = {
             position: "absolute",
-            left: `${t.x * 100}%`,
-            top: `${t.y * 100}%`,
+            left: `${bt.x * 100}%`,
+            top: `${bt.y * 100}%`,
             width: dim,
             height: dim,
           };
@@ -423,20 +448,20 @@ export function EventBoardView({
               className="flex size-full cursor-pointer items-center justify-center rounded-full bg-black/35 text-[9px] text-white/90"
               style={circleStyle}
             >
-              {render.mode === "rune" && t.difficulty ? (
-                <ItemDbIcon itemId={RUNE_ITEM_IDS[t.difficulty]} size={iconSize} />
+              {render.mode === "rune" && bt.difficulty ? (
+                <ItemDbIcon itemId={RUNE_ITEM_IDS[bt.difficulty]} size={iconSize} />
               ) : (
                 <span>
-                  {t.tile_kind === "start" ? "S" : t.tile_kind === "finish" ? "F" : t.idx}
+                  {bt.tile_kind === "start" ? "S" : bt.tile_kind === "finish" ? "F" : bt.idx}
                 </span>
               )}
             </div>
           );
           const card = (
             <TileCard
-              tile={t}
-              teamsHere={byTile.get(t.idx) ?? []}
-              effectsHere={effectsByTile.get(t.idx) ?? []}
+              tile={bt}
+              teamsHere={byTile.get(bt.idx) ?? []}
+              effectsHere={effectsByTile.get(bt.idx) ?? []}
               finishIdx={board.finish_idx ?? null}
               colors={colors}
             />
@@ -445,12 +470,12 @@ export function EventBoardView({
           if (coarse) {
             return (
               <button
-                key={t.idx}
+                key={bt.idx}
                 type="button"
                 className="z-10 -translate-x-1/2 -translate-y-1/2"
                 style={anchorStyle}
-                onClick={() => setSheetTileIdx(t.idx)}
-                aria-label={t.label ?? `Tile ${t.idx}`}
+                onClick={() => setSheetTileIdx(bt.idx)}
+                aria-label={bt.label ?? t("Tile {tile}", { tile: bt.idx })}
               >
                 {circle}
               </button>
@@ -458,7 +483,7 @@ export function EventBoardView({
           }
           return (
             <HoverCard
-              key={t.idx}
+              key={bt.idx}
               className="z-10 -translate-x-1/2 -translate-y-1/2"
               style={anchorStyle}
               width={280}
@@ -485,8 +510,8 @@ export function EventBoardView({
                 left: `${tile.x * 100}%`,
                 top: `calc(${tile.y * 100}% + 15px)`,
               }}
-              title={`${eff.name ?? "Roadblock"}${
-                placedBy ? ` — placed by ${placedBy}` : ""
+              title={`${eff.name ?? t("Roadblock")}${
+                placedBy ? ` — ${t("placed by {team}", { team: placedBy })}` : ""
               }`}
             >
               <div className="flex items-center justify-center rounded-full border-2 border-red-500/80 bg-black/70 p-0.5 shadow">
@@ -512,7 +537,7 @@ export function EventBoardView({
                 left: `calc(${tile.x * 100}% + ${(i - (positions.length - 1) / 2) * 14}px)`,
                 top: `calc(${tile.y * 100}% - 16px)`,
               }}
-              title={`${p.team_name} — tile ${p.tile_idx}`}
+              title={`${p.team_name} — ${t("tile {tile}", { tile: p.tile_idx })}`}
             >
               {p.piece_item_id ? (
                 <ItemDbIcon itemId={p.piece_item_id} size={26} />
@@ -559,7 +584,7 @@ export function EventBoardView({
                 className="text-center text-xs font-bold uppercase"
                 style={{ letterSpacing: "0.09em" }}
               >
-                Standings
+                {t("Standings")}
               </div>
               <ol className="mt-1 space-y-0.5 overflow-y-auto pr-0.5" style={{ maxHeight: 168 }}>
                 {standings.map((p, i) => (
@@ -567,7 +592,7 @@ export function EventBoardView({
                     key={p.team_id}
                     className="flex items-center gap-1.5 text-[11px] leading-tight"
                     title={`${p.team_name} — ${
-                      p.status === "finished" ? "finished" : `tile ${p.tile_idx}`
+                      p.status === "finished" ? t("finished") : t("tile {tile}", { tile: p.tile_idx })
                     }`}
                   >
                     <span className="w-3.5 shrink-0 text-right font-bold tabular-nums">
@@ -607,8 +632,13 @@ export function EventBoardView({
 
       {lastDice && (
         <p className="text-osrs-gold text-sm">
-          🎲 Rolled {lastDice.join(" + ")}
-          {lastDice.length > 1 ? ` = ${lastDice.reduce((a, b) => a + b, 0)}` : ""}!
+          🎲{" "}
+          {lastDice.length > 1
+            ? t("Rolled {dice} = {total}!", {
+                dice: lastDice.join(" + "),
+                total: lastDice.reduce((a, b) => a + b, 0),
+              })
+            : t("Rolled {dice}!", { dice: lastDice.join(" + ") })}
           {rollNote && <span className="text-osrs-parchment-dark/80 ml-2">{rollNote}</span>}
         </p>
       )}
@@ -647,14 +677,14 @@ export function EventBoardView({
                     {p.team_name}
                   </span>
                   <span className="text-osrs-parchment-dark/60 ml-auto text-xs">
-                    Tile {p.tile_idx}
+                    {t("Tile {tile}", { tile: p.tile_idx })}
                     {board.finish_idx != null ? ` / ${board.finish_idx}` : ""} · 🪙 {p.coins}
                   </span>
                 </div>
 
                 {p.status === "finished" ? (
                   <p className="text-osrs-gold mt-2 text-sm font-semibold">
-                    🏆 Crossed the finish line!
+                    🏆 {t("Crossed the finish line!")}
                   </p>
                 ) : p.current_task ? (
                   <div className="mt-2">
@@ -684,34 +714,34 @@ export function EventBoardView({
                       />
                     </div>
                     <p className="text-osrs-parchment-dark/50 mt-0.5 text-[11px]">
-                      {p.current_task.progress} / {p.current_task.target} · turn{" "}
-                      {p.turns_completed}
+                      {p.current_task.progress} / {p.current_task.target} ·{" "}
+                      {t("turn {turn}", { turn: p.turns_completed })}
                     </p>
                     {board.finish_idx != null && p.tile_idx >= board.finish_idx ? (
                       <p className="text-osrs-gold mt-1 text-[11px]">
-                        🏁 Final task — complete it to win.
+                        🏁 {t("Final task — complete it to win.")}
                       </p>
                     ) : tileAt.get(p.tile_idx)?.tile_kind === "required" ? (
                       <p className="text-osrs-parchment-dark/70 mt-1 text-[11px]">
-                        ⛔ Required tile — complete it before moving on.
+                        ⛔ {t("Required tile — complete it before moving on.")}
                       </p>
                     ) : null}
                   </div>
                 ) : p.status === "awaiting_roll" ? (
                   <p className="text-osrs-parchment-dark/70 mt-2 text-xs">
-                    Task complete — waiting for the dice roll.
+                    {t("Task complete — waiting for the dice roll.")}
                     {mine && manual && rollerRule === "group_admin" && (
                       <span className="text-osrs-parchment-dark/50 mt-0.5 block">
-                        An event admin rolls for your team.
+                        {t("An event admin rolls for your team.")}
                       </span>
                     )}
                   </p>
                 ) : p.status === "blocked" ? (
                   <p className="text-osrs-parchment-dark/70 mt-2 text-xs">
-                    🚧 Stalled by a roadblock — roll to serve the stall.
+                    🚧 {t("Stalled by a roadblock — roll to serve the stall.")}
                   </p>
                 ) : (
-                  <p className="text-osrs-parchment-dark/60 mt-2 text-xs">No active task.</p>
+                  <p className="text-osrs-parchment-dark/60 mt-2 text-xs">{t("No active task.")}</p>
                 )}
 
                 {p.active_effects && p.active_effects.length > 0 && (
@@ -745,11 +775,13 @@ export function EventBoardView({
                       onClick={() => doRoll(p.team_id)}
                       className="mt-2 w-full"
                     >
-                      {rolling ? "Rolling…" : "🎲 Roll the dice"}
+                      {rolling ? t("Rolling…") : `🎲 ${t("Roll the dice")}`}
                     </Button>
                     {!canRoll && (
                       <p className="text-osrs-parchment-dark/60 mt-1 text-[11px]">
-                        Your team&apos;s {leaderNoun} rolls for you
+                        {coLeaders
+                          ? t("Your team's leader or co-leader rolls for you")
+                          : t("Your team's leader rolls for you")}
                       </p>
                     )}
                   </>
@@ -804,12 +836,12 @@ export function EventBoardView({
           {sheetTileIdx != null &&
             tileAt.get(sheetTileIdx) &&
             (() => {
-              const t = tileAt.get(sheetTileIdx)!;
+              const sheetTile = tileAt.get(sheetTileIdx)!;
               return (
                 <TileCard
-                  tile={t}
-                  teamsHere={byTile.get(t.idx) ?? []}
-                  effectsHere={effectsByTile.get(t.idx) ?? []}
+                  tile={sheetTile}
+                  teamsHere={byTile.get(sheetTile.idx) ?? []}
+                  effectsHere={effectsByTile.get(sheetTile.idx) ?? []}
                   finishIdx={board.finish_idx ?? null}
                   colors={colors}
                 />
@@ -837,15 +869,16 @@ function TileCard({
   finishIdx: number | null;
   colors: Map<number, string>;
 }) {
+  const t = useT();
   const title =
     tile.label ??
     (tile.tile_kind === "start"
-      ? "Start"
+      ? t("Start")
       : tile.tile_kind === "finish"
-        ? "Finish"
+        ? t("Finish")
         : tile.tile_kind === "required"
-          ? `Tile ${tile.idx} · required stop`
-          : `Tile ${tile.idx}`);
+          ? t("Tile {tile} · required stop", { tile: tile.idx })
+          : t("Tile {tile}", { tile: tile.idx }));
   const diff = tile.difficulty ?? null;
   const link = tile.jump_to != null ? tile.jump_to : null;
   const ladder = link != null && link > tile.idx;
@@ -865,28 +898,31 @@ function TileCard({
         <p
           className={`mt-2 text-xs ${ladder ? "text-emerald-300/90" : "text-red-300/90"}`}
         >
-          {ladder ? `🪜 Ladder to tile ${link}` : `🕳️ Chute to tile ${link}`}
+          {ladder
+            ? `🪜 ${t("Ladder to tile {tile}", { tile: link })}`
+            : `🕳️ ${t("Chute to tile {tile}", { tile: link })}`}
           <span className="text-osrs-parchment-dark/55 block text-[11px]">
             {ladder && tile.jump_when === "complete"
-              ? "Climbs once this tile's task is completed."
+              ? t("Climbs once this tile's task is completed.")
               : ladder
-                ? "Lifts a team the moment it lands here."
-                : "Drops a team the moment it lands here."}
+                ? t("Lifts a team the moment it lands here.")
+                : t("Drops a team the moment it lands here.")}
           </span>
         </p>
       )}
       {tile.tile_kind === "required" && (
         <p className="mt-2 text-xs text-red-300/90">
-          ⛔ Required stop
+          ⛔ {t("Required stop")}
           <span className="text-osrs-parchment-dark/55 block text-[11px]">
-            A move that would pass this tile stops here — the task must be completed before
-            moving on. Teams that already cleared it pass freely.
+            {t(
+              "A move that would pass this tile stops here — the task must be completed before moving on. Teams that already cleared it pass freely.",
+            )}
           </span>
         </p>
       )}
       {tile.tile_kind === "finish" && (diff || tile.task_id != null) && (
         <p className="text-osrs-gold mt-2 text-xs">
-          🏁 Reaching the finish assigns this task — complete it to win.
+          🏁 {t("Reaching the finish assigns this task — complete it to win.")}
         </p>
       )}
 
@@ -896,19 +932,26 @@ function TileCard({
           <ItemDbIcon itemId={RUNE_ITEM_IDS[diff]} size={20} />
           <span className="min-w-0">
             <span className="text-osrs-parchment block text-xs font-medium">
-              {RUNE_ELEMENT[diff] ?? diff} rune · {RUNE_TIER[diff] ?? ""} difficulty
+              {t("{element} rune · {tier} difficulty", {
+                element: RUNE_ELEMENT[diff] ?? diff,
+                tier: RUNE_TIER[diff] ? t(RUNE_TIER[diff]!) : "",
+              })}
             </span>
             <span className="text-osrs-parchment-dark/55 block text-[11px]">
-              Landing here draws a random {RUNE_TIER[diff] ?? diff} task.
+              {t("Landing here draws a random {tier} task.", {
+                tier: RUNE_TIER[diff] ? t(RUNE_TIER[diff]!) : diff,
+              })}
             </span>
           </span>
         </div>
       ) : tile.task_id != null ? (
         <p className="text-osrs-parchment-dark/60 mt-2 text-xs">
-          Pinned task{tile.task_label ? `: ${tile.task_label}` : ""}.
+          {tile.task_label
+            ? t("Pinned task: {task}.", { task: tile.task_label })
+            : t("Pinned task.")}
         </p>
       ) : tile.tile_kind === "normal" ? (
-        <p className="text-osrs-parchment-dark/50 mt-2 text-xs">Rest tile — no task.</p>
+        <p className="text-osrs-parchment-dark/50 mt-2 text-xs">{t("Rest tile — no task.")}</p>
       ) : null}
 
       {/* Placed obstacles on this tile */}
@@ -921,7 +964,7 @@ function TileCard({
               ) : (
                 <span aria-hidden>⛔</span>
               )}
-              <span>{eff.name ?? "Roadblock"}</span>
+              <span>{eff.name ?? t("Roadblock")}</span>
             </li>
           ))}
         </ul>
@@ -931,12 +974,14 @@ function TileCard({
       <div className="border-osrs-bronze/25 mt-2 border-t pt-2">
         <p className="text-osrs-parchment-dark/50 mb-1.5 text-[10px] font-semibold tracking-wider uppercase">
           {teamsHere.length > 0
-            ? `Team${teamsHere.length === 1 ? "" : "s"} here`
-            : "No teams here"}
+            ? teamsHere.length === 1
+              ? t("Team here")
+              : t("Teams here")
+            : t("No teams here")}
         </p>
         {teamsHere.length === 0 ? (
           <p className="text-osrs-parchment-dark/50 text-[11px]">
-            No pieces are on this tile right now.
+            {t("No pieces are on this tile right now.")}
           </p>
         ) : (
           <ul className="space-y-2">
@@ -953,16 +998,17 @@ function TileCard({
 /** One team's line inside a tile card: color, name, status, and the task it's
  * working on with a live progress bar (or the reason it's idle). */
 function TileTeamRow({ p, color }: { p: BoardPosition; color?: string }) {
+  const t = useT();
   const dot = p.color ?? color ?? "#c8a25a";
   const choosing = (p.pending_choice?.length ?? 0) > 0;
   const status = choosing
-    ? "🔮 Choosing a task"
+    ? `🔮 ${t("Choosing a task")}`
     : p.status === "finished"
-      ? "🏁 Finished"
+      ? `🏁 ${t("Finished")}`
       : p.status === "awaiting_roll"
-        ? "🎲 Awaiting roll"
+        ? `🎲 ${t("Awaiting roll")}`
         : p.status === "blocked"
-          ? "🚧 Blocked"
+          ? `🚧 ${t("Blocked")}`
           : null;
 
   return (
@@ -1014,7 +1060,7 @@ function TileTeamRow({ p, color }: { p: BoardPosition; color?: string }) {
           </p>
         </div>
       ) : !status ? (
-        <p className="text-osrs-parchment-dark/50 mt-0.5 pl-[22px] text-[10px]">No active task.</p>
+        <p className="text-osrs-parchment-dark/50 mt-0.5 pl-[22px] text-[10px]">{t("No active task.")}</p>
       ) : null}
     </li>
   );
@@ -1038,6 +1084,7 @@ function BoardChoicePanel({
   leaderGated?: boolean;
   resolveChoice: BoardActions["resolveChoice"];
 }) {
+  const t = useT();
   const [error, setError] = useState<string | null>(null);
   const [busy, startBusy] = useTransition();
 
@@ -1048,21 +1095,25 @@ function BoardChoicePanel({
         await resolveChoice(eventId, choiceIndex);
         onResolved();
       } catch (err) {
-        setError(getErrorMessage(err, "Couldn't lock in that choice."));
+        setError(getErrorMessage(err, t("Couldn't lock in that choice.")));
       }
     });
   };
 
   return (
     <div className="border-osrs-gold/40 bg-osrs-brown-dark/40 rounded border p-3">
-      <h3 className="text-osrs-gold text-sm font-semibold">🔮 Choose your next task</h3>
+      <h3 className="text-osrs-gold text-sm font-semibold">🔮 {t("Choose your next task")}</h3>
       <p className="text-osrs-parchment-dark/70 mt-1 text-xs">
-        {teamName} drew {choices.length} candidate task{choices.length === 1 ? "" : "s"} — pick
-        the one to attempt.
+        {t.plural(
+          choices.length,
+          "{team} drew {count} candidate task — pick the one to attempt.",
+          "{team} drew {count} candidate tasks — pick the one to attempt.",
+          { team: teamName },
+        )}
       </p>
       {leaderGated && (
         <p className="text-osrs-parchment-dark/60 mt-1 text-[11px]">
-          Leaders only — your team&apos;s leader makes the pick.
+          {t("Leaders only — your team's leader makes the pick.")}
         </p>
       )}
       {error && (
@@ -1088,9 +1139,9 @@ function BoardChoicePanel({
               disabled={busy || leaderGated}
               onClick={() => choose(c.index)}
               className="bg-osrs-bronze text-osrs-parchment hover:bg-osrs-gold hover:text-osrs-brown-dark rounded px-3 py-1 text-xs font-medium disabled:opacity-40"
-              title={leaderGated ? "Leaders only" : undefined}
+              title={leaderGated ? t("Leaders only") : undefined}
             >
-              Choose
+              {t("Choose")}
             </button>
           </li>
         ))}
@@ -1131,6 +1182,7 @@ function BoardShopPanel({
   /** Data transport (site server actions or Activity BFF fetchers). */
   actions: BoardActions;
 }) {
+  const t = useT();
   const [shop, setShop] = useState<BoardShopState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -1162,7 +1214,7 @@ function BoardShopPanel({
         load();
         onChanged();
       } catch (err) {
-        setError(getErrorMessage(err, "Couldn't buy that."));
+        setError(getErrorMessage(err, t("Couldn't buy that.")));
       }
     });
   };
@@ -1178,12 +1230,12 @@ function BoardShopPanel({
       value?: number;
     } = { teamId };
     if (TEAM_TARGET_EFFECTS.has(effect)) {
-      const t = targetTeam[inventoryId] ?? otherTeams[0]?.id;
-      if (t == null) {
-        setError("No other team to target.");
+      const target = targetTeam[inventoryId] ?? otherTeams[0]?.id;
+      if (target == null) {
+        setError(t("No other team to target."));
         return;
       }
-      opts.targetTeamId = t;
+      opts.targetTeamId = target;
     }
     if (effect === "roadblock") {
       // Optional now — blank (0) omits it, defaulting to the team's current
@@ -1191,7 +1243,7 @@ function BoardShopPanel({
       const tile = targetTile[inventoryId] ?? 0;
       if (tile !== 0) {
         if (!Number.isInteger(tile) || tile <= 0 || tile >= maxTile) {
-          setError(`Pick a tile between 1 and ${Math.max(1, maxTile - 1)}.`);
+          setError(t("Pick a tile between 1 and {max}.", { max: Math.max(1, maxTile - 1) }));
           return;
         }
         opts.targetTileIdx = tile;
@@ -1203,8 +1255,8 @@ function BoardShopPanel({
       if (v === 0 || !Number.isInteger(v) || v < diceMin || v > diceMax) {
         setError(
           diceMin === diceMax
-            ? `This board always moves ${diceMax}, so ${diceMax} is the only pick.`
-            : `Pick a number between ${diceMin} and ${diceMax}.`,
+            ? t("This board always moves {count}, so {count} is the only pick.", { count: diceMax })
+            : t("Pick a number between {min} and {max}.", { min: diceMin, max: diceMax }),
         );
         return;
       }
@@ -1214,12 +1266,12 @@ function BoardShopPanel({
       try {
         const res = await actions.use(eventId, inventoryId, opts);
         if (res && (res as { blocked_by_shield?: boolean }).blocked_by_shield) {
-          setNotice("Their shield absorbed it!");
+          setNotice(t("Their shield absorbed it!"));
         }
         load();
         onChanged();
       } catch (err) {
-        setError(getErrorMessage(err, "Couldn't use that."));
+        setError(getErrorMessage(err, t("Couldn't use that.")));
       }
     });
   };
@@ -1234,30 +1286,36 @@ function BoardShopPanel({
   return (
     <div className="border-osrs-bronze/25 bg-osrs-brown-dark/30 rounded border p-3">
       <div className="flex items-center justify-between">
-        <h3 className="text-osrs-gold text-sm font-semibold">🛒 Power-up shop</h3>
+        <h3 className="text-osrs-gold text-sm font-semibold">🛒 {t("Power-up shop")}</h3>
         {shop.team ? (
           <span className="text-osrs-parchment-dark/70 text-xs">
-            🪙 {shop.team.coins} coins · turn {shop.team.turns_completed}
+            🪙{" "}
+            {t("{coins} coins · turn {turn}", {
+              coins: shop.team.coins,
+              turn: shop.team.turns_completed,
+            })}
           </span>
         ) : (
-          <span className="text-osrs-parchment-dark/50 text-xs">Browsing</span>
+          <span className="text-osrs-parchment-dark/50 text-xs">{t("Browsing")}</span>
         )}
       </div>
       <p className="text-osrs-parchment-dark/60 mt-1 text-[11px]">
-        Teams earn coins by completing tasks and spend them here. Each power-up
-        family has its own cooldown, so a team can only use one item of a family
-        every few turns.
+        {t(
+          "Teams earn coins by completing tasks and spend them here. Each power-up family has its own cooldown, so a team can only use one item of a family every few turns.",
+        )}
       </p>
       {browsing && (
         <p className="text-osrs-parchment-dark/60 mt-1 text-[11px]">
           {teamId == null
-            ? "You're not on a team in this event — this is the catalogue of power-ups teams can buy."
-            : "The event isn't running, so nothing can be bought or used yet."}
+            ? t(
+                "You're not on a team in this event — this is the catalogue of power-ups teams can buy.",
+              )
+            : t("The event isn't running, so nothing can be bought or used yet.")}
         </p>
       )}
       {leaderGated && !browsing && (
         <p className="text-osrs-parchment-dark/60 mt-1 text-[11px]">
-          Leaders only — your team&apos;s leader buys and uses power-ups.
+          {t("Leaders only — your team's leader buys and uses power-ups.")}
         </p>
       )}
       {error && (
@@ -1276,8 +1334,11 @@ function BoardShopPanel({
           const soldOut = item.stock === 0;
           const canBuy =
             !browsing && affordable && item.usable_now && !capReached && !soldOut;
-          const desc = effectText(item);
+          const desc = effectText(item, t);
           const aim = item.targeting ? TARGETING_LABELS[item.targeting] : undefined;
+          const itemType = ITEM_TYPE_LABELS[item.item_type]
+            ? t(ITEM_TYPE_LABELS[item.item_type]!)
+            : item.item_type;
           return (
             <div key={item.id} className="border-osrs-bronze/20 rounded border p-2">
               <div className="flex items-center gap-1.5">
@@ -1290,29 +1351,33 @@ function BoardShopPanel({
                 <p className="text-osrs-parchment-dark/60 mt-1 text-[11px]">{desc}</p>
               )}
               <p className="text-osrs-parchment-dark/50 mt-1 text-[10px] tracking-wide uppercase">
-                {item.item_type}
-                {aim ? ` · ${aim}` : ""}
+                {itemType}
+                {aim ? ` · ${t(aim)}` : ""}
                 {/* The cooldown is per item TYPE, not per item — buying two
                     offensive items doesn't let you fire both this turn. */}
                 {item.type_cooldown_turns > 0 && (
                   <span
-                    title={`After using any ${item.item_type} item, your team waits ${item.type_cooldown_turns} turns before using another ${item.item_type} item`}
+                    title={t.plural(
+                      item.type_cooldown_turns,
+                      "After using any {type} item, your team waits {count} turn before using another {type} item",
+                      "After using any {type} item, your team waits {count} turns before using another {type} item",
+                      { type: itemType },
+                    )}
                   >
                     {" "}
-                    · 1 per {item.type_cooldown_turns} turns
+                    ·{" "}
+                    {t.plural(item.type_cooldown_turns, "1 per {count} turn", "1 per {count} turns")}
                   </span>
                 )}
               </p>
               {(item.stock != null || cap != null) && (
                 <p className="text-osrs-parchment-dark/50 mt-0.5 text-[10px]">
                   {item.stock != null && (
-                    <span>{item.stock} in stock</span>
+                    <span>{t("{count} in stock", { count: item.stock })}</span>
                   )}
                   {item.stock != null && cap != null && " · "}
                   {cap != null && (
-                    <span>
-                      {bought}/{cap} per team
-                    </span>
+                    <span>{t("{bought}/{cap} per team", { bought, cap })}</span>
                   )}
                 </p>
               )}
@@ -1323,39 +1388,39 @@ function BoardShopPanel({
                 className="bg-osrs-bronze/80 text-osrs-parchment hover:bg-osrs-gold hover:text-osrs-brown-dark mt-1.5 w-full rounded px-2 py-1 text-xs font-medium disabled:opacity-40"
                 title={
                   browsing
-                    ? "Join a team in an active event to buy power-ups"
+                    ? t("Join a team in an active event to buy power-ups")
                     : leaderGated
-                    ? "Leaders only"
+                    ? t("Leaders only")
                     : soldOut
-                      ? "Sold out"
+                      ? t("Sold out")
                       : capReached
-                        ? "Your team's limit is reached"
+                        ? t("Your team's limit is reached")
                         : !affordable
-                          ? "Not enough coins"
+                          ? t("Not enough coins")
                           : undefined
                 }
               >
                 {browsing
                   ? `🪙 ${item.cost_coins}`
                   : soldOut
-                    ? "Sold out"
+                    ? t("Sold out")
                     : capReached
-                      ? `Limit reached (${bought}/${cap})`
-                      : `Buy · 🪙 ${item.cost_coins}`}
+                      ? t("Limit reached ({bought}/{cap})", { bought, cap })
+                      : t("Buy · 🪙 {cost}", { cost: item.cost_coins })}
               </button>
             </div>
           );
         })}
         {shop.items.length === 0 && (
           <p className="text-osrs-parchment-dark/60 text-xs sm:col-span-3">
-            The shop is empty right now.
+            {t("The shop is empty right now.")}
           </p>
         )}
       </div>
 
       {owned.length > 0 && (
         <div className="mt-3">
-          <h4 className="text-osrs-parchment text-xs font-semibold">Your bag</h4>
+          <h4 className="text-osrs-parchment text-xs font-semibold">{t("Your bag")}</h4>
           <ul className="mt-1.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
             {owned.map((i) => (
               <li
@@ -1366,13 +1431,13 @@ function BoardShopPanel({
                 <span className="text-osrs-parchment text-xs">{i.name}</span>
                 {/* Spelled out, not hidden in a title attribute: this is the
                     moment the item is spent, and a wrong guess is irreversible. */}
-                {effectText(i) && (
+                {effectText(i, t) && (
                   <span className="text-osrs-parchment-dark/55 order-last w-full text-[11px] leading-snug">
-                    {effectText(i)}
+                    {effectText(i, t)}
                     {!i.cooldown_ready && i.cooldown_ready_turn != null && (
                       <span className="text-amber-400/80">
                         {" "}
-                        Ready from turn {i.cooldown_ready_turn}.
+                        {t("Ready from turn {turn}.", { turn: i.cooldown_ready_turn })}
                       </span>
                     )}
                   </span>
@@ -1387,11 +1452,11 @@ function BoardShopPanel({
                       }))
                     }
                     className="border-osrs-bronze/40 bg-osrs-brown-dark/60 rounded border px-1 py-0.5 text-[11px]"
-                    aria-label="Target team"
+                    aria-label={t("Target team")}
                   >
-                    {otherTeams.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.name}
+                    {otherTeams.map((team) => (
+                      <option key={team.id} value={team.id}>
+                        {team.name}
                       </option>
                     ))}
                   </select>
@@ -1407,14 +1472,14 @@ function BoardShopPanel({
                     min={null}
                     max={null}
                     emptyAs={0}
-                    placeholder="current tile"
-                    title="Leave blank to block your team's current tile"
+                    placeholder={t("current tile")}
+                    title={t("Leave blank to block your team's current tile")}
                     value={targetTile[i.inventory_id] ?? 0}
                     onChange={(tile) =>
                       setTargetTile((prev) => ({ ...prev, [i.inventory_id]: tile }))
                     }
                     className="border-osrs-bronze/40 bg-osrs-brown-dark/60 w-24 rounded border px-1 py-0.5 text-[11px]"
-                    aria-label="Roadblock tile (blank = current tile)"
+                    aria-label={t("Roadblock tile (blank = current tile)")}
                   />
                 )}
                 {VALUE_EFFECTS.has(i.effect) && (
@@ -1423,13 +1488,13 @@ function BoardShopPanel({
                     max={null}
                     emptyAs={0}
                     placeholder={diceMin === diceMax ? `${diceMax}` : `${diceMin}–${diceMax}`}
-                    title={`Move exactly this many tiles (${diceMin}–${diceMax})`}
+                    title={t("Move exactly this many tiles ({min}–{max})", { min: diceMin, max: diceMax })}
                     value={targetValue[i.inventory_id] ?? 0}
                     onChange={(steps) =>
                       setTargetValue((prev) => ({ ...prev, [i.inventory_id]: steps }))
                     }
                     className="border-osrs-bronze/40 bg-osrs-brown-dark/60 w-16 rounded border px-1 py-0.5 text-[11px]"
-                    aria-label="Tiles to advance"
+                    aria-label={t("Tiles to advance")}
                   />
                 )}
                 <button
@@ -1439,13 +1504,18 @@ function BoardShopPanel({
                   className="text-osrs-gold hover:text-osrs-gold-bright ml-1 text-xs font-medium disabled:opacity-40"
                   title={
                     leaderGated
-                      ? "Leaders only"
+                      ? t("Leaders only")
                       : !i.cooldown_ready && i.cooldown_ready_turn != null
-                        ? `${i.item_type} items ready from turn ${i.cooldown_ready_turn}`
+                        ? t("{type} items ready from turn {turn}", {
+                            type: ITEM_TYPE_LABELS[i.item_type]
+                              ? t(ITEM_TYPE_LABELS[i.item_type]!)
+                              : i.item_type,
+                            turn: i.cooldown_ready_turn,
+                          })
                         : undefined
                   }
                 >
-                  Use
+                  {t("Use")}
                 </button>
               </li>
             ))}

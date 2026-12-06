@@ -26,6 +26,8 @@ import {
 import { saveMyDeathMessages } from "@/app/(site)/(dashboard)/settings/actions";
 import { formatInline } from "@/components/components-v2-preview";
 import { Alert, Badge, Button, Input, Select } from "@/components/ui";
+import { msg, rich } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/account";
 import { getErrorMessage } from "@/lib/errors";
 import { MESSAGE_KINDS } from "@/lib/message-kinds";
 import {
@@ -35,10 +37,35 @@ import {
 } from "@/lib/member-death-messages";
 
 const TAB_LABELS: Record<MemberMessageType, string> = {
-  death: "Deaths",
-  clog: "Collection logs",
-  drop: "Drops",
-  pb: "Personal bests",
+  death: msg("Deaths"),
+  clog: msg("Collection logs"),
+  drop: msg("Drops"),
+  pb: msg("Personal bests"),
+};
+
+/** How a sentence names one message / the messages of a type (whole phrases,
+ * so the translation can compound them). */
+const MESSAGE_NAMES: Record<MemberMessageType, { one: string; many: string; numbered: string }> = {
+  death: {
+    one: msg("death message"),
+    many: msg("death messages"),
+    numbered: msg("Death message {n}"),
+  },
+  clog: {
+    one: msg("collection log message"),
+    many: msg("collection log messages"),
+    numbered: msg("Collection log message {n}"),
+  },
+  drop: {
+    one: msg("drop message"),
+    many: msg("drop messages"),
+    numbered: msg("Drop message {n}"),
+  },
+  pb: {
+    one: msg("personal best message"),
+    many: msg("personal best messages"),
+    numbered: msg("Personal best message {n}"),
+  },
 };
 
 /** Every message type, as tabs. Each tab stays mounted so its unsaved rows
@@ -48,40 +75,42 @@ export function MemberDeathMessages({
 }: {
   initialByType: Partial<Record<MemberMessageType, MyDeathMessages>>;
 }) {
-  const types = MEMBER_MESSAGE_TYPES.filter((t) => initialByType[t]);
+  const t = useT();
+  const types = MEMBER_MESSAGE_TYPES.filter((type) => initialByType[type]);
   const [active, setActive] = useState<MemberMessageType>(types[0] ?? "death");
   if (types.length === 0) return null;
   return (
     <section className="space-y-4">
       <div>
         <h2 className="heading-rule text-osrs-gold mb-3 pb-1 text-lg font-semibold">
-          Your messages
+          {t("Your messages")}
         </h2>
         <p className="text-osrs-parchment-dark/70 text-sm">
-          Write what your clan sees when you die, log a new collection log slot, get a drop or set
-          a personal best. One of your messages is picked at random each time, in every clan whose
-          leaders let members write their own. You can also edit these with <code>/settings</code>{" "}
-          in Discord, or in the RuneLite plugin.
+          {rich(
+            t,
+            "Write what your clan sees when you die, log a new collection log slot, get a drop or set a personal best. One of your messages is picked at random each time, in every clan whose leaders let members write their own. You can also edit these with <code>/settings</code> in Discord, or in the RuneLite plugin.",
+            { code: (c) => <code>{c}</code> },
+          )}
         </p>
       </div>
       <div role="tablist" className="flex flex-wrap gap-1.5">
-        {types.map((t) => (
+        {types.map((type) => (
           <Button
-            key={t}
+            key={type}
             type="button"
             role="tab"
-            aria-selected={active === t}
+            aria-selected={active === type}
             size="xs"
-            variant={active === t ? "secondary" : "ghost"}
-            onClick={() => setActive(t)}
+            variant={active === type ? "secondary" : "ghost"}
+            onClick={() => setActive(type)}
           >
-            {TAB_LABELS[t]}
+            {t(TAB_LABELS[type])}
           </Button>
         ))}
       </div>
-      {types.map((t) => (
-        <div key={t} hidden={active !== t}>
-          <MemberMessageEditor initial={initialByType[t]!} messageType={t} />
+      {types.map((type) => (
+        <div key={type} hidden={active !== type}>
+          <MemberMessageEditor initial={initialByType[type]!} messageType={type} />
         </div>
       ))}
     </section>
@@ -95,7 +124,9 @@ function MemberMessageEditor({
   initial: MyDeathMessages;
   messageType: MemberMessageType;
 }) {
+  const t = useT();
   const noun = MEMBER_MESSAGE_NOUNS[messageType];
+  const names = MESSAGE_NAMES[messageType];
   const kind = MESSAGE_KINDS[messageType];
   const [data, setData] = useState(initial);
   const [selectedId, setSelectedId] = useState<number | null>(initial.players[0]?.id ?? null);
@@ -108,7 +139,7 @@ function MemberMessageEditor({
   const player = data.players.find((p) => p.id === selectedId) ?? data.players[0];
   const rows = player ? (drafts[player.id] ?? player.messages) : [];
   // Cheap enough to run every render; the rows are at most five short lines.
-  const issue = memberDeathMessagesIssue(rows, messageType);
+  const issue = memberDeathMessagesIssue(rows, messageType, t);
 
   if (!player) return null;
 
@@ -164,7 +195,10 @@ function MemberMessageEditor({
         setFocusIndex(0);
         setSaved(true);
       } catch (err) {
-        setError(getErrorMessage(err, `Couldn't save your ${noun} messages. Please try again.`));
+        setError(getErrorMessage(
+            err,
+            t("Couldn't save your {messages}. Please try again.", { messages: t(names.many) }),
+          ),);
       }
     });
   };
@@ -174,7 +208,7 @@ function MemberMessageEditor({
 
       {data.players.length > 1 && (
         <label className="block max-w-xs">
-          <span className="text-osrs-parchment-dark/80 mb-1 block text-xs">Account</span>
+          <span className="text-osrs-parchment-dark/80 mb-1 block text-xs">{t("Account")}</span>
           <Select
             value={player.id}
             onChange={(e) => {
@@ -188,14 +222,14 @@ function MemberMessageEditor({
             {data.players.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
-                {drafts[p.id] && deathMessagesChanged(drafts[p.id]!, p.messages) ? " (unsaved)" : ""}
+                {drafts[p.id] && deathMessagesChanged(drafts[p.id]!, p.messages) ? ` ${t("(unsaved)")}` : ""}
               </option>
             ))}
           </Select>
         </label>
       )}
 
-      <GroupStatus player={player} noun={noun} />
+      <GroupStatus player={player} noun={noun} messageType={messageType} />
 
       <div className="space-y-2">
         {rows.map((row, i) => (
@@ -208,8 +242,8 @@ function MemberMessageEditor({
               onFocus={() => setFocusIndex(i)}
               disabled={pending}
               className="w-full"
-              placeholder={data.example ?? kind.example}
-              aria-label={`${noun[0]!.toUpperCase()}${noun.slice(1)} message ${i + 1}`}
+              placeholder={data.example ?? t(kind.example)}
+              aria-label={t(names.numbered, { n: i + 1 })}
             />
             <button
               type="button"
@@ -219,7 +253,7 @@ function MemberMessageEditor({
               }}
               disabled={pending}
               className="text-osrs-parchment-dark/60 hover:text-osrs-parchment shrink-0 px-1 text-sm disabled:cursor-not-allowed"
-              aria-label={`Remove message ${i + 1}`}
+              aria-label={t("Remove message {n}", { n: i + 1 })}
             >
               ✕
             </button>
@@ -227,7 +261,9 @@ function MemberMessageEditor({
         ))}
         {rows.length === 0 && (
           <p className="text-osrs-parchment-dark/60 text-xs italic">
-            No messages yet. Your clans post their own {noun} message for you.
+            {t("No messages yet. Your clans post their own {message} for you.", {
+              message: t(names.one),
+            })}
           </p>
         )}
       </div>
@@ -243,51 +279,53 @@ function MemberMessageEditor({
           }}
           disabled={pending || atLimit}
         >
-          + Add message
+          {t("+ Add message")}
         </Button>
         {rows.length < data.max_messages && (
           <Button type="button" variant="ghost" size="xs" onClick={addSuggestions} disabled={pending}>
-            Add suggested messages
+            {t("Add suggested messages")}
           </Button>
         )}
         <span className="text-osrs-parchment-dark/60 text-xs">
-          Up to {data.max_messages} messages, {data.max_length} characters each. No links or
-          mentions.
+          {t("Up to {max} messages, {length} characters each. No links or mentions.", {
+            max: data.max_messages,
+            length: data.max_length,
+          })}
         </span>
       </div>
 
       <div className="flex flex-wrap gap-1.5">
-        {data.tokens.map((t) => (
+        {data.tokens.map((tok) => (
           <button
-            key={t.token}
+            key={tok.token}
             type="button"
-            onClick={() => insertToken(t.token)}
+            onClick={() => insertToken(tok.token)}
             disabled={pending || (rows.length === 0 && atLimit)}
-            title={`${t.help} — e.g. ${t.sample}`}
+            title={t("{help} — e.g. {sample}", { help: tok.help, sample: tok.sample })}
             className="border-osrs-bronze/30 text-osrs-parchment-dark/80 hover:text-osrs-parchment hover:border-osrs-bronze/60 rounded border px-1.5 py-0.5 font-mono text-[11px] disabled:cursor-not-allowed"
           >
-            {t.token}
+            {tok.token}
           </button>
         ))}
       </div>
       <p className="text-osrs-parchment-dark/60 text-xs">
         {messageType === "death" ? (
-          <>
-            A message that names something the bot doesn&apos;t know for a death, say{" "}
-            {"{killer}"} when nothing attacked you, is skipped for that death.
-          </>
+          t(
+            "A message that names something the bot doesn't know for a death, say {token} when nothing attacked you, is skipped for that death.",
+            { token: "{killer}" },
+          )
         ) : (
-          <>
-            A message that names something the bot doesn&apos;t know, say {"{kill_count}"} when
-            there is no kill count, is skipped that time.
-          </>
+          t(
+            "A message that names something the bot doesn't know, say {token} when there is no kill count, is skipped that time.",
+            { token: "{kill_count}" },
+          )
         )}
       </p>
 
       {previewSource.trim() !== "" && !issue && (
         <div>
           <span className="text-osrs-parchment-dark/60 mb-1 block text-xs">
-            Example, with sample values
+            {t("Example, with sample values")}
           </span>
           <div className="rounded-lg bg-[#313338] px-4 py-3 font-sans text-sm text-[#dbdee1]">
             {formatInline(
@@ -303,7 +341,7 @@ function MemberMessageEditor({
 
       <div className="flex items-center gap-3">
         <Button type="button" onClick={save} disabled={pending || !dirty || issue !== null}>
-          {pending ? "Saving…" : "Save messages"}
+          {pending ? t("Saving…") : t("Save messages")}
         </Button>
         {dirty && !pending && (
           <Button
@@ -319,32 +357,41 @@ function MemberMessageEditor({
               setError(null);
             }}
           >
-            Discard changes
+            {t("Discard changes")}
           </Button>
         )}
-        {saved && !dirty && <span className="text-osrs-green text-sm">Saved.</span>}
+        {saved && !dirty && <span className="text-osrs-green text-sm">{t("Saved.")}</span>}
       </div>
     </div>
   );
 }
 
 /** Where this account's message is posted, and why not everywhere. */
-function GroupStatus({ player, noun }: { player: MyDeathMessagesPlayer; noun: string }) {
+function GroupStatus({
+  player,
+  messageType,
+}: {
+  player: MyDeathMessagesPlayer;
+  noun: string;
+  messageType: MemberMessageType;
+}) {
+  const t = useT();
+  const names = MESSAGE_NAMES[messageType];
   if (player.groups.length === 0) {
     return (
       <p className="text-osrs-parchment-dark/60 text-xs">
-        {player.name} isn&apos;t in any clans on DropTracker yet.
+        {t("{name} isn't in any clans on DropTracker yet.", { name: player.name })}
       </p>
     );
   }
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      <span className="text-osrs-parchment-dark/70 mr-1 text-xs">Posted in:</span>
+      <span className="text-osrs-parchment-dark/70 mr-1 text-xs">{t("Posted in:")}</span>
       {player.groups.map((group) => {
         const state = groupPostingState(group);
         if (state === "posting") {
           return (
-            <Badge key={group.id} variant="green" title={`This clan posts members' own ${noun} messages.`}>
+            <Badge key={group.id} variant="green" title={t("This clan posts members' own {messages}.", { messages: t(names.many) })}>
               {group.name}
             </Badge>
           );
@@ -354,9 +401,12 @@ function GroupStatus({ player, noun }: { player: MyDeathMessagesPlayer; noun: st
             <Badge
               key={group.id}
               variant="red"
-              title={`This clan's leaders have blocked your own messages; it uses its own ${noun} message.`}
+              title={t(
+                "This clan's leaders have blocked your own messages; it uses its own {message}.",
+                { message: t(names.one) },
+              )}
             >
-              {group.name} · blocked
+              {group.name} · {t("blocked")}
             </Badge>
           );
         }
@@ -364,9 +414,11 @@ function GroupStatus({ player, noun }: { player: MyDeathMessagesPlayer; noun: st
           <Badge
             key={group.id}
             variant="neutral"
-            title={`This clan hasn't turned on members' own ${noun} messages, so it uses its own.`}
+            title={t("This clan hasn't turned on members' own {messages}, so it uses its own.", {
+              messages: t(names.many),
+            })}
           >
-            {group.name} · off
+            {group.name} · {t("off")}
           </Badge>
         );
       })}

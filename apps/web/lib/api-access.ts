@@ -3,24 +3,36 @@
  * state means in words, and which request a panel should lead with.
  */
 import type { ApiKey, ApiKeyRequest } from "@droptracker/api-types";
+import { msg, type Translator } from "@/lib/i18n";
+import { interpolate, type Vars } from "@/lib/i18n/core";
+
+// i18n-area: account
+
+/** Translate when a translator is given; otherwise the English, filled in. */
+function say(t: Translator | undefined, english: string, vars?: Vars): string {
+  return t ? t(english, vars) : interpolate(english, vars);
+}
 
 export const PURPOSE_MIN = 20;
 export const PURPOSE_MAX = 1000;
 export const LABEL_MAX = 64;
 
 /** One line saying where a request stands, written for the person who asked. */
-export function requestStatusText(req: ApiKeyRequest): string {
+export function requestStatusText(req: ApiKeyRequest, t?: Translator): string {
   switch (req.status) {
     case "pending":
-      return "Waiting for DropTracker staff. They reply in the ticket, usually within a day.";
+      return say(
+        t,
+        msg("Waiting for DropTracker staff. They reply in the ticket, usually within a day."),
+      );
     case "approved":
       return req.claim_url
-        ? "Approved. Collect the key with the button below: it is shown once."
-        : "Approved. The key has been collected, or its link expired.";
+        ? say(t, msg("Approved. Collect the key with the button below: it is shown once."))
+        : say(t, msg("Approved. The key has been collected, or its link expired."));
     case "denied":
-      return "Declined. Staff explained why in the ticket; you can ask again.";
+      return say(t, msg("Declined. Staff explained why in the ticket; you can ask again."));
     case "cancelled":
-      return "Withdrawn.";
+      return say(t, msg("Withdrawn."));
   }
 }
 
@@ -39,10 +51,11 @@ export function canAsk(requests: ApiKeyRequest[]): boolean {
   return !requests.some((r) => r.status === "pending");
 }
 
-export function purposeProblem(purpose: string): string | null {
+export function purposeProblem(purpose: string, t?: Translator): string | null {
   const n = purpose.trim().length;
-  if (n < PURPOSE_MIN) return `Tell us a little more (at least ${PURPOSE_MIN} characters).`;
-  if (n > PURPOSE_MAX) return `Keep it under ${PURPOSE_MAX} characters.`;
+  if (n < PURPOSE_MIN)
+    return say(t, msg("Tell us a little more (at least {min} characters)."), { min: PURPOSE_MIN });
+  if (n > PURPOSE_MAX) return say(t, msg("Keep it under {max} characters."), { max: PURPOSE_MAX });
   return null;
 }
 

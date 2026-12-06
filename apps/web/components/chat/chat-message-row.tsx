@@ -10,6 +10,7 @@
 import type { ChatMessage, ChatThread } from "@droptracker/api-types";
 import { continuesBlock, messageSide, speakerLabel, systemText } from "@/lib/chat";
 import { LocalTime } from "@/components/local-time";
+import { useT } from "@/lib/i18n/areas/common";
 
 export function ChatMessageRow({
   message,
@@ -24,13 +25,14 @@ export function ChatMessageRow({
   canModerate?: boolean;
   onDelete?: (messageId: number) => void;
 }) {
+  const t = useT();
   const side = messageSide(message, thread.my_parties);
 
   if (side === "system") {
     return (
       <li className="my-3 flex justify-center">
         <span className="border-osrs-bronze/25 text-osrs-parchment-dark/70 rounded-full border px-3 py-1 text-center text-xs">
-          {systemText(message)}
+          {systemText(message, t)}
           {message.created_at != null && (
             <span className="text-osrs-parchment-dark/45 ml-2">
               <LocalTime unix={message.created_at} mode="datetime" />
@@ -49,7 +51,7 @@ export function ChatMessageRow({
       <div className={`max-w-[85%] min-w-0 ${mine ? "items-end" : "items-start"} flex flex-col`}>
         {!grouped && (
           <div className="text-osrs-parchment-dark/60 mb-1 flex items-baseline gap-2 text-xs">
-            <span className="font-medium">{speakerLabel(message, thread)}</span>
+            <span className="font-medium">{speakerLabel(message, thread, t)}</span>
             {message.created_at != null && (
               <LocalTime unix={message.created_at} mode="time" />
             )}
@@ -68,7 +70,7 @@ export function ChatMessageRow({
           {message.deleted ? (
             // Tombstoned, not purged: the entry keeps its place so the
             // surrounding conversation still reads correctly.
-            <span>Message removed by staff.</span>
+            <span>{t("Message removed by staff.")}</span>
           ) : (
             <>
               {message.body && (
@@ -86,7 +88,7 @@ export function ChatMessageRow({
                     >
                       <img
                         src={att.url}
-                        alt="Attachment"
+                        alt={t("Attachment")}
                         className="border-osrs-bronze/30 max-h-48 max-w-full rounded border object-contain"
                         loading="lazy"
                       />
@@ -104,7 +106,7 @@ export function ChatMessageRow({
             onClick={() => onDelete(message.id)}
             className="text-osrs-parchment-dark/40 hover:text-osrs-red mt-0.5 text-[11px]"
           >
-            Remove
+            {t("Remove")}
           </button>
         )}
       </div>

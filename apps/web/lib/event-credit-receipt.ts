@@ -8,6 +8,12 @@
  * an organizer can see the credit landed without checking the standings.
  */
 import { z } from "zod";
+import { msg, type Translator } from "@/lib/i18n";
+import { makeTranslator } from "@/lib/i18n/core";
+// i18n-area: events
+
+/** English fallback for the helpers below that take an optional translator. */
+const EN = makeTranslator("en", null);
 
 const UnitSchema = z.enum(["points", "xp", "kills"]).catch("points");
 
@@ -50,7 +56,11 @@ export type ReceiptLine = {
   moved: boolean;
 };
 
-const UNIT_LABEL: Record<ScoreChangeUnit, string> = { points: "pts", xp: "XP", kills: "kills" };
+const UNIT_LABEL: Record<ScoreChangeUnit, string> = {
+  points: msg("pts"),
+  xp: msg("XP"),
+  kills: msg("kills"),
+};
 
 function fmt(n: number): string {
   return n.toLocaleString("en-US", { maximumFractionDigits: 2 });
@@ -82,17 +92,21 @@ function line(
 
 /** The rows to show, in reading order: team score, player, task progress.
  * A number the backend couldn't read is left out rather than shown as 0. */
-export function receiptLines(change: EventScoreChange): ReceiptLine[] {
+export function receiptLines(change: EventScoreChange, t: Translator = EN): ReceiptLine[] {
   const out: ReceiptLine[] = [];
   const { team, player, task } = change;
+  const unit = (u: ScoreChangeUnit) => {
+    const label = UNIT_LABEL[u];
+    return label ? t(label) : "";
+  };
   if (team.score) {
-    out.push(line("team", team.name ?? "Team", team.score, UNIT_LABEL[team.unit] ?? ""));
+    out.push(line("team", team.name ?? t("Team"), team.score, unit(team.unit)));
   }
   if (player?.value) {
-    out.push(line("player", player.name, player.value, UNIT_LABEL[player.unit] ?? ""));
+    out.push(line("player", player.name, player.value, unit(player.unit)));
   }
   if (task.progress) {
-    out.push(line("task", task.label ?? "Task progress", task.progress, "", task.threshold));
+    out.push(line("task", task.label ?? t("Task progress"), task.progress, "", task.threshold));
   }
   return out;
 }

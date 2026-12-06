@@ -11,6 +11,9 @@
  * render what these return.
  */
 
+import { msg } from "@/lib/i18n";
+// i18n-area: events
+
 /** More teams than this and a surface switches to its compact, top-N form. */
 export const LARGE_FIELD = 12;
 
@@ -29,8 +32,8 @@ export type TeamNoun = { one: string; many: string; One: string; Many: string };
 
 export function teamNoun(solo: boolean | null | undefined): TeamNoun {
   return solo
-    ? { one: "player", many: "players", One: "Player", Many: "Players" }
-    : { one: "team", many: "teams", One: "Team", Many: "Teams" };
+    ? { one: msg("player"), many: msg("players"), One: msg("Player"), Many: msg("Players") }
+    : { one: msg("team"), many: msg("teams"), One: msg("Team"), Many: msg("Teams") };
 }
 
 export function isSoloEvent(event: { formation_mode?: string | null }): boolean {

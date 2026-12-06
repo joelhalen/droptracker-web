@@ -8,6 +8,8 @@
  * header, where a failed download sends the visitor, and how a build with no
  * change list describes itself.
  */
+// i18n-area: account
+import { msg, type Translator } from "@/lib/i18n";
 import {
   TESTER_BUILD_FILE_PATTERN,
   TesterBuildDownloadSchema,
@@ -145,8 +147,15 @@ export function groupChangesByVersion<T extends { version: string | null }>(
 }
 
 /** "v6.0.19", or the fallback when the version is unknown. */
-export function versionLabel(version: string | null | undefined, fallback = "Unknown version"): string {
-  return version ? `v${version}` : fallback;
+export function versionLabel(
+  version: string | null | undefined,
+  fallback?: string,
+  t?: Translator,
+): string {
+  if (version) return `v${version}`;
+  if (fallback !== undefined) return fallback;
+  const unknown = msg("Unknown version");
+  return t ? t(unknown) : unknown;
 }
 
 // --- Build copy ----------------------------------------------------------
@@ -168,8 +177,9 @@ export function matchesHubRelease(
   );
 }
 
-export const HUB_RELEASE_MATCH_LINE =
-  "This build matches the Plugin Hub release. Nothing new to test yet.";
+export const HUB_RELEASE_MATCH_LINE = msg(
+  "This build matches the Plugin Hub release. Nothing new to test yet.",
+);
 
 /**
  * One plain sentence for a build that has no change list to show, or null
@@ -181,37 +191,48 @@ export const HUB_RELEASE_MATCH_LINE =
  */
 export function buildSummaryLine(
   build: Pick<TesterBuild, "reason" | "runelite_version" | "changes">,
+  t?: Translator,
 ): string | null {
   if (build.changes.length > 0) return null;
   if (build.reason === "runelite") {
     // The API sends "" for a manifest with no RuneLite version.
-    return build.runelite_version
-      ? `Rebuilt for RuneLite ${build.runelite_version}. No plugin changes.`
-      : "Rebuilt for a new RuneLite version. No plugin changes.";
+    if (build.runelite_version) {
+      return t
+        ? t("Rebuilt for RuneLite {version}. No plugin changes.", { version: build.runelite_version })
+        : `Rebuilt for RuneLite ${build.runelite_version}. No plugin changes.`;
+    }
+    return say(t, msg("Rebuilt for a new RuneLite version. No plugin changes."));
   }
-  return "No plugin changes in this build.";
+  return say(t, msg("No plugin changes in this build."));
+}
+
+/** The English text as-is, or its translation when a translator is given. */
+function say(t: Translator | undefined, english: string): string {
+  return t ? t(english) : english;
 }
 
 /** The line under the Download button, or null when there is nothing to say
  *  (a tester who has never downloaded a build). */
 export function downloadStatusLine(
   data: Pick<TesterBuilds, "has_current" | "my_downloads">,
+  t?: Translator,
 ): string | null {
-  if (data.has_current) return "You have this build.";
-  if (data.my_downloads.length > 0) return "New since your last download.";
+  if (data.has_current) return say(t, msg("You have this build."));
+  if (data.my_downloads.length > 0) return say(t, msg("New since your last download."));
   return null;
 }
 
 const REASON_LABELS = new Map<string, string>([
-  ["plugin", "Plugin change"],
-  ["runelite", "RuneLite update"],
-  ["manual", "Manual rebuild"],
-  ["initial", "First build"],
+  ["plugin", msg("Plugin change")],
+  ["runelite", msg("RuneLite update")],
+  ["manual", msg("Manual rebuild")],
+  ["initial", msg("First build")],
 ]);
 
 /** Why the build job ran, for the staff table. An unknown reason shows as
  *  written so a new one is visible instead of blank. */
-export function buildReasonLabel(reason: string | null | undefined): string {
-  if (!reason) return "Unknown";
-  return REASON_LABELS.get(reason) ?? reason;
+export function buildReasonLabel(reason: string | null | undefined, t?: Translator): string {
+  if (!reason) return say(t, msg("Unknown"));
+  const label = REASON_LABELS.get(reason);
+  return label ? say(t, label) : reason;
 }

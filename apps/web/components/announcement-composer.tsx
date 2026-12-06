@@ -21,6 +21,8 @@ import {
   AnnouncementDiscordPreview,
   AnnouncementInGamePreview,
 } from "@/components/announcement-preview";
+import { rich } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/groups";
 
 /** Embed-builder options, kept as plain strings while editing. */
 type EmbedStyle = {
@@ -59,6 +61,7 @@ export function AnnouncementComposer({
    * Discord option off (the backend refuses it too); null = unknown. */
   discordChannelSet?: boolean | null;
 }) {
+  const t = useT();
   const noChannel = groupId != null && discordChannelSet === false;
   const [pending, startTransition] = useTransition();
   const [done, setDone] = useState<string | null>(null);
@@ -145,10 +148,10 @@ export function AnnouncementComposer({
     if (form.ping_everyone) names.push("@everyone");
     for (const id of form.ping_role_ids) {
       const role = roles?.find((r) => r.id === id);
-      names.push(`@${role?.name ?? "role"}`);
+      names.push(`@${role?.name ?? t("role")}`);
     }
     return names;
-  }, [form.ping_everyone, form.ping_role_ids, roles]);
+  }, [form.ping_everyone, form.ping_role_ids, roles, t]);
 
   /** The request body: the form plus the embed options, empty ones left out. */
   const payload = (): AnnouncementInput => ({
@@ -170,20 +173,25 @@ export function AnnouncementComposer({
     setError(null);
     startTransition(async () => {
       try {
-        let message = "Published.";
+        let message = t("Published.");
         if (groupId) {
           const result = unwrapActionResult(await publishAnnouncement(groupId, payload()));
           if (form.send_in_game) {
             const n = result.in_game_recipients ?? 0;
             message =
               n > 0
-                ? `Published, and sent in game to ${n.toLocaleString()} member${n === 1 ? "" : "s"}.`
-                : "Published. The in-game message reached no one — no members, or all of them turned clan announcements off.";
+                ? t.plural(
+                    n,
+                    "Published, and sent in game to {count} member.",
+                    "Published, and sent in game to {count} members.",
+                    { count: n.toLocaleString() },
+                  )
+                : t("Published. The in-game message reached no one — no members, or all of them turned clan announcements off.");
           }
         } else {
           const result = await publishGlobalAnnouncement(payload());
           // Not written by the owner: it waits in the review queue instead.
-          if (result.status === "draft") message = "Sent to the owner for review.";
+          if (result.status === "draft") message = t("Sent to the owner for review.");
         }
         // Clear pings too — a follow-up post must not silently re-ping.
         setForm((f) => ({
@@ -203,7 +211,7 @@ export function AnnouncementComposer({
         setDone(message);
         setTimeout(() => setDone(null), 8000);
       } catch (err) {
-        setError(getErrorMessage(err, "Couldn't publish the announcement. Please try again."));
+        setError(getErrorMessage(err, t("Couldn't publish the announcement. Please try again.")));
       }
     });
   };
@@ -215,7 +223,7 @@ export function AnnouncementComposer({
       <input
         value={form.title}
         onChange={(e) => set("title", e.target.value)}
-        placeholder="Title"
+        placeholder={t("Title")}
         maxLength={200}
         className={field}
       />
@@ -227,7 +235,7 @@ export function AnnouncementComposer({
             onClick={() => setPreview((p) => !p)}
             className="text-osrs-parchment-dark/70 text-xs hover:text-osrs-gold-bright"
           >
-            {preview ? "Edit" : "Preview"}
+            {preview ? t("Edit") : t("Preview")}
           </button>
         </div>
         {preview ? (
@@ -235,14 +243,14 @@ export function AnnouncementComposer({
             {form.body_md.trim() ? (
               <Markdown>{form.body_md}</Markdown>
             ) : (
-              <span className="text-osrs-parchment-dark/40">Nothing to preview.</span>
+              <span className="text-osrs-parchment-dark/40">{t("Nothing to preview.")}</span>
             )}
           </div>
         ) : (
           <textarea
             value={form.body_md}
             onChange={(e) => set("body_md", e.target.value)}
-            placeholder="Write your announcement in Markdown…"
+            placeholder={t("Write your announcement in Markdown…")}
             rows={6}
             className={field}
           />
@@ -257,11 +265,11 @@ export function AnnouncementComposer({
             onChange={(e) => set("pinned", e.target.checked)}
             className="size-4"
           />
-          Pin to top
+          {t("Pin to top")}
         </label>
         <label
           className={`flex items-center gap-2 text-sm ${noChannel ? "cursor-not-allowed opacity-50" : "cursor-pointer"}`}
-          title={noChannel ? "Set an announcements channel first" : undefined}
+          title={noChannel ? t("Set an announcements channel first") : undefined}
         >
           <input
             type="checkbox"
@@ -270,7 +278,7 @@ export function AnnouncementComposer({
             onChange={(e) => set("post_to_discord", e.target.checked)}
             className="size-4"
           />
-          Also post to Discord
+          {t("Also post to Discord")}
         </label>
         {groupId != null && (
           <label className="flex cursor-pointer items-center gap-2 text-sm">
@@ -280,32 +288,38 @@ export function AnnouncementComposer({
               onChange={(e) => set("send_in_game", e.target.checked)}
               className="size-4"
             />
-            Send in-game message to members
+            {t("Send in-game message to members")}
           </label>
         )}
       </div>
 
       {noChannel && (
         <Alert variant="info">
-          Your clan has no announcements channel, so this can&apos;t go to Discord yet.{" "}
-          <Link
-            href={`/groups/${groupId}/settings#${sectionAnchor("channels")}`}
-            className="text-osrs-gold-bright underline"
-          >
-            Choose one in Settings → Channels
-          </Link>
-          , then come back to post here and on Discord.
+          {rich(
+            t,
+            "Your clan has no announcements channel, so this can't go to Discord yet. <a>Choose one in Settings → Channels</a>, then come back to post here and on Discord.",
+            {
+              a: (c) => (
+                <Link
+                  href={`/groups/${groupId}/settings#${sectionAnchor("channels")}`}
+                  className="text-osrs-gold-bright underline"
+                >
+                  {c}
+                </Link>
+              ),
+            },
+          )}
         </Alert>
       )}
 
       {groupId != null && form.send_in_game && (
         <fieldset className="border-osrs-bronze/20 space-y-3 rounded border p-3">
-          <legend className="text-osrs-gold px-1 text-sm font-semibold">In-game message</legend>
+          <legend className="text-osrs-gold px-1 text-sm font-semibold">{t("In-game message")}</legend>
           <div>
             <input
               value={form.in_game_message ?? ""}
               onChange={(e) => set("in_game_message", e.target.value)}
-              placeholder={form.title.trim() || "One line for the chatbox (defaults to the title)"}
+              placeholder={form.title.trim() || t("One line for the chatbox (defaults to the title)")}
               maxLength={ANNOUNCEMENT_IN_GAME_MAX_CHARS + 50}
               className={field}
             />
@@ -318,27 +332,29 @@ export function AnnouncementComposer({
             </div>
           </div>
           <AnnouncementInGamePreview
-            groupName={groupName ?? "Your clan"}
+            groupName={groupName ?? t("Your clan")}
             title={form.title.trim()}
             message={inGameText}
           />
           <label className="grid gap-1 text-xs sm:max-w-xs">
-            <span className="text-osrs-parchment-dark/70">Show it as</span>
+            <span className="text-osrs-parchment-dark/70">{t("Show it as")}</span>
             <select
               value={form.in_game_channel ?? "game"}
               onChange={(e) => set("in_game_channel", e.target.value as "game" | "clan")}
               className={field}
             >
-              <option value="game">Game message (chatbox)</option>
-              <option value="clan">Clan chat broadcast line</option>
+              <option value="game">{t("Game message (chatbox)")}</option>
+              <option value="clan">{t("Clan chat broadcast line")}</option>
             </select>
             <span className="text-osrs-parchment-dark/50">
-              The clan chat style needs plugin 6.1.27 or newer; older clients show a game message.
-              Pet icons: write a pet&apos;s name between colons, like :vorki: or :chaos elemental:.
+              {t(
+                "The clan chat style needs plugin 6.1.27 or newer; older clients show a game message. Pet icons: write a pet's name between colons, like {example1} or {example2}.",
+                { example1: ":vorki:", example2: ":chaos elemental:" },
+              )}
             </span>
           </label>
           <label className="grid gap-1 text-xs sm:max-w-xs">
-            <span className="text-osrs-parchment-dark/70">Stop showing after (optional)</span>
+            <span className="text-osrs-parchment-dark/70">{t("Stop showing after (optional)")}</span>
             <input
               type="datetime-local"
               value={untilLocal}
@@ -347,19 +363,17 @@ export function AnnouncementComposer({
             />
             <span className={untilInvalid ? "text-red-400" : "text-osrs-parchment-dark/50"}>
               {untilInvalid
-                ? "Pick a time in the future."
-                : "For a reminder about something at a set time: members who log in after this won't see it. Empty = up to 24 hours."}
+                ? t("Pick a time in the future.")
+                : t(
+                    "For a reminder about something at a set time: members who log in after this won't see it. Empty = up to 24 hours.",
+                  )}
             </span>
           </label>
           <p className="text-osrs-parchment-dark/60 text-xs leading-relaxed">
-            The pop-up shows your clan name and the title; the full message goes in the chatbox.
-            Shown to every clan member running the DropTracker plugin
-            (6.1.12 or newer, with API connections and event notifications on). Members who are
-            offline get it when they next log in, within 24 hours (or until the time above).
-            Plain text only, and it can&apos;t be recalled once sent. Members can turn clan
-            announcements off in their notification settings. Up to{" "}
-            {ANNOUNCEMENT_IN_GAME_DAILY_LIMIT} a day per clan. The write-up above is optional
-            when a post goes in game: the in-game line stands in for it.
+            {t(
+              "The pop-up shows your clan name and the title; the full message goes in the chatbox. Shown to every clan member running the DropTracker plugin (6.1.12 or newer, with API connections and event notifications on). Members who are offline get it when they next log in, within 24 hours (or until the time above). Plain text only, and it can't be recalled once sent. Members can turn clan announcements off in their notification settings. Up to {limit} a day per clan. The write-up above is optional when a post goes in game: the in-game line stands in for it.",
+              { limit: ANNOUNCEMENT_IN_GAME_DAILY_LIMIT },
+            )}
           </p>
         </fieldset>
       )}
@@ -368,7 +382,7 @@ export function AnnouncementComposer({
           layout (services/leader_updates.py), which these options don't touch. */}
       {groupId != null && form.post_to_discord && (
         <fieldset className="border-osrs-bronze/20 space-y-3 rounded border p-3">
-          <legend className="text-osrs-gold px-1 text-sm font-semibold">Discord post</legend>
+          <legend className="text-osrs-gold px-1 text-sm font-semibold">{t("Discord post")}</legend>
           <AnnouncementDiscordPreview
             draft={{
               title: form.title,
@@ -388,12 +402,12 @@ export function AnnouncementComposer({
             className="text-osrs-parchment-dark/70 hover:text-osrs-gold-bright text-xs"
             aria-expanded={showStyle}
           >
-            {showStyle ? "Hide embed options" : "Customize embed…"}
+            {showStyle ? t("Hide embed options") : t("Customize embed…")}
           </button>
           {showStyle && (
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="space-y-1 text-xs">
-                <span className="text-osrs-parchment-dark/70">Colour</span>
+                <span className="text-osrs-parchment-dark/70">{t("Colour")}</span>
                 <div className="flex items-center gap-2">
                   <input
                     type="color"
@@ -410,7 +424,7 @@ export function AnnouncementComposer({
                 </div>
               </label>
               <label className="space-y-1 text-xs">
-                <span className="text-osrs-parchment-dark/70">Title link</span>
+                <span className="text-osrs-parchment-dark/70">{t("Title link")}</span>
                 <input
                   value={style.url}
                   onChange={(e) => setStyleKey("url", e.target.value)}
@@ -419,7 +433,7 @@ export function AnnouncementComposer({
                 />
               </label>
               <label className="space-y-1 text-xs">
-                <span className="text-osrs-parchment-dark/70">Thumbnail image URL</span>
+                <span className="text-osrs-parchment-dark/70">{t("Thumbnail image URL")}</span>
                 <input
                   value={style.thumbnail}
                   onChange={(e) => setStyleKey("thumbnail", e.target.value)}
@@ -428,7 +442,7 @@ export function AnnouncementComposer({
                 />
               </label>
               <label className="space-y-1 text-xs">
-                <span className="text-osrs-parchment-dark/70">Large image URL</span>
+                <span className="text-osrs-parchment-dark/70">{t("Large image URL")}</span>
                 <input
                   value={style.image}
                   onChange={(e) => setStyleKey("image", e.target.value)}
@@ -437,12 +451,12 @@ export function AnnouncementComposer({
                 />
               </label>
               <label className="space-y-1 text-xs sm:col-span-2">
-                <span className="text-osrs-parchment-dark/70">Footer</span>
+                <span className="text-osrs-parchment-dark/70">{t("Footer")}</span>
                 <input
                   value={style.footer}
                   onChange={(e) => setStyleKey("footer", e.target.value)}
                   maxLength={2048}
-                  placeholder="e.g. AstralStar staff"
+                  placeholder={t("e.g. AstralStar staff")}
                   className={field}
                 />
               </label>
@@ -453,11 +467,11 @@ export function AnnouncementComposer({
                   onChange={(e) => setStyleKey("timestamp", e.target.checked)}
                   className="size-4"
                 />
-                Show timestamp
+                {t("Show timestamp")}
               </label>
               {badLinks.length > 0 && (
                 <p className="text-xs text-red-400 sm:col-span-2">
-                  Links and images must start with http:// or https://.
+                  {t("Links and images must start with http:// or https://.")}
                 </p>
               )}
             </div>
@@ -467,10 +481,11 @@ export function AnnouncementComposer({
 
       {groupId != null && form.post_to_discord && (
         <fieldset className="border-osrs-bronze/20 space-y-2 rounded border p-3">
-          <legend className="text-osrs-gold px-1 text-sm font-semibold">Ping on Discord</legend>
+          <legend className="text-osrs-gold px-1 text-sm font-semibold">{t("Ping on Discord")}</legend>
           <p className="text-osrs-parchment-dark/60 text-xs">
-            Selected pings are sent as real mentions above the announcement embed (mentions typed
-            inside the announcement text can&apos;t ping — Discord ignores them in embeds).
+            {t(
+              "Selected pings are sent as real mentions above the announcement embed (mentions typed inside the announcement text can't ping — Discord ignores them in embeds).",
+            )}
           </p>
           <div className="flex flex-wrap items-center gap-1.5">
             <button
@@ -504,11 +519,11 @@ export function AnnouncementComposer({
               );
             })}
             {roles === null && (
-              <span className="text-osrs-parchment-dark/50 text-xs">Loading roles…</span>
+              <span className="text-osrs-parchment-dark/50 text-xs">{t("Loading roles…")}</span>
             )}
             {roles !== null && roles.length === 0 && (
               <span className="text-osrs-parchment-dark/50 text-xs">
-                No roles found — the bot may still be syncing this server (retries shortly).
+                {t("No roles found — the bot may still be syncing this server (retries shortly).")}
               </span>
             )}
           </div>
@@ -517,7 +532,7 @@ export function AnnouncementComposer({
 
       <div className="flex items-center gap-3">
         <Button type="submit" variant="secondary" disabled={!valid || pending}>
-          {pending ? "Publishing…" : "Publish"}
+          {pending ? t("Publishing…") : t("Publish")}
         </Button>
         {done && <span className="text-osrs-green text-sm">{done}</span>}
       </div>

@@ -36,11 +36,13 @@ import { ActivityEventTeamsView } from "@/components/activity/event-teams-view";
 import { ActivityEventTeamView } from "@/components/activity/event-team-view";
 import { PendingReviewPrompt } from "@/components/activity/pending-review-prompt";
 import { ActivitySubmitView } from "@/components/activity/submit-view";
+import { useT } from "@/lib/i18n/areas/activity";
+import { msg } from "@/lib/i18n";
 
 const TABS: { key: ActivityTab; label: string; root: ActivityView; icon: React.ReactNode }[] = [
   {
     key: "home",
-    label: "Home",
+    label: msg("Home"),
     root: { name: "home" },
     icon: (
       <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
@@ -51,7 +53,7 @@ const TABS: { key: ActivityTab; label: string; root: ActivityView; icon: React.R
   },
   {
     key: "ranks",
-    label: "Ranks",
+    label: msg("Ranks"),
     root: { name: "ranks", tab: "players" },
     icon: (
       <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
@@ -62,7 +64,7 @@ const TABS: { key: ActivityTab; label: string; root: ActivityView; icon: React.R
   },
   {
     key: "events",
-    label: "Events",
+    label: msg("Events"),
     root: { name: "events" },
     icon: (
       <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
@@ -73,7 +75,7 @@ const TABS: { key: ActivityTab; label: string; root: ActivityView; icon: React.R
   },
   {
     key: "me",
-    label: "Me",
+    label: msg("Me"),
     root: { name: "me" },
     icon: (
       <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
@@ -117,40 +119,40 @@ function viewMaxWidth(view: ActivityView): string {
 function presenceLabel(view: ActivityView): string {
   switch (view.name) {
     case "ranks":
-      return view.tab === "pbs" ? "Browsing personal bests" : "Browsing leaderboards";
+      return view.tab === "pbs" ? msg("Browsing personal bests") : msg("Browsing leaderboards");
     case "events":
     case "event":
-      return "Watching a clan event";
+      return msg("Watching a clan event");
     case "event-review":
-      return "Reviewing event completions";
+      return msg("Reviewing event completions");
     case "event-players":
-      return "Checking event standings";
+      return msg("Checking event standings");
     case "event-teams":
-      return "Checking team standings";
+      return msg("Checking team standings");
     case "event-team":
-      return "Checking their team";
+      return msg("Checking their team");
     case "player":
-      return "Viewing a player profile";
+      return msg("Viewing a player profile");
     case "group":
-      return "Viewing a clan";
+      return msg("Viewing a clan");
     case "pb-board":
-      return "Comparing boss times";
+      return msg("Comparing boss times");
     case "npc":
-      return "Looking up a boss";
+      return msg("Looking up a boss");
     case "item":
-      return "Looking up an item";
+      return msg("Looking up an item");
     case "news":
-      return "Reading the news";
+      return msg("Reading the news");
     case "player-recap":
-      return "Looking back on a month";
+      return msg("Looking back on a month");
     case "me":
-      return "Checking their progress";
+      return msg("Checking their progress");
     case "submit":
-      return "Submitting a drop";
+      return msg("Submitting a drop");
     case "group-setup":
-      return "Setting up their clan";
+      return msg("Setting up their clan");
     default:
-      return "Browsing the tracker";
+      return msg("Browsing the tracker");
   }
 }
 
@@ -200,14 +202,15 @@ function renderView(
 }
 
 export function ActivityShell() {
+  const t = useT();
   const nav = useActivityNav();
   const { guildId } = useActivityData();
   const [participants, setParticipants] = useState<ActivityParticipant[]>([]);
 
   useEffect(() => watchParticipants(setParticipants), []);
   useEffect(() => {
-    setViewActivity("DropTracker", presenceLabel(nav.view));
-  }, [nav.view]);
+    setViewActivity("DropTracker", t(presenceLabel(nav.view)));
+  }, [nav.view, t]);
 
   const shown = participants.slice(0, 4);
   const extra = participants.length - shown.length;
@@ -227,7 +230,7 @@ export function ActivityShell() {
         </span>
         <span className="min-w-0 flex-1" />
         {shown.length > 0 && (
-          <span className="flex items-center" aria-label={`${participants.length} people here`}>
+          <span className="flex items-center" aria-label={t.plural(participants.length, "{count} person here", "{count} people here")}>
             {shown.map((p) => (
               <img
                 key={p.id}
@@ -247,24 +250,24 @@ export function ActivityShell() {
       {/* Sidebar (md+) + view area */}
       <div className="flex min-h-0 flex-1">
         <nav
-          aria-label="Sections"
+          aria-label={t("Sections")}
           className="border-osrs-bronze/25 bg-osrs-surface-1/60 hidden w-48 shrink-0 flex-col gap-1 border-r p-3 md:flex"
         >
-          {TABS.map((t) => {
-            const active = tabOf(nav.root) === t.key;
+          {TABS.map((tab) => {
+            const active = tabOf(nav.root) === tab.key;
             return (
               <button
-                key={t.key}
+                key={tab.key}
                 aria-current={active ? "page" : undefined}
-                onClick={() => nav.setRoot(t.root)}
+                onClick={() => nav.setRoot(tab.root)}
                 className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-[13px] font-semibold transition-colors ${
                   active
                     ? "bg-osrs-surface-3 text-osrs-gold-bright"
                     : "text-osrs-parchment-dark/60 hover:bg-osrs-surface-2/60 hover:text-osrs-parchment"
                 }`}
               >
-                {t.icon}
-                {t.label}
+                {tab.icon}
+                {t(tab.label)}
               </button>
             );
           })}
@@ -281,23 +284,23 @@ export function ActivityShell() {
 
       {/* Bottom tab bar (small screens) */}
       <nav
-        aria-label="Sections"
+        aria-label={t("Sections")}
         className="border-osrs-bronze/25 bg-osrs-surface-1/95 grid shrink-0 grid-cols-4 border-t md:hidden"
         style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       >
-        {TABS.map((t) => {
-          const active = tabOf(nav.root) === t.key;
+        {TABS.map((tab) => {
+          const active = tabOf(nav.root) === tab.key;
           return (
             <button
-              key={t.key}
+              key={tab.key}
               aria-current={active ? "page" : undefined}
-              onClick={() => nav.setRoot(t.root)}
+              onClick={() => nav.setRoot(tab.root)}
               className={`flex flex-col items-center gap-0.5 py-2 text-[10px] tracking-wide transition-colors ${
                 active ? "text-osrs-gold-bright" : "text-osrs-parchment-dark/50"
               }`}
             >
-              {t.icon}
-              {t.label}
+              {tab.icon}
+              {t(tab.label)}
             </button>
           );
         })}

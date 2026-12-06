@@ -17,9 +17,13 @@ import { GroupPageView } from "@/components/page-layout/group-page-view";
 import { PlayerPageView } from "@/components/page-layout/player-page-view";
 import { PreviewBridge } from "@/components/page-layout/preview-bridge";
 import { EmptyState } from "@/components/ui";
+import { getT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Preview", robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Preview"), robots: { index: false, follow: false } };
+}
 
 export default async function GroupLayoutPreview({
   params,
@@ -46,10 +50,11 @@ export default async function GroupLayoutPreview({
       viewer.players[0]?.id ||
       null;
     if (!sample) {
+      const t = await getT();
       return (
         <EmptyState
-          title="No member to preview with yet"
-          hint="Once a member has a profile, the member layout previews on it."
+          title={t("No member to preview with yet")}
+          hint={t("Once a member has a profile, the member layout previews on it.")}
         />
       );
     }

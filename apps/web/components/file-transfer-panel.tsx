@@ -15,6 +15,8 @@ import type { FileTransfer } from "@droptracker/api-types";
 import { Alert, Card, EmptyState, Textarea } from "@/components/ui";
 import { formatBytes, formatRelativeTime } from "@/lib/format";
 import { expiryLabel, transferDownloadUrl } from "@/lib/file-transfers";
+import { rich } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/account";
 
 export function FileTransferPanel({
   transfers,
@@ -25,6 +27,7 @@ export function FileTransferPanel({
   maxBytes: number;
   retentionDays: number;
 }) {
+  const t = useT();
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
@@ -40,7 +43,12 @@ export function FileTransferPanel({
     // Checked here as well as server-side so a 25 MB mistake fails instantly
     // instead of after the whole body has been pushed up the wire.
     if (file.size > maxBytes) {
-      setError(`That file is ${formatBytes(file.size)} — the limit is ${formatBytes(maxBytes)}.`);
+      setError(
+        t("That file is {size} — the limit is {max}.", {
+          size: formatBytes(file.size),
+          max: formatBytes(maxBytes),
+        }),
+      );
       return;
     }
     setError(null);
@@ -53,7 +61,7 @@ export function FileTransferPanel({
       const res = await fetch("/api/file-transfers", { method: "POST", body: form });
       if (!res.ok) {
         const body = (await res.json().catch(() => null)) as { error?: string } | null;
-        throw new Error(body?.error || `Upload failed (${res.status}).`);
+        throw new Error(body?.error || t("Upload failed ({status}).", { status: res.status }));
       }
       setSent(file.name);
       setFile(null);
@@ -61,7 +69,7 @@ export function FileTransferPanel({
       if (inputRef.current) inputRef.current.value = "";
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't upload that file.");
+      setError(err instanceof Error ? err.message : t("Couldn't upload that file."));
     } finally {
       setBusy(false);
     }
@@ -73,7 +81,7 @@ export function FileTransferPanel({
         <form onSubmit={onSubmit} className="space-y-3">
           <div>
             <label htmlFor="transfer-file" className="mb-1 block text-sm font-medium">
-              Choose a file
+              {t("Choose a file")}
             </label>
             <input
               id="transfer-file"
@@ -86,13 +94,15 @@ export function FileTransferPanel({
               className="text-osrs-parchment-dark/80 file:border-osrs-bronze/40 file:bg-osrs-surface-2 file:text-osrs-parchment hover:file:border-osrs-gold/60 block w-full text-sm file:mr-3 file:cursor-pointer file:rounded-lg file:border file:px-3 file:py-1.5 file:text-sm"
             />
             <p className="text-osrs-parchment-dark/50 mt-1 text-xs">
-              Any file type, up to {formatBytes(maxBytes)}.
+              {t("Any file type, up to {max}.", { max: formatBytes(maxBytes) })}
             </p>
           </div>
 
           <div>
             <label htmlFor="transfer-note" className="mb-1 block text-sm font-medium">
-              Note <span className="text-osrs-parchment-dark/50">(optional)</span>
+              {rich(t, "Note <muted>(optional)</muted>", {
+                muted: (c) => <span className="text-osrs-parchment-dark/50">{c}</span>,
+              })}
             </label>
             <Textarea
               id="transfer-note"
@@ -100,47 +110,50 @@ export function FileTransferPanel({
               onChange={(e) => setNote(e.target.value)}
               rows={2}
               maxLength={2000}
-              placeholder="What is this file, and what do you need done with it?"
+              placeholder={t("What is this file, and what do you need done with it?")}
               className="w-full"
             />
           </div>
 
           {error && <Alert>{error}</Alert>}
-          {sent && <Alert variant="success">Sent {sent}. Staff can see it now.</Alert>}
+          {sent && <Alert variant="success">{t("Sent {name}. Staff can see it now.", { name: sent })}</Alert>}
 
           <button
             type="submit"
             disabled={!file || busy}
             className="bg-osrs-bronze hover:bg-osrs-bronze/80 text-osrs-parchment rounded-lg px-4 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40"
           >
-            {busy ? "Uploading…" : "Send file"}
+            {busy ? t("Uploading…") : t("Send file")}
           </button>
         </form>
       </Card>
 
       {transfers.length === 0 ? (
         <EmptyState
-          title="Nothing sent yet"
-          hint={`Files you send here are visible to site staff, who can reply with an updated copy. Everything is removed ${retentionDays} days after the last version.`}
+          title={t("Nothing sent yet")}
+          hint={t(
+            "Files you send here are visible to site staff, who can reply with an updated copy. Everything is removed {days} days after the last version.",
+            { days: retentionDays },
+          )}
         />
       ) : (
         <div className="space-y-4">
-          {transfers.map((t) => (
-            <Card key={t.id} padding="p-4">
+          {transfers.map((transfer) => (
+            <Card key={transfer.id} padding="p-4">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h2 className="text-osrs-gold font-medium">{t.title}</h2>
+                <h2 className="text-osrs-gold font-medium">{transfer.title}</h2>
                 <span className="text-osrs-parchment-dark/50 text-xs">
-                  {expiryLabel(t.expires_at, now)}
+                  {expiryLabel(transfer.expires_at, now, t)}
                 </span>
               </div>
-              {t.note && (
+              {transfer.note && (
                 <p className="text-osrs-parchment-dark/70 mt-1 text-sm whitespace-pre-wrap">
-                  {t.note}
+                  {transfer.note}
                 </p>
               )}
 
               <ul className="divide-osrs-bronze/15 mt-3 divide-y text-sm">
-                {[...t.versions]
+                {[...transfer.versions]
                   .sort((a, b) => b.version - a.version)
                   .map((v) => (
                     <li
@@ -154,26 +167,26 @@ export function FileTransferPanel({
                         <span className="break-all">{v.filename}</span>
                         <span className="text-osrs-parchment-dark/50 ml-2 text-xs">
                           {formatBytes(v.size_bytes)} ·{" "}
-                          {v.uploaded_by_role === "staff" ? "from staff" : "yours"} ·{" "}
-                          {formatRelativeTime(v.created_at)}
+                          {v.uploaded_by_role === "staff" ? t("from staff") : t("yours")} ·{" "}
+                          {formatRelativeTime(v.created_at, t)}
                         </span>
                       </div>
                       <div className="flex shrink-0 items-center gap-3">
                         {v.can_preview && (
                           <a
-                            href={transferDownloadUrl(t.id, v.version, { inline: true })}
+                            href={transferDownloadUrl(transfer.id, v.version, { inline: true })}
                             target="_blank"
                             rel="noreferrer"
                             className="text-osrs-gold-bright text-xs hover:underline"
                           >
-                            View
+                            {t("View")}
                           </a>
                         )}
                         <a
-                          href={transferDownloadUrl(t.id, v.version)}
+                          href={transferDownloadUrl(transfer.id, v.version)}
                           className="text-osrs-gold-bright text-xs hover:underline"
                         >
-                          Download
+                          {t("Download")}
                         </a>
                       </div>
                     </li>

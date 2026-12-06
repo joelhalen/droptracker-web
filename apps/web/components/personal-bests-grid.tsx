@@ -15,6 +15,7 @@ import type { PersonalBestSummary } from "@droptracker/api-types";
 import { Button, Card } from "@/components/ui";
 import { PbLoadout } from "@/components/pb-loadout";
 import { PbTime } from "@/components/pb-time";
+import { useT } from "@/lib/i18n/areas/players";
 
 const IMG_BASE = "https://www.droptracker.io/img";
 const INITIAL_CARDS = 12;
@@ -34,6 +35,7 @@ export function PersonalBestsGrid({
    * its own PB board for the boss instead. */
   onOpenBoss?: (pb: PersonalBestSummary) => void;
 }) {
+  const t = useT();
   const [showAll, setShowAll] = useState(false);
   // Which entry has its loadout open. One at a time: the panels are large, and
   // opening several turns the grid into a wall of item icons.
@@ -86,7 +88,7 @@ export function PersonalBestsGrid({
                   }
                   className="text-osrs-parchment-dark/70 hover:text-osrs-gold-bright mt-2 text-xs transition-colors"
                 >
-                  {openLoadout === pb.pb_id ? "Hide gear" : "Show gear"}
+                  {openLoadout === pb.pb_id ? t("Hide gear") : t("Show gear")}
                 </button>
                 {openLoadout === pb.pb_id && (
                   <div className="border-osrs-bronze/20 mt-3 border-t pt-3">
@@ -106,7 +108,7 @@ export function PersonalBestsGrid({
           onClick={() => setShowAll((v) => !v)}
           className="mt-4"
         >
-          {showAll ? "Show fewer" : `Show all ${pbs.length.toLocaleString()} personal bests`}
+          {showAll ? t("Show fewer") : t("Show all {count} personal bests", { count: pbs.length.toLocaleString() })}
         </Button>
       )}
     </div>

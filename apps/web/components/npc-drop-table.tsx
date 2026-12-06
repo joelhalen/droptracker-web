@@ -12,19 +12,21 @@ import { EntityHoverCard } from "@/components/entity-hover-card";
 import { EntityLink } from "@/components/entity-link";
 import { Badge, Card, EmptyState } from "@/components/ui";
 import { formatRarity, formatRelativeTime } from "@/lib/format";
+import { useT } from "@/lib/i18n/areas/players";
 
 const COLLAPSED_ROWS = 20;
 
 export function NpcDropTableCard({ table }: { table: NpcDropTable }) {
+  const t = useT();
   const [expanded, setExpanded] = useState(false);
 
   if (table.items.length === 0) {
     return (
       <Card>
-        <h2 className="text-osrs-gold mb-3 text-lg font-semibold">Drop table</h2>
+        <h2 className="text-osrs-gold mb-3 text-lg font-semibold">{t("Drop table")}</h2>
         <EmptyState
-          title="No drop table on record"
-          hint="We don't have wiki drop data for this NPC yet."
+          title={t("No drop table on record")}
+          hint={t("We don't have wiki drop data for this NPC yet.")}
         />
       </Card>
     );
@@ -36,16 +38,15 @@ export function NpcDropTableCard({ table }: { table: NpcDropTable }) {
   return (
     <Card>
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-osrs-gold text-lg font-semibold">Drop table</h2>
+        <h2 className="text-osrs-gold text-lg font-semibold">{t("Drop table")}</h2>
         <span className="text-osrs-parchment-dark/60 text-xs">
-          {table.items.length.toLocaleString()} items · sourced from the OSRS Wiki
+          {t("{count} items · sourced from the OSRS Wiki", { count: table.items.length.toLocaleString() })}
         </span>
       </div>
 
       {table.last_drops_status === "building" && (
         <p className="text-osrs-parchment-dark/60 border-osrs-bronze/30 bg-osrs-surface-2/50 mb-3 rounded border px-3 py-2 text-xs">
-          &ldquo;Last received&rdquo; data for this NPC is warming up — it&apos;ll
-          appear here in a few minutes.
+          {t("“Last received” data for this NPC is warming up — it'll appear here in a few minutes.")}
         </p>
       )}
 
@@ -53,10 +54,10 @@ export function NpcDropTableCard({ table }: { table: NpcDropTable }) {
         <table className="w-full min-w-[34rem] text-sm">
           <thead>
             <tr className="text-osrs-parchment-dark/60 border-osrs-bronze/30 border-b text-left text-xs tracking-wide uppercase">
-              <th className="py-2 pr-3 font-medium">Item</th>
-              <th className="py-2 pr-3 font-medium">Qty</th>
-              <th className="py-2 pr-3 font-medium">Rarity</th>
-              <th className="py-2 font-medium">Last received</th>
+              <th className="py-2 pr-3 font-medium">{t("Item")}</th>
+              <th className="py-2 pr-3 font-medium">{t("Qty")}</th>
+              <th className="py-2 pr-3 font-medium">{t("Rarity")}</th>
+              <th className="py-2 font-medium">{t("Last received")}</th>
             </tr>
           </thead>
           <tbody className="divide-osrs-bronze/15 divide-y">
@@ -72,8 +73,8 @@ export function NpcDropTableCard({ table }: { table: NpcDropTable }) {
                     <img src={row.icon_url} alt="" className="size-6 shrink-0 object-contain" />
                     <span className="truncate">{row.name}</span>
                     {row.noted && (
-                      <Badge variant="neutral" title="Dropped as a bank note">
-                        noted
+                      <Badge variant="neutral" title={t("Dropped as a bank note")}>
+                        {t("noted")}
                       </Badge>
                     )}
                   </EntityLink>
@@ -84,11 +85,11 @@ export function NpcDropTableCard({ table }: { table: NpcDropTable }) {
                 <td
                   className="py-2 pr-3 whitespace-nowrap tabular-nums"
                   title={
-                    row.rarity < 1 ? `${(row.rarity * 100).toPrecision(3)}% per roll` : undefined
+                    row.rarity < 1 ? t("{pct}% per roll", { pct: (row.rarity * 100).toPrecision(3) }) : undefined
                   }
                 >
                   <span className={row.rarity >= 1 ? "text-osrs-green" : rarityClass(row.rarity)}>
-                    {formatRarity(row.rarity)}
+                    {formatRarity(row.rarity, t)}
                   </span>
                   {row.rolls > 1 && (
                     <span className="text-osrs-parchment-dark/50 ml-1 text-xs">×{row.rolls}</span>
@@ -113,12 +114,12 @@ export function NpcDropTableCard({ table }: { table: NpcDropTable }) {
                         </EntityLink>
                       </EntityHoverCard>
                       <span className="text-osrs-parchment-dark/50 shrink-0">
-                        {formatRelativeTime(row.last_drop.ts)}
+                        {formatRelativeTime(row.last_drop.ts, t)}
                       </span>
                     </span>
                   ) : (
                     <span className="text-osrs-parchment-dark/40 text-xs">
-                      {table.last_drops_status === "building" ? "…" : "Never tracked"}
+                      {table.last_drops_status === "building" ? "…" : t("Never tracked")}
                     </span>
                   )}
                 </td>
@@ -134,7 +135,7 @@ export function NpcDropTableCard({ table }: { table: NpcDropTable }) {
           onClick={() => setExpanded(true)}
           className="text-osrs-gold-bright hover:text-osrs-gold mt-3 text-sm font-medium transition-colors"
         >
-          Show all {table.items.length.toLocaleString()} items ↓
+          {t("Show all {count} items ↓", { count: table.items.length.toLocaleString() })}
         </button>
       )}
       {expanded && table.items.length > COLLAPSED_ROWS && (
@@ -143,7 +144,7 @@ export function NpcDropTableCard({ table }: { table: NpcDropTable }) {
           onClick={() => setExpanded(false)}
           className="text-osrs-parchment-dark/60 hover:text-osrs-gold mt-3 ml-4 text-sm transition-colors"
         >
-          Collapse
+          {t("Collapse")}
         </button>
       )}
     </Card>

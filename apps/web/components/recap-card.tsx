@@ -11,6 +11,13 @@ import { RECAP_CARD_CSS } from "./recap-card.styles";
 import { rankPlaque } from "@/lib/recap-rank";
 import { EmbedImg } from "@/components/entity-link";
 import { metricIconUrl, metricLabel } from "@/lib/osrs-metrics";
+import { msg, type Translator } from "@/lib/i18n";
+import { makeTranslator } from "@/lib/i18n/core";
+
+// i18n-area: groups
+// Not a client component (server pages render it too), so it can't call a
+// `useT` hook: callers pass `t`, and without one the card renders in English.
+const ENGLISH: Translator = makeTranslator("en", null);
 
 /**
  * The recap poster — one component rendered in two places:
@@ -48,19 +55,31 @@ import { metricIconUrl, metricLabel } from "@/lib/osrs-metrics";
 const CARD_UNITS = 68.75;
 
 const PERIOD_MONTHS = [
-  "January", "February", "March", "April", "May", "June",
-  "July", "August", "September", "October", "November", "December",
+  msg("January"), msg("February"), msg("March"), msg("April"), msg("May"), msg("June"),
+  msg("July"), msg("August"), msg("September"), msg("October"), msg("November"), msg("December"),
 ];
 
-const MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MONTHS_SHORT = [
+  msg("Jan"), msg("Feb"), msg("Mar"), msg("Apr"), msg("May"), msg("Jun"),
+  msg("Jul"), msg("Aug"), msg("Sep"), msg("Oct"), msg("Nov"), msg("Dec"),
+];
 
-const WEEKDAYS = ["Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays", "Sundays"];
+/** The prime-time hint for each weekday, Monday first. */
+const PRIME_DAY_HINTS = [
+  msg("most active · Mondays"),
+  msg("most active · Tuesdays"),
+  msg("most active · Wednesdays"),
+  msg("most active · Thursdays"),
+  msg("most active · Fridays"),
+  msg("most active · Saturdays"),
+  msg("most active · Sundays"),
+];
 
-export function formatPeriod(period: string): string {
+export function formatPeriod(period: string, t: Translator = ENGLISH): string {
   if (period.length === 4) return period;
   const [year, month] = period.split("-");
   const name = PERIOD_MONTHS[Number(month) - 1];
-  return name ? `${name} ${year}` : period;
+  return name ? `${t(name)} ${year}` : period;
 }
 
 /** "2025-06" → "May" — the month a delta is measured against. */
@@ -79,32 +98,33 @@ function previousMonthName(period: string): string | null {
  * going through Date would silently shift the printed day by one wherever the
  * rendering process isn't on UTC, and the page and the PNG could disagree.
  */
-function formatIsoDay(iso: string, withYear = false): string | null {
+function formatIsoDay(iso: string, withYear = false, t: Translator = ENGLISH): string | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
   if (!m) return null;
-  const month = MONTHS_SHORT[Number(m[2]) - 1];
-  if (!month) return null;
+  const short = MONTHS_SHORT[Number(m[2]) - 1];
+  if (!short) return null;
+  const month = t(short);
   return withYear ? `${Number(m[3])} ${month} ${m[1]}` : `${Number(m[3])} ${month}`;
 }
 
 const ACHIEVEMENT_LABELS: Record<string, string> = {
-  pbs: "Personal bests",
-  clog_slots: "Log slots",
-  cas: "Combat achievements",
-  pets: "Pets",
-  quests: "Quests",
-  diaries: "Diaries",
-  deaths: "Deaths",
-  slayer_tasks: "Slayer tasks",
-  pvp_kills: "PvP kills",
+  pbs: msg("Personal bests"),
+  clog_slots: msg("Log slots"),
+  cas: msg("Combat achievements"),
+  pets: msg("Pets"),
+  quests: msg("Quests"),
+  diaries: msg("Diaries"),
+  deaths: msg("Deaths"),
+  slayer_tasks: msg("Slayer tasks"),
+  pvp_kills: msg("PvP kills"),
 };
 
 const SUPERLATIVE_LABELS: Record<string, string> = {
-  most_pbs: "Most personal bests",
-  most_clog_slots: "Most log slots",
-  most_cas: "Most combat achv.",
-  most_pets: "Most pets",
-  most_deaths: "Most deaths",
+  most_pbs: msg("Most personal bests"),
+  most_clog_slots: msg("Most log slots"),
+  most_cas: msg("Most combat achv."),
+  most_pets: msg("Most pets"),
+  most_deaths: msg("Most deaths"),
 };
 
 /* ── small presentational pieces ─────────────────────────────────────────── */
@@ -201,12 +221,14 @@ function ReceiverLine({
 }
 
 function MiniStat({
+  t,
   label,
   value,
   hint,
   delta,
   deltaVs,
 }: {
+  t: Translator;
   label: string;
   value: string;
   hint?: string;
@@ -220,7 +242,7 @@ function MiniStat({
       <div className="dtrc-mini-num">{value}</div>
       {delta !== null && delta !== undefined ? (
         <div className={`dtrc-chip ${delta >= 0 ? "dtrc-chip-up" : "dtrc-chip-down"}`}>
-          {delta >= 0 ? "▲" : "▼"} {Math.abs(delta)}% vs {deltaVs}
+          {delta >= 0 ? "▲" : "▼"} {t("{pct}% vs {period}", { pct: Math.abs(delta), period: deltaVs })}
         </div>
       ) : hint ? (
         <div className="dtrc-mini-hint">{hint}</div>
@@ -315,6 +337,7 @@ export function RecapCard({
   fluid = false,
   layout = "auto",
   design = null,
+  t = ENGLISH,
 }: {
   recap: Recap;
   /** Explicit CSS width. Omit on the capture route, which sizes its wrapper. */
@@ -334,11 +357,13 @@ export function RecapCard({
    * also what every player card and annual fold gets.
    */
   design?: RecapDesign | null;
+  /** The page's translator; omitted (the capture route, mini-sites) = English. */
+  t?: Translator;
 }) {
   const { totals, rank, subject } = recap;
   const hidden: ReadonlySet<number> = new Set(design?.hidden_players ?? []);
   const isGroup = recap.scope === "group";
-  const plaque = rankPlaque(rank, isGroup);
+  const plaque = rankPlaque(rank, isGroup, t);
   const isAnnual = recap.period.length === 4;
   const loot = totals.loot ?? totals.loot_rollup ?? 0;
 
@@ -346,7 +371,8 @@ export function RecapCard({
   // "+100%" against a zero baseline is noise, not a story.
   const prev = rank?.previous_loot ?? 0;
   const delta = prev > 0 ? Math.round(((loot - prev) / prev) * 100) : null;
-  const prevLabel = isAnnual ? "previous year" : (previousMonthName(recap.period) ?? "previous");
+  const prevMonth = previousMonthName(recap.period);
+  const prevLabel = isAnnual ? t("previous year") : prevMonth ? t(prevMonth) : t("previous");
 
   // Efficient hours bossed, on the same terms as the loot figure: absent unless
   // it was harvested, and no movement chip without a real baseline to move from.
@@ -358,9 +384,11 @@ export function RecapCard({
   // The clan's item floor, stated wherever it applies so a total that leaves out
   // runes and coins never reads as the clan's whole month.
   const floorNote = recap.item_floor
-    ? `Items worth ${formatGp(recap.item_floor).replace(/\.?0+([KMB])$/, "$1")}+ each`
+    ? t("Items worth {value}+ each", {
+        value: formatGp(recap.item_floor).replace(/\.?0+([KMB])$/, "$1"),
+      })
     : recap.item_floor_mixed
-      ? "Item minimum changed during the year"
+      ? t("Item minimum changed during the year")
       : null;
 
   const npcAvailable = recap.npc_data_available !== false && recap.top_npcs.length > 0;
@@ -398,60 +426,71 @@ export function RecapCard({
     const heroPlaque = (key: string): React.ReactNode => {
       switch (key) {
         case "drops":
-          return totals.drops ? <MiniStat key={key} label="Drops" value={totals.drops.toLocaleString()} /> : null;
+          return totals.drops ? <MiniStat t={t} key={key} label={t("Drops")} value={totals.drops.toLocaleString()} /> : null;
         case "unique_items":
           return totals.unique_items ? (
-            <MiniStat key={key} label="Unique items" value={totals.unique_items.toLocaleString()} />
+            <MiniStat t={t} key={key} label={t("Unique items")} value={totals.unique_items.toLocaleString()} />
           ) : null;
         case "rank":
-          return plaque ? <MiniStat key={key} label={plaque.label} value={plaque.value} hint={plaque.hint} /> : null;
+          return plaque ? <MiniStat t={t} key={key} label={plaque.label} value={plaque.value} hint={plaque.hint} /> : null;
         case "members":
           return totals.members_active ? (
             <MiniStat
+              t={t}
               key={key}
-              label="Members looting"
+              label={t("Members looting")}
               value={totals.members_active.toLocaleString()}
-              hint={totals.members_total ? `of ${totals.members_total.toLocaleString()}` : undefined}
+              hint={
+                totals.members_total
+                  ? t("of {total}", { total: totals.members_total.toLocaleString() })
+                  : undefined
+              }
             />
           ) : null;
         case "ehb":
           return ehb !== undefined && ehb > 0 ? (
             <MiniStat
+              t={t}
               key={key}
-              label="EHB gained"
+              label={t("EHB gained")}
               value={ehb.toLocaleString(undefined, { maximumFractionDigits: 1 })}
               delta={ehbDelta}
               deltaVs={prevLabel}
-              hint="efficient hours bossed"
+              hint={t("efficient hours bossed")}
             />
           ) : null;
         case "ehp":
           return totals.ehp ? (
-            <MiniStat key={key} label="EHP gained" value={totals.ehp.toLocaleString(undefined, { maximumFractionDigits: 1 })} hint="efficient hours played" />
+            <MiniStat t={t} key={key} label={t("EHP gained")} value={totals.ehp.toLocaleString(undefined, { maximumFractionDigits: 1 })} hint={t("efficient hours played")} />
           ) : null;
         case "xp":
-          return totals.xp ? <MiniStat key={key} label="XP gained" value={formatGp(totals.xp)} /> : null;
+          return totals.xp ? <MiniStat t={t} key={key} label={t("XP gained")} value={formatGp(totals.xp)} /> : null;
         case "levels":
-          return totals.levels ? <MiniStat key={key} label="Levels gained" value={totals.levels.toLocaleString()} /> : null;
+          return totals.levels ? <MiniStat t={t} key={key} label={t("Levels gained")} value={totals.levels.toLocaleString()} /> : null;
         case "kills":
-          return totals.kills ? <MiniStat key={key} label="Boss kills" value={totals.kills.toLocaleString()} /> : null;
+          return totals.kills ? <MiniStat t={t} key={key} label={t("Boss kills")} value={totals.kills.toLocaleString()} /> : null;
         case "prime_time":
           return primeHour !== null ? (
             <MiniStat
+              t={t}
               key={key}
-              label="Prime time"
+              label={t("Prime time")}
               value={`${String(primeHour).padStart(2, "0")}:00 UTC`}
-              hint={primeDay !== null ? `most active · ${WEEKDAYS[primeDay]}` : "most active hour"}
+              hint={
+                primeDay !== null
+                  ? t(PRIME_DAY_HINTS[primeDay] ?? "most active hour")
+                  : t("most active hour")
+              }
             />
           ) : null;
         case "sources":
-          return totals.unique_npcs ? <MiniStat key={key} label="Sources" value={totals.unique_npcs.toLocaleString()} /> : null;
+          return totals.unique_npcs ? <MiniStat t={t} key={key} label={t("Sources")} value={totals.unique_npcs.toLocaleString()} /> : null;
         case "clog_slots":
         case "pets":
         case "pbs":
         case "cas": {
           const value = ach[key] ?? 0;
-          return value > 0 ? <MiniStat key={key} label={ACHIEVEMENT_LABELS[key] ?? key} value={value.toLocaleString()} /> : null;
+          return value > 0 ? <MiniStat t={t} key={key} label={t(ACHIEVEMENT_LABELS[key] ?? key)} value={value.toLocaleString()} /> : null;
         }
         default:
           return null;
@@ -464,22 +503,27 @@ export function RecapCard({
     }
   } else {
   if (totals.drops) {
-    minis.push(<MiniStat key="drops" label="Drops" value={totals.drops.toLocaleString()} />);
+    minis.push(<MiniStat t={t} key="drops" label={t("Drops")} value={totals.drops.toLocaleString()} />);
   }
   if (totals.unique_items) {
     minis.push(
-      <MiniStat key="uniq" label="Unique items" value={totals.unique_items.toLocaleString()} />,
+      <MiniStat t={t} key="uniq" label={t("Unique items")} value={totals.unique_items.toLocaleString()} />,
     );
   }
   if (plaque) {
-    minis.push(<MiniStat key="rank" label={plaque.label} value={plaque.value} hint={plaque.hint} />);
+    minis.push(<MiniStat t={t} key="rank" label={plaque.label} value={plaque.value} hint={plaque.hint} />);
   } else if (totals.members_active) {
     minis.push(
       <MiniStat
+        t={t}
         key="members"
-        label="Members looting"
+        label={t("Members looting")}
         value={totals.members_active.toLocaleString()}
-        hint={totals.members_total ? `of ${totals.members_total.toLocaleString()}` : undefined}
+        hint={
+                totals.members_total
+                  ? t("of {total}", { total: totals.members_total.toLocaleString() })
+                  : undefined
+              }
       />,
     );
   }
@@ -487,9 +531,10 @@ export function RecapCard({
     const month = Number(recap.peak_month.period.split("-")[1]);
     minis.push(
       <MiniStat
+        t={t}
         key="peak"
-        label="Best month"
-        value={MONTHS_SHORT[month - 1] ?? recap.peak_month.period}
+        label={t("Best month")}
+        value={MONTHS_SHORT[month - 1] ? t(MONTHS_SHORT[month - 1]!) : recap.peak_month.period}
         hint={formatGp(recap.peak_month.loot)}
       />,
     );
@@ -500,28 +545,34 @@ export function RecapCard({
   if (ehb !== undefined && ehb > 0 && minis.length < 4) {
     minis.push(
       <MiniStat
+        t={t}
         key="ehb"
-        label="EHB gained"
+        label={t("EHB gained")}
         value={ehb.toLocaleString(undefined, { maximumFractionDigits: 1 })}
         delta={ehbDelta}
         deltaVs={prevLabel}
-        hint="efficient hours bossed"
+        hint={t("efficient hours bossed")}
       />,
     );
   }
   if (primeHour !== null && minis.length < 4) {
     minis.push(
       <MiniStat
+        t={t}
         key="prime"
-        label="Prime time"
+        label={t("Prime time")}
         value={`${String(primeHour).padStart(2, "0")}:00 UTC`}
-        hint={primeDay !== null ? `most active · ${WEEKDAYS[primeDay]}` : "most active hour"}
+        hint={
+                primeDay !== null
+                  ? t(PRIME_DAY_HINTS[primeDay] ?? "most active hour")
+                  : t("most active hour")
+              }
       />,
     );
   }
   if (!totals.unique_items && totals.unique_npcs && minis.length < 4) {
     minis.push(
-      <MiniStat key="npcs" label="Sources" value={totals.unique_npcs.toLocaleString()} />,
+      <MiniStat t={t} key="npcs" label={t("Sources")} value={totals.unique_npcs.toLocaleString()} />,
     );
   }
   }
@@ -529,7 +580,7 @@ export function RecapCard({
   /* ── panels ────────────────────────────────────────────────────────────── */
   const gallery =
     items.length > 0 ? (
-      <Panel key="gallery" title={isAnnual ? "Loot of the year" : "Loot gallery"}>
+      <Panel key="gallery" title={isAnnual ? t("Loot of the year") : t("Loot gallery")}>
         <div className="dtrc-gal">
           {items.map((item) => (
             <div className="dtrc-slot" key={item.item_id ?? item.name}>
@@ -550,15 +601,15 @@ export function RecapCard({
 
   const monthBars =
     byMonth.length > 1 ? (
-      <Panel key="months" title="Month by month">
-        <MonthBars months={byMonth} peak={recap.peak_month?.period} />
+      <Panel key="months" title={t("Month by month")}>
+        <MonthBars months={byMonth} peak={recap.peak_month?.period} t={t} />
       </Panel>
     ) : null;
 
   const topNpcs = recap.top_npcs.slice(0, countOf(design, "sources", 5));
   const npcMax = Math.max(...topNpcs.map((n) => n.loot), 1);
   const sources = npcAvailable ? (
-    <Panel key="sources" title="Top sources" grow>
+    <Panel key="sources" title={t("Top sources")} grow>
       <div className="dtrc-rows">
         {topNpcs.map((npc) => (
           <div className="dtrc-row" key={npc.npc_id ?? npc.name}>
@@ -577,7 +628,7 @@ export function RecapCard({
   const memberMax = Math.max(...members.map((m) => m.loot), 1);
   const memberPanel =
     members.length > 0 ? (
-      <Panel key="members" title="Top members" grow>
+      <Panel key="members" title={t("Top members")} grow>
         <div className="dtrc-rows">
           {members.map((member, i) => (
             <div className="dtrc-row" key={member.player_id}>
@@ -586,7 +637,7 @@ export function RecapCard({
                 style={{ width: `${(member.loot / memberMax) * 100}%` }}
               />
               <span className={`dtrc-rank${i < 3 ? ` dtrc-rank-${i + 1}` : ""}`}>{i + 1}</span>
-              <span className="dtrc-row-name">{member.name ?? "Unknown"}</span>
+              <span className="dtrc-row-name">{member.name ?? t("Unknown")}</span>
               <span className="dtrc-row-val">{formatGp(member.loot)}</span>
             </div>
           ))}
@@ -605,13 +656,13 @@ export function RecapCard({
               <div className="dtrc-row" key={c.key}>
                 <span className="dtrc-row-name dtrc-row-stack">
                   <span>
-                    {top!.name ?? "Unknown"}
-                    <span className="dtrc-row-sub"> · {c.label}</span>
+                    {top!.name ?? t("Unknown")}
+                    <span className="dtrc-row-sub"> · {t(c.label)}</span>
                   </span>
                   {rest.length > 0 && (
                     <span className="dtrc-runners">
                       {rest
-                        .map((e, i) => `${i + 2}. ${e.name ?? "Unknown"} ${formatUnit(e.value, c.unit)}`)
+                        .map((e, i) => `${i + 2}. ${e.name ?? t("Unknown")} ${formatUnit(e.value, c.unit)}`)
                         .join("   ")}
                     </span>
                   )}
@@ -631,8 +682,11 @@ export function RecapCard({
           {superlatives.map(([key, value]) => (
             <div className="dtrc-row" key={key}>
               <span className="dtrc-row-name">
-                {value!.name ?? "Unknown"}
-                <span className="dtrc-row-sub"> · {SUPERLATIVE_LABELS[key] ?? key}</span>
+                {value!.name ?? t("Unknown")}
+                <span className="dtrc-row-sub">
+                  {" "}
+                  · {t(SUPERLATIVE_LABELS[key] ?? key)}
+                </span>
               </span>
               <span className="dtrc-row-val">{value!.count.toLocaleString()}</span>
             </div>
@@ -643,12 +697,14 @@ export function RecapCard({
 
   const milestones =
     achievements.length > 0 ? (
-      <Panel key="milestones" title="Milestones">
+      <Panel key="milestones" title={t("Milestones")}>
         <div className="dtrc-mstones">
           {achievements.map(([key, count]) => (
             <div className="dtrc-mstone" key={key}>
               <div className="dtrc-mstone-num">{count.toLocaleString()}</div>
-              <div className="dtrc-mstone-lbl">{ACHIEVEMENT_LABELS[key] ?? key}</div>
+              <div className="dtrc-mstone-lbl">
+                {t(ACHIEVEMENT_LABELS[key] ?? key)}
+              </div>
             </div>
           ))}
         </div>
@@ -665,7 +721,7 @@ export function RecapCard({
   const skillMax = Math.max(...skillRows.map((r) => r.total), 1);
   const skillsPanel =
     design && skillRows.length > 0 ? (
-      <Panel key="skills" title="Skills" grow>
+      <Panel key="skills" title={t("Skills")} grow>
         <div className="dtrc-rows">
           {skillRows.map((row) => {
             const icon = metricIconUrl(row.metric);
@@ -690,7 +746,7 @@ export function RecapCard({
   const bossMax = Math.max(...bossRows.map((r) => r.total), 1);
   const bossesPanel =
     design && bossRows.length > 0 ? (
-      <Panel key="bosses" title="Boss kills" grow>
+      <Panel key="bosses" title={t("Boss kills")} grow>
         <div className="dtrc-rows">
           {bossRows.map((row) => {
             const icon = metricIconUrl(row.metric);
@@ -714,12 +770,12 @@ export function RecapCard({
   const pets = (recap.new_pets ?? []).filter((p) => !hidden.has(p.player_id)).slice(0, countOf(design, "pets", 8));
   const petsPanel =
     design && pets.length > 0 ? (
-      <Panel key="pets" title="New pets">
+      <Panel key="pets" title={t("New pets")}>
         <div className="dtrc-pets">
           {pets.map((pet, i) => (
             <div className="dtrc-pet" key={`${pet.player_id}-${pet.item_id ?? i}-${pet.date ?? i}`}>
               <ItemSprite id={pet.item_id} />
-              <span className="dtrc-pet-name">{pet.pet ?? "Pet"}</span>
+              <span className="dtrc-pet-name">{pet.pet ?? t("Pet")}</span>
               <span className="dtrc-pet-who">{pet.name ?? ""}</span>
             </div>
           ))}
@@ -729,7 +785,7 @@ export function RecapCard({
 
   const noteBody = design?.note?.body?.trim();
   const notePanel = noteBody ? (
-    <Panel key="note" title={design?.note?.title?.trim() || "From the clan"}>
+    <Panel key="note" title={design?.note?.title?.trim() || t("From the clan")}>
       <div className="dtrc-note-body">{noteBody}</div>
     </Panel>
   ) : null;
@@ -811,11 +867,11 @@ export function RecapCard({
     : true;
   const drop = dropEnabled ? recap.biggest_drop : null;
   const dropBy = drop && !hidden.has(drop.player_id) ? drop.player_name : null;
-  const dropDay = drop?.date ? formatIsoDay(drop.date) : null;
+  const dropDay = drop?.date ? formatIsoDay(drop.date, false, t) : null;
 
   // Every figure on the card was frozen at this moment; saying so is what makes a
   // permanent archive URL defensible when the live numbers have since moved on.
-  const stamp = recap.generated_at ? formatIsoDay(recap.generated_at, true) : null;
+  const stamp = recap.generated_at ? formatIsoDay(recap.generated_at, true, t) : null;
 
   return (
     <div className={fluid ? "dtrc-fit" : undefined}>
@@ -839,13 +895,22 @@ export function RecapCard({
 
           <header className="dtrc-hd">
             <div className="dtrc-eyebrow">
-              {isGroup ? "Clan" : "Player"} {isAnnual ? "year in review" : "recap"}
+              {isGroup
+                ? isAnnual
+                  ? t("Clan year in review")
+                  : t("Clan recap")
+                : isAnnual
+                  ? t("Player year in review")
+                  : t("Player recap")}
             </div>
             <h1 className="dtrc-title">
               {design?.title?.trim() ||
-                (subject?.name ?? (isGroup ? `Group ${subject?.id}` : `Player ${subject?.id}`))}
+                (subject?.name ??
+                  (isGroup
+                    ? t("Group {id}", { id: subject?.id })
+                    : t("Player {id}", { id: subject?.id })))}
             </h1>
-            <div className="dtrc-period">{formatPeriod(recap.period)}</div>
+            <div className="dtrc-period">{formatPeriod(recap.period, t)}</div>
             {design?.headline?.trim() && (
               <div className="dtrc-headline">{design.headline.trim()}</div>
             )}
@@ -861,13 +926,14 @@ export function RecapCard({
 
           <div className="dtrc-hero">
             <div className="dtrc-plaque dtrc-hero-main">
-              <div className="dtrc-lbl">Total loot</div>
+              <div className="dtrc-lbl">{t("Total loot")}</div>
               <div className="dtrc-hero-num">{formatGp(loot)}</div>
               <div className="dtrc-hero-exact">{loot.toLocaleString()} gp</div>
               {floorNote && <div className="dtrc-hero-exact">{floorNote}</div>}
               {delta !== null && (
                 <div className={`dtrc-chip ${delta >= 0 ? "dtrc-chip-up" : "dtrc-chip-down"}`}>
-                  {delta >= 0 ? "▲" : "▼"} {Math.abs(delta)}% vs {prevLabel}
+                  {delta >= 0 ? "▲" : "▼"}{" "}
+                  {t("{pct}% vs {period}", { pct: Math.abs(delta), period: prevLabel })}
                 </div>
               )}
             </div>
@@ -898,8 +964,8 @@ export function RecapCard({
                 <ItemSprite id={drop.item_id} />
               </div>
               <div className="dtrc-feat-mid">
-                <div className="dtrc-lbl">{isAnnual ? "Drop of the year" : "Drop of the month"}</div>
-                <div className="dtrc-feat-name">{drop.item_name ?? "Unknown item"}</div>
+                <div className="dtrc-lbl">{isAnnual ? t("Drop of the year") : t("Drop of the month")}</div>
+                <div className="dtrc-feat-name">{drop.item_name ?? t("Unknown item")}</div>
                 <div className="dtrc-feat-meta">
                   {[
                     isGroup && dropBy ? dropBy : null,
@@ -931,13 +997,16 @@ export function RecapCard({
             <span className="dtrc-ft-brand">DropTracker.io</span>
             <span className="dtrc-ft-note">
               {recap.npc_data_available === false
-                ? "Source breakdown unavailable for this period"
+                ? t("Source breakdown unavailable for this period")
                 : isAnnual && recap.npc_months_covered !== undefined && recap.npc_months_covered < byMonth.length
-                  ? `Sources from ${recap.npc_months_covered} of ${byMonth.length} months`
+                  ? t("Sources from {covered} of {total} months", {
+                      covered: recap.npc_months_covered,
+                      total: byMonth.length,
+                    })
                   : ""}
             </span>
             <span className="dtrc-ft-right">
-              {stamp ? `Snapshot taken ${stamp}` : "DropTracker recap"}
+              {stamp ? t("Snapshot taken {date}", { date: stamp }) : t("DropTracker recap")}
             </span>
           </footer>
         </div>
@@ -963,9 +1032,11 @@ function accentVars(design: RecapDesign | null | undefined): Record<string, stri
 function MonthBars({
   months,
   peak,
+  t,
 }: {
   months: { period: string; loot: number }[];
   peak?: string;
+  t: Translator;
 }) {
   const max = Math.max(...months.map((m) => m.loot), 1);
   return (
@@ -995,7 +1066,9 @@ function MonthBars({
                 {isPeak && <span className="dtrc-bar-peak-val">{formatGp(m.loot)}</span>}
               </div>
             </div>
-            <div className="dtrc-bar-lbl">{MONTHS_SHORT[month - 1] ?? m.period}</div>
+            <div className="dtrc-bar-lbl">
+              {MONTHS_SHORT[month - 1] ? t(MONTHS_SHORT[month - 1]!) : m.period}
+            </div>
           </div>
         );
       })}

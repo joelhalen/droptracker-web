@@ -7,9 +7,10 @@ import type { TesterBuildChange } from "@droptracker/api-types";
 import { Badge } from "@/components/ui";
 import { LocalTime } from "@/components/local-time";
 import { groupChangesByVersion, prUrl, versionLabel } from "@/lib/tester-builds";
+import { getT } from "@/lib/i18n/server";
 import { CommitLink } from "./build-bits";
 
-export function ChangeList({
+export async function ChangeList({
   changes,
   repoUrl,
   showVersion = true,
@@ -19,6 +20,7 @@ export function ChangeList({
   /** Off inside a version group, where the heading already says it. */
   showVersion?: boolean;
 }) {
+  const t = await getT();
   return (
     <ul className="space-y-2">
       {changes.map((change, i) => {
@@ -32,7 +34,7 @@ export function ChangeList({
               <span className="text-osrs-parchment font-medium">{change.title}</span>
               {showVersion && change.version && (
                 <Badge variant="bronze" size="sm">
-                  {versionLabel(change.version)}
+                  {versionLabel(change.version, undefined, t)}
                 </Badge>
               )}
             </div>
@@ -52,7 +54,7 @@ export function ChangeList({
                   rel="noreferrer"
                   className="text-osrs-gold-bright hover:underline"
                 >
-                  PR #{change.pr}
+                  {t("PR #{number}", { number: change.pr })}
                 </a>
               )}
               {change.date != null && <LocalTime unix={change.date} mode="date" />}
@@ -65,19 +67,20 @@ export function ChangeList({
 }
 
 /** The same rows under one heading per plugin version, newest version first. */
-export function GroupedChangeList({
+export async function GroupedChangeList({
   changes,
   repoUrl,
 }: {
   changes: TesterBuildChange[];
   repoUrl: string | null;
 }) {
+  const t = await getT();
   return (
     <div className="space-y-5">
       {groupChangesByVersion(changes).map((group) => (
         <div key={group.version ?? "none"}>
           <h3 className="text-osrs-parchment mb-2 text-sm font-semibold">
-            {versionLabel(group.version, "Other changes")}
+            {versionLabel(group.version, t("Other changes"))}
           </h3>
           <ChangeList changes={group.changes} repoUrl={repoUrl} showVersion={false} />
         </div>

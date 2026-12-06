@@ -24,6 +24,8 @@ import { contributionSummary } from "@/lib/events";
 import { formatRelativeTime } from "@/lib/format";
 import { ItemDbIcon } from "@/components/item-db-icon";
 import { EmptyState } from "@/components/ui";
+import { useT } from "@/lib/i18n/areas/events";
+import { msg, rich, type Translator } from "@/lib/i18n";
 
 /** Points, 2-dp max with trailing zeros stripped ("2.5", "12"). */
 const fmtPoints = (p: number) => (Math.round(p * 100) / 100).toLocaleString();
@@ -33,22 +35,26 @@ const isRollup = (e: EventTeamContribution) => (e.collapsed ?? 0) > 1;
 
 /** How the organizer's action reads next to the player's name. */
 const verb = (e: EventTeamContribution) =>
-  e.source_type === "manual" ? "was awarded" : e.source_type === "bonus" ? "earned" : "got";
+  e.source_type === "manual"
+    ? msg("<who/> <v>was awarded</v> <s>{subject}</s>")
+    : e.source_type === "bonus"
+      ? msg("<who/> <v>earned</v> <s>{subject}</s>")
+      : msg("<who/> <v>got</v> <s>{subject}</s>");
 
 /** What the row is ABOUT, in a few words. The item name wins when there is
  * one; an award has no item and no meaningful quantity, so it reads as the
  * task itself; otherwise `contributionSummary` prices the quantity the way the
  * task type means it ("14 kills", "1.20M gp"). */
-function subject(e: EventTeamContribution): string {
+function subject(e: EventTeamContribution, t: Translator): string {
   if (e.matched_target) {
     return e.quantity > 1
       ? `${e.matched_target} ×${e.quantity.toLocaleString()}`
       : e.matched_target;
   }
   if (e.source_type === "manual" || e.source_type === "bonus") {
-    return e.task_label ?? `task ${e.task_id}`;
+    return e.task_label ?? t("task {id}", { id: e.task_id });
   }
-  return contributionSummary(e);
+  return contributionSummary(e, t);
 }
 
 /** A row's screenshot thumbnail, opening the full image — a new tab on the
@@ -62,6 +68,7 @@ function ProofShot({
   alt: string;
   openLink?: (url: string) => void;
 }) {
+  const t = useT();
   const img = (
     <img
       src={url}
@@ -76,12 +83,12 @@ function ProofShot({
       type="button"
       onClick={() => openLink(url)}
       className="mt-1.5 block w-full max-w-xs"
-      title="Open screenshot"
+      title={t("Open screenshot")}
     >
       {img}
     </button>
   ) : (
-    <a href={url} target="_blank" rel="noreferrer" className="mt-1.5 block max-w-xs" title="Open screenshot">
+    <a href={url} target="_blank" rel="noreferrer" className="mt-1.5 block max-w-xs" title={t("Open screenshot")}>
       {img}
     </a>
   );
@@ -109,6 +116,7 @@ export function EventTeamContributionLog({
    * `target="_blank"` link does nothing inside the iframe. */
   openLink?: (url: string) => void;
 }) {
+  const t = useT();
   const [data, setData] = useState<EventTeamContributions | null>(null);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
@@ -130,7 +138,7 @@ export function EventTeamContributionLog({
       : fetch(`/api/events/${eventId}/teams/${teamId}/contributions?page=${page}`, {
           cache: "no-store",
         }).then(async (res) => {
-          if (!res.ok) throw new Error(`Failed to load (${res.status})`);
+          if (!res.ok) throw new Error(t("Failed to load ({status})", { status: res.status }));
           return (await res.json()) as EventTeamContributions;
         });
     load
@@ -138,7 +146,7 @@ export function EventTeamContributionLog({
         if (!cancelled) setData(d);
       })
       .catch((err: Error) => {
-        if (!cancelled) setError(err.message || "Couldn't load the submission log.");
+        if (!cancelled) setError(err.message || t("Couldn't load the submission log."));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -146,14 +154,14 @@ export function EventTeamContributionLog({
     return () => {
       cancelled = true;
     };
-  }, [eventId, teamId, page, refreshKey]);
+  }, [eventId, teamId, page, refreshKey, t]);
 
   const meta = data?.meta;
   const totalPages = meta ? Math.max(1, Math.ceil(meta.total / Math.max(1, meta.limit))) : 1;
   const rollups = data?.entries.filter(isRollup).length ?? 0;
 
   const who = (e: EventTeamContribution) => {
-    const fallback = e.source_type === "manual" ? "Admin award" : "Team";
+    const fallback = e.source_type === "manual" ? t("Admin award") : t("Team");
     if (e.player_id == null || !e.player_name) {
       return (
         <span className={e.hidden ? "text-osrs-parchment-dark/50 italic" : "text-osrs-parchment"}>
@@ -183,26 +191,45 @@ export function EventTeamContributionLog({
     <div className="space-y-3">
       {meta && meta.total > 0 && (
         <div className="text-osrs-parchment-dark/50 flex flex-wrap items-baseline gap-x-2 text-xs">
-          <span className="tabular-nums">{meta.total.toLocaleString()} entries</span>
+          <span className="tabular-nums">
+            {t.plural(meta.total, "{count} entry", "{count} entries", {
+              count: meta.total.toLocaleString(),
+            })}
+          </span>
           {meta.folded_updates > 0 && (
-            <span title="Kill-count, XP and GP tasks post an update per kill or drop; those are rolled up per player so they don't bury the drops.">
-              · {meta.folded_updates.toLocaleString()} progress update
-              {meta.folded_updates === 1 ? "" : "s"} rolled into {rollups.toLocaleString()} line
-              {rollups === 1 ? "" : "s"}
+            <span
+              title={t(
+                "Kill-count, XP and GP tasks post an update per kill or drop; those are rolled up per player so they don't bury the drops.",
+              )}
+            >
+              ·{" "}
+              {t.plural(
+                meta.folded_updates,
+                "{count} progress update rolled into {lines}",
+                "{count} progress updates rolled into {lines}",
+                {
+                  count: meta.folded_updates.toLocaleString(),
+                  lines: t.plural(rollups, "{count} line", "{count} lines", {
+                    count: rollups.toLocaleString(),
+                  }),
+                },
+              )}
             </span>
           )}
-          {meta.truncated && <span>· older entries live in the event&apos;s completions tab</span>}
+          {meta.truncated && (
+            <span>· {t("older entries live in the event's completions tab")}</span>
+          )}
         </div>
       )}
 
       {error && <div className="text-osrs-red text-sm">{error}</div>}
 
       {loading && !data ? (
-        <div className="text-osrs-parchment-dark/60 p-6 text-center text-sm">Loading…</div>
+        <div className="text-osrs-parchment-dark/60 p-6 text-center text-sm">{t("Loading…")}</div>
       ) : !data || data.entries.length === 0 ? (
         <EmptyState
-          title="Nothing yet"
-          hint="Qualifying drops, kills and records will show up here as the team plays."
+          title={t("Nothing yet")}
+          hint={t("Qualifying drops, kills and records will show up here as the team plays.")}
         />
       ) : (
         <ul className="divide-osrs-bronze/15 divide-y">
@@ -213,18 +240,24 @@ export function EventTeamContributionLog({
                 className="text-osrs-parchment-dark/60 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 py-1.5 text-xs"
               >
                 <span className="min-w-0 break-words">
-                  {who(e)} <span>advanced</span>{" "}
-                  <span className="text-osrs-parchment-dark/80">
-                    {e.task_label ?? `task ${e.task_id}`}
-                  </span>{" "}
-                  — {contributionSummary(e)}
-                  <span className="text-osrs-parchment-dark/40">
-                    {" "}
-                    over {e.collapsed!.toLocaleString()} updates
-                  </span>
+                  {rich(
+                    t,
+                    "<who/> <v>advanced</v> <task>{task}</task> — {summary}<muted> over {count} updates</muted>",
+                    {
+                      who: () => who(e),
+                      v: (c) => <span>{c}</span>,
+                      task: (c) => <span className="text-osrs-parchment-dark/80">{c}</span>,
+                      muted: (c) => <span className="text-osrs-parchment-dark/40">{c}</span>,
+                    },
+                    {
+                      task: e.task_label ?? t("task {id}", { id: e.task_id }),
+                      summary: contributionSummary(e, t),
+                      count: e.collapsed!.toLocaleString(),
+                    },
+                  )}
                 </span>
                 <span className="text-osrs-parchment-dark/40 shrink-0">
-                  {formatRelativeTime(e.created_at ?? 0)}
+                  {formatRelativeTime(e.created_at ?? 0, t)}
                 </span>
               </li>
             ) : (
@@ -241,8 +274,16 @@ export function EventTeamContributionLog({
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-sm">
                     <span className="min-w-0 break-words">
-                      {who(e)} <span className="text-osrs-parchment-dark/60">{verb(e)}</span>{" "}
-                      <span className="text-osrs-parchment">{subject(e)}</span>
+                      {rich(
+                        t,
+                        verb(e),
+                        {
+                          who: () => who(e),
+                          v: (c) => <span className="text-osrs-parchment-dark/60">{c}</span>,
+                          s: (c) => <span className="text-osrs-parchment">{c}</span>,
+                        },
+                        { subject: subject(e, t) },
+                      )}
                     </span>
                     <span className="flex shrink-0 items-baseline gap-2">
                       {e.points > 0 && (
@@ -251,20 +292,28 @@ export function EventTeamContributionLog({
                         </span>
                       )}
                       <span className="text-osrs-parchment-dark/40 text-xs">
-                        {formatRelativeTime(e.created_at ?? 0)}
+                        {formatRelativeTime(e.created_at ?? 0, t)}
                       </span>
                     </span>
                   </div>
                   <div className="text-osrs-parchment-dark/50 mt-0.5 text-xs break-words">
                     {/* The task only repeats itself on an award row, where it
                         already IS the subject. */}
-                    {subject(e) === e.task_label ? null : (e.task_label ?? `task ${e.task_id}`)}
+                    {subject(e, t) === e.task_label
+                      ? null
+                      : (e.task_label ?? t("task {id}", { id: e.task_id }))}
                     {e.note && <span className="italic"> — “{e.note}”</span>}
                   </div>
                   {e.proof_url && (
                     <ProofShot
                       url={e.proof_url}
-                      alt={`Screenshot of ${e.matched_target ?? e.task_label ?? "submission"}`}
+                      alt={
+                        e.matched_target ?? e.task_label
+                          ? t("Screenshot of {subject}", {
+                              subject: (e.matched_target ?? e.task_label)!,
+                            })
+                          : t("Screenshot of submission")
+                      }
                       openLink={openLink}
                     />
                   )}
@@ -278,7 +327,7 @@ export function EventTeamContributionLog({
       {meta && totalPages > 1 && (
         <div className="text-osrs-parchment-dark/60 flex items-center justify-between text-sm">
           <span>
-            Page {meta.page} of {totalPages}
+            {t("Page {page} of {totalPages}", { page: meta.page, totalPages })}
           </span>
           <div className="flex gap-2">
             <button
@@ -286,14 +335,14 @@ export function EventTeamContributionLog({
               onClick={() => setPage((p) => Math.max(1, p - 1))}
               className="border-osrs-bronze/50 hover:bg-osrs-bronze/30 rounded border px-3 py-1 disabled:opacity-40"
             >
-              Prev
+              {t("Prev")}
             </button>
             <button
               disabled={page >= totalPages || loading}
               onClick={() => setPage((p) => p + 1)}
               className="border-osrs-bronze/50 hover:bg-osrs-bronze/30 rounded border px-3 py-1 disabled:opacity-40"
             >
-              Next
+              {t("Next")}
             </button>
           </div>
         </div>

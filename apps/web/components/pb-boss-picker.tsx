@@ -4,6 +4,7 @@ import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import type { PbBossSummary } from "@droptracker/api-types";
 import { Select } from "@/components/ui";
+import { useT } from "@/lib/i18n/areas/players";
 
 /**
  * Boss selector for the group "Personal bests" tab — navigates via the
@@ -18,17 +19,18 @@ export function PbBossPicker({
   selected: number;
   basePath: string;
 }) {
+  const t = useT();
   const router = useRouter();
   return (
     <Select
       value={selected}
       onChange={(e) => router.push(`${basePath}?boss=${e.target.value}` as Route)}
-      aria-label="Choose a boss"
+      aria-label={t("Choose a boss")}
       className="w-full max-w-sm"
     >
       {bosses.map((b) => (
         <option key={b.npc_id} value={b.npc_id}>
-          {b.name} ({b.player_count.toLocaleString()} ranked)
+          {t("{name} ({count} ranked)", { name: b.name, count: b.player_count.toLocaleString() })}
         </option>
       ))}
     </Select>

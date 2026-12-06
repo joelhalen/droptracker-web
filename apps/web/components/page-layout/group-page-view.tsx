@@ -25,6 +25,8 @@ import {
 import type { api } from "@/lib/api";
 import { groupEventsHref, hasGroupEvents, type GroupEvents } from "@/lib/group-events";
 import { BLOCK_DEF, boardPeriods } from "@/lib/page-layout/catalog";
+import { msg, type Translator } from "@/lib/i18n";
+import { getT } from "@/lib/i18n/server";
 import { GroupBankPanel } from "@/components/group-bank-panel";
 import { GroupSupportCard } from "@/components/group-support-card";
 import { LiveDropTicker } from "@/components/live-drop-ticker";
@@ -145,38 +147,38 @@ function GroupHeader({ ctx, theme }: { ctx: GroupPageContext; theme: PageTheme }
   );
 }
 
-function groupLinks(ctx: GroupPageContext, keys: readonly string[]): LinkItem[] {
+function groupLinks(ctx: GroupPageContext, keys: readonly string[], t: Translator): LinkItem[] {
   const { group, base } = ctx;
   const all: Record<string, LinkItem | null> = {
-    lootboard: { key: "lootboard", label: "Lootboard", href: `${base}/lootboard` },
-    stats: { key: "stats", label: "Clan stats", href: `${base}/stats` },
-    clan_log: { key: "clan_log", label: "Clan Log", href: `${base}/log` },
-    personal_bests: { key: "personal_bests", label: "Personal bests", href: `${base}/personal-bests` },
-    pvp: { key: "pvp", label: "PvP", href: `${base}/pvp` },
+    lootboard: { key: "lootboard", label: t("Lootboard"), href: `${base}/lootboard` },
+    stats: { key: "stats", label: t("Clan stats"), href: `${base}/stats` },
+    clan_log: { key: "clan_log", label: t("Clan Log"), href: `${base}/log` },
+    personal_bests: { key: "personal_bests", label: t("Personal bests"), href: `${base}/personal-bests` },
+    pvp: { key: "pvp", label: t("PvP"), href: `${base}/pvp` },
     points:
       group.points_enabled !== false
-        ? { key: "points", label: "Points", href: `${base}/points/leaderboard` }
+        ? { key: "points", label: t("Points"), href: `${base}/points/leaderboard` }
         : null,
     recaps: ctx.latestRecap
-      ? { key: "recaps", label: "Recaps", href: `/groups/${group.id}/recap/${ctx.latestRecap}` }
+      ? { key: "recaps", label: t("Recaps"), href: `/groups/${group.id}/recap/${ctx.latestRecap}` }
       : null,
     // Only once there is something to list, so it is never a dead end.
-    events: hasGroupEvents(ctx.events) ? { key: "events", label: "Events", href: groupEventsHref(group) } : null,
+    events: hasGroupEvents(ctx.events) ? { key: "events", label: t("Events"), href: groupEventsHref(group) } : null,
     discord: group.discord_url
-      ? { key: "discord", label: "Join Discord", href: group.discord_url, external: true, accent: true }
+      ? { key: "discord", label: t("Join Discord"), href: group.discord_url, external: true, accent: true }
       : null,
   };
   return keys.map((k) => all[k]).filter((x): x is LinkItem => x != null);
 }
 
 /** Content for one block, or null when it has nothing to show right now. */
-function renderGroupBlock(block: PageBlock, ctx: GroupPageContext, light: boolean): ReactNode | null {
+function renderGroupBlock(block: PageBlock, ctx: GroupPageContext, light: boolean, t: Translator): ReactNode | null {
   const shared = renderSharedBlock(block, { light });
   if (shared !== undefined) return shared;
   const { group } = ctx;
   switch (block.type) {
     case "group_links":
-      return <LinkRow items={groupLinks(ctx, block.items)} style={block.style} align={block.align} />;
+      return <LinkRow items={groupLinks(ctx, block.items, t)} style={block.style} align={block.align} />;
     case "support_card":
       return ctx.subSummary ? (
         <GroupSupportCard groupId={group.id} summary={ctx.subSummary} signedIn={ctx.signedIn} />
@@ -320,28 +322,28 @@ function renderGroupBlock(block: PageBlock, ctx: GroupPageContext, light: boolea
 }
 
 const EMPTY_HINT: Partial<Record<string, string>> = {
-  support_card: "Shows when the group can take contributions.",
-  bank: "Shows once the clan bank has entries (and isn't private).",
-  records: "Shows once members set personal bests.",
-  top_players: "Shows once loot comes in this month.",
-  boss_activity: "Shows once loot comes in this month.",
-  recent_drops: "Shows once members submit loot.",
-  npc_board: "Pick a boss in the settings.",
-  recap: "Shows after the first monthly recap.",
-  markdown: "Write something in the settings.",
-  image: "Add an image address in the settings.",
-  buttons: "Add a button in the settings.",
-  group_links: "None of the chosen links apply to this group yet.",
-  stats_row: "Pick at least one stat.",
-  clan_log: "Shows once members fill the collection log.",
-  points_leaderboard: "Shows when clan points are on and members have some.",
-  pvp_summary: "Shows after a member's first PvP kill.",
-  standouts: "Shows once members score in the chosen categories.",
-  events_list: "Shows when the group runs a public event.",
-  highlights: "Shows once members get the chosen kinds of loot.",
+  support_card: msg("Shows when the group can take contributions."),
+  bank: msg("Shows once the clan bank has entries (and isn't private)."),
+  records: msg("Shows once members set personal bests."),
+  top_players: msg("Shows once loot comes in this month."),
+  boss_activity: msg("Shows once loot comes in this month."),
+  recent_drops: msg("Shows once members submit loot."),
+  npc_board: msg("Pick a boss in the settings."),
+  recap: msg("Shows after the first monthly recap."),
+  markdown: msg("Write something in the settings."),
+  image: msg("Add an image address in the settings."),
+  buttons: msg("Add a button in the settings."),
+  group_links: msg("None of the chosen links apply to this group yet."),
+  stats_row: msg("Pick at least one stat."),
+  clan_log: msg("Shows once members fill the collection log."),
+  points_leaderboard: msg("Shows when clan points are on and members have some."),
+  pvp_summary: msg("Shows after a member's first PvP kill."),
+  standouts: msg("Shows once members score in the chosen categories."),
+  events_list: msg("Shows when the group runs a public event."),
+  highlights: msg("Shows once members get the chosen kinds of loot."),
 };
 
-export function GroupPageView({
+export async function GroupPageView({
   layout,
   ctx,
   preview = false,
@@ -350,6 +352,7 @@ export function GroupPageView({
   ctx: GroupPageContext;
   preview?: boolean;
 }) {
+  const t = await getT();
   const blocks: ReactNode[] = [];
   for (const raw of layout.blocks) {
     const parsed = PageBlockSchema.safeParse(raw);
@@ -358,19 +361,19 @@ export function GroupPageView({
     const def = BLOCK_DEF[block.type];
     if (!def || def.scope === "player") continue;
     const light = LIGHT_SURFACES.has(block.surface);
-    let content = renderGroupBlock(block, ctx, light);
+    let content = renderGroupBlock(block, ctx, light, t);
     if (content == null) {
       if (!preview) continue;
-      content = <PreviewPlaceholder label={def.label} hint={EMPTY_HINT[block.type] ?? "Nothing to show yet."} />;
+      content = <PreviewPlaceholder label={t(def.label)} hint={t(EMPTY_HINT[block.type] ?? "Nothing to show yet.")} />;
     }
     blocks.push(
       <BlockSlot
         key={block.id}
         id={block.id}
-        label={def.label}
+        label={t(def.label)}
         width={block.width}
         surface={block.surface}
-        title={block.title}
+        title={block.title ? t(block.title) : block.title}
         hideOn={block.hide_on}
         preview={preview}
       >

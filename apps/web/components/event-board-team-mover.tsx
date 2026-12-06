@@ -21,15 +21,17 @@ import {
 } from "@/app/(site)/(admin)/groups/[id]/events/actions";
 import { getErrorMessage } from "@/lib/errors";
 import { Alert, Button } from "@/components/ui";
+import { msg, type Translator } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/events";
 
 const field =
   "border-osrs-bronze/40 bg-osrs-brown-dark/40 focus:border-osrs-gold rounded border px-2 py-1 text-sm outline-none";
 
 const STATUS_LABELS: Record<string, string> = {
-  active: "Working on a task",
-  awaiting_roll: "Waiting to roll",
-  blocked: "Stalled",
-  finished: "Finished",
+  active: msg("Working on a task"),
+  awaiting_roll: msg("Waiting to roll"),
+  blocked: msg("Stalled"),
+  finished: msg("Finished"),
 };
 
 /** Where a link on this tile sends a piece that lands on it, or null. Mirrors
@@ -41,14 +43,18 @@ function landingLink(tile: BoardTile | undefined, idxs: Set<number>): number | n
   return onComplete ? null : tile.jump_to;
 }
 
-function tileName(tile: BoardTile, finishIdx: number | null | undefined): string {
-  const parts = [`Tile ${tile.idx}`];
+function tileName(tile: BoardTile, finishIdx: number | null | undefined, t: Translator): string {
+  const parts = [t("Tile {idx}", { idx: tile.idx })];
   if (tile.label) parts.push(tile.label);
   else if (tile.task_label) parts.push(tile.task_label);
-  if (tile.idx === finishIdx) parts.push("(finish)");
-  else if (tile.idx === 0) parts.push("(start)");
+  if (tile.idx === finishIdx) parts.push(t("(finish)"));
+  else if (tile.idx === 0) parts.push(t("(start)"));
   if (tile.jump_to != null && tile.jump_to !== tile.idx) {
-    parts.push(`(${tile.jump_to > tile.idx ? "ladder" : "chute"} to ${tile.jump_to})`);
+    parts.push(
+      tile.jump_to > tile.idx
+        ? t("(ladder to {to})", { to: tile.jump_to })
+        : t("(chute to {to})", { to: tile.jump_to }),
+    );
   }
   return parts.join(" · ");
 }
@@ -64,6 +70,7 @@ export function EventBoardTeamMover({
   eventId: number;
   live: boolean;
 }) {
+  const t = useT();
   const router = useRouter();
   const [board, setBoard] = useState<BoardDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -79,9 +86,9 @@ export function EventBoardTeamMover({
     try {
       setBoard(await fetchEventBoard(groupId, eventId));
     } catch (err) {
-      setError(getErrorMessage(err, "Couldn't load the board."));
+      setError(getErrorMessage(err, t("Couldn't load the board.")));
     }
-  }, [groupId, eventId]);
+  }, [groupId, eventId, t]);
 
   useEffect(() => {
     if (live) void load();
@@ -91,8 +98,8 @@ export function EventBoardTeamMover({
     () => [...(board?.tiles ?? [])].sort((a, b) => a.idx - b.idx),
     [board],
   );
-  const byIdx = useMemo(() => new Map(tiles.map((t) => [t.idx, t])), [tiles]);
-  const idxs = useMemo(() => new Set(tiles.map((t) => t.idx)), [tiles]);
+  const byIdx = useMemo(() => new Map(tiles.map((tile) => [tile.idx, tile])), [tiles]);
+  const idxs = useMemo(() => new Set(tiles.map((tile) => tile.idx)), [tiles]);
   const positions = board?.positions ?? [];
   const finishIdx = board?.finish_idx ?? null;
   const team = positions.find((p) => p.team_id === teamId) ?? null;
@@ -100,7 +107,7 @@ export function EventBoardTeamMover({
   if (!live) {
     return (
       <p className="text-osrs-parchment-dark/60 text-xs">
-        Teams can be moved once the event is live.
+        {t("Teams can be moved once the event is live.")}
       </p>
     );
   }
@@ -126,18 +133,24 @@ export function EventBoardTeamMover({
       }
       setPending(null);
       const r = res.result;
-      const name = r.team_name ?? "The team";
-      const bits = [`${name} moved from tile ${r.from} to tile ${r.to}.`];
-      if (r.jump) bits.push(`Took the ${r.jump.kind} from tile ${r.jump.from}.`);
-      if (r.won) bits.push("They reached the finish and won. The event has ended.");
-      else if (r.task_label) bits.push(`New task: ${r.task_label}.`);
-      else bits.push("No task on that tile, so they can roll.");
+      const name = r.team_name ?? t("The team");
+      const bits = [t("{team} moved from tile {from} to tile {to}.", { team: name, from: r.from, to: r.to })];
+      if (r.jump) {
+        bits.push(
+          r.jump.kind === "ladder"
+            ? t("Took the ladder from tile {from}.", { from: r.jump.from })
+            : t("Took the chute from tile {from}.", { from: r.jump.from }),
+        );
+      }
+      if (r.won) bits.push(t("They reached the finish and won. The event has ended."));
+      else if (r.task_label) bits.push(t("New task: {task}.", { task: r.task_label }));
+      else bits.push(t("No task on that tile, so they can roll."));
       setNote(bits.join(" "));
       setReason("");
       if (r.won) router.refresh();
       await load();
     } catch (err) {
-      setError(getErrorMessage(err, "Couldn't move the team."));
+      setError(getErrorMessage(err, t("Couldn't move the team.")));
     } finally {
       setBusy(false);
     }
@@ -155,8 +168,8 @@ export function EventBoardTeamMover({
         tileIdx,
         hasTask,
         message: hasTask
-          ? "That puts the team on the finish tile. They will need to complete its task to win."
-          : "That puts the team on the finish tile. It has no task, so the team wins and the event ends.",
+          ? t("That puts the team on the finish tile. They will need to complete its task to win.")
+          : t("That puts the team on the finish tile. It has no task, so the team wins and the event ends."),
       });
       return;
     }
@@ -166,29 +179,30 @@ export function EventBoardTeamMover({
   return (
     <div className="border-osrs-bronze/20 space-y-3 rounded border p-3">
       <div className="flex items-center justify-between gap-2">
-        <h4 className="text-osrs-gold text-xs font-semibold">Move a team</h4>
+        <h4 className="text-osrs-gold text-xs font-semibold">{t("Move a team")}</h4>
         <button
           type="button"
           onClick={() => void load()}
           className="text-osrs-parchment-dark/70 hover:text-osrs-gold text-[11px] underline"
         >
-          Refresh
+          {t("Refresh")}
         </button>
       </div>
       <p className="text-osrs-parchment-dark/60 text-[11px]">
-        Put a team's piece on any tile. They get that tile's task and lose the one they were
-        working on. Required tiles and roadblocks are skipped. Moves are recorded in the audit log.
+        {t(
+          "Put a team's piece on any tile. They get that tile's task and lose the one they were working on. Required tiles and roadblocks are skipped. Moves are recorded in the audit log.",
+        )}
       </p>
 
       {error && <Alert variant="error">{error}</Alert>}
       {note && <Alert variant="success">{note}</Alert>}
 
       {board && positions.length === 0 ? (
-        <p className="text-osrs-parchment-dark/60 text-xs">No teams are on the board yet.</p>
+        <p className="text-osrs-parchment-dark/60 text-xs">{t("No teams are on the board yet.")}</p>
       ) : (
         <div className="flex flex-wrap items-end gap-3">
           <label className="block text-sm">
-            <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">Team</span>
+            <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">{t("Team")}</span>
             <select
               value={teamId ?? ""}
               onChange={(e) => {
@@ -197,16 +211,16 @@ export function EventBoardTeamMover({
               }}
               className={`${field} w-48`}
             >
-              <option value="">Pick a team</option>
+              <option value="">{t("Pick a team")}</option>
               {positions.map((p) => (
                 <option key={p.team_id} value={p.team_id} disabled={p.status === "finished"}>
-                  {p.team_name} (tile {p.tile_idx})
+                  {t("{team} (tile {tile})", { team: p.team_name, tile: p.tile_idx })}
                 </option>
               ))}
             </select>
           </label>
           <label className="block text-sm">
-            <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">Tile</span>
+            <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">{t("Tile")}</span>
             <select
               value={tileIdx ?? ""}
               onChange={(e) => {
@@ -215,21 +229,21 @@ export function EventBoardTeamMover({
               }}
               className={`${field} w-72 max-w-full`}
             >
-              <option value="">Pick a tile</option>
-              {tiles.map((t) => (
-                <option key={t.idx} value={t.idx} disabled={team?.tile_idx === t.idx}>
-                  {tileName(t, finishIdx)}
+              <option value="">{t("Pick a tile")}</option>
+              {tiles.map((tile) => (
+                <option key={tile.idx} value={tile.idx} disabled={team?.tile_idx === tile.idx}>
+                  {tileName(tile, finishIdx, t)}
                 </option>
               ))}
             </select>
           </label>
           <label className="block min-w-0 flex-1 text-sm">
-            <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">Reason (optional)</span>
+            <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">{t("Reason (optional)")}</span>
             <input
               value={reason}
               maxLength={200}
               onChange={(e) => setReason(e.target.value)}
-              placeholder="Shown in the audit log"
+              placeholder={t("Shown in the audit log")}
               className={`${field} w-full`}
             />
           </label>
@@ -238,8 +252,18 @@ export function EventBoardTeamMover({
 
       {team && (
         <p className="text-osrs-parchment-dark/70 text-[11px]">
-          {team.team_name} is on tile {team.tile_idx}. {STATUS_LABELS[team.status] ?? team.status}
-          {team.current_task ? `: ${team.current_task.label}` : ""}.
+          {team.current_task
+            ? t("{team} is on tile {tile}. {status}: {task}.", {
+                team: team.team_name,
+                tile: team.tile_idx,
+                status: STATUS_LABELS[team.status] ? t(STATUS_LABELS[team.status]!) : team.status,
+                task: team.current_task.label,
+              })
+            : t("{team} is on tile {tile}. {status}.", {
+                team: team.team_name,
+                tile: team.tile_idx,
+                status: STATUS_LABELS[team.status] ? t(STATUS_LABELS[team.status]!) : team.status,
+              })}
         </p>
       )}
 
@@ -252,7 +276,7 @@ export function EventBoardTeamMover({
             setFollowLinks(e.target.checked);
           }}
         />
-        Follow a chute or ladder on that tile
+        {t("Follow a chute or ladder on that tile")}
       </label>
 
       {pending ? (
@@ -265,10 +289,10 @@ export function EventBoardTeamMover({
               disabled={busy}
               onClick={() => void send(pending.teamId, pending.tileIdx, true)}
             >
-              {pending.hasTask ? "Move to the finish" : "Move and end the event"}
+              {pending.hasTask ? t("Move to the finish") : t("Move and end the event")}
             </Button>
             <Button variant="secondary" size="sm" disabled={busy} onClick={() => setPending(null)}>
-              Cancel
+              {t("Cancel")}
             </Button>
           </div>
         </div>
@@ -279,7 +303,7 @@ export function EventBoardTeamMover({
           disabled={busy || teamId == null || tileIdx == null || team?.tile_idx === tileIdx}
           onClick={onMove}
         >
-          {busy ? "Moving…" : "Move team"}
+          {busy ? t("Moving…") : t("Move team")}
         </Button>
       )}
     </div>

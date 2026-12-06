@@ -10,19 +10,30 @@ import type {
   EventClanPointsScope,
   EventPointStatus,
 } from "@droptracker/api-types";
+import { msg, type Translator } from "@/lib/i18n";
+import { makeTranslator } from "@/lib/i18n/core";
+// i18n-area: events
 
-export function ordinal(n: number): string {
+/** English fallback for the helpers below that take an optional translator. */
+const EN = makeTranslator("en", null);
+
+const ORDINAL_TH = msg("{n}th");
+const ORDINAL_SUFFIX: Record<number, string> = { 1: msg("{n}st"), 2: msg("{n}nd"), 3: msg("{n}rd") };
+
+/** "1st", "12th", "23rd" — Dutch "1e", "12e", "23e" through `t`. */
+export function ordinal(n: number, t: Translator = EN): string {
+  // Also used point-free (`.map(ordinal)`), where the second argument is an index.
+  if (typeof t !== "function") t = EN;
   const mod100 = n % 100;
-  if (mod100 >= 10 && mod100 <= 20) return `${n}th`;
-  const suffix = { 1: "st", 2: "nd", 3: "rd" }[n % 10] ?? "th";
-  return `${n}${suffix}`;
+  if (mod100 >= 10 && mod100 <= 20) return t(ORDINAL_TH, { n });
+  return t(ORDINAL_SUFFIX[n % 10] ?? ORDINAL_TH, { n });
 }
 
 const MEDALS = ["\u{1F947}", "\u{1F948}", "\u{1F949}"];
 
 /** 🥇/🥈/🥉 for the podium, "4th" etc. after. */
-export function placeBadge(place: number): string {
-  return place >= 1 && place <= 3 ? MEDALS[place - 1]! : ordinal(place);
+export function placeBadge(place: number, t: Translator = EN): string {
+  return place >= 1 && place <= 3 ? MEDALS[place - 1]! : ordinal(place, t);
 }
 
 /** Trailing zero places pay nothing and are dropped (the backend trims them
@@ -45,9 +56,9 @@ export function paysAnything(config: EventClanPointsConfig): boolean {
 const fmt = (n: number) => n.toLocaleString("en-US");
 
 /** "1st +100 · 2nd +50 · 3rd +25" — the placement offer, or null. */
-export function placementSummary(config: EventClanPointsConfig): string | null {
+export function placementSummary(config: EventClanPointsConfig, t: Translator = EN): string | null {
   const parts = config.placement
-    .map((amount, i) => (amount > 0 ? `${ordinal(i + 1)} +${fmt(amount)}` : null))
+    .map((amount, i) => (amount > 0 ? `${ordinal(i + 1, t)} +${fmt(amount)}` : null))
     .filter((x): x is string => x != null);
   return parts.length ? parts.join(" · ") : null;
 }
@@ -57,16 +68,22 @@ export function placementSummary(config: EventClanPointsConfig): string | null {
 export function participationSummary(
   config: EventClanPointsConfig,
   { ehe = true }: { ehe?: boolean } = {},
+  t: Translator = EN,
 ): string | null {
   const p = config.participation;
   const perHour = ehe && p.per_hour > 0;
   if (!perHour && p.flat <= 0) return null;
   const parts: string[] = [];
-  if (perHour) parts.push(`${p.per_hour.toLocaleString("en-US")} per EHE hour`);
-  if (p.flat > 0) parts.push(perHour ? `+${fmt(p.flat)} for taking part` : `${fmt(p.flat)} for taking part`);
+  if (perHour) parts.push(t("{n} per EHE hour", { n: p.per_hour.toLocaleString("en-US") }));
+  if (p.flat > 0)
+    parts.push(
+      perHour
+        ? t("+{n} for taking part", { n: fmt(p.flat) })
+        : t("{n} for taking part", { n: fmt(p.flat) }),
+    );
   const conditions: string[] = [];
-  if (ehe && p.min_hours > 0) conditions.push(`min ${p.min_hours.toLocaleString("en-US")}h`);
-  if (p.max > 0) conditions.push(`max ${fmt(p.max)}`);
+  if (ehe && p.min_hours > 0) conditions.push(t("min {n}h", { n: p.min_hours.toLocaleString("en-US") }));
+  if (p.max > 0) conditions.push(t("max {n}", { n: fmt(p.max) }));
   return parts.join(" ") + (conditions.length ? ` (${conditions.join(", ")})` : "");
 }
 
@@ -74,18 +91,19 @@ export function participationSummary(
 export function statusText(
   scope: Pick<EventClanPointsScope, "status" | "config">,
   eventStatus: string,
+  t: Translator = EN,
 ): string {
   const status: EventPointStatus = scope.status;
   const review = scope.config.award_mode === "review";
-  if (status === "awarded") return "Awarded";
-  if (status === "revoked") return "Revoked — nothing is paid until you award again";
-  if (status === "deferred") return "Waiting to price EHE — retrying automatically";
+  if (status === "awarded") return t("Awarded");
+  if (status === "revoked") return t("Revoked — nothing is paid until you award again");
+  if (status === "deferred") return t("Waiting to price EHE — retrying automatically");
   if (eventStatus !== "past") {
     return review
-      ? "You'll review and award once the event ends"
-      : "Awarded automatically when the event ends";
+      ? t("You'll review and award once the event ends")
+      : t("Awarded automatically when the event ends");
   }
-  return review ? "Ready for your review" : "Not awarded yet";
+  return review ? t("Ready for your review") : t("Not awarded yet");
 }
 
 /** A payout the public should see: offered, or already paid. */

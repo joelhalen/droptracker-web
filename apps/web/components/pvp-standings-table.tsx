@@ -5,23 +5,25 @@
 import type { PvpLeaderboardEntry, PvpMetric } from "@droptracker/api-types";
 import { entityPath } from "@/lib/slug";
 import { EmptyState, EntityChip, RankMedal } from "@/components/ui";
+import { getT } from "@/lib/i18n/server";
 
 function kdText(kd: number | null): string {
   return kd == null ? "-" : kd.toFixed(2);
 }
 
-export function PvpStandingsTable({
+export async function PvpStandingsTable({
   entries,
   metric,
 }: {
   entries: PvpLeaderboardEntry[];
   metric: PvpMetric;
 }) {
+  const t = await getT();
   if (!entries.length) {
     return (
       <EmptyState
-        title="No PvP standings yet"
-        hint="The board fills in as members running the plugin kill other players for loot. Kills in LMS and other PvP minigames don't count."
+        title={t("No PvP standings yet")}
+        hint={t("The board fills in as members running the plugin kill other players for loot. Kills in LMS and other PvP minigames don't count.")}
         icon="⚔"
       />
     );
@@ -37,10 +39,10 @@ export function PvpStandingsTable({
         <thead>
           <tr className="text-osrs-gold/80 text-left">
             <th className="w-12 px-3 py-2">#</th>
-            <th className="w-full px-3 py-2">Name</th>
-            {head("loot", "Loot")}
-            {head("kills", "Kills")}
-            {head("deaths", "Deaths")}
+            <th className="w-full px-3 py-2">{t("Name")}</th>
+            {head("loot", t("Loot"))}
+            {head("kills", t("Kills"))}
+            {head("deaths", t("Deaths"))}
             <th className="px-3 py-2 text-right">K/D</th>
           </tr>
         </thead>

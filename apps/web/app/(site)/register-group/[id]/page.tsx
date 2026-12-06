@@ -5,6 +5,8 @@ import { api, ApiError } from "@/lib/api";
 import { getUser } from "@/lib/auth";
 import { AccessDenied } from "@/components/access-denied";
 import { buttonVariants } from "@/components/ui";
+import { getT } from "@/lib/i18n/server";
+import type { Translator } from "@/lib/i18n";
 
 /**
  * The end of registering a group from the RuneLite plugin.
@@ -18,10 +20,13 @@ import { buttonVariants } from "@/components/ui";
  * Outside (dashboard) for the same reason /bug-testing is: a signed-out
  * visitor must come back from sign-in here, not on the dashboard.
  */
-export const metadata: Metadata = {
-  title: "Register your group",
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return {
+    title: t("Register your group"),
+    robots: { index: false, follow: false },
+  };
+}
 export const dynamic = "force-dynamic";
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ guild?: string }> };
@@ -29,6 +34,7 @@ type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ guild?: 
 export default async function RegisterGroupPage({ params, searchParams }: Props) {
   const { id } = await params;
   const { guild } = await searchParams;
+  const t = await getT();
   const here = `/register-group/${encodeURIComponent(id)}`;
   const retry = `/api/auth/login?bot=1&redirect=${encodeURIComponent(here)}`;
 
@@ -42,9 +48,9 @@ export default async function RegisterGroupPage({ params, searchParams }: Props)
       return (
         <AccessDenied
           icon="⌛"
-          title="This link has expired"
-          message="Registration links last 30 minutes. Start again from the DropTracker panel in RuneLite."
-          back={{ href: "/", label: "Back to the homepage" }}
+          title={t("This link has expired")}
+          message={t("Registration links last 30 minutes. Start again from the DropTracker panel in RuneLite.")}
+          back={{ href: "/", label: t("Back to the homepage") }}
         />
       );
     }
@@ -52,19 +58,19 @@ export default async function RegisterGroupPage({ params, searchParams }: Props)
   }
 
   if (preview.status === "done" && preview.group_id != null) {
-    return <Registered groupId={preview.group_id} name={preview.name} code={null} />;
+    return <Registered t={t} groupId={preview.group_id} name={preview.name} code={null} />;
   }
   if (!guild) {
     return (
       <AccessDenied
         icon="🤖"
-        title="Pick your clan's server"
-        message={`To register ${preview.name}, add the DropTracker bot to your clan's Discord server.`}
-        back={{ href: "/", label: "Back to the homepage" }}
+        title={t("Pick your clan's server")}
+        message={t("To register {name}, add the DropTracker bot to your clan's Discord server.", { name: preview.name })}
+        back={{ href: "/", label: t("Back to the homepage") }}
       >
         <div className="mt-5">
           <a href={retry} className={buttonVariants({ variant: "primary", className: "rounded-lg" })}>
-            Add the bot
+            {t("Add the bot")}
           </a>
         </div>
       </AccessDenied>
@@ -73,19 +79,21 @@ export default async function RegisterGroupPage({ params, searchParams }: Props)
 
   try {
     const done = await api.completePluginRegistration(id, guild);
-    return <Registered groupId={done.group_id} name={done.group_name} code={done.verification_code} />;
+    return (
+      <Registered t={t} groupId={done.group_id} name={done.group_name} code={done.verification_code} />
+    );
   } catch (err) {
     if (err instanceof ApiError && err.status < 500) {
       return (
         <AccessDenied
           icon="⚠️"
-          title={`${preview.name} wasn't registered`}
+          title={t("{name} wasn't registered", { name: preview.name })}
           message={err.message}
-          back={{ href: "/", label: "Back to the homepage" }}
+          back={{ href: "/", label: t("Back to the homepage") }}
         >
           <div className="mt-5">
             <a href={retry} className={buttonVariants({ variant: "secondary", className: "rounded-lg" })}>
-              Pick another server
+              {t("Pick another server")}
             </a>
           </div>
         </AccessDenied>
@@ -95,21 +103,32 @@ export default async function RegisterGroupPage({ params, searchParams }: Props)
   }
 }
 
-function Registered({ groupId, name, code }: { groupId: number; name: string; code: string | null }) {
+function Registered({
+  t,
+  groupId,
+  name,
+  code,
+}: {
+  t: Translator;
+  groupId: number;
+  name: string;
+  code: string | null;
+}) {
   return (
     <AccessDenied
       icon="🎉"
-      title={`${name} is on the DropTracker`}
-      message="Head back to RuneLite. The group manager opens there, ready for you to set up your channels."
-      back={{ href: `/groups/${groupId}`, label: "Open your group page" }}
+      title={t("{name} is on the DropTracker", { name })}
+      message={t("Head back to RuneLite. The group manager opens there, ready for you to set up your channels.")}
+      back={{ href: `/groups/${groupId}`, label: t("Open your group page") }}
     >
       {code && (
         <div className="border-osrs-bronze/40 bg-osrs-brown-dark/60 mt-6 rounded-lg border p-4 text-left">
-          <p className="text-osrs-parchment-dark/80 text-sm">Your group&apos;s verification code:</p>
+          <p className="text-osrs-parchment-dark/80 text-sm">{t("Your group's verification code:")}</p>
           <p className="text-osrs-gold-bright mt-1 font-mono text-2xl tracking-widest">{code}</p>
           <p className="text-osrs-parchment-dark/70 mt-2 text-xs leading-relaxed">
-            Your admins enter it in RuneLite to manage the group from the game. Keep it within your
-            leadership team. You can see it again under Roles &amp; access.
+            {t(
+              "Your admins enter it in RuneLite to manage the group from the game. Keep it within your leadership team. You can see it again under Roles & access.",
+            )}
           </p>
         </div>
       )}
@@ -118,7 +137,7 @@ function Registered({ groupId, name, code }: { groupId: number; name: string; co
           href={`/groups/${groupId}/settings` as Route}
           className={buttonVariants({ variant: "secondary", className: "rounded-lg" })}
         >
-          Settings on the website
+          {t("Settings on the website")}
         </Link>
       </div>
     </AccessDenied>

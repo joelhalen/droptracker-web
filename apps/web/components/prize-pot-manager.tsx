@@ -36,6 +36,8 @@ import { QuantityInput } from "@/components/quantity-input";
 import { ProofAttach, type ProofUpload } from "@/components/proof-attach";
 import { GpAmount } from "@/components/gp-amount";
 import { PrizePayouts } from "@/components/prize-payouts";
+import { useT } from "@/lib/i18n/areas/events";
+import { msg, rich } from "@/lib/i18n";
 import {
   announceEventPot,
   bulkSeedEventBuyins,
@@ -93,9 +95,9 @@ function ToggleRow({
 }
 
 const DISTRIBUTIONS: { key: EventPrizeDistribution; label: string }[] = [
-  { key: "first_only", label: "Winner takes all" },
-  { key: "top_n", label: "Top N teams" },
-  { key: "custom_split", label: "Custom split" },
+  { key: "first_only", label: msg("Winner takes all") },
+  { key: "top_n", label: msg("Top N teams") },
+  { key: "custom_split", label: msg("Custom split") },
 ];
 
 /** Live buy-in row for one participant (or null when they have none yet).
@@ -135,6 +137,7 @@ function BuyinLine({
   onCommitAmount: (value: number) => void;
   onSetProof: (key: string | null) => void;
 }) {
+  const t = useT();
   return (
     <li className="flex items-center justify-between gap-3 py-2">
       <span className="min-w-0 truncate text-sm">{name}</span>
@@ -152,7 +155,7 @@ function BuyinLine({
         <ProofAttach
           url={proofUrl}
           disabled={busy}
-          title={`Attach proof of ${name}'s payment`}
+          title={t("Attach proof of {name}'s payment", { name })}
           onUploaded={(u) => onSetProof(u.key)}
           onRemove={() => onSetProof(null)}
         />
@@ -162,7 +165,7 @@ function BuyinLine({
             disabled={busy}
             onChange={(e) => onSetPaid(e.target.checked)}
           />
-          Paid
+          {t("Paid")}
         </label>
       </div>
     </li>
@@ -172,15 +175,16 @@ function BuyinLine({
 /** "Add a pledged row for everyone here who hasn't got one" — per team, or for
  * the not-yet-drafted pool. */
 function SeedButton({ busy, onClick }: { busy: boolean; onClick: () => void }) {
+  const t = useT();
   return (
     <button
       type="button"
       disabled={busy}
       onClick={onClick}
       className="text-osrs-gold/70 hover:text-osrs-gold-bright text-xs disabled:opacity-50"
-      title="Add a pledged buy-in row for each participant who doesn't have one"
+      title={t("Add a pledged buy-in row for each participant who doesn't have one")}
     >
-      + Seed pledges
+      {t("+ Seed pledges")}
     </button>
   );
 }
@@ -196,6 +200,7 @@ export function PrizePotManager({
   teams: EventTeam[];
   onEventUpdated?: (e: EventDetail) => void;
 }) {
+  const t = useT();
   const eventId = event.id;
   // Sign-up pool: the only formation mode where a participant can exist with
   // no team (self-join / auto-assign place immediately). Its roster is what
@@ -229,12 +234,12 @@ export function PrizePotManager({
     let alive = true;
     fetchEventPot(groupId, eventId)
       .then((p) => alive && setPot(p))
-      .catch((e) => alive && setError(e instanceof Error ? e.message : "Failed to load the pot."))
+      .catch((e) => alive && setError(e instanceof Error ? e.message : t("Failed to load the pot.")))
       .finally(() => alive && setLoading(false));
     return () => {
       alive = false;
     };
-  }, [groupId, eventId]);
+  }, [groupId, eventId, t]);
 
   // The sign-up pool drives the pre-draft checklist (web71a). Loaded separately
   // from the pot so a pool failure can't take the whole tab down — the worst
@@ -263,10 +268,10 @@ export function PrizePotManager({
     }
     for (const r of pot?.contributors ?? []) {
       if (r.kind !== "buyin" || r.team_id != null || r.player_id == null) continue;
-      if (!byId.has(r.player_id)) byId.set(r.player_id, r.rsn ?? `Player ${r.player_id}`);
+      if (!byId.has(r.player_id)) byId.set(r.player_id, r.rsn ?? t("Player {id}", { id: r.player_id }));
     }
     return [...byId].map(([player_id, player_name]) => ({ player_id, player_name }));
-  }, [pool, pot]);
+  }, [pool, pot, t]);
 
   const withBusy = useCallback(
     (key: string, fn: () => Promise<void>) => {
@@ -277,7 +282,7 @@ export function PrizePotManager({
         try {
           await fn();
         } catch (e) {
-          setError(e instanceof Error ? e.message : "Something went wrong.");
+          setError(e instanceof Error ? e.message : t("Something went wrong."));
         } finally {
           setBusy((s) => {
             const n = new Set(s);
@@ -287,14 +292,14 @@ export function PrizePotManager({
         }
       });
     },
-    [startTransition],
+    [startTransition, t],
   );
 
   if (loading) {
-    return <p className="text-osrs-parchment-dark/60 text-sm">Loading prize pot…</p>;
+    return <p className="text-osrs-parchment-dark/60 text-sm">{t("Loading prize pot…")}</p>;
   }
   if (!pot) {
-    return <EmptyState title="Prize pot unavailable" hint={error ?? undefined} />;
+    return <EmptyState title={t("Prize pot unavailable")} hint={error ?? undefined} />;
   }
 
   const enabled = pot.enabled;
@@ -420,8 +425,10 @@ export function PrizePotManager({
 
       {/* Master toggle */}
       <ToggleRow
-        label="Enable prize pot"
-        hint="Track GP buy-ins & donations and advertise a running pot. Payouts are still traded in-game."
+        label={t("Enable prize pot")}
+        hint={t(
+          "Track GP buy-ins & donations and advertise a running pot. Payouts are still traded in-game.",
+        )}
         checked={enabled}
         disabled={busy.has("toggle")}
         onChange={(v) => applyToggle(v)}
@@ -430,9 +437,12 @@ export function PrizePotManager({
       {confirmDisable && (
         <Card className="border-osrs-red/40">
           <p className="text-sm">
-            This event has <strong>{confirmDisable.count}</strong> recorded buy-ins/donations
-            totalling <strong>{confirmDisable.total.toLocaleString()} GP</strong>. Disabling hides
-            the pot but keeps the records — re-enabling restores it. Continue?
+            {rich(
+              t,
+              "This event has <strong>{count}</strong> recorded buy-ins/donations totalling <strong>{total} GP</strong>. Disabling hides the pot but keeps the records — re-enabling restores it. Continue?",
+              { strong: (c) => <strong>{c}</strong> },
+              { count: confirmDisable.count, total: confirmDisable.total.toLocaleString() },
+            )}
           </p>
           <div className="mt-3 flex gap-2">
             <button
@@ -441,14 +451,14 @@ export function PrizePotManager({
               onClick={() => applyToggle(false, true)}
               className="border-osrs-red/50 text-osrs-red hover:bg-osrs-red/10 rounded border px-3 py-1.5 text-sm disabled:opacity-50"
             >
-              Disable anyway
+              {t("Disable anyway")}
             </button>
             <button
               type="button"
               onClick={() => setConfirmDisable(null)}
               className="border-osrs-bronze/30 hover:border-osrs-gold/40 rounded border px-3 py-1.5 text-sm"
             >
-              Keep enabled
+              {t("Keep enabled")}
             </button>
           </div>
         </Card>
@@ -459,19 +469,19 @@ export function PrizePotManager({
           {/* Headline totals */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             <div className="bg-osrs-surface-2/70 rounded-lg px-4 py-3">
-              <div className="text-osrs-parchment-dark/60 text-xs uppercase">Prize pot</div>
+              <div className="text-osrs-parchment-dark/60 text-xs uppercase">{t("Prize pot")}</div>
               <div className="text-osrs-gold-bright mt-0.5 text-2xl font-bold tabular-nums">
                 <GpAmount money={pot.total} />
               </div>
             </div>
             <div className="bg-osrs-surface-2/70 rounded-lg px-4 py-3">
-              <div className="text-osrs-parchment-dark/60 text-xs uppercase">Buy-ins</div>
+              <div className="text-osrs-parchment-dark/60 text-xs uppercase">{t("Buy-ins")}</div>
               <div className="mt-0.5 text-lg tabular-nums">
                 <GpAmount money={pot.buyin_total} />
               </div>
             </div>
             <div className="bg-osrs-surface-2/70 rounded-lg px-4 py-3">
-              <div className="text-osrs-parchment-dark/60 text-xs uppercase">Donations</div>
+              <div className="text-osrs-parchment-dark/60 text-xs uppercase">{t("Donations")}</div>
               <div className="mt-0.5 text-lg tabular-nums">
                 <GpAmount money={pot.donation_total} />
               </div>
@@ -488,30 +498,30 @@ export function PrizePotManager({
                 withBusy("announce", async () => {
                   const res = await announceEventPot(groupId, eventId);
                   if (!res.ok) setError(res.message);
-                  else setNotice("Posted the pot to Discord.");
+                  else setNotice(t("Posted the pot to Discord."));
                 })
               }
               className="border-osrs-gold/50 text-osrs-gold-bright hover:bg-osrs-gold/10 rounded border px-3 py-1.5 text-sm disabled:opacity-50"
             >
-              📣 Announce pot on Discord
+              📣 {t("Announce pot on Discord")}
             </button>
             {notice && <span className="text-osrs-green text-xs">{notice}</span>}
           </div>
 
           {/* Config */}
           <Card>
-            <h4 className="text-osrs-gold mb-3 text-sm font-semibold">Configuration</h4>
+            <h4 className="text-osrs-gold mb-3 text-sm font-semibold">{t("Configuration")}</h4>
             <div className="space-y-4">
               <label className="block">
                 <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
-                  Default buy-in (GP)
+                  {t("Default buy-in (GP)")}
                 </span>
                 <GpInput
                   value={config.default_buyin.value}
                   min={0}
                   emptyAs={0}
                   commitOn="blur"
-                  hint="No fixed stake"
+                  hint={t("No fixed stake")}
                   onChange={(v) => saveConfig({ default_buyin: v })}
                   className="w-40"
                 />
@@ -519,7 +529,7 @@ export function PrizePotManager({
 
               <div>
                 <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
-                  Who wins the pot
+                  {t("Who wins the pot")}
                 </span>
                 <div className="flex flex-wrap gap-2">
                   {DISTRIBUTIONS.map((d) => (
@@ -534,13 +544,13 @@ export function PrizePotManager({
                           : "border-osrs-bronze/30 hover:border-osrs-gold/40"
                       }`}
                     >
-                      {d.label}
+                      {t(d.label)}
                     </button>
                   ))}
                 </div>
                 {config.distribution === "top_n" && (
                   <label className="mt-2 flex items-center gap-2 text-xs">
-                    <span className="text-osrs-parchment-dark/70">Number of winning teams</span>
+                    <span className="text-osrs-parchment-dark/70">{t("Number of winning teams")}</span>
                     <QuantityInput
                       value={config.top_n}
                       min={1}
@@ -562,29 +572,33 @@ export function PrizePotManager({
 
               <div className="space-y-2">
                 <ToggleRow
-                  label="Advertise the pot on Discord"
-                  hint="Show a running pot total on the standings board and start/end announcements."
+                  label={t("Advertise the pot on Discord")}
+                  hint={t(
+                    "Show a running pot total on the standings board and start/end announcements.",
+                  )}
                   checked={config.advertise}
                   disabled={busy.has("config")}
                   onChange={(v) => saveConfig({ advertise: v })}
                 />
                 <ToggleRow
-                  label="Show contributors publicly"
-                  hint="List each RSN and amount on the event page, vs. showing only the total."
+                  label={t("Show contributors publicly")}
+                  hint={t("List each RSN and amount on the event page, vs. showing only the total.")}
                   checked={config.show_contributors}
                   disabled={busy.has("config")}
                   onChange={(v) => saveConfig({ show_contributors: v })}
                 />
                 <ToggleRow
-                  label="Let team leaders tick their own team"
-                  hint="Team leaders may mark their own team's buy-ins paid."
+                  label={t("Let team leaders tick their own team")}
+                  hint={t("Team leaders may mark their own team's buy-ins paid.")}
                   checked={config.allow_leader_mark}
                   disabled={busy.has("config")}
                   onChange={(v) => saveConfig({ allow_leader_mark: v })}
                 />
                 <ToggleRow
-                  label="Only pay members who took part"
-                  hint="Split a winning team's share across members with progress or tracked kills, not the whole roster."
+                  label={t("Only pay members who took part")}
+                  hint={t(
+                    "Split a winning team's share across members with progress or tracked kills, not the whole roster.",
+                  )}
                   checked={config.payout_active_only}
                   disabled={busy.has("config")}
                   onChange={(v) => saveConfig({ payout_active_only: v })}
@@ -595,18 +609,19 @@ export function PrizePotManager({
 
           {/* Roster checklist */}
           <Card>
-            <h4 className="text-osrs-gold mb-1 text-sm font-semibold">Buy-ins</h4>
+            <h4 className="text-osrs-gold mb-1 text-sm font-semibold">{t("Buy-ins")}</h4>
             <p className="text-osrs-parchment-dark/60 mb-3 text-xs">
-              Tick each participant once they&apos;ve paid in. Only paid buy-ins count toward the
-              pot.
+              {t(
+                "Tick each participant once they've paid in. Only paid buy-ins count toward the pot.",
+              )}
             </p>
             {teams.length === 0 && unassignedRoster.length === 0 ? (
               <EmptyState
-                title={isPool ? "No sign-ups yet" : "No teams yet"}
+                title={isPool ? t("No sign-ups yet") : t("No teams yet")}
                 hint={
                   isPool
-                    ? "Buy-ins can be recorded as soon as players sign up — no team needed."
-                    : "Add teams and members first."
+                    ? t("Buy-ins can be recorded as soon as players sign up — no team needed.")
+                    : t("Add teams and members first.")
                 }
               />
             ) : (
@@ -619,7 +634,7 @@ export function PrizePotManager({
                   <div>
                     <div className="mb-1 flex items-center justify-between gap-2">
                       <span className="text-osrs-parchment-dark/70 text-xs font-medium uppercase">
-                        Not yet drafted
+                        {t("Not yet drafted")}
                       </span>
                       <SeedButton
                         busy={busy.has("seed:pool")}
@@ -627,20 +642,27 @@ export function PrizePotManager({
                           withBusy("seed:pool", async () => {
                             const res = await bulkSeedEventBuyins(groupId, eventId, null);
                             if (!res.ok) setError(res.message);
-                            else setNotice(`Seeded ${res.created} buy-in(s).`);
+                            else
+                              setNotice(
+                                t.plural(res.created, "Seeded {count} buy-in.", "Seeded {count} buy-ins."),
+                              );
                             await reload();
                           })
                         }
                       />
                     </div>
                     <p className="text-osrs-parchment-dark/50 mb-1 text-xs">
-                      Recorded now, carried onto their team when the draft happens.
+                      {t("Recorded now, carried onto their team when the draft happens.")}
                       {pot.unassigned && pot.unassigned.paid_count > 0 && (
                         <>
                           {" "}
                           <span className="text-osrs-gold/80">
-                            {pot.unassigned.paid_count} paid ·{" "}
-                            <GpAmount money={pot.unassigned.total} />
+                            {rich(
+                              t,
+                              "{count} paid · <gp/>",
+                              { gp: () => <GpAmount money={pot.unassigned!.total} /> },
+                              { count: pot.unassigned.paid_count },
+                            )}
                           </span>
                         </>
                       )}
@@ -661,14 +683,22 @@ export function PrizePotManager({
                           withBusy(`seed:${team.id}`, async () => {
                             const res = await bulkSeedEventBuyins(groupId, eventId, team.id);
                             if (!res.ok) setError(res.message);
-                            else setNotice(`Seeded ${res.created} buy-in(s) for ${team.name}.`);
+                            else
+                              setNotice(
+                                t.plural(
+                                  res.created,
+                                  "Seeded {count} buy-in for {team}.",
+                                  "Seeded {count} buy-ins for {team}.",
+                                  { team: team.name },
+                                ),
+                              );
                             await reload();
                           })
                         }
                       />
                     </div>
                     {(team.members ?? []).length === 0 ? (
-                      <p className="text-osrs-parchment-dark/40 text-xs">No members.</p>
+                      <p className="text-osrs-parchment-dark/40 text-xs">{t("No members.")}</p>
                     ) : (
                       checklist(team.members ?? [], team.id)
                     )}
@@ -680,7 +710,7 @@ export function PrizePotManager({
 
           {/* Donations */}
           <Card>
-            <h4 className="text-osrs-gold mb-3 text-sm font-semibold">Donations</h4>
+            <h4 className="text-osrs-gold mb-3 text-sm font-semibold">{t("Donations")}</h4>
             <DonationAdd
               onAdd={(rsn, amount, proofKey) =>
                 withBusy("donate", async () => {
@@ -698,12 +728,12 @@ export function PrizePotManager({
               busy={busy.has("donate")}
             />
             {donations.length === 0 ? (
-              <p className="text-osrs-parchment-dark/40 mt-3 text-xs">No donations yet.</p>
+              <p className="text-osrs-parchment-dark/40 mt-3 text-xs">{t("No donations yet.")}</p>
             ) : (
               <ul className="divide-osrs-bronze/10 mt-3 divide-y">
                 {donations.map((d) => (
                   <li key={d.id} className="flex items-center justify-between gap-3 py-2 text-sm">
-                    <span className="min-w-0 truncate font-bold">{d.rsn ?? "Anonymous"}</span>
+                    <span className="min-w-0 truncate font-bold">{d.rsn ?? t("Anonymous")}</span>
                     <span className="flex items-center gap-3">
                       <span className="text-osrs-gold-bright font-bold tabular-nums">
                         {d.amount.value_formatted}
@@ -711,7 +741,11 @@ export function PrizePotManager({
                       <ProofAttach
                         url={d.proof_url ?? null}
                         disabled={busy.has(`proof:${d.id}`)}
-                        title={`Attach proof of ${d.rsn ?? "this"} donation`}
+                        title={
+                          d.rsn
+                            ? t("Attach proof of {name}'s donation", { name: d.rsn })
+                            : t("Attach proof of this donation")
+                        }
                         onUploaded={(u) =>
                           withBusy(`proof:${d.id}`, async () => {
                             const res = await updateEventBuyin(groupId, eventId, d.id, {
@@ -741,9 +775,9 @@ export function PrizePotManager({
                           })
                         }
                         className="text-osrs-parchment-dark/50 hover:text-osrs-red text-xs disabled:opacity-50"
-                        aria-label="Remove donation"
+                        aria-label={t("Remove donation")}
                       >
-                        Remove
+                        {t("Remove")}
                       </button>
                     </span>
                   </li>
@@ -769,7 +803,7 @@ export function PrizePotManager({
           )}
 
           {!pot.can_manage && (
-            <Badge>Read-only — you don&apos;t administer this event.</Badge>
+            <Badge>{t("Read-only — you don't administer this event.")}</Badge>
           )}
         </>
       )}
@@ -789,6 +823,7 @@ function CustomSplitEditor({
   onSave: (splits: number[]) => void;
   busy: boolean;
 }) {
+  const t = useT();
   const [draft, setDraft] = useState<number[]>(splits.length ? splits : [100]);
   const sum = draft.reduce((a, b) => a + (Number.isFinite(b) ? b : 0), 0);
   const valid = sum === 100 && draft.every((n) => Number.isInteger(n) && n > 0);
@@ -796,7 +831,7 @@ function CustomSplitEditor({
     setDraft((d) => d.map((n, idx) => (idx === i ? v : n)));
   return (
     <div className="mt-2 space-y-2">
-      <span className="text-osrs-parchment-dark/70 block text-xs">Split by place (%)</span>
+      <span className="text-osrs-parchment-dark/70 block text-xs">{t("Split by place (%)")}</span>
       <div className="flex flex-wrap items-center gap-2">
         {draft.map((n, i) => (
           <span key={i} className="flex items-center gap-1">
@@ -813,7 +848,7 @@ function CustomSplitEditor({
                 type="button"
                 onClick={() => setDraft((d) => d.filter((_, idx) => idx !== i))}
                 className="text-osrs-parchment-dark/40 hover:text-osrs-red text-xs"
-                aria-label={`Remove place ${i + 1}`}
+                aria-label={t("Remove place {place}", { place: i + 1 })}
               >
                 ×
               </button>
@@ -825,12 +860,14 @@ function CustomSplitEditor({
           onClick={() => setDraft((d) => [...d, 0])}
           className="border-osrs-bronze/30 hover:border-osrs-gold/40 rounded border px-2 py-1 text-xs"
         >
-          + place
+          {t("+ place")}
         </button>
       </div>
       <div className="flex items-center gap-3 text-xs">
         <span className={sum === 100 ? "text-osrs-green" : "text-osrs-red"}>
-          Total: {sum}%{sum === 100 ? "" : " (must be 100)"}
+          {sum === 100
+            ? t("Total: {sum}%", { sum })
+            : t("Total: {sum}% (must be 100)", { sum })}
         </span>
         <button
           type="button"
@@ -838,7 +875,7 @@ function CustomSplitEditor({
           onClick={() => onSave(draft)}
           className="border-osrs-gold/50 text-osrs-gold-bright hover:bg-osrs-gold/10 rounded border px-3 py-1 disabled:opacity-50"
         >
-          Save split
+          {t("Save split")}
         </button>
       </div>
     </div>
@@ -855,6 +892,7 @@ function DonationAdd({
   onAdd: (rsn: string, amount: number, proofKey: string | null) => void;
   busy: boolean;
 }) {
+  const t = useT();
   const [rsn, setRsn] = useState("");
   const [amount, setAmount] = useState(0);
   const [proof, setProof] = useState<ProofUpload | null>(null);
@@ -862,7 +900,7 @@ function DonationAdd({
   return (
     <div className="flex flex-wrap items-end gap-2">
       <label className="block">
-        <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">Donor (RSN or name)</span>
+        <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">{t("Donor (RSN or name)")}</span>
         <input
           type="text"
           value={rsn}
@@ -873,7 +911,7 @@ function DonationAdd({
         />
       </label>
       <label className="block">
-        <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">Amount (GP)</span>
+        <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">{t("Amount (GP)")}</span>
         <GpInput
           value={amount}
           min={0}
@@ -883,12 +921,12 @@ function DonationAdd({
         />
       </label>
       <label className="block">
-        <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">Proof</span>
+        <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">{t("Proof")}</span>
         <ProofAttach
           url={proof?.public_url ?? null}
           size="md"
           disabled={busy}
-          title="Attach a screenshot of the donation"
+          title={t("Attach a screenshot of the donation")}
           onUploaded={setProof}
           onRemove={() => setProof(null)}
         />
@@ -904,7 +942,7 @@ function DonationAdd({
         }}
         className="border-osrs-gold/50 text-osrs-gold-bright hover:bg-osrs-gold/10 rounded border px-3 py-1.5 text-sm disabled:opacity-50"
       >
-        Add donation
+        {t("Add donation")}
       </button>
     </div>
   );

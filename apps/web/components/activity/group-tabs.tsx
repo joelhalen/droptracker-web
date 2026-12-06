@@ -27,6 +27,8 @@ import {
 import { useActivityAuth } from "@/lib/activity/auth-context";
 import { useActivityNav } from "@/lib/activity/nav";
 import { EmptyNote, ErrorNote, LoadingBlock } from "@/components/activity/bits";
+import { useT } from "@/lib/i18n/areas/activity";
+import { intlLocale, msg } from "@/lib/i18n";
 
 /** A joined row of period buttons (the site's tab links, as state). */
 function Segments<K extends string>({
@@ -84,6 +86,7 @@ function useLoad<T>(load: () => Promise<T>, deps: unknown[]) {
 }
 
 export function GroupLootboardTab({ groupId }: { groupId: number }) {
+  const t = useT();
   const [period, setPeriod] = useState<PeriodKey>(DEFAULT_PERIOD);
   const { data, error } = useLoad<Lootboard>(
     () => groupLootboard(groupId, resolvePeriod(period)),
@@ -91,9 +94,13 @@ export function GroupLootboardTab({ groupId }: { groupId: number }) {
   );
   return (
     <div>
-      <Segments options={PERIOD_OPTIONS} value={period} onChange={setPeriod} />
+      <Segments
+        options={PERIOD_OPTIONS.map((o) => ({ ...o, label: t(o.label) }))}
+        value={period}
+        onChange={setPeriod}
+      />
       {error ? (
-        <ErrorNote>Couldn&apos;t load the lootboard.</ErrorNote>
+        <ErrorNote>{t("Couldn't load the lootboard.")}</ErrorNote>
       ) : !data ? (
         <LoadingBlock rows={6} />
       ) : (
@@ -104,6 +111,7 @@ export function GroupLootboardTab({ groupId }: { groupId: number }) {
 }
 
 export function GroupClanLogTab({ groupId }: { groupId: number }) {
+  const t = useT();
   const [period, setPeriod] = useState("all");
   const { data, error } = useLoad<GroupClanLog>(
     () => groupClanLog(groupId, period),
@@ -118,27 +126,28 @@ export function GroupClanLogTab({ groupId }: { groupId: number }) {
   return (
     <div>
       <p className="text-osrs-parchment-dark/70 mb-3 text-[12.5px]">
-        Every boss unique we track, and who in the clan pulled it.
+        {t("Every boss unique we track, and who in the clan pulled it.")}
       </p>
       {periods.length > 1 && (
         <Segments
-          options={periods.slice(0, 18).map((p) => ({ key: p, label: formatClanLogPeriod(p) }))}
+          options={periods.slice(0, 18).map((p) => ({ key: p, label: formatClanLogPeriod(p, t) }))}
           value={period}
           onChange={setPeriod}
         />
       )}
       {error ? (
-        <ErrorNote>Couldn&apos;t load the Clan Log.</ErrorNote>
+        <ErrorNote>{t("Couldn't load the Clan Log.")}</ErrorNote>
       ) : !data ? (
         <LoadingBlock rows={6} />
       ) : !data.board ? (
-        <EmptyNote>This clan&apos;s log hasn&apos;t been built yet.</EmptyNote>
+        <EmptyNote>{t("This clan's log hasn't been built yet.")}</EmptyNote>
       ) : (
         <>
           <ClanLogBoard board={data.board} />
           <p className="text-osrs-parchment-dark/50 mt-3 text-center text-[11px]">
-            A slot counts as obtained when a tracked drop, collection-log unlock or pet submission
-            named it. Anything obtained before the clan started tracking is shown as not seen.
+            {t(
+              "A slot counts as obtained when a tracked drop, collection-log unlock or pet submission named it. Anything obtained before the clan started tracking is shown as not seen.",
+            )}
           </p>
         </>
       )}
@@ -147,6 +156,7 @@ export function GroupClanLogTab({ groupId }: { groupId: number }) {
 }
 
 export function GroupPbsTab({ groupId }: { groupId: number }) {
+  const t = useT();
   const { data: index, error } = useLoad<PbBossIndex>(() => pbBosses(groupId), [groupId]);
   const [selected, setSelected] = useState<number | null>(null);
   const npcId = selected ?? index?.bosses[0]?.npc_id ?? null;
@@ -155,42 +165,46 @@ export function GroupPbsTab({ groupId }: { groupId: number }) {
     [groupId, npcId],
   );
 
-  if (error) return <ErrorNote>Couldn&apos;t load this clan&apos;s personal bests.</ErrorNote>;
+  if (error) return <ErrorNote>{t("Couldn't load this clan's personal bests.")}</ErrorNote>;
   if (!index) return <LoadingBlock rows={5} />;
   if (index.bosses.length === 0) {
     return (
       <EmptyNote>
-        No personal bests yet. Kill times appear here once members submit them with the RuneLite
-        plugin.
+        {t(
+          "No personal bests yet. Kill times appear here once members submit them with the RuneLite plugin.",
+        )}
       </EmptyNote>
     );
   }
   return (
     <div>
       <p className="text-osrs-parchment-dark/70 mb-3 text-[12.5px]">
-        Kill-time leaderboards among this clan&apos;s members, with each time&apos;s global standing.
+        {t("Kill-time leaderboards among this clan's members, with each time's global standing.")}
       </p>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <Select
           value={npcId ?? undefined}
           onChange={(e) => setSelected(Number(e.target.value))}
-          aria-label="Choose a boss"
+          aria-label={t("Choose a boss")}
           className="w-full max-w-sm"
         >
           {index.bosses.map((b) => (
             <option key={b.npc_id} value={b.npc_id}>
-              {b.name} ({b.player_count.toLocaleString()} ranked)
+              {t("{name} ({count} ranked)", {
+                name: b.name,
+                count: b.player_count.toLocaleString(),
+              })}
             </option>
           ))}
         </Select>
         {board && (
           <span className="text-osrs-parchment-dark/60 text-[12px]">
-            {board.player_count.toLocaleString()} members ranked
+            {t("{count} members ranked", { count: board.player_count.toLocaleString() })}
           </span>
         )}
       </div>
       {boardError ? (
-        <ErrorNote>Couldn&apos;t load this board.</ErrorNote>
+        <ErrorNote>{t("Couldn't load this board.")}</ErrorNote>
       ) : !board ? (
         <LoadingBlock rows={4} />
       ) : (
@@ -201,13 +215,14 @@ export function GroupPbsTab({ groupId }: { groupId: number }) {
 }
 
 const POINTS_PERIODS: { key: string; label: string }[] = [
-  { key: "month", label: "Monthly" },
-  { key: "week", label: "Weekly" },
-  { key: "day", label: "Daily" },
-  { key: "all", label: "All-time" },
+  { key: "month", label: msg("Monthly") },
+  { key: "week", label: msg("Weekly") },
+  { key: "day", label: msg("Daily") },
+  { key: "all", label: msg("All-time") },
 ];
 
 export function GroupPointsTab({ groupId, groupName }: { groupId: number; groupName: string }) {
+  const t = useT();
   const nav = useActivityNav();
   const { sessionToken } = useActivityAuth();
   const [period, setPeriod] = useState("month");
@@ -227,20 +242,23 @@ export function GroupPointsTab({ groupId, groupName }: { groupId: number; groupN
   if (error?.status === 403) {
     return (
       <EmptyNote>
-        {groupName} keeps its points leaderboard visible to members only.
-        {sessionToken ? "" : " Sign in with a member account to see it."}
+        {t("{name} keeps its points leaderboard visible to members only.", { name: groupName })}
+        {sessionToken ? "" : ` ${t("Sign in with a member account to see it.")}`}
       </EmptyNote>
     );
   }
 
   const options = [
-    ...POINTS_PERIODS,
+    ...POINTS_PERIODS.map((o) => ({ ...o, label: t(o.label) })),
     ...seasons.map((s) => ({
       key: `season:${s.id}`,
       label: s.active ? `${s.name} ●` : s.name,
       title:
         s.start_at && s.end_at
-          ? `${new Date(s.start_at).toLocaleDateString()} to ${new Date(s.end_at).toLocaleDateString()}`
+          ? t("{start} to {end}", {
+              start: new Date(s.start_at).toLocaleDateString(intlLocale(t.locale)),
+              end: new Date(s.end_at).toLocaleDateString(intlLocale(t.locale)),
+            })
           : undefined,
     })),
   ];
@@ -253,7 +271,7 @@ export function GroupPointsTab({ groupId, groupName }: { groupId: number; groupN
   return (
     <div>
       <p className="text-osrs-parchment-dark/70 mb-3 text-[12.5px]">
-        Points awarded by {groupName}&apos;s custom point rules.
+        {t("Points awarded by {name}'s custom point rules.", { name: groupName })}
       </p>
       <Segments options={options} value={period} onChange={choosePeriod} />
       <form
@@ -267,7 +285,7 @@ export function GroupPointsTab({ groupId, groupName }: { groupId: number; groupN
         <input
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
-          placeholder="Find a member…"
+          placeholder={t("Find a member…")}
           maxLength={40}
           className="border-osrs-bronze/40 bg-osrs-surface-2 focus:ring-osrs-gold/40 min-w-0 flex-1 rounded-lg border px-3 py-1.5 text-[13px] focus:ring-2 focus:outline-none"
         />
@@ -281,26 +299,26 @@ export function GroupPointsTab({ groupId, groupName }: { groupId: number; groupN
             }}
             className="text-osrs-gold-bright text-[12px] hover:underline"
           >
-            Clear
+            {t("Clear")}
           </button>
         )}
       </form>
 
       {error ? (
-        <ErrorNote>Couldn&apos;t load the points leaderboard.</ErrorNote>
+        <ErrorNote>{t("Couldn't load the points leaderboard.")}</ErrorNote>
       ) : !data ? (
         <LoadingBlock rows={6} />
       ) : data.entries.length === 0 ? (
         <EmptyNote>
           {query
-            ? `No one matching “${query}” has points in this period.`
-            : "No points earned in this period yet."}
+            ? t("No one matching “{query}” has points in this period.", { query })
+            : t("No points earned in this period yet.")}
         </EmptyNote>
       ) : (
         <>
           <p className="text-osrs-parchment-dark/55 mb-1.5 text-[11.5px]">
-            {data.meta.total.toLocaleString()} ranked
-            {data.combined && " · each member's accounts are counted together"}
+            {t("{count} ranked", { count: data.meta.total.toLocaleString() })}
+            {data.combined && ` · ${t("each member's accounts are counted together")}`}
           </p>
           <Card padding="p-1.5">
             {data.entries.map((row) => (
@@ -347,10 +365,10 @@ export function GroupPointsTab({ groupId, groupName }: { groupId: number; groupN
                 onClick={() => setPage((p) => p - 1)}
                 className="text-osrs-gold-bright disabled:text-osrs-parchment-dark/30 hover:underline"
               >
-                ← Previous
+                ← {t("Previous")}
               </button>
               <span className="text-osrs-parchment-dark/60">
-                Page {page} of {totalPages}
+                {t("Page {page} of {total}", { page, total: totalPages })}
               </span>
               <button
                 type="button"
@@ -358,7 +376,7 @@ export function GroupPointsTab({ groupId, groupName }: { groupId: number; groupN
                 onClick={() => setPage((p) => p + 1)}
                 className="text-osrs-gold-bright disabled:text-osrs-parchment-dark/30 hover:underline"
               >
-                Next →
+                {t("Next")} →
               </button>
             </div>
           )}

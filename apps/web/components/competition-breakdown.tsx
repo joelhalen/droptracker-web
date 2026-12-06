@@ -19,6 +19,7 @@ import type {
 } from "@droptracker/api-types";
 import { ToggleChip } from "@droptracker/ui";
 import { isTeamRace } from "@/lib/competition";
+import { useT } from "@/lib/i18n/areas/events";
 
 /** The `by_npc` key for kills recorded without a boss (pre-tagging rows,
  * WOM-only participants). */
@@ -114,6 +115,7 @@ export function CompetitionBreakdown({
   /** CSV download (off inside the Discord Activity's iframe). */
   exportable?: boolean;
 }) {
+  const t = useT();
   const { competition } = board;
   const teamRace = isTeamRace(competition) && (board.teams?.length ?? 0) > 0;
   const bossAvailable = hasBossBreakdown(board);
@@ -140,17 +142,17 @@ export function CompetitionBreakdown({
 
   const teamRows: BreakdownRow[] = useMemo(
     () =>
-      (board.teams ?? []).map((t: CompetitionTeamStanding) => ({
-        key: `t${t.team_id}`,
-        rank: t.rank,
-        name: t.name,
-        color: accents.get(t.team_id),
+      (board.teams ?? []).map((team: CompetitionTeamStanding) => ({
+        key: `t${team.team_id}`,
+        rank: team.rank,
+        name: team.name,
+        color: accents.get(team.team_id),
         values: {
-          ...prefixed("k:", killsByNpc(t.by_npc, t.gained)),
-          ...prefixed("b:", t.bonus_by_rule ?? {}),
-          gained: t.gained,
-          bonus: t.bonus_points,
-          points: t.points,
+          ...prefixed("k:", killsByNpc(team.by_npc, team.gained)),
+          ...prefixed("b:", team.bonus_by_rule ?? {}),
+          gained: team.gained,
+          bonus: team.bonus_points,
+          points: team.points,
         },
       })),
     [board.teams, accents],
@@ -192,13 +194,13 @@ export function CompetitionBreakdown({
     if (baseRows.some((r) => (r.values[`k:${OTHER}`] ?? 0) > 0)) {
       cols.push({
         key: `k:${OTHER}`,
-        label: "Other",
-        title: "Kills with no boss on record: WiseOldMan-only players, or kills logged before the per-boss split",
+        label: t("Other"),
+        title: t("Kills with no boss on record: WiseOldMan-only players, or kills logged before the per-boss split"),
       });
     }
-    cols.push({ key: "gained", label: "Total KC", total: true });
+    cols.push({ key: "gained", label: t("Total KC"), total: true });
     return cols;
-  }, [competition.metric.npcs, npcIcons, baseRows]);
+  }, [competition.metric.npcs, npcIcons, baseRows, t]);
 
   const bonusColumns: Column[] = useMemo(
     () => [
@@ -208,18 +210,18 @@ export function CompetitionBreakdown({
         title: r.scope_line ? `${r.label} (${r.scope_line})` : r.label,
       })),
       ...(manualBonus
-        ? [{ key: `b:${MANUAL_RULE_KEY}`, label: "Manual", title: "Bonus points awarded by an organiser" }]
+        ? [{ key: `b:${MANUAL_RULE_KEY}`, label: t("Manual"), title: t("Bonus points awarded by an organiser") }]
         : []),
-      { key: "bonus", label: "Bonus total", total: true },
+      { key: "bonus", label: t("Bonus total"), total: true },
     ],
-    [competition.bonus_rules, manualBonus],
+    [competition.bonus_rules, manualBonus, t],
   );
 
   const columns = useMemo(() => {
     const cols = columnSet === "boss" ? [...bossColumns] : [...bonusColumns];
-    if (pointsMode) cols.push({ key: "points", label: "Points", total: true });
+    if (pointsMode) cols.push({ key: "points", label: t("Points"), total: true });
     return cols;
-  }, [columnSet, bossColumns, bonusColumns, pointsMode]);
+  }, [columnSet, bossColumns, bonusColumns, pointsMode, t]);
 
   const rows = useMemo(() => {
     if (!sort) return baseRows;
@@ -243,11 +245,15 @@ export function CompetitionBreakdown({
 
   const downloadCsv = () => {
     const cols = [
-      ...(bossAvailable ? bossColumns : [{ key: "gained", label: "Total KC" } as Column]),
+      ...(bossAvailable ? bossColumns : [{ key: "gained", label: t("Total KC") } as Column]),
       ...(bonusAvailable ? bonusColumns : []),
-      ...(pointsMode ? [{ key: "points", label: "Points" } as Column] : []),
+      ...(pointsMode ? [{ key: "points", label: t("Points") } as Column] : []),
     ];
-    const head = ["Rank", unit === "teams" ? "Team" : "Player", ...(unit === "players" && teamRace ? ["Team"] : [])];
+    const head = [
+      t("Rank"),
+      unit === "teams" ? t("Team") : t("Player"),
+      ...(unit === "players" && teamRace ? [t("Team")] : []),
+    ];
     const lines = [
       [...head, ...cols.map((c) => c.label)],
       ...rows.map((r) => [
@@ -272,22 +278,22 @@ export function CompetitionBreakdown({
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-1.5">
         {canTeams && (
-          <div className="flex gap-1" role="group" aria-label="Break down by">
+          <div className="flex gap-1" role="group" aria-label={t("Break down by")}>
             <ToggleChip active={unit === "teams"} onClick={() => setUnit("teams")}>
-              Teams
+              {t("Teams")}
             </ToggleChip>
             <ToggleChip active={unit === "players"} onClick={() => setUnit("players")}>
-              Players
+              {t("Players")}
             </ToggleChip>
           </div>
         )}
         {bossAvailable && bonusAvailable && (
-          <div className="flex gap-1" role="group" aria-label="Columns">
+          <div className="flex gap-1" role="group" aria-label={t("Columns")}>
             <ToggleChip active={columnSet === "boss"} onClick={() => setColumnSet("boss")}>
-              Kills by boss
+              {t("Kills by boss")}
             </ToggleChip>
             <ToggleChip active={columnSet === "bonus"} onClick={() => setColumnSet("bonus")}>
-              Bonus by rule
+              {t("Bonus by rule")}
             </ToggleChip>
           </div>
         )}
@@ -297,20 +303,20 @@ export function CompetitionBreakdown({
             onClick={downloadCsv}
             className="text-osrs-parchment-dark/70 hover:text-osrs-gold-bright ml-auto text-xs underline-offset-2 hover:underline"
           >
-            Download CSV
+            {t("Download CSV")}
           </button>
         )}
       </div>
 
       {rows.length === 0 ? (
-        <p className="text-osrs-parchment-dark/50 px-1 py-4 text-sm">Nothing to break down yet.</p>
+        <p className="text-osrs-parchment-dark/50 px-1 py-4 text-sm">{t("Nothing to break down yet.")}</p>
       ) : (
         <div className="border-osrs-bronze/30 overflow-x-auto rounded border">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-osrs-bronze/30 text-osrs-parchment-dark/60 border-b text-left text-xs">
                 <th className={`${RAIL} bg-osrs-surface-2 min-w-[9rem] px-2.5 py-2 font-normal`}>
-                  {unit === "teams" ? "Team" : "Player"}
+                  {unit === "teams" ? t("Team") : t("Player")}
                 </th>
                 {columns.map((c) => {
                   const active = sort?.key === c.key;
@@ -323,7 +329,7 @@ export function CompetitionBreakdown({
                       <button
                         type="button"
                         onClick={() => onSort(c.key)}
-                        title={c.title ?? `Sort by ${c.label}`}
+                        title={c.title ?? t("Sort by {label}", { label: c.label })}
                         className={`inline-flex max-w-[9rem] items-center justify-end gap-1 ${
                           active ? "text-osrs-gold-bright" : "hover:text-osrs-parchment"
                         } ${c.total ? "font-medium" : ""}`}
@@ -382,7 +388,7 @@ export function CompetitionBreakdown({
             <tfoot>
               <tr className="border-osrs-bronze/30 text-osrs-parchment-dark/80 border-t text-xs">
                 <td className={`${RAIL} bg-osrs-surface-2 px-2.5 py-2`}>
-                  Total{unit === "players" && scopeTeam != null ? " (this team)" : ""}
+                  {unit === "players" && scopeTeam != null ? t("Total (this team)") : t("Total")}
                 </td>
                 {columns.map((c) => (
                   <td key={c.key} className="px-2.5 py-2 text-right font-medium tabular-nums">
@@ -396,9 +402,8 @@ export function CompetitionBreakdown({
       )}
       <p className="text-osrs-parchment-dark/40 text-[11px]">
         {columnSet === "boss"
-          ? "Kills gained at each boss. "
-          : "Bonus points each rule paid out. "}
-        Tap a column to sort.
+          ? t("Kills gained at each boss. Tap a column to sort.")
+          : t("Bonus points each rule paid out. Tap a column to sort.")}
       </p>
     </div>
   );

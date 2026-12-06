@@ -8,7 +8,9 @@
  * group's own lines can use, the starter lines, and the example notification
  * the list editor previews a line in.
  */
+// i18n-area: groups
 import type { MemberMessageType } from "@droptracker/api-types";
+import { msg } from "@/lib/i18n";
 import {
   DEATH_CONTENT_SAMPLE_OVERRIDES,
   DEATH_PLACEHOLDERS,
@@ -40,12 +42,12 @@ export interface MessageKindProfile {
 
 const PLAYER = {
   token: "{player_name}",
-  help: "The player (links to their profile in an embed)",
+  help: msg("The player (links to their profile in an embed)"),
   sample: "[RuneLite Ron](https://www.droptracker.io/players/1)",
 };
 const PLAYER_PLAIN = {
   token: "{player_name_plain}",
-  help: "The player, with no profile link",
+  help: msg("The player, with no profile link"),
   sample: "RuneLite Ron",
 };
 const CONTENT_OVERRIDES = { "{player_name}": "RuneLite Ron", "{video_link}": "" };
@@ -57,7 +59,7 @@ export const MESSAGE_KINDS: Record<MemberMessageType, MessageKindProfile> = {
     placeholders: DEATH_PLACEHOLDERS,
     contentOverrides: DEATH_CONTENT_SAMPLE_OVERRIDES,
     suggested: SUGGESTED_DEATH_MESSAGES,
-    example: "{player_name} has died to {source}.",
+    example: msg("{player_name} has died to {source}."),
     preview: {
       title: "Player Death",
       color: "#B23B3B",
@@ -75,13 +77,13 @@ export const MESSAGE_KINDS: Record<MemberMessageType, MessageKindProfile> = {
     placeholders: [
       PLAYER,
       PLAYER_PLAIN,
-      { token: "{item_name}", help: "The item", sample: "Twisted bow" },
-      { token: "{source}", help: "What dropped it", sample: "Great Olm" },
-      { token: "{npc_name}", help: "Same as {source}", sample: "Great Olm" },
-      { token: "{value}", help: "What it's worth", sample: "1.2B" },
-      { token: "{item_value}", help: "What it's worth, as the embed shows it", sample: "`1.2B`" },
-      { token: "{quantity}", help: "How many", sample: "1" },
-      { token: "{kill_count}", help: "The player's kill count there", sample: "57" },
+      { token: "{item_name}", help: msg("The item"), sample: "Twisted bow" },
+      { token: "{source}", help: msg("What dropped it"), sample: "Great Olm" },
+      { token: "{npc_name}", help: msg("Same as {source}"), sample: "Great Olm" },
+      { token: "{value}", help: msg("What it's worth"), sample: "1.2B" },
+      { token: "{item_value}", help: msg("What it's worth, as the embed shows it"), sample: "`1.2B`" },
+      { token: "{quantity}", help: msg("How many"), sample: "1" },
+      { token: "{kill_count}", help: msg("The player's kill count there"), sample: "57" },
     ],
     contentOverrides: CONTENT_OVERRIDES,
     suggested: [
@@ -90,7 +92,7 @@ export const MESSAGE_KINDS: Record<MemberMessageType, MessageKindProfile> = {
       "{source} coughed up a {item_name} for {player_name}.",
       "{player_name} is {value} richer thanks to {source}.",
     ],
-    example: "{player_name} just pulled a {item_name} from {source}!",
+    example: msg("{player_name} just pulled a {item_name} from {source}!"),
     preview: {
       title: "Twisted bow",
       color: "#D4A017",
@@ -109,14 +111,14 @@ export const MESSAGE_KINDS: Record<MemberMessageType, MessageKindProfile> = {
     placeholders: [
       PLAYER,
       PLAYER_PLAIN,
-      { token: "{item_name}", help: "The item logged", sample: "Tanzanite fang" },
-      { token: "{source}", help: "Where it came from", sample: "Zulrah" },
-      { token: "{npc_name}", help: "Same as {source}", sample: "Zulrah" },
-      { token: "{collection_name}", help: "The collection log page", sample: "Zulrah" },
-      { token: "{kill_count}", help: "The player's kill count there", sample: "412" },
-      { token: "{slots_unlocked}", help: "The player's collection log slots", sample: "1,024" },
-      { token: "{slots_total}", help: "Collection log slots in the game", sample: "1,692" },
-      { token: "{completed_collection}", help: "The collection log page this slot completed (only on the last slot of a page)", sample: "Royal Titans" },
+      { token: "{item_name}", help: msg("The item logged"), sample: "Tanzanite fang" },
+      { token: "{source}", help: msg("Where it came from"), sample: "Zulrah" },
+      { token: "{npc_name}", help: msg("Same as {source}"), sample: "Zulrah" },
+      { token: "{collection_name}", help: msg("The collection log page"), sample: "Zulrah" },
+      { token: "{kill_count}", help: msg("The player's kill count there"), sample: "412" },
+      { token: "{slots_unlocked}", help: msg("The player's collection log slots"), sample: "1,024" },
+      { token: "{slots_total}", help: msg("Collection log slots in the game"), sample: "1,692" },
+      { token: "{completed_collection}", help: msg("The collection log page this slot completed (only on the last slot of a page)"), sample: "Royal Titans" },
     ],
     contentOverrides: CONTENT_OVERRIDES,
     suggested: [
@@ -126,7 +128,7 @@ export const MESSAGE_KINDS: Record<MemberMessageType, MessageKindProfile> = {
       "{player_name} is now on {slots_unlocked}/{slots_total} log slots.",
       "{item_name} finally showed up for {player_name} after {kill_count} kills.",
     ],
-    example: "{player_name} added {item_name} to their collection log!",
+    example: msg("{player_name} added {item_name} to their collection log!"),
     preview: {
       title: "Collection log",
       color: "#7F5AF0",
@@ -144,13 +146,13 @@ export const MESSAGE_KINDS: Record<MemberMessageType, MessageKindProfile> = {
     placeholders: [
       PLAYER,
       PLAYER_PLAIN,
-      { token: "{boss}", help: "The boss or activity", sample: "Vorkath" },
-      { token: "{npc_name}", help: "Same as {boss}", sample: "Vorkath" },
-      { token: "{time}", help: "The new best time", sample: "1:02.40" },
-      { token: "{personal_best}", help: "Same as {time}", sample: "1:02.40" },
-      { token: "{team_size}", help: "Team size", sample: "Solo" },
-      { token: "{kill_count}", help: "The player's kill count there", sample: "1,204" },
-      { token: "{speed_tier}", help: "The combat achievement speed tier the time meets (only when it meets one)", sample: "Grandmaster" },
+      { token: "{boss}", help: msg("The boss or activity"), sample: "Vorkath" },
+      { token: "{npc_name}", help: msg("Same as {boss}"), sample: "Vorkath" },
+      { token: "{time}", help: msg("The new best time"), sample: "1:02.40" },
+      { token: "{personal_best}", help: msg("Same as {time}"), sample: "1:02.40" },
+      { token: "{team_size}", help: msg("Team size"), sample: "Solo" },
+      { token: "{kill_count}", help: msg("The player's kill count there"), sample: "1,204" },
+      { token: "{speed_tier}", help: msg("The combat achievement speed tier the time meets (only when it meets one)"), sample: "Grandmaster" },
     ],
     contentOverrides: CONTENT_OVERRIDES,
     suggested: [
@@ -160,7 +162,7 @@ export const MESSAGE_KINDS: Record<MemberMessageType, MessageKindProfile> = {
       "New personal best! {player_name} cleared {boss} in {time} ({team_size}).",
       "{player_name} shaved their {boss} time down to {time}.",
     ],
-    example: "{player_name} set a new {boss} PB: {time}!",
+    example: msg("{player_name} set a new {boss} PB: {time}!"),
     preview: {
       title: "Personal best",
       color: "#3BA55D",

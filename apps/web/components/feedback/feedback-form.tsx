@@ -13,6 +13,7 @@ import {
 } from "@droptracker/api-types";
 import { Checkbox, Select, Textarea, cn } from "@/components/ui";
 import { RATINGS, attributionOptions, defaultAttribution, type FeedbackDraft } from "@/lib/feedback";
+import { useT } from "@/lib/i18n/areas/common";
 
 export function RatingRow({
   value,
@@ -23,6 +24,7 @@ export function RatingRow({
   onChange: (rating: number) => void;
   labelledBy?: string;
 }) {
+  const t = useT();
   return (
     <div>
       <div role="radiogroup" aria-labelledby={labelledBy} className="grid grid-cols-5 gap-1.5 min-[400px]:grid-cols-10 min-[400px]:gap-1">
@@ -48,8 +50,8 @@ export function RatingRow({
         })}
       </div>
       <div className="text-osrs-parchment-dark/60 mt-1 flex justify-between text-[11px]">
-        <span>Needs work</span>
-        <span>Love it</span>
+        <span>{t("Needs work")}</span>
+        <span>{t("Love it")}</span>
       </div>
     </div>
   );
@@ -64,11 +66,12 @@ export function GroupPicker({
   value: number | null;
   onChange: (groupId: number) => void;
 }) {
+  const t = useT();
   const id = useId();
   if (groups.length === 0) return null;
   return (
     <label htmlFor={id} className="text-osrs-parchment-dark/80 flex items-center gap-2 text-xs">
-      Answering for
+      {t("Answering for")}
       <Select
         id={id}
         value={value == null ? "" : String(value)}
@@ -99,6 +102,7 @@ function CountedTextarea({
   value: string;
   onChange: (v: string) => void;
 }) {
+  const t = useT();
   const id = useId();
   const left = FEEDBACK_TEXT_MAX - value.length;
   return (
@@ -118,7 +122,7 @@ function CountedTextarea({
       {hint && <p className="text-osrs-parchment-dark/60 mt-1 text-[11px]">{hint}</p>}
       {left < 100 && (
         <p className={cn("mt-0.5 text-right text-[11px]", left < 20 ? "text-osrs-red" : "text-osrs-parchment-dark/60")}>
-          {left} left
+          {t("{left} left", { left })}
         </p>
       )}
     </div>
@@ -133,9 +137,10 @@ export function FeedbackDetails({
   draft: FeedbackDraft;
   onChange: (draft: FeedbackDraft) => void;
 }) {
+  const t = useT();
   const set = (patch: Partial<FeedbackDraft>) => onChange({ ...draft, ...patch });
   const hasGroup = draft.groupId != null;
-  const options = attributionOptions(hasGroup);
+  const options = attributionOptions(hasGroup, t);
   // A clan switch to "none" can leave an option that no longer exists.
   const attribution: FeedbackAttribution = options.some((o) => o.value === draft.attribution)
     ? draft.attribution
@@ -145,15 +150,15 @@ export function FeedbackDetails({
   return (
     <div className="space-y-3">
       <CountedTextarea
-        label={hasGroup ? "What's working best for your clan?" : "What's working best for you?"}
-        placeholder="Loot boards, events, notifications..."
+        label={hasGroup ? t("What's working best for your clan?") : t("What's working best for you?")}
+        placeholder={t("Loot boards, events, notifications...")}
         value={draft.liked}
         onChange={(liked) => set({ liked })}
       />
       <CountedTextarea
-        label="What would you change or add?"
-        hint="Fill in at least one of these two: a score on its own can't be sent."
-        placeholder="Anything missing, confusing or annoying"
+        label={t("What would you change or add?")}
+        hint={t("Fill in at least one of these two: a score on its own can't be sent.")}
+        placeholder={t("Anything missing, confusing or annoying")}
         value={draft.improve}
         onChange={(improve) => set({ improve })}
       />
@@ -165,11 +170,11 @@ export function FeedbackDetails({
             checked={draft.quoteConsent}
             onChange={(e) => set({ quoteConsent: e.target.checked, attribution })}
           />
-          <span>You can share this quote on The DropTracker&apos;s site and Discord</span>
+          <span>{t("You can share this quote on The DropTracker's site and Discord")}</span>
         </label>
         {draft.quoteConsent && (
           <fieldset className="ml-6">
-            <legend className="text-osrs-parchment-dark/70 mb-1 text-xs">Show it as</legend>
+            <legend className="text-osrs-parchment-dark/70 mb-1 text-xs">{t("Show it as")}</legend>
             <div className="flex flex-wrap gap-x-4 gap-y-1">
               {options.map((o) => (
                 <label key={o.value} className="text-osrs-parchment flex items-center gap-1.5 text-sm">
@@ -193,7 +198,7 @@ export function FeedbackDetails({
             checked={draft.contactOk}
             onChange={(e) => set({ contactOk: e.target.checked })}
           />
-          <span>OK to message me on Discord about this</span>
+          <span>{t("OK to message me on Discord about this")}</span>
         </label>
       </div>
     </div>

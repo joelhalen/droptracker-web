@@ -14,6 +14,7 @@
  */
 import { useMemo, useState } from "react";
 import { Input, Textarea } from "@/components/ui";
+import { useT } from "@/lib/i18n/areas/groups";
 
 /** Parse a stored boss list. Tolerates the legacy `["A", "B"]` format the HoF
  * parser also accepts (it strips brackets/quotes), dedupes case-insensitively. */
@@ -41,6 +42,7 @@ export function BossListPicker({
   onChange: (v: string) => void;
   disabled?: boolean;
 }) {
+  const t = useT();
   const [query, setQuery] = useState("");
   // `null` = follow list availability automatically (same pattern as
   // DiscordChannelPicker: the prop is empty pre-fetch, so a snapshotting
@@ -77,7 +79,7 @@ export function BossListPicker({
         <Textarea
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          placeholder="Comma-separated boss names"
+          placeholder={t("Comma-separated boss names")}
           disabled={disabled}
           className="w-full disabled:cursor-not-allowed disabled:opacity-60"
           rows={2}
@@ -88,7 +90,7 @@ export function BossListPicker({
             onClick={() => setManualOverride(false)}
             className="text-osrs-parchment-dark/60 hover:text-osrs-gold-bright text-xs"
           >
-            Pick from the boss list instead
+            {t("Pick from the boss list instead")}
           </button>
         )}
       </div>
@@ -99,7 +101,7 @@ export function BossListPicker({
     <div className="border-osrs-bronze/20 bg-osrs-surface-2/40 rounded-lg border p-3">
       <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="text-osrs-parchment-dark/70 text-xs">
-          {selected.length === 0 ? "No bosses selected" : `${selected.length} selected`}
+          {selected.length === 0 ? t("No bosses selected") : t("{count} selected", { count: selected.length })}
         </span>
         {selected.length > 0 && !disabled && (
           <button
@@ -107,7 +109,7 @@ export function BossListPicker({
             onClick={() => commit([])}
             className="text-osrs-parchment-dark/60 hover:text-osrs-gold-bright text-xs"
           >
-            Clear all
+            {t("Clear all")}
           </button>
         )}
         {!disabled && (
@@ -116,7 +118,7 @@ export function BossListPicker({
             onClick={() => setManualOverride(true)}
             className="text-osrs-parchment-dark/60 hover:text-osrs-gold-bright ml-auto text-xs"
           >
-            Edit as text
+            {t("Edit as text")}
           </button>
         )}
       </div>
@@ -124,8 +126,7 @@ export function BossListPicker({
       {unrecognized.length > 0 && (
         <div className="border-osrs-bronze/20 mb-2 border-b pb-2">
           <p className="text-osrs-gold-bright mb-1 text-xs">
-            Not matching any boss with recorded personal bests (maybe a typo), so these are
-            ignored:
+            {t("Not matching any boss with recorded personal bests (maybe a typo), so these are ignored:")}
           </p>
           <div className="flex flex-wrap gap-1.5">
             {unrecognized.map((name) => (
@@ -133,7 +134,7 @@ export function BossListPicker({
                 key={name}
                 type="button"
                 onClick={() => toggle(name)}
-                title="Remove"
+                title={t("Remove")}
                 className="border-osrs-bronze/30 bg-osrs-surface-2 hover:border-osrs-gold/50 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs"
               >
                 {name}
@@ -150,7 +151,7 @@ export function BossListPicker({
         type="text"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
-        placeholder="Search bosses…"
+        placeholder={t("Search bosses…")}
         disabled={disabled}
         className="mb-2 w-full disabled:cursor-not-allowed disabled:opacity-60"
       />
@@ -158,7 +159,7 @@ export function BossListPicker({
       <ul className="grid max-h-64 gap-x-4 overflow-y-auto sm:grid-cols-2">
         {matches.length === 0 ? (
           <li className="text-osrs-parchment-dark/60 py-1 text-sm sm:col-span-2">
-            No matching bosses.
+            {t("No matching bosses.")}
           </li>
         ) : (
           matches.map((name) => {

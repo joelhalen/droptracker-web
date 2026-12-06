@@ -25,6 +25,10 @@ import { activityClientId, getDiscordSdk, inDiscordFrame } from "@/lib/activity/
 import { eventByChannel, exchangeAuthCode, guildGroup, launchIntent } from "@/lib/activity/api";
 import { ActivityShell } from "@/components/activity/shell";
 import { ActivityEmbedHost } from "@/components/activity/embed-host";
+import { LocaleProvider } from "@/lib/i18n/client";
+import { useActivityLocale } from "@/lib/activity/locale";
+import { useT } from "@/lib/i18n/areas/activity";
+import { msg } from "@/lib/i18n";
 
 type Stage =
   | { kind: "boot" }
@@ -54,6 +58,17 @@ function Spinner({ label }: { label: string }) {
 }
 
 export function ActivityApp() {
+  // Client-rendered surface: the language is known once mounted.
+  const locale = useActivityLocale();
+  return (
+    <LocaleProvider locale={locale}>
+      <ActivityStages />
+    </LocaleProvider>
+  );
+}
+
+function ActivityStages() {
+  const t = useT();
   const [stage, setStage] = useState<Stage>({ kind: "boot" });
   const [auth, setAuth] = useState<ActivityAuth>({ sessionToken: null, user: null });
   const [data, setData] = useState<ActivityData>({ guildId: null, group: null });
@@ -149,7 +164,7 @@ export function ActivityApp() {
       } catch (err) {
         console.error("[activity] boot failed", err);
         if (!cancelled) {
-          setStage({ kind: "error", message: "Couldn't start the activity. Try relaunching it." });
+          setStage({ kind: "error", message: msg("Couldn't start the activity. Try relaunching it.") });
         }
       }
     }
@@ -162,30 +177,31 @@ export function ActivityApp() {
 
   switch (stage.kind) {
     case "boot":
-      return <Spinner label="Connecting to Discord…" />;
+      return <Spinner label={t("Connecting to Discord…")} />;
     case "authorizing":
-      return <Spinner label="Signing you in…" />;
+      return <Spinner label={t("Signing you in…")} />;
     case "outside":
       return (
         <Splash>
           <h1 className="text-osrs-gold font-serif text-2xl font-bold">DropTracker</h1>
           <p className="text-osrs-parchment-dark/80 max-w-sm text-sm">
-            This page is the DropTracker Discord Activity — launch it from a Discord server to see
-            your clan&apos;s live boards, leaderboards, and profiles.
+            {t(
+              "This page is the DropTracker Discord Activity — launch it from a Discord server to see your clan's live boards, leaderboards, and profiles.",
+            )}
           </p>
           <a
             href="https://www.droptracker.io"
             className="text-osrs-gold-bright text-sm hover:underline"
           >
-            Browse DropTracker on the website →
+            {t("Browse DropTracker on the website →")}
           </a>
         </Splash>
       );
     case "error":
       return (
         <Splash>
-          <h1 className="text-osrs-gold font-serif text-xl font-bold">Something went wrong</h1>
-          <p className="text-osrs-parchment-dark/80 max-w-sm text-sm">{stage.message}</p>
+          <h1 className="text-osrs-gold font-serif text-xl font-bold">{t("Something went wrong")}</h1>
+          <p className="text-osrs-parchment-dark/80 max-w-sm text-sm">{t(stage.message)}</p>
         </Splash>
       );
     case "ready":

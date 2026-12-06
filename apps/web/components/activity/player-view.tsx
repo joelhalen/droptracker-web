@@ -41,12 +41,14 @@ import {
   SectionHeading,
   SubmissionRow,
 } from "@/components/activity/bits";
+import { useT } from "@/lib/i18n/areas/activity";
 
 /** An account read that failed outright still shows the showcase, with every
  * tab in its empty state, exactly as the site does when its reads fail. */
 const NO_ACCOUNT: PlayerAccount = { collection_log: null, achievements: null, loot: null };
 
 export function PlayerView({ id }: { id: number }) {
+  const t = useT();
   const nav = useActivityNav();
   const { sessionToken } = useActivityAuth();
   const loadClanPoints = useCallback(
@@ -90,11 +92,11 @@ export function PlayerView({ id }: { id: number }) {
   if (failed) {
     return (
       <div>
-        <BackBar title="Player" onBack={nav.pop} />
+        <BackBar title={t("Player")} onBack={nav.pop} />
         <ErrorNote>
           {failed === "missing"
-            ? "This player isn't tracked (or is hidden)."
-            : "Couldn't load this profile."}
+            ? t("This player isn't tracked (or is hidden).")
+            : t("Couldn't load this profile.")}
         </ErrorNote>
       </div>
     );
@@ -102,7 +104,7 @@ export function PlayerView({ id }: { id: number }) {
   if (!profile) {
     return (
       <div>
-        <BackBar title="Player" onBack={nav.pop} />
+        <BackBar title={t("Player")} onBack={nav.pop} />
         <LoadingBlock rows={5} />
       </div>
     );
@@ -119,12 +121,12 @@ export function PlayerView({ id }: { id: number }) {
           ))}
         </div>
       ) : (
-        <EmptyNote>No recent submissions.</EmptyNote>
+        <EmptyNote>{t("No recent submissions.")}</EmptyNote>
       ),
   };
 
-  const pctHint = percentileHint(profile.global_rank, profile.ranked_players);
-  const delta = momDelta(profile.total_loot?.value, profile.previous_month_loot?.value);
+  const pctHint = percentileHint(profile.global_rank, profile.ranked_players, t);
+  const delta = momDelta(profile.total_loot?.value, profile.previous_month_loot?.value, t);
   const pbs = profile.personal_bests ?? [];
   const bosses = profile.top_bosses ?? [];
 
@@ -149,10 +151,10 @@ export function PlayerView({ id }: { id: number }) {
               <span className="truncate">{profile.name}</span>
               <AccountTypeBadge type={profile.account_type} size="sm" />
             </p>
-            <p className="text-osrs-parchment-dark/55 text-[11.5px]">Old School RuneScape player</p>
+            <p className="text-osrs-parchment-dark/55 text-[11.5px]">{t("Old School RuneScape player")}</p>
           </div>
           {profile.is_supporter && (
-            <Badge variant="gold" title="This player supports DropTracker">
+            <Badge variant="gold" title={t("This player supports DropTracker")}>
               ★ Supporter
             </Badge>
           )}
@@ -164,7 +166,7 @@ export function PlayerView({ id }: { id: number }) {
           onClick={() => nav.push({ name: "player-recap", id: profile.id, label: profile.name })}
           className="border-osrs-bronze/40 hover:border-osrs-gold text-osrs-parchment-dark hover:text-osrs-gold-bright mt-3 inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[12.5px] transition-colors"
         >
-          Monthly recap
+          {t("Monthly recap")}
         </button>
       </Card>
 
@@ -187,7 +189,7 @@ export function PlayerView({ id }: { id: number }) {
             stats={
               <div className="space-y-2">
                 <StatTile
-                  label="Monthly loot"
+                  label={t("Monthly loot")}
                   value={
                     profile.total_loot ? (
                       <CountUp
@@ -201,7 +203,7 @@ export function PlayerView({ id }: { id: number }) {
                   hint={delta?.text}
                 />
                 <StatTile
-                  label="Global rank"
+                  label={t("Global rank")}
                   value={
                     profile.global_rank != null ? `#${profile.global_rank.toLocaleString()}` : "—"
                   }
@@ -209,7 +211,7 @@ export function PlayerView({ id }: { id: number }) {
                 />
                 <PlayerClanPoints load={loadClanPoints} />
                 <StatTile
-                  label="Top NPC"
+                  label={t("Top NPC")}
                   value={
                     <span className="text-lg leading-snug font-semibold">
                       {profile.top_npc ?? "—"}
@@ -226,7 +228,7 @@ export function PlayerView({ id }: { id: number }) {
 
       {pbs.length > 0 && (
         <div>
-          <SectionHeading>Personal bests · {pbs.length}</SectionHeading>
+          <SectionHeading>{t("Personal bests · {count}", { count: pbs.length })}</SectionHeading>
           <PersonalBestsGrid
             pbs={pbs}
             imgBase="/img"
@@ -238,7 +240,7 @@ export function PlayerView({ id }: { id: number }) {
       <div className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-6">
         {bosses.length > 0 && (
           <div>
-            <SectionHeading>Top bosses this month</SectionHeading>
+            <SectionHeading>{t("Top bosses this month")}</SectionHeading>
             <Card padding="p-3.5">
               <BossMeters bosses={bosses} max={bosses.length} />
             </Card>
@@ -246,7 +248,7 @@ export function PlayerView({ id }: { id: number }) {
         )}
 
         <div>
-          <SectionHeading>Groups</SectionHeading>
+          <SectionHeading>{t("Groups")}</SectionHeading>
           {profile.groups.length > 0 ? (
             <Card padding="p-1.5">
               {profile.groups.map((g) => (
@@ -265,13 +267,13 @@ export function PlayerView({ id }: { id: number }) {
               ))}
             </Card>
           ) : (
-            <EmptyNote>Not in any groups.</EmptyNote>
+            <EmptyNote>{t("Not in any groups.")}</EmptyNote>
           )}
         </div>
       </div>
 
       <ExternalButton href={`${SITE_ORIGIN}/players/${profile.id}`}>
-        Open this profile on droptracker.io
+        {t("Open this profile on droptracker.io")}
       </ExternalButton>
     </div>
   );

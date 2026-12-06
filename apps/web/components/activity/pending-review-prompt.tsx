@@ -14,8 +14,10 @@ import type { PendingReviewEvent } from "@droptracker/api-types";
 import { useActivityAuth } from "@/lib/activity/auth-context";
 import { useActivityNav } from "@/lib/activity/nav";
 import { pendingReviews } from "@/lib/activity/api";
+import { useT } from "@/lib/i18n/areas/activity";
 
 export function PendingReviewPrompt() {
+  const t = useT();
   const { sessionToken } = useActivityAuth();
   const nav = useActivityNav();
   const [queue, setQueue] = useState<PendingReviewEvent[] | null>(null);
@@ -61,13 +63,15 @@ export function PendingReviewPrompt() {
             🔍
           </span>
           <h2 id="pending-review-title" className="text-osrs-gold font-serif text-base font-bold">
-            Awaiting your review
+            {t("Awaiting your review")}
           </h2>
         </div>
         <p className="text-osrs-parchment-dark/70 text-[12.5px]">
           {total === 1
-            ? "A task completion needs an admin's confirmation before it counts."
-            : `${total} task completions need an admin's confirmation before they count.`}
+            ? t("A task completion needs an admin's confirmation before it counts.")
+            : t("{count} task completions need an admin's confirmation before they count.", {
+                count: total,
+              })}
         </p>
 
         <ul className="mt-3 space-y-1.5">
@@ -88,7 +92,11 @@ export function PendingReviewPrompt() {
           ))}
           {queue.length > 3 && (
             <li className="text-osrs-parchment-dark/50 px-1 text-[11.5px]">
-              +{queue.length - 3} more event{queue.length - 3 === 1 ? "" : "s"} with pending items
+              {t.plural(
+                queue.length - 3,
+                "+{count} more event with pending items",
+                "+{count} more events with pending items",
+              )}
             </li>
           )}
         </ul>
@@ -98,13 +106,13 @@ export function PendingReviewPrompt() {
             onClick={() => openReview(queue[0]!.event_id)}
             className="bg-osrs-bronze text-osrs-parchment hover:bg-osrs-gold hover:text-osrs-brown-dark flex-1 rounded-xl px-4 py-2.5 text-[13px] font-semibold transition-colors"
           >
-            Review now
+            {t("Review now")}
           </button>
           <button
             onClick={() => setDismissed(true)}
             className="border-osrs-bronze/40 text-osrs-parchment-dark/70 hover:text-osrs-parchment rounded-xl border px-4 py-2.5 text-[13px] font-semibold transition-colors"
           >
-            Not now
+            {t("Not now")}
           </button>
         </div>
       </div>

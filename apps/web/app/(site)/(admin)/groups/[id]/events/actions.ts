@@ -57,6 +57,7 @@ import {
 } from "@/lib/ai-task-gen";
 import { getUser, canManageEvents } from "@/lib/auth";
 import { hasEntitlement } from "@/lib/entitlements";
+import { getT } from "@/lib/i18n/server";
 
 /** Event scope: a group id, or `null` for global events (superadmin-only —
  * PRD D6). Every action below accepts both so the same EventManager UI can
@@ -905,7 +906,7 @@ export async function generateTaskFromDescription(
 ): Promise<GenerateResult & { quota?: { remaining: number; limit: number } }> {
   await assertCanUseEventMeta(groupId);
 
-  const check = validateDescription(description);
+  const check = validateDescription(description, await getT());
   if (!check.ok) return check;
 
   let quota;
@@ -917,7 +918,8 @@ export async function generateTaskFromDescription(
       // the backend (which knows the tier's actual numbers) — pass it through.
       return { ok: false, error: err.message };
     }
-    return { ok: false, error: "Couldn't check this group's AI generation allowance." };
+    const t = await getT();
+    return { ok: false, error: t("Couldn't check this group's AI generation allowance.") };
   }
 
   let result: GenerateResult;

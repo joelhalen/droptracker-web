@@ -11,12 +11,19 @@ import { usePathname } from "next/navigation";
 import { AccessDenied } from "@/components/access-denied";
 import { forbiddenCopy } from "@/lib/forbidden-copy";
 import { useMe } from "@/lib/use-me";
+import { useT } from "@/lib/i18n/areas/common";
 
 export default function Forbidden() {
   const pathname = usePathname() ?? "/";
   const me = useMe();
+  const t = useT();
   const copy = forbiddenCopy(pathname, me);
   return (
-    <AccessDenied title={copy.title} message={copy.message} back={copy.back} icon="⛔" />
+    <AccessDenied
+      title={t(copy.title)}
+      message={t(copy.message)}
+      back={copy.back ? { href: copy.back.href, label: t(copy.back.label) } : undefined}
+      icon="⛔"
+    />
   );
 }

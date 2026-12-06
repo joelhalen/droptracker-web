@@ -1,4 +1,6 @@
+// i18n-area: players
 import type { BadgeSize } from "@droptracker/ui";
+import { msg } from "@/lib/i18n";
 
 // OSRS game-mode display mapping. Backend values arrive via the optional
 // `account_type` field on player payloads; anything unrecognized (including
@@ -46,6 +48,9 @@ export function accountTypeIconPx(size: BadgeSize | undefined): number {
  * Player-board filter options, in display order. `key` is the backend's
  * `?account_type=` value (utils/account_types.ACCOUNT_TYPE_FILTERS): an exact
  * mode, or a family. "All players" is the absence of a key.
+ *
+ * Game-mode names (Ironman, Hardcore, …) are in-game terms and stay English;
+ * only the site's own words are marked for translation.
  */
 export type AccountTypeFilter = {
   key: string;
@@ -66,8 +71,8 @@ const IRON_MODES = [
 ] as const;
 
 export const ACCOUNT_TYPE_FILTERS: readonly AccountTypeFilter[] = [
-  { key: "normal", label: "Regular", modes: ["normal"] },
-  { key: "any_ironman", label: "All irons", modes: IRON_MODES },
+  { key: "normal", label: msg("Regular"), modes: ["normal"] },
+  { key: "any_ironman", label: msg("All irons"), modes: IRON_MODES },
   { key: "ironman", label: "Ironman", icon: DISPLAY.ironman!.icon, modes: ["ironman"] },
   { key: "hardcore_ironman", label: "Hardcore", icon: DISPLAY.hardcore_ironman!.icon, modes: ["hardcore_ironman"] },
   { key: "ultimate_ironman", label: "Ultimate", icon: DISPLAY.ultimate_ironman!.icon, modes: ["ultimate_ironman"] },

@@ -21,6 +21,8 @@ import {
   stripWindow,
   type StripBar,
 } from "@/lib/event-timeline";
+import type { Translator } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/events";
 
 /** Rows shown before the rest are summarised as "+N more". */
 const MAX_ROWS = 8;
@@ -39,12 +41,15 @@ function fmt(t: number, opts: Intl.DateTimeFormatOptions): string {
   return new Intl.DateTimeFormat(undefined, opts).format(new Date(t * 1000));
 }
 
-function barTitle(b: StripBar): string {
+function barTitle(b: StripBar, t: Translator): string {
   const e = b.event;
   const start = e.starts_at ?? e.activated_at;
   const end = e.ends_at ?? e.ended_at;
-  const range = [start != null ? fmt(start, FULL_FMT) : "?", end != null ? fmt(end, FULL_FMT) : "open"];
-  return `${e.name}: ${range.join(" to ")}`;
+  return t("{name}: {start} to {end}", {
+    name: e.name,
+    start: start != null ? fmt(start, FULL_FMT) : "?",
+    end: end != null ? fmt(end, FULL_FMT) : t("open"),
+  });
 }
 
 const BAR_TONE: Record<EventSummary["status"], string> = {
@@ -67,6 +72,7 @@ export function EventTimelineStrip({
   yourIds?: number[];
 }) {
   const [nowSec, setNowSec] = useState<number | null>(null);
+  const t = useT();
   const scroller = useRef<HTMLDivElement>(null);
   const drawn = nowSec != null;
   useEffect(() => {
@@ -112,28 +118,28 @@ export function EventTimelineStrip({
   return (
     <figure className="border-osrs-bronze/20 bg-osrs-surface-1/40 rounded-lg border p-3 sm:p-4">
       <figcaption className="sr-only">
-        Event dates from {fmt(w.from, DAY_FMT)} to {fmt(w.to, DAY_FMT)}
+        {t("Event dates from {from} to {to}", { from: fmt(w.from, DAY_FMT), to: fmt(w.to, DAY_FMT) })}
       </figcaption>
       {/* The chart keeps a readable minimum width and scrolls sideways inside
           its own box on narrow phones; the page itself never scrolls. */}
       <div ref={scroller} className="-mx-1 overflow-x-auto px-1">
         <div className="relative min-w-[520px]" style={{ height: AXIS_PX + shown.length * ROW_PX }}>
           {/* Week gridlines + labels */}
-          {ticks.map((t) => (
+          {ticks.map((tick) => (
             <div
-              key={t}
+              key={tick}
               className="absolute top-0 bottom-0"
-              style={{ left: `${stripPos(t, w)}%` }}
+              style={{ left: `${stripPos(tick, w)}%` }}
               aria-hidden
             >
               <div className="border-osrs-bronze/15 absolute top-[18px] bottom-0 border-l" />
               {/* No label where it would be clipped at an edge or sit under
                   the Now chip; the gridline still marks the week. */}
-              {stripPos(t, w) > 3 &&
-                stripPos(t, w) < 96 &&
-                Math.abs(stripPos(t, w) - nowPct) > 7 && (
+              {stripPos(tick, w) > 3 &&
+                stripPos(tick, w) < 96 &&
+                Math.abs(stripPos(tick, w) - nowPct) > 7 && (
                   <span className="text-osrs-parchment-dark/45 absolute top-0 -translate-x-1/2 text-[10px] whitespace-nowrap">
-                    {fmt(t, DAY_FMT)}
+                    {fmt(tick, DAY_FMT)}
                   </span>
                 )}
             </div>
@@ -147,7 +153,7 @@ export function EventTimelineStrip({
             aria-hidden
           >
             <span className="bg-osrs-gold text-osrs-brown-dark absolute top-0 -translate-x-1/2 rounded px-1.5 text-[10px] font-bold leading-4">
-              Now
+              {t("Now")}
             </span>
             <div className="bg-osrs-gold/70 absolute top-4 bottom-0 w-px" />
           </div>
@@ -163,8 +169,8 @@ export function EventTimelineStrip({
               <Link
                 key={e.id}
                 href={`/events/${e.id}`}
-                title={barTitle(b)}
-                aria-label={barTitle(b)}
+                title={barTitle(b, t)}
+                aria-label={barTitle(b, t)}
                 className="group absolute right-0 left-0 z-20 block"
                 style={{ top: AXIS_PX + i * ROW_PX, height: ROW_PX }}
               >
@@ -195,15 +201,15 @@ export function EventTimelineStrip({
       </div>
 
       <div className="text-osrs-parchment-dark/55 mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px]">
-        <Legend tone="bg-osrs-gold">Live</Legend>
-        <Legend tone="bg-osrs-green/70">Coming up</Legend>
-        <Legend tone="bg-osrs-parchment-dark/25">Ended</Legend>
+        <Legend tone="bg-osrs-gold">{t("Live")}</Legend>
+        <Legend tone="bg-osrs-green/70">{t("Coming up")}</Legend>
+        <Legend tone="bg-osrs-parchment-dark/25">{t("Ended")}</Legend>
         {mine.size > 0 && (
           <span>
-            <span className="text-osrs-gold">★</span> Your clan
+            <span className="text-osrs-gold">★</span> {t("Your clan")}
           </span>
         )}
-        {hidden > 0 && <span className="ml-auto">+{hidden} more in the list below</span>}
+        {hidden > 0 && <span className="ml-auto">{t("+{hidden} more in the list below", { hidden })}</span>}
       </div>
     </figure>
   );

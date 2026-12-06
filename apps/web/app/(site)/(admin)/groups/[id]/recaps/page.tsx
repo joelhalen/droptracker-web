@@ -3,8 +3,12 @@ import { notFound } from "next/navigation";
 import { api } from "@/lib/api";
 import { requireGroupAdminPage } from "@/lib/auth";
 import { RecapDesigner } from "@/components/recap-designer";
+import { getT } from "@/lib/i18n/server";
 
-export const metadata: Metadata = { title: "Recap designer" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Recap designer") };
+}
 
 type Params = Promise<{ id: string }>;
 type Search = Promise<{ period?: string }>;
@@ -24,6 +28,7 @@ export default async function GroupRecapsPage({ params, searchParams }: { params
   const groupId = Number(id);
   if (!Number.isFinite(groupId)) notFound();
   await requireGroupAdminPage(groupId);
+  const t = await getT();
 
   const index = await api.recapIndex("group", groupId);
   const months = (index?.periods ?? []).filter((p) => p.kind === "month").map((p) => p.period);
@@ -43,7 +48,7 @@ export default async function GroupRecapsPage({ params, searchParams }: { params
     <RecapDesigner
       key={period}
       groupId={groupId}
-      groupName={group?.name ?? `Group ${groupId}`}
+      groupName={group?.name ?? t("Group {id}", { id: groupId })}
       period={period}
       months={months.length ? months : [period]}
       previewPeriod={previewPeriod}

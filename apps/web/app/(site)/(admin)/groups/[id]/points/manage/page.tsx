@@ -2,10 +2,14 @@ import { notFound } from "next/navigation";
 import { requireGroupAdminPage } from "@/lib/auth";
 import { api } from "@/lib/api";
 import { PointsManager } from "@/components/points-manager";
+import { getT } from "@/lib/i18n/server";
 
 type Params = Promise<{ id: string }>;
 
-export const metadata = { title: "Points" };
+export async function generateMetadata() {
+  const t = await getT();
+  return { title: t("Points") };
+}
 
 export default async function GroupPointsPage({ params }: { params: Params }) {
   const { id } = await params;

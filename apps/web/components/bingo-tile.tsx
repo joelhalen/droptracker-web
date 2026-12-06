@@ -11,6 +11,7 @@
  */
 import type { EventTask, TaskTile, TaskTileIcon } from "@droptracker/api-types";
 import { metricIcon } from "@/lib/activity/img";
+import { useT } from "@/lib/i18n/areas/events";
 
 // Relative so tile art stays same-origin wherever the board renders — www and
 // the Discord Activity host (activity.droptracker.io) both map /img/ in nginx;
@@ -25,12 +26,13 @@ const STOPWATCH_ICON_URL = `${IMG_BASE}/itemdb/27414.png`;
  * Sized as a share of the tile so it scales in both the web board and the
  * fixed-width Discord board PNG. */
 function StopwatchOverlay() {
+  const t = useT();
   return (
     <img
       src={STOPWATCH_ICON_URL}
-      alt="Timed task"
-      title="Time-based task — beat the personal best"
-      aria-label="Time-based task — beat the personal best"
+      alt={t("Timed task")}
+      title={t("Time-based task — beat the personal best")}
+      aria-label={t("Time-based task — beat the personal best")}
       loading="lazy"
       className="pointer-events-none absolute top-0.5 right-0.5 z-10 w-[24%] object-contain drop-shadow-[1px_1px_1px_rgba(0,0,0,0.8)]"
     />
@@ -101,6 +103,7 @@ export function BingoTile({
   /** Free cell — no bound task, completed from the start. */
   free?: boolean;
 }) {
+  const t = useT();
   if (free) {
     return (
       <div className="flex h-full w-full flex-col items-center justify-center gap-0.5">
@@ -108,7 +111,7 @@ export function BingoTile({
           ★
         </span>
         <span className="text-osrs-parchment-dark/60 text-[9px] font-semibold tracking-widest uppercase">
-          Free
+          {t("Free")}
         </span>
       </div>
     );

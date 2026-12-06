@@ -43,6 +43,8 @@ import {
 } from "@/app/(site)/(admin)/groups/[id]/settings/actions";
 import { getErrorMessage } from "@/lib/errors";
 import { Alert, Badge, Button, EmptyState, Input } from "@/components/ui";
+import { msg } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/groups";
 
 const IMG_BASE = "https://www.droptracker.io/img";
 
@@ -51,8 +53,10 @@ type KindSpec = {
   label: string;
   placeholder: string;
   hint: string;
-  emptySubject: string;
-  emptyAction: string;
+  /** Empty-state title ("No items blacklisted"). */
+  emptyTitle: string;
+  /** Empty-state hint, a whole sentence. */
+  emptyHint: string;
 };
 
 /** Everything that differs between the two panels. */
@@ -60,10 +64,10 @@ type ListCopy = {
   kinds: KindSpec[];
   /** Badge on a search result that is already on the list. */
   alreadyBadge: string;
-  /** aria-label prefix for an entry's remove button. */
-  removeLabel: (name: string) => string;
-  fullMessage: (limit: number) => string;
-  emptyHint: (action: string) => string;
+  /** aria-label for an entry's remove button (`{name}`). */
+  removeLabel: string;
+  /** Shown at the entry limit (`{limit}`). */
+  fullMessage: string;
   add: (
     groupId: number,
     kind: BlacklistEntryType,
@@ -101,6 +105,7 @@ function NotificationListPanel({
   initial: NotificationBlacklist;
   copy: ListCopy;
 }) {
+  const t = useT();
   const [entries, setEntries] = useState<NotificationBlacklistEntry[]>(initial.entries);
   const [kind, setKind] = useState<BlacklistEntryType>(copy.kinds[0]!.key);
   const [query, setQuery] = useState("");
@@ -149,7 +154,7 @@ function NotificationListPanel({
         setQuery("");
         setResults([]);
       } catch (err) {
-        setError(getErrorMessage(err, "Couldn't add that entry. Please try again."));
+        setError(getErrorMessage(err, t("Couldn't add that entry. Please try again.")));
       }
     });
   };
@@ -160,7 +165,7 @@ function NotificationListPanel({
       try {
         setEntries((await copy.remove(groupId, entryId)).entries);
       } catch (err) {
-        setError(getErrorMessage(err, "Couldn't remove that entry. Please try again."));
+        setError(getErrorMessage(err, t("Couldn't remove that entry. Please try again.")));
       }
     });
   };
@@ -180,7 +185,7 @@ function NotificationListPanel({
               setError(null);
             }}
           >
-            {k.label}
+            {t(k.label)}
             <Badge variant={k.key === kind ? "bronze" : "neutral"} size="sm">
               {entries.filter((e) => e.entry_type === k.key).length}
             </Badge>
@@ -188,13 +193,13 @@ function NotificationListPanel({
         ))}
       </div>
 
-      <p className="text-osrs-parchment-dark/50 mb-2 text-xs">{active.hint}</p>
+      <p className="text-osrs-parchment-dark/50 mb-2 text-xs">{t(active.hint)}</p>
 
       <div className="relative">
         <Input
           type="search"
           value={query}
-          placeholder={active.placeholder}
+          placeholder={t(active.placeholder)}
           disabled={full}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => {
@@ -223,12 +228,12 @@ function NotificationListPanel({
                     <span className="truncate">{row.name}</span>
                     {listed && (
                       <Badge variant="neutral" size="sm">
-                        {copy.alreadyBadge}
+                        {t(copy.alreadyBadge)}
                       </Badge>
                     )}
                     {row.tracked === false && !listed && (
                       <Badge variant="ember" size="sm">
-                        never seen in a drop
+                        {t("never seen in a drop")}
                       </Badge>
                     )}
                   </button>
@@ -239,7 +244,7 @@ function NotificationListPanel({
         )}
       </div>
 
-      {full && <p className="text-osrs-ember mt-2 text-xs">{copy.fullMessage(initial.limit)}</p>}
+      {full && <p className="text-osrs-ember mt-2 text-xs">{t(copy.fullMessage, { limit: initial.limit })}</p>}
 
       {error && (
         <Alert variant="error" className="mt-3">
@@ -250,8 +255,8 @@ function NotificationListPanel({
       <div className="mt-4">
         {shown.length === 0 ? (
           <EmptyState
-            title={`No ${active.emptySubject}`}
-            hint={copy.emptyHint(active.emptyAction)}
+            title={t(active.emptyTitle)}
+            hint={t(active.emptyHint)}
           />
         ) : (
           <ul className="flex flex-wrap gap-2">
@@ -269,7 +274,7 @@ function NotificationListPanel({
                 )}
                 <button
                   type="button"
-                  aria-label={copy.removeLabel(entry.name)}
+                  aria-label={t(copy.removeLabel, { name: entry.name })}
                   disabled={pending}
                   onClick={() => onRemove(entry.id)}
                   className="text-osrs-parchment-dark/60 hover:text-osrs-red cursor-pointer px-1 leading-none disabled:opacity-50"
@@ -289,37 +294,40 @@ const BLACKLIST_COPY: ListCopy = {
   kinds: [
     {
       key: "item",
-      label: "Items",
-      placeholder: "Search items — Bones, Coins, Ranarr seed…",
-      hint: "Nothing is posted about this item, whatever drops it.",
-      emptySubject: "items blacklisted",
-      emptyAction: "mute an item",
+      label: msg("Items"),
+      placeholder: msg("Search items — Bones, Coins, Ranarr seed…"),
+      hint: msg("Nothing is posted about this item, whatever drops it."),
+      emptyTitle: msg("No items blacklisted"),
+      emptyHint: msg("Search above to mute an item in your Discord notifications."),
     },
     {
       key: "npc",
-      label: "NPCs & bosses",
-      placeholder: "Search NPCs — Barrows, Zulrah, Chambers of Xeric…",
-      hint: "Nothing from this source is posted, whichever item drops.",
-      emptySubject: "NPCs blacklisted",
-      emptyAction: "mute everything from a boss or NPC",
+      label: msg("NPCs & bosses"),
+      placeholder: msg("Search NPCs — Barrows, Zulrah, Chambers of Xeric…"),
+      hint: msg("Nothing from this source is posted, whichever item drops."),
+      emptyTitle: msg("No NPCs blacklisted"),
+      emptyHint: msg(
+        "Search above to mute everything from a boss or NPC in your Discord notifications.",
+      ),
     },
     {
       key: "region",
-      label: "Places",
-      placeholder: "Search places — Castle Wars, Wilderness, Prifddinas… or a region id",
-      hint:
-        "Nothing that happens here is posted — deaths, for now. Picking an area covers " +
-        "every map region it spans; type a bare region id to mute just that one.",
-      emptySubject: "places blacklisted",
-      emptyAction: "mute everything that happens somewhere",
+      label: msg("Places"),
+      placeholder: msg("Search places — Castle Wars, Wilderness, Prifddinas… or a region id"),
+      hint: msg(
+        "Nothing that happens here is posted — deaths, for now. Picking an area covers every map region it spans; type a bare region id to mute just that one.",
+      ),
+      emptyTitle: msg("No places blacklisted"),
+      emptyHint: msg(
+        "Search above to mute everything that happens somewhere in your Discord notifications.",
+      ),
     },
   ],
-  alreadyBadge: "already muted",
-  removeLabel: (name) => `Stop blacklisting ${name}`,
-  fullMessage: (limit) =>
-    `This group has reached the ${limit}-entry limit. Remove one to add another — ` +
-    "or raise the minimum notification value instead.",
-  emptyHint: (action) => `Search above to ${action} in your Discord notifications.`,
+  alreadyBadge: msg("already muted"),
+  removeLabel: msg("Stop blacklisting {name}"),
+  fullMessage: msg(
+    "This group has reached the {limit}-entry limit. Remove one to add another — or raise the minimum notification value instead.",
+  ),
   add: addBlacklistEntry,
   remove: removeBlacklistEntry,
 };
@@ -328,28 +336,32 @@ const ALWAYS_COPY: ListCopy = {
   kinds: [
     {
       key: "item",
-      label: "Items",
-      placeholder: "Search items — Twisted ancestral colour kit, Dragon defender…",
-      hint: "Every drop of this item is announced, whatever it's worth and whatever drops it.",
-      emptySubject: "items always announced",
-      emptyAction: "always announce an item",
+      label: msg("Items"),
+      placeholder: msg("Search items — Twisted ancestral colour kit, Dragon defender…"),
+      hint: msg("Every drop of this item is announced, whatever it's worth and whatever drops it."),
+      emptyTitle: msg("No items always announced"),
+      emptyHint: msg(
+        "Search above to always announce an item in your Discord notifications, even below your minimum value.",
+      ),
     },
     {
       key: "npc",
-      label: "NPCs & bosses",
-      placeholder: "Search NPCs — Zulrah, Chambers of Xeric…",
-      hint: "Every drop from this source is announced, whatever it's worth — including the junk. Most groups want specific items instead.",
-      emptySubject: "NPCs always announced",
-      emptyAction: "always announce everything from a boss or NPC",
+      label: msg("NPCs & bosses"),
+      placeholder: msg("Search NPCs — Zulrah, Chambers of Xeric…"),
+      hint: msg(
+        "Every drop from this source is announced, whatever it's worth — including the junk. Most groups want specific items instead.",
+      ),
+      emptyTitle: msg("No NPCs always announced"),
+      emptyHint: msg(
+        "Search above to always announce everything from a boss or NPC in your Discord notifications, even below your minimum value.",
+      ),
     },
   ],
-  alreadyBadge: "already listed",
-  removeLabel: (name) => `Stop always announcing ${name}`,
-  fullMessage: (limit) =>
-    `This group has reached the ${limit}-entry limit. Remove one to add another — ` +
-    "or lower the minimum notification value instead.",
-  emptyHint: (action) =>
-    `Search above to ${action} in your Discord notifications, even below your minimum value.`,
+  alreadyBadge: msg("already listed"),
+  removeLabel: msg("Stop always announcing {name}"),
+  fullMessage: msg(
+    "This group has reached the {limit}-entry limit. Remove one to add another — or lower the minimum notification value instead.",
+  ),
   // This panel's kinds array offers no "region" tab, so kind can only be
   // item/npc here — narrowed explicitly to satisfy the stricter action type.
   add: (groupId, kind, name, gameId) =>

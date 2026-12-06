@@ -13,6 +13,7 @@ import { itemPage, npcPage, type NpcPage } from "@/lib/activity/api";
 import { SITE_ORIGIN } from "@/lib/activity/external-url";
 import { useActivityNav } from "@/lib/activity/nav";
 import { BackBar, ErrorNote, ExternalButton, LoadingBlock } from "@/components/activity/bits";
+import { useT } from "@/lib/i18n/areas/activity";
 
 /** Fetch-on-id with the not-found / failed split every detail view shows. */
 function useDetail<T>(id: number, load: (id: number) => Promise<T>) {
@@ -37,22 +38,23 @@ function useDetail<T>(id: number, load: (id: number) => Promise<T>) {
 }
 
 export function NpcView({ id, label }: { id: number; label?: string }) {
+  const t = useT();
   const nav = useActivityNav();
   const { data, failed } = useDetail<NpcPage>(id, npcPage);
-  const title = data?.npc.name ?? label ?? "Boss";
+  const title = data?.npc.name ?? label ?? t("Boss");
   return (
     <div>
       <BackBar title={title} onBack={nav.pop} />
       {failed ? (
         <ErrorNote>
-          {failed === "missing" ? "We don't track this NPC." : "Couldn't load this NPC."}
+          {failed === "missing" ? t("We don't track this NPC.") : t("Couldn't load this NPC.")}
         </ErrorNote>
       ) : !data ? (
         <LoadingBlock rows={6} />
       ) : (
         <>
           <NpcProfile npc={data.npc} dropTable={data.drop_table} pbBoard={data.pb_board} />
-          <ExternalButton href={`${SITE_ORIGIN}/npcs/${id}`}>Open on droptracker.io</ExternalButton>
+          <ExternalButton href={`${SITE_ORIGIN}/npcs/${id}`}>{t("Open on droptracker.io")}</ExternalButton>
         </>
       )}
     </div>
@@ -60,22 +62,23 @@ export function NpcView({ id, label }: { id: number; label?: string }) {
 }
 
 export function ItemView({ id, label }: { id: number; label?: string }) {
+  const t = useT();
   const nav = useActivityNav();
   const { data, failed } = useDetail<ItemDetail>(id, itemPage);
-  const title = data?.name ?? label ?? "Item";
+  const title = data?.name ?? label ?? t("Item");
   return (
     <div>
       <BackBar title={title} onBack={nav.pop} />
       {failed ? (
         <ErrorNote>
-          {failed === "missing" ? "We don't track this item." : "Couldn't load this item."}
+          {failed === "missing" ? t("We don't track this item.") : t("Couldn't load this item.")}
         </ErrorNote>
       ) : !data ? (
         <LoadingBlock rows={6} />
       ) : (
         <>
           <ItemProfile item={data} />
-          <ExternalButton href={`${SITE_ORIGIN}/items/${id}`}>Open on droptracker.io</ExternalButton>
+          <ExternalButton href={`${SITE_ORIGIN}/items/${id}`}>{t("Open on droptracker.io")}</ExternalButton>
         </>
       )}
     </div>

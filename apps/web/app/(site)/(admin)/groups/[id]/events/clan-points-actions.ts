@@ -14,6 +14,7 @@ import { revalidatePath } from "next/cache";
 import type { EventClanPoints, EventClanPointsConfigInput } from "@droptracker/api-types";
 import { api, ApiError } from "@/lib/api";
 import { canManageEvents, getUser } from "@/lib/auth";
+import { getT } from "@/lib/i18n/server";
 
 export type ClanPointsResult =
   | { ok: true; data: EventClanPoints }
@@ -47,7 +48,8 @@ export async function fetchEventClanPoints(
   try {
     return { ok: true, data: await api.eventClanPoints(eventId, { groupId, preview: true }) };
   } catch (err) {
-    return failed(err, "Couldn't load the clan-point awards.");
+    const t = await getT();
+    return failed(err, t("Couldn't load the clan-point awards."));
   }
 }
 
@@ -62,7 +64,8 @@ export async function saveEventClanPoints(
     revalidate(groupId, eventId);
     return { ok: true, data };
   } catch (err) {
-    return failed(err, "Couldn't save the clan-point awards.");
+    const t = await getT();
+    return failed(err, t("Couldn't save the clan-point awards."));
   }
 }
 
@@ -77,7 +80,8 @@ export async function awardEventClanPoints(
     revalidatePath(`/groups/${groupId}/points/manage`);
     return { ok: true, data };
   } catch (err) {
-    return failed(err, "Couldn't award the clan points.");
+    const t = await getT();
+    return failed(err, t("Couldn't award the clan points."));
   }
 }
 
@@ -92,6 +96,7 @@ export async function revokeEventClanPoints(
     revalidatePath(`/groups/${groupId}/points/manage`);
     return { ok: true, data };
   } catch (err) {
-    return failed(err, "Couldn't revoke the clan points.");
+    const t = await getT();
+    return failed(err, t("Couldn't revoke the clan points."));
   }
 }

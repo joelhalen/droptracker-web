@@ -13,22 +13,24 @@
  * Token syntax deliberately matches the Discord embed placeholders
  * (`utils/format.py replace_placeholders`) so admins learn one convention.
  */
+// i18n-area: groups
 import type { GroupProfile } from "@droptracker/api-types";
+import { msg } from "@/lib/i18n";
 
 export type SiteToken = { token: string; label: string; sample: string };
 
 /** Catalog shown in the editor's token reference. */
 export const SITE_TOKENS: SiteToken[] = [
-  { token: "{group_name}", label: "Clan name", sample: "Pegasus PvM" },
-  { token: "{member_count}", label: "Tracked members", sample: "266" },
-  { token: "{global_rank}", label: "Global clan rank", sample: "#31" },
-  { token: "{monthly_loot}", label: "Loot this month", sample: "968.87M" },
-  { token: "{top_player}", label: "Top player this month", sample: "TzKal-PegGal" },
-  { token: "{top_boss}", label: "Most-farmed boss", sample: "Vardorvis" },
-  { token: "{discord_url}", label: "Clan Discord link", sample: "https://discord.gg/…" },
-  { token: "{group_description}", label: "Clan description", sample: "An OSRS group." },
-  { token: "{current_month}", label: "Current month", sample: "August" },
-  { token: "{current_year}", label: "Current year", sample: "2026" },
+  { token: "{group_name}", label: msg("Clan name"), sample: "Pegasus PvM" },
+  { token: "{member_count}", label: msg("Tracked members"), sample: "266" },
+  { token: "{global_rank}", label: msg("Global clan rank"), sample: "#31" },
+  { token: "{monthly_loot}", label: msg("Loot this month"), sample: "968.87M" },
+  { token: "{top_player}", label: msg("Top player this month"), sample: "TzKal-PegGal" },
+  { token: "{top_boss}", label: msg("Most-farmed boss"), sample: "Vardorvis" },
+  { token: "{discord_url}", label: msg("Clan Discord link"), sample: "https://discord.gg/…" },
+  { token: "{group_description}", label: msg("Clan description"), sample: "An OSRS group." },
+  { token: "{current_month}", label: msg("Current month"), sample: "August" },
+  { token: "{current_year}", label: msg("Current year"), sample: "2026" },
 ];
 
 function values(group: GroupProfile): Record<string, string> {

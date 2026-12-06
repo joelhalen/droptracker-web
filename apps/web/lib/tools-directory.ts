@@ -8,29 +8,32 @@
  * import it. Visible copy follows the site style: short, plain, no em-dashes.
  */
 import { z } from "zod";
+import { msg } from "@/lib/i18n";
+
+// i18n-area: account
 
 /** Goal-based sections, in page order. Keep in step with
  * `web_api/community_listings.py` SECTIONS. */
 export const TOOL_SECTIONS = [
   {
     id: "events",
-    title: "Running an event",
-    blurb: "Tools for planning and running clan events.",
+    title: msg("Running an event"),
+    blurb: msg("Tools for planning and running clan events."),
   },
   {
     id: "progress",
-    title: "Tracking progress",
-    blurb: "See how you and your clan are doing over time.",
+    title: msg("Tracking progress"),
+    blurb: msg("See how you and your clan are doing over time."),
   },
   {
     id: "clans",
-    title: "Finding a clan",
-    blurb: "Places to find a clan, meet other players, or get involved.",
+    title: msg("Finding a clan"),
+    blurb: msg("Places to find a clan, meet other players, or get involved."),
   },
   {
     id: "foundations",
-    title: "What we build on",
-    blurb: "Projects The DropTracker relies on every day.",
+    title: msg("What we build on"),
+    blurb: msg("Projects The DropTracker relies on every day."),
   },
 ] as const;
 

@@ -16,6 +16,8 @@
  */
 import { useState } from "react";
 import { Card } from "@/components/ui";
+import { msg } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/groups";
 
 const ITEM_ICON = "https://www.droptracker.io/img/itemdb/4151.png";
 
@@ -123,16 +125,18 @@ function ComponentsExample() {
 }
 
 const EMBED_POINTS = [
-  "The bordered card your notifications use today.",
-  "One small picture in the corner, screenshot underneath.",
-  "Nothing to build — edit the template and you're done.",
+  msg("The bordered card your notifications use today."),
+  msg("One small picture in the corner, screenshot underneath."),
+  msg("Nothing to build — edit the template and you're done."),
 ];
 
 const COMPONENT_POINTS = [
-  "Put a picture beside a line instead of under it — including a personal best next to the player's character.",
-  "Show more than one screenshot at once.",
-  "Add link buttons, headings and dividers.",
-  "You arrange the message yourself, block by block.",
+  msg(
+    "Put a picture beside a line instead of under it — including a personal best next to the player's character.",
+  ),
+  msg("Show more than one screenshot at once."),
+  msg("Add link buttons, headings and dividers."),
+  msg("You arrange the message yourself, block by block."),
 ];
 
 /**
@@ -141,6 +145,7 @@ const COMPONENT_POINTS = [
  * it opens expanded and can be folded away.
  */
 export function MessageStyleExplainer() {
+  const t = useT();
   const [open, setOpen] = useState(true);
 
   return (
@@ -148,11 +153,12 @@ export function MessageStyleExplainer() {
       <div className="flex items-start justify-between gap-3">
         <div>
           <h3 className="text-osrs-gold text-sm font-semibold">
-            Embeds and components — what's the difference?
+            {t("Embeds and components — what's the difference?")}
           </h3>
           <p className="text-osrs-parchment-dark/70 mt-1 text-xs">
-            Two ways Discord can carry the same notification. Every type is one or the other —
-            Discord won't allow both in a single message — and you pick per type below.
+            {t(
+              "Two ways Discord can carry the same notification. Every type is one or the other — Discord won't allow both in a single message — and you pick per type below.",
+            )}
           </p>
         </div>
         <button
@@ -161,7 +167,7 @@ export function MessageStyleExplainer() {
           className="text-osrs-parchment-dark/60 hover:text-osrs-gold-bright shrink-0 text-xs"
           aria-expanded={open}
         >
-          {open ? "Hide examples" : "Show examples"}
+          {open ? t("Hide examples") : t("Show examples")}
         </button>
       </div>
 
@@ -169,9 +175,9 @@ export function MessageStyleExplainer() {
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <div className="space-y-2">
             <div className="flex items-center gap-2">
-              <span className="text-osrs-parchment text-sm font-semibold">Embed</span>
+              <span className="text-osrs-parchment text-sm font-semibold">{t("Embed")}</span>
               <span className="border-osrs-bronze/40 text-osrs-parchment-dark/70 rounded border px-1.5 py-0.5 text-[10px]">
-                What you have now
+                {t("What you have now")}
               </span>
             </div>
             <EmbedExample />
@@ -179,7 +185,7 @@ export function MessageStyleExplainer() {
               {EMBED_POINTS.map((p) => (
                 <li key={p} className="flex gap-1.5">
                   <span aria-hidden>•</span>
-                  <span>{p}</span>
+                  <span>{t(p)}</span>
                 </li>
               ))}
             </ul>
@@ -187,9 +193,9 @@ export function MessageStyleExplainer() {
 
           <div className="space-y-2">
             <div className="flex items-center gap-2">
-              <span className="text-osrs-parchment text-sm font-semibold">Components</span>
+              <span className="text-osrs-parchment text-sm font-semibold">{t("Components")}</span>
               <span className="border-osrs-gold/40 text-osrs-gold-bright rounded border px-1.5 py-0.5 text-[10px]">
-                More control
+                {t("More control")}
               </span>
             </div>
             <ComponentsExample />
@@ -197,7 +203,7 @@ export function MessageStyleExplainer() {
               {COMPONENT_POINTS.map((p) => (
                 <li key={p} className="flex gap-1.5">
                   <span aria-hidden>•</span>
-                  <span>{p}</span>
+                  <span>{t(p)}</span>
                 </li>
               ))}
             </ul>
@@ -206,8 +212,9 @@ export function MessageStyleExplainer() {
       )}
 
       <p className="text-osrs-parchment-dark/50 text-xs">
-        Not sure? Stay on the embed. Switching is instant and reversible, and your layout is kept
-        either way.
+        {t(
+          "Not sure? Stay on the embed. Switching is instant and reversible, and your layout is kept either way.",
+        )}
       </p>
     </Card>
   );
@@ -230,6 +237,7 @@ function StyleOption({
   disabled?: boolean;
   onSelect: () => void;
 }) {
+  const t = useT();
   return (
     <button
       type="button"
@@ -254,7 +262,7 @@ function StyleOption({
         <span className="text-osrs-parchment text-sm font-medium">{title}</span>
         {selected && (
           <span className="text-osrs-gold-bright ml-auto text-[10px] tracking-wide uppercase">
-            In use
+            {t("In use")}
           </span>
         )}
       </span>
@@ -282,22 +290,23 @@ export function MessageStyleChooser({
   canUseComponents: boolean;
   onChoose: (components: boolean) => void;
 }) {
+  const t = useT();
   return (
     <div className="border-osrs-bronze/25 space-y-2 border-t pt-4">
       <div className="text-osrs-parchment text-sm font-medium">
-        How {typeLabel.toLowerCase()} notifications are sent
+        {t("How {type} notifications are sent", { type: typeLabel.toLowerCase() })}
       </div>
       <div className="grid gap-2 sm:grid-cols-2">
         <StyleOption
-          title="Embed"
-          summary="The bordered card, using your embed template."
+          title={t("Embed")}
+          summary={t("The bordered card, using your embed template.")}
           selected={!isComponents}
           disabled={disabled}
           onSelect={() => onChoose(false)}
         />
         <StyleOption
-          title="Components"
-          summary="The blocks you build below."
+          title={t("Components")}
+          summary={t("The blocks you build below.")}
           selected={isComponents}
           disabled={disabled || !canUseComponents}
           onSelect={() => onChoose(true)}
@@ -305,8 +314,10 @@ export function MessageStyleChooser({
       </div>
       <p className="text-osrs-parchment-dark/50 text-xs">
         {isComponents
-          ? "Members are seeing the blocks below. Saving edits updates what they get straight away."
-          : "Members are seeing the embed. Edit and preview the blocks below as long as you like — nothing changes for them until you switch."}
+          ? t("Members are seeing the blocks below. Saving edits updates what they get straight away.")
+          : t(
+              "Members are seeing the embed. Edit and preview the blocks below as long as you like — nothing changes for them until you switch.",
+            )}
       </p>
     </div>
   );

@@ -29,6 +29,8 @@ import {
   LoadingBlock,
   SectionHeading,
 } from "@/components/activity/bits";
+import { useT } from "@/lib/i18n/areas/activity";
+import { intlLocale, type Locale } from "@/lib/i18n";
 
 /** Markdown element overrides that keep a body usable inside the iframe. */
 const EMBED_MARKDOWN: Options["components"] = {
@@ -46,8 +48,8 @@ const EMBED_MARKDOWN: Options["components"] = {
     ) : null,
 };
 
-function postedOn(a: Announcement): string {
-  return new Date(a.published_at * 1000).toLocaleDateString();
+function postedOn(a: Announcement, locale: Locale): string {
+  return new Date(a.published_at * 1000).toLocaleDateString(intlLocale(locale));
 }
 
 /** Pinned first, then newest. */
@@ -79,28 +81,34 @@ function useAnnouncements(scope: string) {
 }
 
 export function NewsView({ scope: initialScope, id }: { scope: string; id?: number }) {
+  const t = useT();
   const nav = useActivityNav();
   const { group } = useActivityData();
   const [scope, setScope] = useState(initialScope);
   const { items, failed } = useAnnouncements(scope);
   const clanScope = group ? `group:${group.id}` : null;
-  const title = scope === "global" ? "DropTracker news" : `${group?.name ?? "Clan"} news`;
+  const title =
+    scope === "global"
+      ? t("DropTracker news")
+      : group?.name
+        ? t("{name} news", { name: group.name })
+        : t("Clan news");
 
   if (id != null) {
     const item = items?.find((a) => a.id === id);
     return (
       <div>
-        <BackBar title={item?.title ?? "Announcement"} onBack={nav.pop} />
+        <BackBar title={item?.title ?? t("Announcement")} onBack={nav.pop} />
         {failed ? (
-          <ErrorNote>Couldn&apos;t load this announcement.</ErrorNote>
+          <ErrorNote>{t("Couldn't load this announcement.")}</ErrorNote>
         ) : !items ? (
           <LoadingBlock rows={4} />
         ) : !item ? (
-          <EmptyNote>This announcement is no longer up.</EmptyNote>
+          <EmptyNote>{t("This announcement is no longer up.")}</EmptyNote>
         ) : (
           <Card padding="p-4">
             <p className="text-osrs-parchment-dark/55 mb-3 text-[11.5px]">
-              {postedOn(item)}
+              {postedOn(item, t.locale)}
               {item.author_name ? ` · ${item.author_name}` : ""}
             </p>
             {item.cover_image_url && (
@@ -111,7 +119,7 @@ export function NewsView({ scope: initialScope, id }: { scope: string; id?: numb
         )}
         {scope === "global" && item && (
           <ExternalButton href={`${SITE_ORIGIN}/announcements/${item.id}`}>
-            Open on droptracker.io
+            {t("Open on droptracker.io")}
           </ExternalButton>
         )}
       </div>
@@ -144,11 +152,11 @@ export function NewsView({ scope: initialScope, id }: { scope: string; id?: numb
         </div>
       )}
       {failed ? (
-        <ErrorNote>Couldn&apos;t load the news.</ErrorNote>
+        <ErrorNote>{t("Couldn't load the news.")}</ErrorNote>
       ) : !items ? (
         <LoadingBlock rows={4} />
       ) : items.length === 0 ? (
-        <EmptyNote>No announcements yet.</EmptyNote>
+        <EmptyNote>{t("No announcements yet.")}</EmptyNote>
       ) : (
         <Card padding="p-0">
           {items.map((a) => (
@@ -161,13 +169,13 @@ export function NewsView({ scope: initialScope, id }: { scope: string; id?: numb
               <span className="flex items-center gap-2">
                 {a.pinned && (
                   <span className="border-osrs-gold/50 text-osrs-gold rounded border px-1.5 text-[10px] font-semibold uppercase">
-                    Pinned
+                    {t("Pinned")}
                   </span>
                 )}
                 <span className="text-osrs-parchment truncate text-[13.5px] font-semibold">{a.title}</span>
               </span>
               <span className="text-osrs-parchment-dark/55 mt-0.5 block text-[11px]">
-                {postedOn(a)}
+                {postedOn(a, t.locale)}
                 {a.author_name ? ` · ${a.author_name}` : ""}
               </span>
               <span className="text-osrs-parchment-dark/75 mt-1.5 line-clamp-3 block text-[12px]">
@@ -183,6 +191,7 @@ export function NewsView({ scope: initialScope, id }: { scope: string; id?: numb
 
 /** Home-screen card: the newest (or pinned) DropTracker announcement. */
 export function HomeNewsCard() {
+  const t = useT();
   const nav = useActivityNav();
   const { items } = useAnnouncements("global");
   const latest = items?.[0];
@@ -190,13 +199,13 @@ export function HomeNewsCard() {
   return (
     <div>
       <div className="flex items-baseline justify-between gap-2">
-        <SectionHeading>News</SectionHeading>
+        <SectionHeading>{t("News")}</SectionHeading>
         <button
           type="button"
           onClick={() => nav.push({ name: "news", scope: "global" })}
           className="text-osrs-parchment-dark/70 hover:text-osrs-gold-bright shrink-0 text-[12px]"
         >
-          All news →
+          {t("All news →")}
         </button>
       </div>
       <button
@@ -207,7 +216,7 @@ export function HomeNewsCard() {
         <span className="text-osrs-parchment block truncate text-[13.5px] font-semibold">
           {latest.title}
         </span>
-        <span className="text-osrs-parchment-dark/55 block text-[11px]">{postedOn(latest)}</span>
+        <span className="text-osrs-parchment-dark/55 block text-[11px]">{postedOn(latest, t.locale)}</span>
         <span className="text-osrs-parchment-dark/75 mt-1 line-clamp-2 block text-[12px]">
           {truncateMarkdown(latest.body_md, 3).replace(/[#*_`>[\]]/g, "")}
         </span>

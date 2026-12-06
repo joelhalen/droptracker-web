@@ -6,6 +6,8 @@ import type { EntitlementKey, GroupSubscription, SubscriptionTier } from "@dropt
 import { getEntitlementField } from "@droptracker/api-types";
 import { hasEntitlement, lowestTierWithEntitlement } from "@/lib/entitlements";
 import { Card } from "@/components/ui";
+import { rich } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/groups";
 
 /**
  * Renders children when the group has an entitlement; otherwise an upgrade card.
@@ -32,6 +34,7 @@ export function FeatureGate({
   canUpgrade?: boolean;
   children: React.ReactNode;
 }) {
+  const t = useT();
   if (hasEntitlement(subscription, entitlement, { isSuperadmin })) {
     return <>{children}</>;
   }
@@ -42,15 +45,21 @@ export function FeatureGate({
   return (
     <Card padding="p-6" className="border-osrs-gold/30">
       <h2 className="text-osrs-gold text-lg font-semibold">
-        {field?.label ?? entitlement} requires an upgrade
+        {t("{feature} requires an upgrade", { feature: field?.label ? t(field.label) : entitlement })}
       </h2>
       <p className="text-osrs-parchment-dark/80 mt-2 text-sm">
-        {field?.help ?? "This feature is not included in your group's current subscription tier."}
+        {field?.help
+          ? t(field.help)
+          : t("This feature is not included in your group's current subscription tier.")}
       </p>
       {upgradeTier && (
         <p className="text-osrs-parchment-dark/70 mt-2 text-sm">
-          Available on the <span className="text-osrs-gold-bright font-medium">{upgradeTier.name}</span>{" "}
-          plan and above.
+          {rich(
+            t,
+            "Available on the <b>{tier}</b> plan and above.",
+            { b: (c) => <span className="text-osrs-gold-bright font-medium">{c}</span> },
+            { tier: upgradeTier.name },
+          )}
         </p>
       )}
       {canUpgrade ? (
@@ -58,12 +67,11 @@ export function FeatureGate({
           href={`/groups/${groupId}/subscription` as Route}
           className="bg-osrs-bronze text-osrs-parchment hover:bg-osrs-gold hover:text-osrs-brown-dark mt-4 inline-block rounded px-4 py-2 text-sm font-medium"
         >
-          View subscription options
+          {t("View subscription options")}
         </Link>
       ) : (
         <p className="text-osrs-parchment-dark/70 mt-4 text-sm">
-          Only the group&apos;s owner or an admin can change its plan — ask one of them to
-          upgrade.
+          {t("Only the group's owner or an admin can change its plan — ask one of them to upgrade.")}
         </p>
       )}
     </Card>

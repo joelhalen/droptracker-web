@@ -18,8 +18,9 @@ import { CompetitionBonusRulesCard } from "@/components/competition-bonus-rules-
 import { CompetitionStandings, CompetitionTopStrip } from "@/components/competition-standings";
 import { formatGained, isCompetitionKind, isTeamRace } from "@/lib/competition";
 import { eventUsesPoints } from "@/lib/events";
-import { isLargeField, isSoloEvent, teamNoun } from "@/lib/event-scale";
+import { isLargeField, isSoloEvent } from "@/lib/event-scale";
 import { EmptyState, StatTile } from "@/components/ui";
+import { getT } from "@/lib/i18n/server";
 import { EventPageHeader, loadEventForView } from "./_shared";
 
 export const revalidate = 30;
@@ -32,12 +33,14 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
     const event = await api.event(Number(id));
     return { title: event.name, description: event.description };
   } catch {
-    return { title: "Event" };
+    const t = await getT();
+    return { title: t("Event") };
   }
 }
 
 export default async function EventDetailPage({ params }: { params: Params }) {
   const { id } = await params;
+  const t = await getT();
   const eventId = Number(id);
   if (!Number.isFinite(eventId)) notFound();
   const user = await getUser().catch(() => null);
@@ -88,11 +91,10 @@ export default async function EventDetailPage({ params }: { params: Params }) {
   // Free-for-all (formation_mode "solo"): one team per entrant, so the page
   // says players and every list of teams goes compact past a dozen.
   const solo = isSoloEvent(event);
-  const noun = teamNoun(solo);
 
   const participatePanel = (
     <div>
-      <h2 className="heading-rule text-osrs-gold mb-3 pb-1 text-lg font-semibold">Participate</h2>
+      <h2 className="heading-rule text-osrs-gold mb-3 pb-1 text-lg font-semibold">{t("Participate")}</h2>
       <EventJoinPanel
         event={event}
         players={players}
@@ -103,13 +105,13 @@ export default async function EventDetailPage({ params }: { params: Params }) {
   const teamsPanel = (
     <div>
       <h2 className="heading-rule text-osrs-gold mb-3 flex items-center justify-between pb-1 text-lg font-semibold">
-        {solo ? "Standings" : "Teams"}
+        {solo ? t("Standings") : t("Teams")}
         {event.teams.length > 0 && (
           <a
             href={`/events/${event.id}/teams`}
             className="text-osrs-parchment-dark/60 hover:text-osrs-gold-bright text-xs font-normal"
           >
-            {solo ? "Full standings →" : "View all →"}
+            {solo ? t("Full standings →") : t("View all →")}
           </a>
         )}
       </h2>
@@ -127,7 +129,7 @@ export default async function EventDetailPage({ params }: { params: Params }) {
           solo={solo}
         />
       ) : (
-        <EmptyState title={`No ${noun.many} yet`} />
+        <EmptyState title={solo ? t("No players yet") : t("No teams yet")} />
       )}
     </div>
   );
@@ -135,7 +137,7 @@ export default async function EventDetailPage({ params }: { params: Params }) {
     pot && pot.enabled ? (
       <div>
         <h2 className="heading-rule text-osrs-gold mb-3 pb-1 text-lg font-semibold">
-          Who&apos;s bought in
+          {t("Who's bought in")}
         </h2>
         <PrizePotPanel
           pot={pot}
@@ -146,7 +148,7 @@ export default async function EventDetailPage({ params }: { params: Params }) {
     ) : null;
   const lootSweepBoard = lootSweep ? (
     <div>
-      <h2 className="heading-rule text-osrs-gold mb-3 pb-1 text-lg font-semibold">Loot Sweep</h2>
+      <h2 className="heading-rule text-osrs-gold mb-3 pb-1 text-lg font-semibold">{t("Loot Sweep")}</h2>
       <LootSweepMatrix
         eventId={event.id}
         initial={lootSweep}
@@ -177,11 +179,11 @@ export default async function EventDetailPage({ params }: { params: Params }) {
               <CompetitionTopStrip board={competition} />
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                 <StatTile
-                  label="Players"
+                  label={t("Players")}
                   value={competition.totals.participants.toLocaleString("en-US")}
                 />
                 <StatTile
-                  label={metricKind === "skill" ? "XP gained" : "Kills gained"}
+                  label={metricKind === "skill" ? t("XP gained") : t("Kills gained")}
                   value={formatGained(competition.totals.gained, metricKind).replace(
                     / (XP|KC)$/,
                     "",
@@ -189,11 +191,11 @@ export default async function EventDetailPage({ params }: { params: Params }) {
                 />
                 {competition.competition.bonus_rules.length > 0 ? (
                   <StatTile
-                    label="Bonus points"
+                    label={t("Bonus points")}
                     value={competition.totals.bonus_points.toLocaleString("en-US")}
                   />
                 ) : teamRace ? (
-                  <StatTile label="Teams" value={event.teams.length} />
+                  <StatTile label={t("Teams")} value={event.teams.length} />
                 ) : null}
               </div>
             </div>
@@ -204,7 +206,7 @@ export default async function EventDetailPage({ params }: { params: Params }) {
           <div className="contents lg:block lg:min-w-0 lg:space-y-6">
             <div className="order-2 min-w-0 space-y-6 lg:order-none">
               <section className="border-osrs-gold/30 bg-osrs-brown-dark/30 rounded-lg border p-4">
-                <h2 className="text-osrs-gold mb-3 text-base font-semibold">Participate</h2>
+                <h2 className="text-osrs-gold mb-3 text-base font-semibold">{t("Participate")}</h2>
                 {teamRace || event.competition?.participation === "signup" ? (
                   <EventJoinPanel
                     event={event}
@@ -213,8 +215,9 @@ export default async function EventDetailPage({ params }: { params: Params }) {
                   />
                 ) : (
                   <p className="text-osrs-parchment-dark/70 text-sm">
-                    Every clan member is entered automatically. Just play: gains track live from the
-                    plugin and the WiseOldMan hiscores.
+                    {t(
+                      "Every clan member is entered automatically. Just play: gains track live from the plugin and the WiseOldMan hiscores.",
+                    )}
                   </p>
                 )}
               </section>
@@ -225,7 +228,7 @@ export default async function EventDetailPage({ params }: { params: Params }) {
         </div>
 
         <div>
-          <h2 className="heading-rule text-osrs-gold mb-3 pb-1 text-lg font-semibold">Standings</h2>
+          <h2 className="heading-rule text-osrs-gold mb-3 pb-1 text-lg font-semibold">{t("Standings")}</h2>
           <CompetitionStandings
             eventId={event.id}
             initial={competition}
@@ -237,15 +240,17 @@ export default async function EventDetailPage({ params }: { params: Params }) {
         {event.status !== "draft" && (
           <section>
             <h2 className="heading-rule text-osrs-gold mb-3 pb-1 text-lg font-semibold">
-              Bonus history
+              {t("Bonus history")}
             </h2>
             <p className="text-osrs-parchment-dark/60 mb-4 max-w-2xl text-sm">
-              Every bonus award with its proof. Progress updates are hidden unless you turn them on.
+              {t(
+                "Every bonus award with its proof. Progress updates are hidden unless you turn them on.",
+              )}
             </p>
             <EventCompletionHistory
               eventId={event.id}
-              teams={event.teams.map((t) => ({ id: t.id, name: t.name }))}
-              taskTypes={event.tasks.map((t) => t.type)}
+              teams={event.teams.map((team) => ({ id: team.id, name: team.name }))}
+              taskTypes={event.tasks.map((task) => task.type)}
             />
           </section>
         )}
@@ -278,7 +283,7 @@ export default async function EventDetailPage({ params }: { params: Params }) {
         <div className="space-y-8">
           <div>
             <h2 className="heading-rule text-osrs-gold mb-3 pb-1 text-lg font-semibold">
-              Conquest map
+              {t("Conquest map")}
             </h2>
             <ConquestView
               eventId={event.id}
@@ -312,7 +317,7 @@ export default async function EventDetailPage({ params }: { params: Params }) {
             {board && (
               <div>
                 <h2 className="heading-rule text-osrs-gold mb-3 pb-1 text-lg font-semibold">
-                  Game board
+                  {t("Game board")}
                 </h2>
                 <EventBoardView
                   event={event}
@@ -327,11 +332,11 @@ export default async function EventDetailPage({ params }: { params: Params }) {
             {event.bingo && (
               <div>
                 <h2 className="heading-rule text-osrs-gold mb-3 pb-1 text-lg font-semibold">
-                  Bingo board
+                  {t("Bingo board")}
                 </h2>
                 <BingoBoard
                   board={event.bingo}
-                  teams={event.teams.map((t) => ({ id: t.id, name: t.name, color: t.color }))}
+                  teams={event.teams.map((team) => ({ id: team.id, name: team.name, color: team.color }))}
                   tasks={event.tasks}
                   eventId={event.id}
                   live={event.status === "active"}
@@ -350,14 +355,14 @@ export default async function EventDetailPage({ params }: { params: Params }) {
             {event.kind !== "loot_sweep" && !event.tasks_hidden && (
               <div>
                 <h2 className="heading-rule text-osrs-gold mb-3 pb-1 text-lg font-semibold">
-                  Tasks
+                  {t("Tasks")}
                 </h2>
                 {event.tasks.length ? (
                   <EventTaskBoard
                     tasks={event.tasks}
                     // Original (unsorted) team order — keeps per-team colors in
                     // sync with the bingo board's index-based palette.
-                    teams={event.teams.map((t) => ({ id: t.id, name: t.name, color: t.color }))}
+                    teams={event.teams.map((team) => ({ id: team.id, name: team.name, color: team.color }))}
                     progress={event.progress}
                     eventId={event.id}
                     live={event.status === "active"}
@@ -366,7 +371,7 @@ export default async function EventDetailPage({ params }: { params: Params }) {
                     solo={solo}
                   />
                 ) : (
-                  <EmptyState title="No tasks yet" />
+                  <EmptyState title={t("No tasks yet")} />
                 )}
               </div>
             )}
@@ -386,19 +391,23 @@ export default async function EventDetailPage({ params }: { params: Params }) {
       {event.status !== "draft" && (event.teams.length > 0 || event.tasks.length > 0) && (
         <section>
           <h2 className="heading-rule text-osrs-gold mb-3 pb-1 text-lg font-semibold">
-            Completion history
+            {t("Completion history")}
           </h2>
           <p className="text-osrs-parchment-dark/60 mb-4 max-w-2xl text-sm">
-            Every recorded task completion and the points it earned — who pulled it,
-            {solo ? "" : " for which team,"} and when. GP/KC progress updates are folded away by
-            default.
+            {solo
+              ? t(
+                  "Every recorded task completion and the points it earned — who pulled it and when. GP/KC progress updates are folded away by default.",
+                )
+              : t(
+                  "Every recorded task completion and the points it earned — who pulled it, for which team, and when. GP/KC progress updates are folded away by default.",
+                )}
           </p>
           <EventCompletionHistory
             eventId={event.id}
             // Solo: each team is its player, so the team filter and column
             // would repeat the player name (and list hundreds of options).
-            teams={solo ? [] : event.teams.map((t) => ({ id: t.id, name: t.name }))}
-            taskTypes={event.tasks.map((t) => t.type)}
+            teams={solo ? [] : event.teams.map((team) => ({ id: team.id, name: team.name }))}
+            taskTypes={event.tasks.map((task) => task.type)}
           />
         </section>
       )}

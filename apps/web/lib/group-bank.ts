@@ -3,6 +3,9 @@
  * unix-seconds conversion (in the viewer's own time zone) and the ledger CSV.
  */
 import { BANK_KIND_LABELS, type GroupBankEntry } from "@droptracker/api-types";
+import type { Translator } from "@/lib/i18n";
+
+// i18n-area: groups
 
 /** A synced coffer withdrawal the group counts as GP held outside the
  * coffer, not spent (`bank_coffer_withdrawals_neutral`; mirrors the backend's
@@ -13,8 +16,9 @@ export function isBond(e: Pick<GroupBankEntry, "asset">): boolean {
 }
 
 /** "3 bonds" / "1 bond", always positive (the context carries the direction). */
-export function bondsText(n: number): string {
+export function bondsText(n: number, t?: Translator): string {
   const count = Math.abs(n);
+  if (t) return t.plural(count, "{n} bond", "{n} bonds", { n: count.toLocaleString("en-US") });
   return `${count.toLocaleString("en-US")} ${count === 1 ? "bond" : "bonds"}`;
 }
 
@@ -40,8 +44,26 @@ export function isHeldMove(e: HolderFields, neutral: boolean): boolean {
 /** Who holds the GP a row moved, and how it reads: a held withdrawal (set or,
  * for a neutral coffer withdrawal, whoever made it), a returned deposit, GP
  * paid from someone, or an internal transfer. null when no one does. */
-export function holderNote(e: GroupBankEntry, neutral: boolean): string | null {
+export function holderNote(e: GroupBankEntry, neutral: boolean, t?: Translator): string | null {
   const holder = e.holder_rsn;
+  if (t) {
+    switch (e.kind) {
+      case "holder_transfer":
+        return holder ? t("From {name}", { name: holder }) : null;
+      case "withdrawal":
+        if (holder) return t("Held by {name}", { name: holder });
+        return isCofferMove(e, neutral) && e.rsn ? t("Held by {name}", { name: e.rsn }) : null;
+      case "donation": {
+        if (!holder) return null;
+        const same = e.holder_player_id != null ? e.holder_player_id === e.player_id : holder === e.rsn;
+        return same ? t("Returned") : t("Returned by {name}", { name: holder });
+      }
+      case "adjustment":
+        return holder ? t("Held by {name}", { name: holder }) : null;
+      default:
+        return holder ? t("Paid by {name}", { name: holder }) : null;
+    }
+  }
   switch (e.kind) {
     case "holder_transfer":
       return holder ? `From ${holder}` : null;

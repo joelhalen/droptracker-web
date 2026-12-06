@@ -3,13 +3,15 @@
 import { revalidatePath } from "next/cache";
 import { api } from "@/lib/api";
 import { getUser, canAdminGroup } from "@/lib/auth";
+import { getT } from "@/lib/i18n/server";
 
 /** Only FULL group admins may grant/revoke the event-manager role — an event
  * manager can never appoint another (web64a). */
 async function assertAdmin(groupId: number) {
   const user = await getUser();
   if (!user || !canAdminGroup(user, groupId)) {
-    throw new Error("Forbidden: you do not administer this group.");
+    const t = await getT();
+    throw new Error(t("Forbidden: you do not administer this group."));
   }
 }
 

@@ -25,6 +25,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { EventTask } from "@droptracker/api-types";
 import { TASK_TYPE_LABELS, taskGoal } from "@/lib/events";
 import { getErrorMessage } from "@/lib/errors";
+import { useT } from "@/lib/i18n/areas/events";
 import { EventTaskFormWithAi } from "@/components/event-task-form-ai";
 import { QuantityInput } from "@/components/quantity-input";
 import { updateEventTask } from "@/app/(site)/(admin)/groups/[id]/events/actions";
@@ -102,9 +103,10 @@ export function TaskSearchBar({
   minTasks?: number;
   label?: string;
 }) {
+  const t = useT();
   const types = useMemo(() => {
     const counts = new Map<EventTask["type"], number>();
-    for (const t of tasks) counts.set(t.type, (counts.get(t.type) ?? 0) + 1);
+    for (const task of tasks) counts.set(task.type, (counts.get(task.type) ?? 0) + 1);
     return [...counts.entries()].sort((a, b) =>
       TASK_TYPE_LABELS[a[0]].localeCompare(TASK_TYPE_LABELS[b[0]]),
     );
@@ -117,45 +119,45 @@ export function TaskSearchBar({
       <input
         value={value.query}
         onChange={(e) => onChange({ ...value, query: e.target.value })}
-        placeholder={`Search ${label}…`}
-        aria-label={`Search ${label}`}
+        placeholder={label === "tasks" ? t("Search tasks…") : t("Search {label}…", { label })}
+        aria-label={label === "tasks" ? t("Search tasks") : t("Search {label}", { label })}
         className={`${field} min-w-40 flex-1`}
       />
       <select
         value={value.type}
         onChange={(e) => onChange({ ...value, type: e.target.value })}
-        aria-label="Filter by task type"
+        aria-label={t("Filter by task type")}
         className={field}
       >
-        <option value="">All types ({tasks.length})</option>
+        <option value="">{t("All types ({count})", { count: tasks.length })}</option>
         {types.map(([type, count]) => (
           <option key={type} value={type}>
-            {TASK_TYPE_LABELS[type]} ({count})
+            {t(TASK_TYPE_LABELS[type])} ({count})
           </option>
         ))}
       </select>
       <select
         value={value.sort}
         onChange={(e) => onChange({ ...value, sort: e.target.value as TaskSort })}
-        aria-label="Sort tasks"
+        aria-label={t("Sort tasks")}
         className={field}
       >
-        <option value="order">Added order</option>
-        <option value="label">Name A–Z</option>
-        <option value="points">Most points</option>
-        <option value="type">Type</option>
+        <option value="order">{t("Added order")}</option>
+        <option value="label">{t("Name A–Z")}</option>
+        <option value="points">{t("Most points")}</option>
+        <option value="type">{t("Type")}</option>
       </select>
       {taskFilterActive(value) && (
         <>
           <span className="text-osrs-parchment-dark/60 text-xs tabular-nums">
-            {shown} of {tasks.length}
+            {t("{shown} of {total}", { shown, total: tasks.length })}
           </span>
           <button
             type="button"
             onClick={() => onChange(EMPTY_TASK_FILTER)}
             className="text-osrs-parchment-dark/70 hover:text-osrs-gold-bright text-xs"
           >
-            Clear
+            {t("Clear")}
           </button>
         </>
       )}
@@ -180,8 +182,8 @@ export function EventTaskCombobox({
   value,
   onChange,
   disabled = false,
-  placeholder = "Search this event's tasks…",
-  clearLabel = "Clear",
+  placeholder,
+  clearLabel,
   tags,
 }: {
   tasks: EventTask[];
@@ -194,13 +196,14 @@ export function EventTaskCombobox({
    * e.g. a board tile number ("#37"). */
   tags?: ReadonlyMap<number, string>;
 }) {
+  const t = useT();
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const rootRef = useRef<HTMLDivElement>(null);
   const listId = useId();
 
-  const selected = value != null ? (tasks.find((t) => t.id === value) ?? null) : null;
+  const selected = value != null ? (tasks.find((task) => task.id === value) ?? null) : null;
   const matches = useMemo(
     () => filterTasks(tasks, { query, type: "", sort: "order" }, tags),
     [tasks, query, tags],
@@ -269,7 +272,7 @@ export function EventTaskCombobox({
           aria-expanded={open}
           aria-controls={listId}
           aria-autocomplete="list"
-          aria-label="Search this event's tasks"
+          aria-label={t("Search this event's tasks")}
           value={
             open
               ? query
@@ -284,7 +287,7 @@ export function EventTaskCombobox({
           }}
           onFocus={() => setOpen(true)}
           onKeyDown={onKeyDown}
-          placeholder={placeholder}
+          placeholder={placeholder ?? t("Search this event's tasks…")}
           className={`${field} min-w-0 flex-1`}
         />
         {selected && (
@@ -294,7 +297,7 @@ export function EventTaskCombobox({
             disabled={disabled}
             className="border-osrs-bronze/40 text-osrs-parchment-dark/70 hover:border-osrs-gold hover:text-osrs-gold-bright shrink-0 rounded border px-2 py-1 text-xs disabled:opacity-50"
           >
-            {clearLabel}
+            {clearLabel ?? t("Clear")}
           </button>
         )}
       </div>
@@ -306,42 +309,42 @@ export function EventTaskCombobox({
           className="bg-osrs-brown-dark border-osrs-bronze/40 absolute z-30 mt-1 max-h-56 w-full overflow-y-auto rounded border shadow-lg"
         >
           {rows.length ? (
-            rows.map((t, i) => (
-              <li key={t.id} role="option" aria-selected={t.id === value}>
+            rows.map((task, i) => (
+              <li key={task.id} role="option" aria-selected={task.id === value}>
                 <button
                   type="button"
                   onMouseEnter={() => setActive(i)}
-                  onClick={() => pick(t)}
+                  onClick={() => pick(task)}
                   className={`flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left text-sm ${
                     i === active ? "bg-osrs-bronze/20" : ""
-                  } ${t.id === value ? "text-osrs-gold-bright" : ""}`}
+                  } ${task.id === value ? "text-osrs-gold-bright" : ""}`}
                 >
                   <span className="min-w-0">
                     <span className="block truncate">
-                      {tags?.get(t.id) && (
-                        <span className="text-osrs-gold mr-1.5 font-semibold">{tags.get(t.id)}</span>
+                      {tags?.get(task.id) && (
+                        <span className="text-osrs-gold mr-1.5 font-semibold">{tags.get(task.id)}</span>
                       )}
-                      {t.label}
+                      {task.label}
                     </span>
                     <span className="text-osrs-parchment-dark/50 block truncate text-[11px]">
-                      {TASK_TYPE_LABELS[t.type]}
-                      {taskGoal(t) ? ` · ${taskGoal(t)}` : ""}
+                      {t(TASK_TYPE_LABELS[task.type])}
+                      {taskGoal(task, t) ? ` · ${taskGoal(task, t)}` : ""}
                     </span>
                   </span>
-                  <span className="text-osrs-parchment-dark/60 shrink-0 text-xs">{t.points} pts</span>
+                  <span className="text-osrs-parchment-dark/60 shrink-0 text-xs">{t("{points} pts", { points: task.points })}</span>
                 </button>
               </li>
             ))
           ) : (
             <li className="text-osrs-parchment-dark/50 px-3 py-2 text-xs">
               {tasks.length
-                ? "No task matches that search."
-                : "This event has no tasks yet — add one first."}
+                ? t("No task matches that search.")
+                : t("This event has no tasks yet — add one first.")}
             </li>
           )}
           {matches.length > rows.length && (
             <li className="text-osrs-parchment-dark/50 px-3 py-2 text-xs">
-              +{matches.length - rows.length} more — keep typing to narrow it down.
+              {t("+{count} more — keep typing to narrow it down.", { count: matches.length - rows.length })}
             </li>
           )}
         </ul>
@@ -374,6 +377,7 @@ export function BoundTaskPanel({
   liveEvent?: boolean;
   onTaskUpdated?: (task: EventTask) => void;
 }) {
+  const t = useT();
   const [points, setPoints] = useState(task.points);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -409,20 +413,20 @@ export function BoundTaskPanel({
       onTaskUpdated?.({ ...task, points: next });
     } catch (err) {
       setPoints(task.points);
-      setError(getErrorMessage(err, "Couldn't save the points. Please try again."));
+      setError(getErrorMessage(err, t("Couldn't save the points. Please try again.")));
     } finally {
       setSaving(false);
     }
   };
 
-  const goal = taskGoal(task);
+  const goal = taskGoal(task, t);
 
   return (
     <div className="border-osrs-bronze/30 bg-osrs-brown-dark/30 space-y-2 rounded border p-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="min-w-0 text-sm">
           <span className="text-osrs-parchment-dark/50 mr-1.5 text-[11px] uppercase">
-            {TASK_TYPE_LABELS[task.type]}
+            {t(TASK_TYPE_LABELS[task.type])}
           </span>
           <span className="text-osrs-parchment/90">{task.label}</span>
           {goal && <span className="text-osrs-parchment-dark/60"> — {goal}</span>}
@@ -433,15 +437,15 @@ export function BoundTaskPanel({
           disabled={!editable}
           aria-expanded={formOpen}
           className="border-osrs-bronze/40 text-osrs-parchment-dark/80 hover:border-osrs-gold hover:text-osrs-gold-bright shrink-0 rounded border px-2 py-1 text-xs disabled:opacity-50"
-          title="Edit the task itself without leaving the board"
+          title={t("Edit the task itself without leaving the board")}
         >
-          {formOpen ? "Close task editor" : "Edit this task"}
+          {formOpen ? t("Close task editor") : t("Edit this task")}
         </button>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
         <label className="flex items-center gap-2 text-xs">
-          <span className="text-osrs-parchment-dark/70">Points</span>
+          <span className="text-osrs-parchment-dark/70">{t("Points")}</span>
           <QuantityInput
             min={0}
             value={points}
@@ -455,15 +459,17 @@ export function BoundTaskPanel({
           />
         </label>
         <span className="text-osrs-parchment-dark/50 text-xs">
-          {saving ? "Saving…" : "Scored from the task — this edits the task everywhere it is used."}
+          {saving ? t("Saving…") : t("Scored from the task — this edits the task everywhere it is used.")}
         </span>
       </div>
 
       {retroFor != null && (
         <div className="border-osrs-gold/40 bg-osrs-gold/5 space-y-1.5 rounded border p-2 text-xs">
           <p className="text-osrs-parchment-dark/80">
-            Teams have already scored this task. Re-score their recorded progress at {retroFor}{" "}
-            points, or leave existing scores alone and apply it going forward?
+            {t(
+              "Teams have already scored this task. Re-score their recorded progress at {points} points, or leave existing scores alone and apply it going forward?",
+              { points: retroFor },
+            )}
           </p>
           <div className="flex flex-wrap gap-2">
             <button
@@ -472,7 +478,7 @@ export function BoundTaskPanel({
               disabled={saving}
               className="bg-osrs-bronze text-osrs-parchment hover:bg-osrs-gold hover:text-osrs-brown-dark rounded px-2 py-1 font-medium disabled:opacity-50"
             >
-              Re-score existing progress
+              {t("Re-score existing progress")}
             </button>
             <button
               type="button"
@@ -480,7 +486,7 @@ export function BoundTaskPanel({
               disabled={saving}
               className="border-osrs-bronze/40 hover:border-osrs-gold rounded border px-2 py-1 disabled:opacity-50"
             >
-              Apply going forward
+              {t("Apply going forward")}
             </button>
             <button
               type="button"
@@ -490,7 +496,7 @@ export function BoundTaskPanel({
               }}
               className="text-osrs-parchment-dark/70 hover:text-osrs-parchment px-1"
             >
-              Cancel
+              {t("Cancel")}
             </button>
           </div>
         </div>

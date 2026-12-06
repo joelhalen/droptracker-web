@@ -12,6 +12,12 @@ import type {
 } from "@droptracker/api-types";
 import { EVENT_SOLO_BLOCKED_KINDS, EVENT_TASK_DIFFICULTIES } from "@droptracker/api-types";
 import { formatGp } from "@/lib/format";
+import { msg, type Translator } from "@/lib/i18n";
+import { makeTranslator } from "@/lib/i18n/core";
+// i18n-area: events
+
+/** English fallback for the helpers below that take an optional translator. */
+const EN = makeTranslator("en", null);
 
 /** Default per-team accent palette, indexed by roster order — the fallback
  * when a team has no admin-assigned `color`. Shared by the bingo board, task
@@ -102,7 +108,7 @@ export function partialPoints(team: {
   score: number;
   score_banked?: number;
   partial_projected?: number;
-}): { projected: number; separate: boolean; title: string } | null {
+}, t: Translator = EN): { projected: number; separate: boolean; title: string } | null {
   const projected = team.partial_projected ?? 0;
   if (projected <= 0) return null;
   const separate = team.score_banked === undefined || team.score === team.score_banked;
@@ -111,29 +117,29 @@ export function partialPoints(team: {
     projected,
     separate,
     title: separate
-      ? `+${pts} partial points: what unfinished points tasks would pay if the event ended now`
-      : `Includes ${pts} partial points: what unfinished points tasks would pay if the event ended now`,
+      ? t("+{pts} partial points: what unfinished points tasks would pay if the event ended now", { pts })
+      : t("Includes {pts} partial points: what unfinished points tasks would pay if the event ended now", { pts }),
   };
 }
 
 /** Formation modes (events-prd.md D4) as shown in the admin settings form. */
 export const FORMATION_MODE_LABELS: Record<EventDetail["formation_mode"], string> = {
-  self_join: "Self sign-up — players pick their team",
-  auto_assign: "Self sign-up — auto-assigned to a team",
-  signup_pool: "Sign-up pool — admins sort teams later",
-  admin_assign: "Admin assign — no self sign-up",
-  solo: "Free-for-all — everyone competes on their own",
+  self_join: msg("Self sign-up — players pick their team"),
+  auto_assign: msg("Self sign-up — auto-assigned to a team"),
+  signup_pool: msg("Sign-up pool — admins sort teams later"),
+  admin_assign: msg("Admin assign — no self sign-up"),
+  solo: msg("Free-for-all — everyone competes on their own"),
 };
 
 /** One-line help under the formation-mode picker. */
 export const FORMATION_MODE_HELP: Record<EventDetail["formation_mode"], string> = {
-  self_join: "Players sign up from the event page and choose which team to join.",
-  auto_assign: "Players sign up and are dropped onto the smallest team automatically.",
+  self_join: msg("Players sign up from the event page and choose which team to join."),
+  auto_assign: msg("Players sign up and are dropped onto the smallest team automatically."),
   signup_pool:
-    "Players sign up into a pool with no team. You sort them into teams when ready — by hand or with a Randomize button you can re-roll as often as you like.",
-  admin_assign: "Only admins place players on teams; there is no self sign-up.",
+    msg("Players sign up into a pool with no team. You sort them into teams when ready — by hand or with a Randomize button you can re-roll as often as you like."),
+  admin_assign: msg("Only admins place players on teams; there is no self sign-up."),
   solo:
-    "No teams: every player who signs up is ranked on their own, and placement points and the pot go to the top players. Switching a running event to this splits its teams — each player keeps their own progress.",
+    msg("No teams: every player who signs up is ranked on their own, and placement points and the pot go to the top players. Switching a running event to this splits its teams — each player keeps their own progress."),
 };
 
 /** Formation modes that let a player sign themselves up. */
@@ -148,8 +154,8 @@ export function soloAllowed(kind: string | null | undefined, mode: string | null
 
 /** Event ownership shape labels. */
 export const EVENT_MODE_LABELS: Record<EventDetail["mode"], string> = {
-  standard: "Standard — single clan",
-  clan_vs_clan: "Clan vs clan — invite an opponent",
+  standard: msg("Standard — single clan"),
+  clan_vs_clan: msg("Clan vs clan — invite an opponent"),
 };
 
 /** Players-per-clan wording for a staff-hosted clan-vs-clan event (web119a):
@@ -158,10 +164,11 @@ export const EVENT_MODE_LABELS: Record<EventDetail["mode"], string> = {
 export function rosterSizeText(
   min: number | null | undefined,
   max: number | null | undefined,
+  t: Translator = EN,
 ): string | null {
-  if (min && max) return min === max ? `exactly ${min}` : `${min} to ${max}`;
-  if (min) return `at least ${min}`;
-  if (max) return `up to ${max}`;
+  if (min && max) return min === max ? t("exactly {min}", { min }) : t("{min} to {max}", { min, max });
+  if (min) return t("at least {min}", { min });
+  if (max) return t("up to {max}", { max });
   return null;
 }
 
@@ -196,71 +203,69 @@ export function teamHasLeadership(members: readonly Pick<EventMember, "role">[])
 
 /** Submission policies as shown in the admin settings form. */
 export const SUBMISSION_POLICY_LABELS: Record<EventDetail["submission_policy"], string> = {
-  all: "All submissions count",
-  confirm_non_api: "Non-plugin submissions need review",
-  api_only: "Plugin submissions only",
+  all: msg("All submissions count"),
+  confirm_non_api: msg("Non-plugin submissions need review"),
+  api_only: msg("Plugin submissions only"),
 };
 
 /** What each submission policy does to incoming submissions (settings help). */
 export const SUBMISSION_POLICY_HELP: Record<EventDetail["submission_policy"], string> = {
-  all: "Every submission counts toward tasks, no matter how it was sent.",
+  all: msg("Every submission counts toward tasks, no matter how it was sent."),
   confirm_non_api:
-    "Submissions from the RuneLite plugin count immediately; anything else queues in Review as a pending completion until an admin confirms it.",
-  api_only: "Only submissions sent by the RuneLite plugin count. Everything else is ignored.",
+    msg("Submissions from the RuneLite plugin count immediately; anything else queues in Review as a pending completion until an admin confirms it."),
+  api_only: msg("Only submissions sent by the RuneLite plugin count. Everything else is ignored."),
 };
 
 export const TASK_TYPE_LABELS: Record<EventTask["type"], string> = {
-  item_collection: "Item collection",
-  kc_target: "Kill count",
-  xp_target: "XP target",
-  ehp_target: "EHP (manual)",
-  ehb_target: "EHB (manual)",
-  pb_target: "Personal best",
-  skill_target: "Skill level",
-  loot_value: "Loot value",
-  pet_collection: "Pet",
-  ca_target: "Combat achievement",
-  slayer_target: "Slayer tasks",
-  loot_sweep: "Loot Sweep set",
-  competition: "Competition race",
-  custom: "Custom (manual)",
+  item_collection: msg("Item collection"),
+  kc_target: msg("Kill count"),
+  xp_target: msg("XP target"),
+  ehp_target: msg("EHP (manual)"),
+  ehb_target: msg("EHB (manual)"),
+  pb_target: msg("Personal best"),
+  skill_target: msg("Skill level"),
+  loot_value: msg("Loot value"),
+  pet_collection: msg("Pet"),
+  ca_target: msg("Combat achievement"),
+  slayer_target: msg("Slayer tasks"),
+  loot_sweep: msg("Loot Sweep set"),
+  competition: msg("Competition race"),
+  custom: msg("Custom (manual)"),
 };
 
 /** What each task type means / how the engine completes it (task-form help). */
 export const TASK_TYPE_HELP: Record<EventTask["type"], string> = {
   item_collection:
-    "Collect a specific item — or any / all / points-worth from a list. Credited from drops and " +
-    "collection log entries. Lists can also include pets (use the Pets search tab) — those are " +
-    "credited from pet submissions.",
+    msg("Collect a specific item — or any / all / points-worth from a list. Credited from drops and collection log entries. Lists can also include pets (use the Pets search tab) — those are credited from pet submissions."),
   kc_target:
-    "Kill an NPC a number of times — list several NPCs and a kill of any of them counts. Kills are counted from tracked drops.",
-  xp_target: "Gain an amount of XP in a skill during the event.",
-  ehp_target: "Reach an efficient-hours-played goal. Completed manually via an admin award.",
-  ehb_target: "Reach an efficient-hours-bossed goal. Completed manually via an admin award.",
-  pb_target: "Beat a boss within a time limit. Completed by a tracked personal best.",
-  skill_target: "Reach a skill level during the event.",
-  loot_value: "Earn a GP amount from drops — optionally only from specific NPCs.",
+    msg("Kill an NPC a number of times — list several NPCs and a kill of any of them counts. Kills are counted from tracked drops."),
+  xp_target: msg("Gain an amount of XP in a skill during the event."),
+  ehp_target: msg("Reach an efficient-hours-played goal. Completed manually via an admin award."),
+  ehb_target: msg("Reach an efficient-hours-bossed goal. Completed manually via an admin award."),
+  pb_target: msg("Beat a boss within a time limit. Completed by a tracked personal best."),
+  skill_target: msg("Reach a skill level during the event."),
+  loot_value: msg("Earn a GP amount from drops — optionally only from specific NPCs."),
   pet_collection:
-    "Obtain a pet — a specific one, any pet from a category (boss / skilling / raids), or any pet at all. Credited from pet submissions.",
+    msg("Obtain a pet — a specific one, any pet from a category (boss / skilling / raids), or any pet at all. Credited from pet submissions."),
   ca_target:
-    "Complete combat achievements — name one, or pick the bosses (and optionally the tiers) and every achievement at them counts. The achievement list is resolved when you save, so it can't drift.",
+    msg("Complete combat achievements — name one, or pick the bosses (and optionally the tiers) and every achievement at them counts. The achievement list is resolved when you save, so it can't drift."),
   slayer_target:
-    "Complete slayer tasks. Turael, Aya and Spria don't count unless you say so — they reset the streak and are how players skip tasks — or name exactly which masters count, pin specific assignments, or keep it to boss tasks. Credited from the plugin's slayer task completions.",
+    msg("Complete slayer tasks. Turael, Aya and Spria don't count unless you say so — they reset the streak and are how players skip tasks — or name exactly which masters count, pin specific assignments, or keep it to boss tasks. Credited from the plugin's slayer task completions."),
   loot_sweep:
-    "One boss/“set” worth of items (Loot Sweep events only). Each item scores points that decay on every repeat receipt (capped per item); collecting the whole set awards a bonus. Never “completes” — it accrues points until the event ends.",
+    msg("One boss/“set” worth of items (Loot Sweep events only). Each item scores points that decay on every repeat receipt (capped per item); collecting the whole set awards a bonus. Never “completes” — it accrues points until the event ends."),
   competition:
-    "The Skill/Boss of the Week race itself (competition events only). Managed from the event's Competition settings — not editable here.",
-  custom: "Anything else. Completed manually via an admin award.",
+    msg("The Skill/Boss of the Week race itself (competition events only). Managed from the event's Competition settings — not editable here."),
+  custom: msg("Anything else. Completed manually via an admin award."),
 };
 
 /** Difficulty-tier display names. The stored values are the legacy
  * board-game rune elements (air easiest → fire hardest) — kept for DB/API
  * compat — but every dropdown/badge shows the plain difficulty instead. */
 export const TASK_DIFFICULTY_LABELS: Record<EventTaskDifficulty, string> = {
-  air: "Easy",
-  water: "Medium",
-  earth: "Hard",
-  fire: "Elite",
+  air: msg("Easy"),
+  water: msg("Medium"),
+  earth: msg("Hard"),
+  fire: msg("Elite"),
 };
 
 /** Where a task sits on the participant task list's difficulty filter: its
@@ -276,7 +281,7 @@ export const TASK_DIFFICULTY_BUCKETS: readonly TaskDifficultyBucket[] = [
 
 export const TASK_DIFFICULTY_BUCKET_LABELS: Record<TaskDifficultyBucket, string> = {
   ...TASK_DIFFICULTY_LABELS,
-  none: "No difficulty",
+  none: msg("No difficulty"),
 };
 
 export function taskDifficultyBucket(task: Pick<EventTask, "difficulty">): TaskDifficultyBucket {
@@ -307,12 +312,12 @@ export function groupTasksByDifficulty<T extends Pick<EventTask, "difficulty">>(
 /** Pet categories the engine can gate on (utils/osrs_pets.py). `misc` is
  * opt-in — a bare "any pet" task excludes those trivial/stackable pets. */
 export const PET_CATEGORY_LABELS: Record<string, string> = {
-  boss: "Boss pets",
-  skilling: "Skilling pets",
-  raids: "Raids pets",
-  clue: "Clue pets",
-  minigame: "Minigame pets",
-  misc: "Misc pets (stackable / trivial)",
+  boss: msg("Boss pets"),
+  skilling: msg("Skilling pets"),
+  raids: msg("Raids pets"),
+  clue: msg("Clue pets"),
+  minigame: msg("Minigame pets"),
+  misc: msg("Misc pets (stackable / trivial)"),
 };
 
 /** Category keys offered in the pet task builder, in display order. */
@@ -425,8 +430,8 @@ export function taskRepeat(
 }
 
 /** Short badge text for a repeatable task: "Repeatable" / "Up to 5×". */
-export function repeatBadge(repeat: { max: number | null }): string {
-  return repeat.max != null ? `Repeatable, up to ${repeat.max}×` : "Repeatable";
+export function repeatBadge(repeat: { max: number | null }, t: Translator = EN): string {
+  return repeat.max != null ? t("Repeatable, up to {max}×", { max: repeat.max }) : t("Repeatable");
 }
 
 /** One sub-requirement of a `kind: "groups"` config (or of an either-or
@@ -442,10 +447,13 @@ export function groupSummary(g: {
   mode: TaskConfigGroup["mode"];
   need: number;
   items: readonly unknown[];
-}): string {
-  if (g.mode === "all_of") return `all ${g.items.length}`;
-  if (g.mode === "any_of_distinct") return `any ${g.need} different of ${g.items.length}`;
-  return `any ${g.need} of ${g.items.length}`;
+}, t: Translator = EN): string {
+  // Also used point-free (`.map(groupSummary)`), where the second argument is an index.
+  if (typeof t !== "function") t = EN;
+  const total = g.items.length;
+  if (g.mode === "all_of") return t("all {total}", { total });
+  if (g.mode === "any_of_distinct") return t("any {need} different of {total}", { need: g.need, total });
+  return t("any {need} of {total}", { need: g.need, total });
 }
 
 function parseConfigGroups(raw: unknown): TaskConfigGroup[] {
@@ -755,15 +763,20 @@ export function slayerRequirementSummary(
   req: SlayerRequirement,
   count: number,
   names: Record<number, string> = {},
+  t: Translator = EN,
 ): string {
   const name = (id: number) => names[id] ?? SLAYER_RESET_MASTER_NAMES[id] ?? `#${id}`;
-  const parts = [`${count} slayer task${count === 1 ? "" : "s"}`];
-  if (req.masters) parts.push(`from ${req.masters.map(name).join(" / ")}`);
-  else if (req.excludeMasters.length === 0) parts.push("any master");
-  else parts.push(`any master except ${req.excludeMasters.map(name).join(", ")}`);
+  const parts = [t.plural(count, "{count} slayer task", "{count} slayer tasks")];
+  if (req.masters) parts.push(t("from {masters}", { masters: req.masters.map(name).join(" / ") }));
+  else if (req.excludeMasters.length === 0) parts.push(t("any master"));
+  else parts.push(t("any master except {masters}", { masters: req.excludeMasters.map(name).join(", ") }));
   if (req.tasks.length)
-    parts.push(req.tasks.length <= 3 ? req.tasks.join(" / ") : `${req.tasks.length} assignments`);
-  if (req.bossOnly) parts.push("boss tasks only");
+    parts.push(
+      req.tasks.length <= 3
+        ? req.tasks.join(" / ")
+        : t.plural(req.tasks.length, "{count} assignment", "{count} assignments"),
+    );
+  if (req.bossOnly) parts.push(t("boss tasks only"));
   return parts.join(" — ");
 }
 
@@ -850,23 +863,25 @@ export function sweepAwardPart(
 
 /** Short human summary of one either-or path, e.g. "all 3 items",
  * "5,000 KC at Kree'arra", or its authored label. */
-export function pathSummary(p: TaskConfigPath): string {
+export function pathSummary(p: TaskConfigPath, t: Translator = EN): string {
   if (p.label) return p.label;
   if (p.metric) {
     const amount = (p.need ?? 1).toLocaleString();
-    const at = p.npcs && p.npcs.length ? ` at ${p.npcs.join(" / ")}` : "";
-    return p.metric === "kc" ? `${amount} KC${at}` : `${amount} GP${at}`;
+    const unit = p.metric === "kc" ? "KC" : "GP";
+    if (p.npcs && p.npcs.length) return t("{amount} {unit} at {npcs}", { amount, unit, npcs: p.npcs.join(" / ") });
+    return `${amount} ${unit}`;
   }
-  const parts = p.groups.map(groupSummary);
-  return `${parts.join(" + ")} items`;
+  const parts = p.groups.map((g) => groupSummary(g, t));
+  return t("{parts} items", { parts: parts.join(" + ") });
 }
 
 /** Display label for a task type that reached us as a loose string — ledger
  * rows and per-member rollups carry the type as text, not the task union.
  * Unknown values pass through so a new backend type still reads sensibly. */
-export function taskTypeLabel(type: string | null | undefined): string {
+export function taskTypeLabel(type: string | null | undefined, t: Translator = EN): string {
   if (!type) return "";
-  return TASK_TYPE_LABELS[type as EventTask["type"]] ?? type;
+  const label = TASK_TYPE_LABELS[type as EventTask["type"]];
+  return label ? t(label) : type;
 }
 
 /** Task types whose progress is a rising metric (xp / kills / GP / a level)
@@ -889,28 +904,28 @@ export const METRIC_TASK_TYPES = new Set<string>([
  * The item name wins when there is one ("Twisted bow", "Bones ×24"); otherwise
  * the quantity is read the way its task type means it ("14 kills", "1.20M xp").
  */
-export function contributionSummary(c: EventMemberLastContribution): string {
+export function contributionSummary(c: EventMemberLastContribution, t: Translator = EN): string {
   const qty = c.quantity ?? 1;
   if (c.matched_target) {
     return qty > 1 ? `${c.matched_target} ×${qty.toLocaleString()}` : c.matched_target;
   }
   switch (c.task_type) {
     case "kc_target":
-      return `${qty.toLocaleString()} kill${qty === 1 ? "" : "s"}`;
+      return t.plural(qty, "{count} kill", "{count} kills", { count: qty.toLocaleString() });
     case "xp_target":
       return `${formatGp(qty)} xp`;
     case "loot_value":
       return `${formatGp(qty)} gp`;
     case "pb_target":
-      return "personal best";
+      return t("personal best");
     case "skill_target":
-      return "level reached";
+      return t("level reached");
     default:
       break;
   }
-  if (c.source_type === "manual") return "admin award";
-  if (c.source_type === "bonus") return "bonus";
-  return qty > 1 ? `×${qty.toLocaleString()}` : "credited";
+  if (c.source_type === "manual") return t("admin award");
+  if (c.source_type === "bonus") return t("bonus");
+  return qty > 1 ? `×${qty.toLocaleString()}` : t("credited");
 }
 
 /**
@@ -930,13 +945,14 @@ export function contributionSummary(c: EventMemberLastContribution): string {
 export function formatEheHours(
   hours: number | null | undefined,
   estimated = false,
+  t: Translator = EN,
 ): string {
   const h = Number(hours ?? 0);
   if (!Number.isFinite(h) || h <= 0) return "—";
   const label =
     h < 1
-      ? `${Math.max(Math.round(h * 60), 1)}m`
-      : `${h < 10 ? h.toFixed(1) : Math.round(h).toLocaleString()}h`;
+      ? t("{n}m", { n: Math.max(Math.round(h * 60), 1) })
+      : t("{n}h", { n: h < 10 ? h.toFixed(1) : Math.round(h).toLocaleString() });
   return estimated ? `~${label}` : label;
 }
 
@@ -944,13 +960,15 @@ export function formatEheHours(
  * "520 kills at 2 bosses" — the plain-English gloss under an EHE figure, so a
  * reader who doesn't know what EHE is still learns what the player did.
  */
-export function effortSummary(effort: EventEffort | null | undefined): string {
+export function effortSummary(effort: EventEffort | null | undefined, t: Translator = EN): string {
   const kills = effort?.kills ?? 0;
-  if (!kills) return "No tracked kills yet";
+  if (!kills) return t("No tracked kills yet");
   const bosses = effort?.boss_count ?? effort?.bosses.length ?? 0;
-  const killLabel = `${kills.toLocaleString()} kill${kills === 1 ? "" : "s"}`;
-  if (bosses <= 1) return killLabel;
-  return `${killLabel} at ${bosses} bosses`;
+  if (bosses <= 1) return t.plural(kills, "{count} kill", "{count} kills", { count: kills.toLocaleString() });
+  return t.plural(kills, "{count} kill at {bosses} bosses", "{count} kills at {bosses} bosses", {
+    count: kills.toLocaleString(),
+    bosses,
+  });
 }
 
 /** Whether an effort row is a clue tier, where "kills" are caskets opened and
@@ -967,10 +985,12 @@ export function isClueEffort(
  * a clue tier, where calling a casket a kill is what makes the hours beside it
  * look wrong.
  */
-export function effortKillLabel(boss: EventEffortBoss): string {
+export function effortKillLabel(boss: EventEffortBoss, t: Translator = EN): string {
   const n = boss.kills ?? 0;
-  const unit = isClueEffort(boss) ? "casket" : "kill";
-  return `${n.toLocaleString()} ${unit}${n === 1 ? "" : "s"}`;
+  const count = n.toLocaleString();
+  return isClueEffort(boss)
+    ? t.plural(n, "{count} casket", "{count} caskets", { count })
+    : t.plural(n, "{count} kill", "{count} kills", { count });
 }
 
 /**
@@ -978,15 +998,23 @@ export function effortKillLabel(boss: EventEffortBoss): string {
  * that answers "I opened 60 elites, where are my hours?". Returns undefined
  * for anything that is not a clue tier.
  */
-export function effortPairNote(boss: EventEffortBoss): string | undefined {
+export function effortPairNote(boss: EventEffortBoss, t: Translator = EN): string | undefined {
   if (!isClueEffort(boss)) return undefined;
   const paired = boss.paired ?? 0;
   const rolled = boss.rolled ?? 0;
   const opened = boss.kills ?? 0;
   if (paired <= 0) {
-    return `No hours: ${rolled.toLocaleString()} clue${rolled === 1 ? "" : "s"} of this tier were rolled during the event, so none of these ${opened.toLocaleString()} openings could be paired. Clues banked before the event don't count.`;
+    return t.plural(
+      rolled,
+      "No hours: {count} clue of this tier were rolled during the event, so none of these {opened} openings could be paired. Clues banked before the event don't count.",
+      "No hours: {count} clues of this tier were rolled during the event, so none of these {opened} openings could be paired. Clues banked before the event don't count.",
+      { count: rolled.toLocaleString(), opened: opened.toLocaleString() },
+    );
   }
-  return `${paired.toLocaleString()} of ${opened.toLocaleString()} openings paired with a clue rolled during the event (${rolled.toLocaleString()} rolled). Only paired clues earn hours.`;
+  return t(
+    "{paired} of {opened} openings paired with a clue rolled during the event ({rolled} rolled). Only paired clues earn hours.",
+    { paired: paired.toLocaleString(), opened: opened.toLocaleString(), rolled: rolled.toLocaleString() },
+  );
 }
 
 /**
@@ -994,10 +1022,14 @@ export function effortPairNote(boss: EventEffortBoss): string | undefined {
  * "4.25M xp", "×24". Returns "" for tasks whose quantity carries no meaning
  * (a personal best or a level is reached, not accumulated).
  */
-export function taskQuantityLabel(type: string | null | undefined, quantity: number): string {
+export function taskQuantityLabel(
+  type: string | null | undefined,
+  quantity: number,
+  t: Translator = EN,
+): string {
   switch (type) {
     case "kc_target":
-      return `${quantity.toLocaleString()} kill${quantity === 1 ? "" : "s"}`;
+      return t.plural(quantity, "{count} kill", "{count} kills", { count: quantity.toLocaleString() });
     case "xp_target":
       return `${formatGp(quantity)} xp`;
     case "loot_value":
@@ -1016,6 +1048,7 @@ export function taskQuantityLabel(type: string | null | undefined, quantity: num
  * Takes the goal fields only, so task-library presets qualify too. */
 export function taskGoal(
   task: Pick<EventTask, "type" | "target" | "target_value" | "config">,
+  t: Translator = EN,
 ): string {
   const target = task.target ?? "";
   const tv = task.target_value;
@@ -1025,40 +1058,43 @@ export function taskGoal(
       const npcs = taskConfig(task).npcs;
       const who =
         Array.isArray(npcs) && npcs.length > 1 ? (npcs as string[]).join(" / ") : target;
-      return tv != null ? `${who} · ${tv.toLocaleString()} KC` : who;
+      return tv != null ? t("{who} · {n} KC", { who, n: tv.toLocaleString() }) : who;
     }
     case "pb_target": {
-      const base = tv != null ? `${target} · sub ${formatSeconds(tv)}` : target;
+      const base = tv != null ? t("{target} · sub {time}", { target, time: formatSeconds(tv) }) : target;
       const { mode, need } = pbRequirement(task);
-      if (mode === "whole_team") return `${base} · whole team`;
-      if (mode === "unique_players") return `${base} · ${need} unique player${need === 1 ? "" : "s"}`;
+      if (mode === "whole_team") return t("{base} · whole team", { base });
+      if (mode === "unique_players")
+        return t.plural(need, "{base} · {count} unique player", "{base} · {count} unique players", { base });
       if (need > 1) return `${base} ×${need}`;
       return base;
     }
     case "xp_target":
-      return tv != null ? `${target} · ${tv.toLocaleString()} XP` : target;
+      return tv != null ? t("{target} · {n} XP", { target, n: tv.toLocaleString() }) : target;
     case "skill_target":
-      return tv != null ? `${target} · level ${tv}` : target;
+      return tv != null ? t("{target} · level {level}", { target, level: tv }) : target;
     case "loot_value": {
       const sources = taskConfig(task).source_npcs;
-      const from =
-        Array.isArray(sources) && sources.length ? ` from ${(sources as string[]).join(", ")}` : "";
-      return tv != null ? `${tv.toLocaleString()} GP${from}` : "";
+      if (tv == null) return "";
+      const gp = tv.toLocaleString();
+      return Array.isArray(sources) && sources.length
+        ? t("{gp} GP from {npcs}", { gp, npcs: (sources as string[]).join(", ") })
+        : t("{gp} GP", { gp });
     }
     case "item_collection": {
       // Per-item source restriction (multi-item tasks) shows as a count suffix.
       const lockedCount = Object.keys(taskItemNpcs(task)).length;
-      const lockSuffix = lockedCount ? ` · ${lockedCount} source-locked` : "";
+      const lockSuffix = lockedCount ? ` · ${t("{count} source-locked", { count: lockedCount })}` : "";
       const paths = taskConfigPaths(task);
       if (paths.length) {
         // e.g. "Full set OR Any 5 pieces" (dryness protection).
-        return paths.map(pathSummary).join(" OR ") + lockSuffix;
+        return paths.map((p) => pathSummary(p, t)).join(` ${t("OR")} `) + lockSuffix;
       }
       const groups = taskConfigGroups(task);
       if (groups.length) {
         // e.g. "all 3 + any 1 of 4 items" (godsword: shards + any hilt).
-        const parts = groups.map(groupSummary);
-        return `${parts.join(" + ")} items${lockSuffix}`;
+        const parts = groups.map((g) => groupSummary(g, t));
+        return t("{parts} items", { parts: parts.join(" + ") }) + lockSuffix;
       }
       const items = taskConfigItems(task);
       if (items.length) {
@@ -1067,20 +1103,25 @@ export function taskGoal(
         // naming it keeps it apart from any_of, where repeats count.
         const kind =
           rawKind === "any_of_distinct"
-            ? "any different"
-            : String(rawKind ?? "any_of").replace("_", " ");
+            ? t("any different")
+            : rawKind === "any_of" || rawKind == null
+              ? t("any of")
+              : rawKind === "all_of"
+                ? t("all of")
+                : String(rawKind).replace("_", " ");
         const need =
           (rawKind === "any_of" || rawKind === "any_of_distinct") && tv != null && tv > 1
-            ? ` · ${tv.toLocaleString()} needed`
+            ? ` · ${t("{n} needed", { n: tv.toLocaleString() })}`
             : "";
-        return `${kind} · ${items.length} items${need}${lockSuffix}`;
+        return t("{kind} · {count} items", { kind, count: items.length }) + need + lockSuffix;
       }
       if (target) {
         // Single item — mirror the loot_value " from <NPC>" idiom.
         const sources = taskSourceNpcs(task);
-        const from = sources.length ? ` from ${sources.join(", ")}` : "";
         const qty = tv != null && tv > 1 ? ` · ${tv.toLocaleString()}×` : "";
-        return `${target}${qty}${from}`;
+        return sources.length
+          ? t("{target}{qty} from {npcs}", { target, qty, npcs: sources.join(", ") })
+          : `${target}${qty}`;
       }
       return "";
     }
@@ -1092,16 +1133,19 @@ export function taskGoal(
       // short, else just the count of eligible ones.
       const pets = taskConfig(task).pets;
       if (Array.isArray(pets) && pets.length) {
-        if (pets.length <= 3) return `Any of ${(pets as string[]).join(" / ")}${count}`;
-        return `Any of ${pets.length} listed pets${count}`;
+        if (pets.length <= 3) return t("Any of {pets}", { pets: (pets as string[]).join(" / ") }) + count;
+        return t("Any of {n} listed pets", { n: pets.length }) + count;
       }
       // Category gate, else "any pet".
       const cats = taskConfig(task).categories;
       if (Array.isArray(cats) && cats.length) {
-        const names = (cats as string[]).map((c) => PET_CATEGORY_LABELS[c] ?? c);
-        return `Any ${names.join(" / ").toLowerCase()}${count}`;
+        const names = (cats as string[]).map((c) => {
+          const label = PET_CATEGORY_LABELS[c];
+          return label ? t(label) : c;
+        });
+        return t("Any {categories}", { categories: names.join(" / ").toLowerCase() }) + count;
       }
-      return `Any pet${count}`;
+      return t("Any pet") + count;
     }
     default: {
       const parts: string[] = [];

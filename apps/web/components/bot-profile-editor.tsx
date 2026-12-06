@@ -23,6 +23,8 @@ import {
   saveBotProfileAction,
   type BotProfileActionResult,
 } from "@/app/(site)/(admin)/groups/[id]/bot/actions";
+import type { Translator } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/groups";
 
 const KINDS: BotProfileImageKind[] = ["avatar", "banner"];
 
@@ -39,13 +41,13 @@ function truncate(text: string | null, max: number): string {
 }
 
 /** Center-crop and resize an image file to width x height (WebP, PNG where unsupported). */
-async function cropToSize(file: File, width: number, height: number): Promise<Blob> {
+async function cropToSize(file: File, width: number, height: number, t: Translator): Promise<Blob> {
   const url = URL.createObjectURL(file);
   try {
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {
       const el = new Image();
       el.onload = () => resolve(el);
-      el.onerror = () => reject(new Error("That file is not an image this browser can read."));
+      el.onerror = () => reject(new Error(t("That file is not an image this browser can read.")));
       el.src = url;
     });
     const scale = Math.max(width / img.naturalWidth, height / img.naturalHeight);
@@ -55,11 +57,11 @@ async function cropToSize(file: File, width: number, height: number): Promise<Bl
     canvas.width = width;
     canvas.height = height;
     const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("Your browser could not prepare the image.");
+    if (!ctx) throw new Error(t("Your browser could not prepare the image."));
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(img, (width - drawW) / 2, (height - drawH) / 2, drawW, drawH);
     return await new Promise<Blob>((resolve, reject) =>
-      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Could not encode the image."))), "image/webp", 0.92),
+      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error(t("Could not encode the image.")))), "image/webp", 0.92),
     );
   } finally {
     URL.revokeObjectURL(url);
@@ -67,39 +69,42 @@ async function cropToSize(file: File, width: number, height: number): Promise<Bl
 }
 
 function StatusLine({ profile }: { profile: BotProfile }) {
+  const t = useT();
   if (!profile.entitled) {
     return (
       <Alert variant="info">
-        This group&apos;s subscription does not include a custom bot appearance, so the bot keeps
-        its normal look until it does.
+        {t(
+          "This group's subscription does not include a custom bot appearance, so the bot keeps its normal look until it does.",
+        )}
       </Alert>
     );
   }
   if (profile.status === "error" && profile.last_error) {
-    return <Alert variant="error">Couldn&apos;t apply in Discord: {profile.last_error}</Alert>;
+    return <Alert variant="error">{t("Couldn't apply in Discord: {error}", { error: profile.last_error })}</Alert>;
   }
   if (profile.status === "pending") {
-    return <Alert variant="info">Applying your saved look in Discord. This usually takes a few seconds.</Alert>;
+    return <Alert variant="info">{t("Applying your saved look in Discord. This usually takes a few seconds.")}</Alert>;
   }
   if (profile.status === "applied") {
-    return <Alert variant="success">Your saved look is live in your Discord server.</Alert>;
+    return <Alert variant="success">{t("Your saved look is live in your Discord server.")}</Alert>;
   }
-  return <Alert variant="info">The bot is using its default look.</Alert>;
+  return <Alert variant="info">{t("The bot is using its default look.")}</Alert>;
 }
 
 function Preview({ name, bio, avatar, banner }: { name: string; bio: string | null; avatar: string | null; banner: string | null }) {
+  const t = useT();
   const pic = avatar ?? "/images/logo.png";
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
       <div className="min-w-0 rounded-lg bg-[#313338] p-4 font-sans">
-        <p className="mb-3 text-xs tracking-wide text-[#949ba4] uppercase">In a channel</p>
+        <p className="mb-3 text-xs tracking-wide text-[#949ba4] uppercase">{t("In a channel")}</p>
         <div className="flex items-start gap-3">
           <img src={pic} alt="" className="h-10 w-10 shrink-0 rounded-full object-cover" />
           <div className="min-w-0 grow">
             <div className="flex items-baseline gap-2">
               <span className="truncate font-medium text-white">{name}</span>
               <span className="rounded bg-[#5865f2] px-1 text-[10px] font-semibold text-white">APP</span>
-              <span className="text-xs text-[#949ba4]">Today at 12:00</span>
+              <span className="text-xs text-[#949ba4]">{t("Today at {time}", { time: "12:00" })}</span>
             </div>
             <div className="border-osrs-gold mt-1 max-w-[420px] rounded border-l-4 bg-[#2b2d31] py-3 pr-4 pl-3">
               <p className="text-sm font-semibold text-white">Zezima received a drop!</p>
@@ -122,7 +127,7 @@ function Preview({ name, bio, avatar, banner }: { name: string; bio: string | nu
           <p className="mt-1 truncate text-lg font-semibold text-white">{name}</p>
           {bio && (
             <>
-              <p className="mt-3 text-[11px] font-bold tracking-wide text-[#b5bac1] uppercase">About me</p>
+              <p className="mt-3 text-[11px] font-bold tracking-wide text-[#b5bac1] uppercase">{t("About me")}</p>
               <p className="mt-1 text-sm whitespace-pre-line text-[#dbdee1]">{bio}</p>
             </>
           )}
@@ -149,10 +154,11 @@ function ImageSlot({
   onPick: (file: File | undefined) => void;
   onUseDefault: () => void;
 }) {
+  const t = useT();
   const input = useRef<HTMLInputElement>(null);
-  const label = kind === "avatar" ? "Avatar" : "Banner";
+  const label = kind === "avatar" ? t("Avatar") : t("Banner");
   const badge =
-    state === "new" ? "New, not saved yet" : state === "custom" ? "Your image" : "Default";
+    state === "new" ? t("New, not saved yet") : state === "custom" ? t("Your image") : t("Default");
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-2">
@@ -177,7 +183,9 @@ function ImageSlot({
         {url && <img src={url} alt="" className="h-full w-full object-cover" />}
       </div>
       <p className="text-osrs-parchment-dark/70 text-xs">
-        PNG, JPEG or WebP. {kind === "avatar" ? "Cropped to a square." : "Cropped to a wide 5:2 strip."}
+        {kind === "avatar"
+          ? t("PNG, JPEG or WebP. Cropped to a square.")
+          : t("PNG, JPEG or WebP. Cropped to a wide 5:2 strip.")}
       </p>
       <div className="flex flex-wrap gap-2">
         <input
@@ -192,11 +200,11 @@ function ImageSlot({
           }}
         />
         <Button variant="secondary" size="xs" disabled={disabled} onClick={() => input.current?.click()}>
-          Choose image
+          {t("Choose image")}
         </Button>
         {canUseDefault && (
           <Button variant="ghost" size="xs" disabled={disabled} onClick={onUseDefault}>
-            Use default
+            {t("Use default")}
           </Button>
         )}
       </div>
@@ -205,6 +213,7 @@ function ImageSlot({
 }
 
 export function BotProfileEditor({ groupId, initial }: { groupId: number; initial: BotProfile }) {
+  const t = useT();
   const [profile, setProfile] = useState(initial);
   const [nick, setNick] = useState(initial.nick ?? "");
   const [bio, setBio] = useState(initial.bio ?? "");
@@ -310,14 +319,14 @@ export function BotProfileEditor({ groupId, initial }: { groupId: number; initia
     const [w, h] = kind === "avatar" ? profile.limits.avatar_size : profile.limits.banner_size;
     startTransition(async () => {
       try {
-        const blob = await cropToSize(file, w, h);
+        const blob = await cropToSize(file, w, h, t);
         const preview = URL.createObjectURL(blob);
         previews.current.add(preview);
         setDrafts((prev) => ({ ...prev, [kind]: { mode: "new", blob, preview } }));
         setError(null);
         setNotice(null);
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Could not read that image.");
+        setError(e instanceof Error ? e.message : t("Could not read that image."));
       }
     });
   }
@@ -332,7 +341,7 @@ export function BotProfileEditor({ groupId, initial }: { groupId: number; initia
       else form.set(`${kind}_mode`, d.mode);
     }
     startTransition(async () => {
-      apply(await saveBotProfileAction(groupId, form), "Saved. The bot will update in your server in a few seconds.");
+      apply(await saveBotProfileAction(groupId, form), t("Saved. The bot will update in your server in a few seconds."));
     });
   }
 
@@ -347,7 +356,7 @@ export function BotProfileEditor({ groupId, initial }: { groupId: number; initia
     setBio("");
     setDrafts(() => ({ avatar: { mode: "default" }, banner: { mode: "default" } }));
     setError(null);
-    setNotice("Showing the bot's default look. Save changes to put it back in your server.");
+    setNotice(t("Showing the bot's default look. Save changes to put it back in your server."));
   }
 
   const name = nick.trim() || defaults.name;
@@ -362,10 +371,12 @@ export function BotProfileEditor({ groupId, initial }: { groupId: number; initia
       <Card padding="p-4" className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-osrs-parchment-dark/80 text-sm">
           {dirty
-            ? "You have unsaved changes. Nothing changes in Discord until you save."
+            ? t("You have unsaved changes. Nothing changes in Discord until you save.")
             : hasCustomLook(profile)
-              ? "Your server sees the look below. Empty fields use the bot's default."
-              : `Your server sees the default ${defaults.name} bot. Change anything below, then save.`}
+              ? t("Your server sees the look below. Empty fields use the bot's default.")
+              : t("Your server sees the default {name} bot. Change anything below, then save.", {
+                  name: defaults.name,
+                })}
         </p>
         <div className="flex flex-wrap gap-2">
           <Button
@@ -373,15 +384,15 @@ export function BotProfileEditor({ groupId, initial }: { groupId: number; initia
             size="sm"
             onClick={resetToDefaults}
             disabled={pending || draftIsDefault}
-            title="Fill the form with the bot's default name, bio and pictures"
+            title={t("Fill the form with the bot's default name, bio and pictures")}
           >
-            Reset to defaults
+            {t("Reset to defaults")}
           </Button>
           <Button variant="ghost" size="sm" onClick={discard} disabled={pending || !dirty}>
-            Discard changes
+            {t("Discard changes")}
           </Button>
           <Button variant="primary" size="sm" onClick={save} disabled={pending || !dirty}>
-            {pending ? "Saving..." : "Save changes"}
+            {pending ? t("Saving...") : t("Save changes")}
           </Button>
         </div>
       </Card>
@@ -391,8 +402,11 @@ export function BotProfileEditor({ groupId, initial }: { groupId: number; initia
 
       <Card padding="p-5" className="space-y-4">
         <Field
-          label="Nickname"
-          hint={`Up to ${profile.limits.nick_max} characters. Leave empty to use the bot's own name, ${defaults.name}. If someone renames the bot in Discord, it changes back to this within a few minutes.`}
+          label={t("Nickname")}
+          hint={t(
+            "Up to {max} characters. Leave empty to use the bot's own name, {name}. If someone renames the bot in Discord, it changes back to this within a few minutes.",
+            { max: profile.limits.nick_max, name: defaults.name },
+          )}
         >
           {(fieldProps) => (
             <Input
@@ -407,8 +421,11 @@ export function BotProfileEditor({ groupId, initial }: { groupId: number; initia
           )}
         </Field>
         <Field
-          label="Bio"
-          hint={`Shown when someone opens the bot's profile in your server. Up to ${profile.limits.bio_max} characters. Leave empty to use the bot's own bio.`}
+          label={t("Bio")}
+          hint={t(
+            "Shown when someone opens the bot's profile in your server. Up to {max} characters. Leave empty to use the bot's own bio.",
+            { max: profile.limits.bio_max },
+          )}
         >
           {(fieldProps) => (
             <Textarea
@@ -425,7 +442,7 @@ export function BotProfileEditor({ groupId, initial }: { groupId: number; initia
         </Field>
         <div className="border-osrs-bronze/30 bg-osrs-brown-dark/40 max-w-xl rounded-lg border border-dashed px-3 py-2">
           <p className="text-osrs-parchment-dark/60 text-[11px] font-semibold tracking-wide uppercase">
-            Always added under a custom bio
+            {t("Always added under a custom bio")}
           </p>
           <p className="text-osrs-parchment-dark/80 mt-1 text-sm whitespace-pre-line">
             {profile.limits.bio_signature}
@@ -449,15 +466,16 @@ export function BotProfileEditor({ groupId, initial }: { groupId: number; initia
           ))}
         </div>
         <p className="text-osrs-parchment-dark/60 text-xs">
-          New images show in the preview straight away and only reach Discord when you save. Discord
-          limits how often a bot&apos;s pictures can change, so each one can be saved once every{" "}
-          {Math.round(profile.limits.image_cooldown_seconds / 60)} minutes.
+          {t(
+            "New images show in the preview straight away and only reach Discord when you save. Discord limits how often a bot's pictures can change, so each one can be saved once every {minutes} minutes.",
+            { minutes: Math.round(profile.limits.image_cooldown_seconds / 60) },
+          )}
         </p>
       </Card>
 
       <div>
         <p className="text-osrs-parchment mb-2 text-sm font-medium">
-          Preview{dirty ? " (unsaved)" : ""}
+          {dirty ? t("Preview (unsaved)") : t("Preview")}
         </p>
         <Preview name={name} bio={shownBio} avatar={effectiveUrl("avatar")} banner={effectiveUrl("banner")} />
       </div>
@@ -467,6 +485,7 @@ export function BotProfileEditor({ groupId, initial }: { groupId: number; initia
 
 /** For a group whose subscription ended: its saved look is kept, not live. */
 export function BotProfileLapsedNote({ groupId, profile }: { groupId: number; profile: BotProfile }) {
+  const t = useT();
   const [cleared, setCleared] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -474,8 +493,9 @@ export function BotProfileLapsedNote({ groupId, profile }: { groupId: number; pr
   return (
     <Card padding="p-4" className="space-y-2">
       <p className="text-osrs-parchment-dark/80 text-sm">
-        The bot is back to its default look because this group&apos;s subscription no longer includes
-        a custom bot appearance. Your saved name and pictures come back if you upgrade again.
+        {t(
+          "The bot is back to its default look because this group's subscription no longer includes a custom bot appearance. Your saved name and pictures come back if you upgrade again.",
+        )}
       </p>
       {error && <Alert variant="error">{error}</Alert>}
       <Button
@@ -490,7 +510,7 @@ export function BotProfileLapsedNote({ groupId, profile }: { groupId: number; pr
           })
         }
       >
-        Delete saved settings
+        {t("Delete saved settings")}
       </Button>
     </Card>
   );

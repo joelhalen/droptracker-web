@@ -18,13 +18,17 @@ import type {
 import { Badge, Card, EmptyState } from "@/components/ui";
 import { GpAmount } from "@/components/gp-amount";
 import { fetchEventPayouts } from "@/app/(site)/(admin)/groups/[id]/events/actions";
+import { useT } from "@/lib/i18n/areas/events";
+import { msg, rich, type Translator } from "@/lib/i18n";
 
 const MEDALS: Record<number, string> = { 1: "🥇", 2: "🥈", 3: "🥉" };
 
-function ordinal(n: number): string {
-  const s = ["th", "st", "nd", "rd"];
+const ORDINAL_SUFFIXES = [msg("{n}th"), msg("{n}st"), msg("{n}nd"), msg("{n}rd")];
+
+function ordinal(n: number, t: Translator): string {
+  const s = ORDINAL_SUFFIXES;
   const v = n % 100;
-  return `${n}${s[(v - 20) % 10] ?? s[v] ?? s[0]}`;
+  return t(s[(v - 20) % 10] ?? s[v] ?? s[0]!, { n });
 }
 
 /** Exact GP ("90,750,000"): the abbreviated figure is fine for reading, but
@@ -33,22 +37,29 @@ function exact(m: Money): string {
   return `${m.value.toLocaleString()} gp`;
 }
 
-function ruleSummary(p: EventPayouts): string {
-  if (p.individual && p.distribution === "first_only") return "Winner takes all";
-  const who = p.individual ? "players" : "teams";
+function ruleSummary(p: EventPayouts, t: Translator): string {
+  if (p.individual && p.distribution === "first_only") return t("Winner takes all");
   if (p.distribution === "top_n") {
-    return p.top_n > 1 ? `Split evenly across the top ${p.top_n} ${who}` : "Winner takes all";
+    return p.top_n > 1
+      ? p.individual
+        ? t("Split evenly across the top {count} players", { count: p.top_n })
+        : t("Split evenly across the top {count} teams", { count: p.top_n })
+      : t("Winner takes all");
   }
   if (p.distribution === "custom_split") {
-    return p.splits.length > 1 ? `Split ${p.splits.join(" / ")}% by place` : "Winner takes all";
+    return p.splits.length > 1
+      ? t("Split {splits}% by place", { splits: p.splits.join(" / ") })
+      : t("Winner takes all");
   }
-  return "Winner takes all";
+  return t("Winner takes all");
 }
 
-function copyText(p: EventPayouts): string {
+function copyText(p: EventPayouts, t: Translator): string {
   const lines: string[] = [];
   for (const w of p.winners) {
-    lines.push(`${ordinal(w.place)}${w.tied ? " (tied)" : ""} ${w.name}: ${exact(w.amount)}`);
+    lines.push(
+      `${ordinal(w.place, t)}${w.tied ? ` ${t("(tied)")}` : ""} ${w.name}: ${exact(w.amount)}`,
+    );
     if (p.individual) continue;
     for (const m of w.members) {
       if (m.eligible) lines.push(`  ${m.player_name}: ${exact(m.amount)}`);
@@ -66,17 +77,18 @@ function WinnerBlock({
   individual: boolean;
   expectBuyins: boolean;
 }) {
+  const t = useT();
   const eligible = w.members.filter((m) => m.eligible).length;
   return (
     <li className="py-3">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className="w-10 shrink-0 text-lg" aria-label={`${ordinal(w.place)} place`}>
-          {MEDALS[w.place] ?? <span className="text-osrs-parchment-dark/70 text-sm">{ordinal(w.place)}</span>}
+        <span className="w-10 shrink-0 text-lg" aria-label={t("{place} place", { place: ordinal(w.place, t) })}>
+          {MEDALS[w.place] ?? <span className="text-osrs-parchment-dark/70 text-sm">{ordinal(w.place, t)}</span>}
         </span>
         <span className="min-w-0 flex-1 truncate font-bold">{w.name}</span>
         {w.tied && (
           <Badge variant="bronze" size="sm">
-            Tied
+            {t("Tied")}
           </Badge>
         )}
         <span className="text-osrs-parchment-dark/60 text-xs tabular-nums">{w.share_pct}%</span>
@@ -88,15 +100,15 @@ function WinnerBlock({
       {!individual && (
         <div className="mt-2 pl-0 sm:pl-[3.25rem]">
           {w.members.length === 0 ? (
-            <p className="text-osrs-parchment-dark/50 text-xs">This team has no members to pay.</p>
+            <p className="text-osrs-parchment-dark/50 text-xs">{t("This team has no members to pay.")}</p>
           ) : (
             <>
               <p className="text-osrs-parchment-dark/60 mb-1 text-xs">
                 {eligible > 0
-                  ? `${exact(w.members.find((m) => m.eligible)!.amount)} each to ${eligible} ${
-                      eligible === 1 ? "member" : "members"
-                    }`
-                  : "No member qualifies for a share."}
+                  ? t.plural(eligible, "{amount} each to {count} member", "{amount} each to {count} members", {
+                      amount: exact(w.members.find((m) => m.eligible)!.amount),
+                    })
+                  : t("No member qualifies for a share.")}
               </p>
               <ul className="grid grid-cols-1 gap-x-6 sm:grid-cols-2">
                 {w.members.map((m) => (
@@ -109,13 +121,13 @@ function WinnerBlock({
                     <span className="flex min-w-0 items-center gap-1.5">
                       <span className="truncate">{m.player_name}</span>
                       {!m.took_part && (
-                        <Badge variant="neutral" size="sm" title="No credited progress or tracked kills in this event">
-                          Inactive
+                        <Badge variant="neutral" size="sm" title={t("No credited progress or tracked kills in this event")}>
+                          {t("Inactive")}
                         </Badge>
                       )}
                       {expectBuyins && !m.paid_buyin && (
-                        <Badge variant="red" size="sm" title="No paid buy-in recorded for this player">
-                          No buy-in
+                        <Badge variant="red" size="sm" title={t("No paid buy-in recorded for this player")}>
+                          {t("No buy-in")}
                         </Badge>
                       )}
                     </span>
@@ -146,6 +158,7 @@ export function PrizePayouts({
   /** Anything that changes the pot (total, rule): refetches when it moves. */
   refreshKey: string;
 }) {
+  const t = useT();
   const [data, setData] = useState<EventPayouts | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -153,11 +166,11 @@ export function PrizePayouts({
     let alive = true;
     fetchEventPayouts(groupId, eventId)
       .then((p) => alive && (setData(p), setError(null)))
-      .catch((e) => alive && setError(e instanceof Error ? e.message : "Failed to load payouts."));
+      .catch((e) => alive && setError(e instanceof Error ? e.message : t("Failed to load payouts.")));
     return () => {
       alive = false;
     };
-  }, [groupId, eventId, refreshKey]);
+  }, [groupId, eventId, refreshKey, t]);
 
   return <PayoutsView data={data} error={error} expectBuyins={expectBuyins} />;
 }
@@ -173,46 +186,50 @@ export function PayoutsView({
   error?: string | null;
   expectBuyins: boolean;
 }) {
+  const t = useT();
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState<string | null>(null);
 
   return (
     <Card>
       <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-        <h4 className="text-osrs-gold text-sm font-semibold">Payouts</h4>
+        <h4 className="text-osrs-gold text-sm font-semibold">{t("Payouts")}</h4>
         {data &&
           (data.final ? (
             <Badge variant="green" size="sm">
-              Final
+              {t("Final")}
             </Badge>
           ) : (
-            <Badge variant="ember" size="sm" title="Standings can still change until the event ends">
-              Live preview
+            <Badge variant="ember" size="sm" title={t("Standings can still change until the event ends")}>
+              {t("Live preview")}
             </Badge>
           ))}
       </div>
       <p className="text-osrs-parchment-dark/60 mb-3 text-xs">
-        Who gets paid and how much, from the current pot and your payout rule. Pay these out in-game.
+        {t("Who gets paid and how much, from the current pot and your payout rule. Pay these out in-game.")}
       </p>
 
       {(error || copyError) && <p className="text-osrs-red text-sm">{error ?? copyError}</p>}
-      {!data && !error && <p className="text-osrs-parchment-dark/60 text-sm">Working out payouts…</p>}
+      {!data && !error && <p className="text-osrs-parchment-dark/60 text-sm">{t("Working out payouts…")}</p>}
 
       {data && (
         <>
           <div className="bg-osrs-surface-2/60 mb-3 flex flex-wrap items-center justify-between gap-2 rounded px-3 py-2 text-sm">
-            <span>{ruleSummary(data)}</span>
+            <span>{ruleSummary(data, t)}</span>
             <span className="tabular-nums">
-              <GpAmount money={data.total} /> pot
+              {rich(t, "<gp/> pot", { gp: () => <GpAmount money={data.total} /> })}
             </span>
           </div>
 
           {data.total.value === 0 ? (
-            <EmptyState title="Nothing to pay out yet" hint="Only paid buy-ins and donations count toward the pot." />
+            <EmptyState
+              title={t("Nothing to pay out yet")}
+              hint={t("Only paid buy-ins and donations count toward the pot.")}
+            />
           ) : data.winners.length === 0 ? (
             <EmptyState
-              title={data.final ? "No one placed" : "No one has placed yet"}
-              hint="A team or player needs a score above zero to finish in a paid place."
+              title={data.final ? t("No one placed") : t("No one has placed yet")}
+              hint={t("A team or player needs a score above zero to finish in a paid place.")}
             />
           ) : (
             <ul className="divide-osrs-bronze/10 divide-y">
@@ -231,14 +248,24 @@ export function PayoutsView({
             <ul className="text-osrs-parchment-dark/60 mt-3 space-y-0.5 text-xs">
               {data.unclaimed.value > 0 && (
                 <li>
-                  Unclaimed: {exact(data.unclaimed)} for{" "}
-                  {data.unclaimed_places.map(ordinal).join(", ")} place (no one finished there).
+                  {t("Unclaimed: {amount} for {places} place (no one finished there).", {
+                    amount: exact(data.unclaimed),
+                    places: data.unclaimed_places.map((n) => ordinal(n, t)).join(", "),
+                  })}
                 </li>
               )}
               {data.unallocated.value > 0 && (
-                <li>Not assigned: {exact(data.unallocated)} (a placed team has no member who qualifies).</li>
+                <li>
+                  {t("Not assigned: {amount} (a placed team has no member who qualifies).", {
+                    amount: exact(data.unallocated),
+                  })}
+                </li>
               )}
-              {data.rounding.value > 0 && <li>Left over from rounding to whole GP: {exact(data.rounding)}.</li>}
+              {data.rounding.value > 0 && <li>
+                  {t("Left over from rounding to whole GP: {amount}.", {
+                    amount: exact(data.rounding),
+                  })}
+                </li>}
             </ul>
           )}
 
@@ -248,18 +275,18 @@ export function PayoutsView({
                 type="button"
                 onClick={async () => {
                   try {
-                    await navigator.clipboard.writeText(copyText(data));
+                    await navigator.clipboard.writeText(copyText(data, t));
                     setCopied(true);
                     setTimeout(() => setCopied(false), 2000);
                   } catch {
-                    setCopyError("Couldn't copy to the clipboard.");
+                    setCopyError(t("Couldn't copy to the clipboard."));
                   }
                 }}
                 className="border-osrs-bronze/30 hover:border-osrs-gold/40 rounded border px-3 py-1.5 text-sm"
               >
-                Copy payout list
+                {t("Copy payout list")}
               </button>
-              {copied && <span className="text-osrs-green text-xs">Copied.</span>}
+              {copied && <span className="text-osrs-green text-xs">{t("Copied.")}</span>}
             </div>
           )}
         </>

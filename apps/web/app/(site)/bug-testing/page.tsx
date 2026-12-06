@@ -11,6 +11,7 @@ import { CurrentBuildCard } from "@/components/tester-builds/current-build-card"
 import { EarlierBuilds } from "@/components/tester-builds/earlier-builds";
 import { HowToRun } from "@/components/tester-builds/how-to-run";
 import { MyDownloads } from "@/components/tester-builds/my-downloads";
+import { getT } from "@/lib/i18n/server";
 import { buildSummaryLine, downloadStatusLine, pagePath, versionLabel } from "@/lib/tester-builds";
 
 /**
@@ -29,16 +30,20 @@ import { buildSummaryLine, downloadStatusLine, pagePath, versionLabel } from "@/
  * `noindex` because there is nothing here for a search engine, and the page
  * is deliberately left out of the sitemap.
  */
-export const metadata: Metadata = {
-  title: "Test builds",
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return {
+    title: t("Test builds"),
+    robots: { index: false, follow: false },
+  };
+}
 export const dynamic = "force-dynamic";
 
 const SECTION_HEADING = "heading-rule text-osrs-gold pb-1 text-lg font-semibold";
 
 export default async function BugTestingPage() {
   await requireUser(pagePath);
+  const t = await getT();
 
   let data;
   try {
@@ -48,9 +53,11 @@ export default async function BugTestingPage() {
       return (
         <AccessDenied
           icon="🧪"
-          title="Bug Testers only"
-          message="This download is for DropTracker Bug Testers. If you would like to help test new plugin builds, ask in the DropTracker Discord."
-          back={{ href: "/", label: "Back to the homepage" }}
+          title={t("Bug Testers only")}
+          message={t(
+            "This download is for DropTracker Bug Testers. If you would like to help test new plugin builds, ask in the DropTracker Discord.",
+          )}
+          back={{ href: "/", label: t("Back to the homepage") }}
         >
           <div className="mt-5">
             <a
@@ -60,7 +67,7 @@ export default async function BugTestingPage() {
               className={buttonVariants({ variant: "secondary", className: "rounded-lg" })}
             >
               <DiscordIcon className="size-4 shrink-0" />
-              Open the DropTracker Discord
+              {t("Open the DropTracker Discord")}
             </a>
           </div>
         </AccessDenied>
@@ -76,9 +83,9 @@ export default async function BugTestingPage() {
     <div className="space-y-8">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-osrs-gold text-xl font-bold">Test builds</h1>
+          <h1 className="text-osrs-gold text-xl font-bold">{t("Test builds")}</h1>
           <p className="text-osrs-parchment-dark/70 mt-1 text-sm">
-            The newest DropTracker plugin build, before it reaches the Plugin Hub.
+            {t("The newest DropTracker plugin build, before it reaches the Plugin Hub.")}
           </p>
         </div>
         {data.is_staff && (
@@ -93,32 +100,34 @@ export default async function BugTestingPage() {
 
       {current ? (
         <>
-          <CurrentBuildCard build={current} statusLine={downloadStatusLine(data)} />
+          <CurrentBuildCard build={current} statusLine={downloadStatusLine(data, t)} />
 
           <section>
-            <h2 className={SECTION_HEADING}>What&apos;s new in this build</h2>
+            <h2 className={SECTION_HEADING}>{t("What's new in this build")}</h2>
             <div className="mt-3">
               {current.changes.length > 0 ? (
                 <ChangeList changes={current.changes} repoUrl={current.repo_url} />
               ) : (
-                <p className="text-osrs-parchment-dark/80 text-sm">{buildSummaryLine(current)}</p>
+                <p className="text-osrs-parchment-dark/80 text-sm">{buildSummaryLine(current, t)}</p>
               )}
             </div>
           </section>
 
           <CollapsibleSection
-            title="Everything since the Plugin Hub release"
+            title={t("Everything since the Plugin Hub release")}
             hint={
               hubVersion
-                ? `The Plugin Hub is on ${versionLabel(hubVersion)}. This is everything being tested before the next release.`
-                : "This is everything being tested before the next release."
+                ? t(
+                    "The Plugin Hub is on {version}. This is everything being tested before the next release.",
+                    { version: versionLabel(hubVersion, undefined, t) },
+                  )
+                : t("This is everything being tested before the next release.")
             }
             defaultOpen
             badge={
               current.since_release.length > 0 ? (
                 <Badge variant="bronze">
-                  {current.since_release.length}{" "}
-                  {current.since_release.length === 1 ? "change" : "changes"}
+                  {t.plural(current.since_release.length, "{count} change", "{count} changes")}
                 </Badge>
               ) : undefined
             }
@@ -127,21 +136,21 @@ export default async function BugTestingPage() {
               <GroupedChangeList changes={current.since_release} repoUrl={current.repo_url} />
             ) : (
               <p className="text-osrs-parchment-dark/80 text-sm">
-                No changes since the Plugin Hub release.
+                {t("No changes since the Plugin Hub release.")}
               </p>
             )}
           </CollapsibleSection>
         </>
       ) : (
         <EmptyState
-          title="No test build is available right now"
-          hint="Check back soon."
+          title={t("No test build is available right now")}
+          hint={t("Check back soon.")}
         />
       )}
 
       {recent.length > 0 && (
         <CollapsibleSection
-          title="Earlier builds"
+          title={t("Earlier builds")}
           badge={<Badge variant="neutral">{recent.length}</Badge>}
         >
           <EarlierBuilds builds={recent} />
@@ -149,7 +158,7 @@ export default async function BugTestingPage() {
       )}
 
       <section>
-        <h2 className={SECTION_HEADING}>How to run it</h2>
+        <h2 className={SECTION_HEADING}>{t("How to run it")}</h2>
         <div className="mt-3">
           <HowToRun />
         </div>
@@ -157,7 +166,7 @@ export default async function BugTestingPage() {
 
       {data.my_downloads.length > 0 && (
         <section>
-          <h2 className={SECTION_HEADING}>Your downloads</h2>
+          <h2 className={SECTION_HEADING}>{t("Your downloads")}</h2>
           <div className="mt-1">
             <MyDownloads downloads={data.my_downloads} />
           </div>

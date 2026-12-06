@@ -6,6 +6,7 @@ import { resolveRef, resolveIdOrRedirect } from "@/lib/entity-ref";
 import { PERIOD_OPTIONS, DEFAULT_PERIOD, resolvePeriod } from "@/lib/period";
 import { groupSocialMetadata } from "@/lib/seo";
 import { LootboardCanvas } from "@/components/lootboard-canvas";
+import { getT } from "@/lib/i18n/server";
 
 export const revalidate = 30;
 
@@ -14,13 +15,14 @@ type SearchParams = Promise<{ period?: string }>;
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { id } = await params;
+  const t = await getT();
   const ref = await resolveRef("group", id).catch(() => null);
   if (!ref || ref.ambiguous) return { title: "Lootboard" };
   try {
     const group = await api.group(ref.id);
     return groupSocialMetadata(group, {
       title: `${group.name} — Lootboard`,
-      description: `Live loot leaderboard for ${group.name} on DropTracker.`,
+      description: t("Live loot leaderboard for {name} on DropTracker.", { name: group.name }),
     });
   } catch {
     return { title: "Lootboard" };
@@ -43,6 +45,7 @@ export default async function GroupLootboardPage({
     api.lootboard(groupId, resolvePeriod(periodKey)),
   ]);
   const base = group.canonical_slug ? `/groups/${group.canonical_slug}` : `/groups/${groupId}`;
+  const t = await getT();
 
   return (
     <div className="space-y-6">
@@ -67,7 +70,7 @@ export default async function GroupLootboardPage({
                 : "text-osrs-parchment-dark/80 hover:text-osrs-gold-bright"
             }`}
           >
-            {p.label}
+            {t(p.label)}
           </Link>
         ))}
       </div>

@@ -12,6 +12,7 @@ import { useState, useTransition } from "react";
 import type { EventTemplateSummary } from "@droptracker/api-types";
 import { deleteEventTemplate, updateEventTemplate } from "@/app/(site)/(admin)/groups/[id]/events/actions";
 import { getErrorMessage } from "@/lib/errors";
+import { useT } from "@/lib/i18n/areas/events";
 
 const field =
   "border-osrs-bronze/40 bg-osrs-brown-dark/40 focus:border-osrs-gold rounded border px-2 py-1 text-sm outline-none";
@@ -33,11 +34,12 @@ export function EventTemplatesManager({
   const [confirmingDeleteId, setConfirmingDeleteId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const t = useT();
 
   if (!templates.length) return null;
 
   const patch = (id: number, changes: Partial<EventTemplateSummary>) =>
-    setTemplates((prev) => prev.map((t) => (t.id === id ? { ...t, ...changes } : t)));
+    setTemplates((prev) => prev.map((tpl) => (tpl.id === id ? { ...tpl, ...changes } : tpl)));
 
   const onRename = (tmpl: EventTemplateSummary) => {
     const name = renameValue.trim();
@@ -54,7 +56,7 @@ export function EventTemplatesManager({
         await updateEventTemplate(groupId, tmpl.id, { name });
       } catch (err) {
         patch(tmpl.id, { name: before });
-        setError(getErrorMessage(err, "Couldn't rename the template."));
+        setError(getErrorMessage(err, t("Couldn't rename the template.")));
       }
     });
   };
@@ -69,7 +71,7 @@ export function EventTemplatesManager({
         await updateEventTemplate(groupId, tmpl.id, { visibility: next });
       } catch (err) {
         patch(tmpl.id, { visibility: before });
-        setError(getErrorMessage(err, "Couldn't change the template's visibility."));
+        setError(getErrorMessage(err, t("Couldn't change the template's visibility.")));
       }
     });
   };
@@ -78,13 +80,13 @@ export function EventTemplatesManager({
     setError(null);
     startTransition(async () => {
       const before = templates;
-      setTemplates((prev) => prev.filter((t) => t.id !== tmpl.id));
+      setTemplates((prev) => prev.filter((tpl) => tpl.id !== tmpl.id));
       setConfirmingDeleteId(null);
       try {
         await deleteEventTemplate(groupId, tmpl.id);
       } catch (err) {
         setTemplates(before);
-        setError(getErrorMessage(err, "Couldn't delete the template."));
+        setError(getErrorMessage(err, t("Couldn't delete the template.")));
       }
     });
   };
@@ -93,12 +95,13 @@ export function EventTemplatesManager({
     <section>
       {showHeading && (
         <h2 className="heading-rule text-osrs-gold mb-4 pb-1 text-lg font-semibold">
-          Saved templates
+          {t("Saved templates")}
         </h2>
       )}
       <p className="text-osrs-parchment-dark/60 mb-3 text-xs">
-        Reusable event structures saved from past events. Start one from the “New event” form;
-        deleting a template never touches events created from it.
+        {t(
+          "Reusable event structures saved from past events. Start one from the “New event” form; deleting a template never touches events created from it.",
+        )}
       </p>
       {error && <p className="text-osrs-red mb-2 text-xs">{error}</p>}
       <ul className="divide-osrs-bronze/20 divide-y">
@@ -124,14 +127,14 @@ export function EventTemplatesManager({
                   disabled={pending || !renameValue.trim()}
                   className="text-osrs-gold-bright text-xs hover:underline disabled:opacity-50"
                 >
-                  Save
+                  {t("Save")}
                 </button>
                 <button
                   type="button"
                   onClick={() => setRenamingId(null)}
                   className="text-osrs-parchment-dark/60 text-xs hover:underline"
                 >
-                  Cancel
+                  {t("Cancel")}
                 </button>
               </form>
             ) : (
@@ -139,9 +142,11 @@ export function EventTemplatesManager({
                 <span className="min-w-0 flex-1">
                   <span className="font-medium">{tmpl.name}</span>
                   <span className="text-osrs-parchment-dark/60 block text-xs">
-                    {tmpl.task_count} task{tmpl.task_count === 1 ? "" : "s"}
-                    {tmpl.has_bingo ? ` · ${tmpl.board_size}×${tmpl.board_size} board` : ""}
-                    {tmpl.times_used ? ` · used ${tmpl.times_used}×` : ""}
+                    {t.plural(tmpl.task_count, "{count} task", "{count} tasks")}
+                    {tmpl.has_bingo
+                      ? ` · ${t("{size}×{size} board", { size: tmpl.board_size })}`
+                      : ""}
+                    {tmpl.times_used ? ` · ${t("used {count}×", { count: tmpl.times_used })}` : ""}
                   </span>
                 </span>
                 <button
@@ -155,11 +160,11 @@ export function EventTemplatesManager({
                   }`}
                   title={
                     tmpl.visibility === "private"
-                      ? "Private — click to share with every clan"
-                      : "Public — click to make it clan-only"
+                      ? t("Private — click to share with every clan")
+                      : t("Public — click to make it clan-only")
                   }
                 >
-                  {tmpl.visibility}
+                  {tmpl.visibility === "private" ? t("Private") : t("Public")}
                 </button>
                 <button
                   type="button"
@@ -170,7 +175,7 @@ export function EventTemplatesManager({
                   }}
                   className="text-osrs-parchment-dark/70 hover:text-osrs-gold-bright text-xs"
                 >
-                  Rename
+                  {t("Rename")}
                 </button>
                 {confirmingDeleteId === tmpl.id ? (
                   <>
@@ -180,14 +185,14 @@ export function EventTemplatesManager({
                       disabled={pending}
                       className="text-osrs-red text-xs font-semibold hover:underline disabled:opacity-50"
                     >
-                      Confirm delete
+                      {t("Confirm delete")}
                     </button>
                     <button
                       type="button"
                       onClick={() => setConfirmingDeleteId(null)}
                       className="text-osrs-parchment-dark/60 text-xs hover:underline"
                     >
-                      Cancel
+                      {t("Cancel")}
                     </button>
                   </>
                 ) : (
@@ -196,7 +201,7 @@ export function EventTemplatesManager({
                     onClick={() => setConfirmingDeleteId(tmpl.id)}
                     className="text-osrs-red/70 hover:text-osrs-red text-xs"
                   >
-                    Delete
+                    {t("Delete")}
                   </button>
                 )}
               </>

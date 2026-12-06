@@ -1,4 +1,5 @@
 import type { Metadata, Route } from "next";
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { api, ApiError } from "@/lib/api";
 import { orNotFound } from "@/lib/fetch";
@@ -15,6 +16,8 @@ import {
 } from "@/lib/points-leaderboard";
 import { Card, EmptyState, NameTile, RankMedal } from "@/components/ui";
 import { PointsLeaderboardSearch } from "@/components/points-leaderboard-search";
+import { getT } from "@/lib/i18n/server";
+import { intlLocale, msg, rich } from "@/lib/i18n";
 
 // Rendered dynamically: the fetch forwards the viewer's session so group
 // members can see members-only boards.
@@ -23,23 +26,24 @@ type Params = Promise<{ id: string }>;
 type SearchParams = Promise<{ period?: string; page?: string; q?: string }>;
 
 const PERIOD_TABS = [
-  { key: "month", label: "Monthly" },
-  { key: "week", label: "Weekly" },
-  { key: "day", label: "Daily" },
-  { key: "all", label: "All-time" },
+  { key: "month", label: msg("Monthly") },
+  { key: "week", label: msg("Weekly") },
+  { key: "day", label: msg("Daily") },
+  { key: "all", label: msg("All-time") },
 ];
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
+  const t = await getT();
   const ref = await resolveRef("group", (await params).id).catch(() => null);
-  if (!ref || ref.ambiguous) return { title: "Points leaderboard" };
+  if (!ref || ref.ambiguous) return { title: t("Points leaderboard") };
   try {
     const group = await api.group(ref.id);
     return groupSocialMetadata(group, {
-      title: `${group.name} — Points leaderboard`,
-      description: `Points standings for ${group.name} on DropTracker.`,
+      title: t("{name} — Points leaderboard", { name: group.name }),
+      description: t("Points standings for {name} on DropTracker.", { name: group.name }),
     });
   } catch {
-    return { title: "Points leaderboard" };
+    return { title: t("Points leaderboard") };
   }
 }
 
@@ -57,6 +61,7 @@ export default async function GroupPointsLeaderboardPage({
   const { period = "month", page: pageParam, q: qParam } = await searchParams;
   const page = Math.max(1, Number(pageParam) || 1);
   const q = normalizeQuery(qParam);
+  const t = await getT();
 
   const group = await orNotFound(api.group(groupId));
 
@@ -70,8 +75,11 @@ export default async function GroupPointsLeaderboardPage({
           <Header base={base} groupName={group.name} />
           <EmptyState
             icon="🔒"
-            title="This leaderboard is private"
-            hint={`${group.name} has made its points leaderboard visible to group members only. Sign in with a member account to view it.`}
+            title={t("This leaderboard is private")}
+            hint={t(
+              "{name} has made its points leaderboard visible to group members only. Sign in with a member account to view it.",
+              { name: group.name },
+            )}
           />
         </div>
       );
@@ -89,6 +97,18 @@ export default async function GroupPointsLeaderboardPage({
       (key === "month" && /^\d{6}$/.test(board.period)) ||
       (key === "week" && /W/.test(board.period)) ||
       (key === "day" && /^\d{8}$/.test(board.period)));
+
+  const clearLink = {
+    a: (c: ReactNode) => (
+      <Link
+        href={leaderboardHref(base, { period: board.period }) as Route}
+        className="text-osrs-gold-bright hover:underline"
+      >
+        {c}
+      </Link>
+    ),
+  };
+  const matchVars = { n: board.meta.total.toLocaleString(), q };
 
   const tabClass = (active: boolean) =>
     `rounded px-3 py-1.5 text-sm ${
@@ -108,7 +128,7 @@ export default async function GroupPointsLeaderboardPage({
             href={leaderboardHref(base, { period: p.key, q }) as Route}
             className={tabClass(isPresetActive(p.key))}
           >
-            {p.label}
+            {t(p.label)}
           </Link>
         ))}
         {board.seasons.map((s) => (
@@ -118,7 +138,7 @@ export default async function GroupPointsLeaderboardPage({
             className={tabClass(board.period === `season:${s.id}`)}
             title={
               s.start_at && s.end_at
-                ? `${new Date(s.start_at).toLocaleDateString()} – ${new Date(s.end_at).toLocaleDateString()}`
+                ? `${new Date(s.start_at).toLocaleDateString(intlLocale(t.locale))} – ${new Date(s.end_at).toLocaleDateString(intlLocale(t.locale))}`
                 : undefined
             }
           >
@@ -130,8 +150,8 @@ export default async function GroupPointsLeaderboardPage({
 
       {activeSeason?.start_at && activeSeason?.end_at && (
         <p className="text-osrs-parchment-dark/60 text-sm">
-          {activeSeason.name}: {new Date(activeSeason.start_at).toLocaleString()} →{" "}
-          {new Date(activeSeason.end_at).toLocaleString()}
+          {activeSeason.name}: {new Date(activeSeason.start_at).toLocaleString(intlLocale(t.locale))} →{" "}
+          {new Date(activeSeason.end_at).toLocaleString(intlLocale(t.locale))}
         </p>
       )}
 
@@ -139,21 +159,17 @@ export default async function GroupPointsLeaderboardPage({
         <PointsLeaderboardSearch base={base} period={board.period} initialQuery={q} />
         <p className="text-osrs-parchment-dark/60 text-sm">
           {q ? (
-            <>
-              {board.meta.total.toLocaleString()} match{board.meta.total === 1 ? "" : "es"} for
-              “{q}” ·{" "}
-              <Link
-                href={leaderboardHref(base, { period: board.period }) as Route}
-                className="text-osrs-gold-bright hover:underline"
-              >
-                clear
-              </Link>
-            </>
+            board.meta.total === 1 ? (
+              rich(t, "{n} match for “{q}” · <a>clear</a>", clearLink, matchVars)
+            ) : (
+              rich(t, "{n} matches for “{q}” · <a>clear</a>", clearLink, matchVars)
+            )
+          ) : board.combined ? (
+            t("{n} ranked · each member's accounts are counted together", {
+              n: board.meta.total.toLocaleString(),
+            })
           ) : (
-            <>
-              {board.meta.total.toLocaleString()} ranked
-              {board.combined && " · each member's accounts are counted together"}
-            </>
+            t("{n} ranked", { n: board.meta.total.toLocaleString() })
           )}
         </p>
       </div>
@@ -161,22 +177,26 @@ export default async function GroupPointsLeaderboardPage({
       {board.entries.length === 0 && q ? (
         <EmptyState
           icon="🔍"
-          title={`No one matching “${q}”`}
-          hint="Only current group members with points in this period are ranked. Check the spelling, or try another period."
+          title={t("No one matching “{q}”", { q })}
+          hint={t(
+            "Only current group members with points in this period are ranked. Check the spelling, or try another period.",
+          )}
         />
       ) : board.entries.length === 0 ? (
         <EmptyState
-          title="No points earned in this period"
-          hint="Points appear here as group members earn them through drops, personal bests, pets, collection log slots and combat achievements."
+          title={t("No points earned in this period")}
+          hint={t(
+            "Points appear here as group members earn them through drops, personal bests, pets, collection log slots and combat achievements.",
+          )}
         />
       ) : (
         <Card padding="p-0" className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-osrs-bronze/25 text-osrs-parchment-dark/60 border-b text-left text-xs uppercase">
-                <th className="w-16 px-4 py-2.5">Rank</th>
-                <th className="px-4 py-2.5">Player</th>
-                <th className="px-4 py-2.5 text-right">Points</th>
+                <th className="w-16 px-4 py-2.5">{t("Rank")}</th>
+                <th className="px-4 py-2.5">{t("Player")}</th>
+                <th className="px-4 py-2.5 text-right">{t("Points")}</th>
               </tr>
             </thead>
             <tbody>
@@ -230,18 +250,18 @@ export default async function GroupPointsLeaderboardPage({
               href={leaderboardHref(base, { period: board.period, q, page: page - 1 }) as Route}
               className="text-osrs-gold-bright hover:underline"
             >
-              ← Previous
+              {t("← Previous")}
             </Link>
           )}
           <span className="text-osrs-parchment-dark/60">
-            Page {page} of {totalPages}
+            {t("Page {page} of {totalPages}", { page, totalPages })}
           </span>
           {page < totalPages && (
             <Link
               href={leaderboardHref(base, { period: board.period, q, page: page + 1 }) as Route}
               className="text-osrs-gold-bright hover:underline"
             >
-              Next →
+              {t("Next →")}
             </Link>
           )}
         </div>
@@ -263,7 +283,8 @@ function Highlighted({ name, q }: { name: string; q: string }) {
   );
 }
 
-function Header({ base, groupName }: { base: string; groupName: string }) {
+async function Header({ base, groupName }: { base: string; groupName: string }) {
+  const t = await getT();
   return (
     <div>
       <Link
@@ -272,9 +293,9 @@ function Header({ base, groupName }: { base: string; groupName: string }) {
       >
         ← {groupName}
       </Link>
-      <h1 className="text-osrs-gold mt-1 text-2xl font-bold">Points leaderboard</h1>
+      <h1 className="text-osrs-gold mt-1 text-2xl font-bold">{t("Points leaderboard")}</h1>
       <p className="text-osrs-parchment-dark/70 mt-1 text-sm">
-        Points awarded by {groupName}&apos;s custom point rules.
+        {t("Points awarded by {name}'s custom point rules.", { name: groupName })}
       </p>
     </div>
   );

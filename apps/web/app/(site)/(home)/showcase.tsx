@@ -16,6 +16,8 @@ import type { Route } from "next";
 import Link from "next/link";
 import type { PlayerCard } from "@/lib/entity-card";
 import { formatGp } from "@/lib/format";
+import { rich } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/home";
 import { entityPath } from "@/lib/slug";
 import { useEventStream } from "@/lib/use-event-stream";
 import {
@@ -85,6 +87,7 @@ export function DiscordPreview({
   const [drop, setDrop] = useState<NotableDrop | null>(seed);
   const [arrivedLive, setArrivedLive] = useState(false);
   const [clock, setClock] = useState<string | null>(null);
+  const t = useT();
 
   useEventStream(["feed"], (event) => {
     const next = toNotableDrop(event.type, event.data, event.ts);
@@ -117,7 +120,7 @@ export function DiscordPreview({
   if (!drop) {
     return (
       <div className="hp-dc" data-empty="true">
-        <p className="hp-empty">The next 10M+ drop will be announced here as it lands.</p>
+        <p className="hp-empty">{t("The next 10M+ drop will be announced here as it lands.")}</p>
       </div>
     );
   }
@@ -196,19 +199,24 @@ export function DiscordPreview({
         <span className="hp-gp" data-tier={valueTier(drop.value)}>
           ●
         </span>{" "}
-        A real announcement:{" "}
-        {drop.playerId !== null ? (
-          <Link
-            href={entityPath("players", drop.playerId, drop.playerName)}
-            className="hp-link"
-          >
-            {drop.playerName}
-          </Link>
-        ) : (
-          drop.playerName
+        {rich(
+          t,
+          "A real announcement: <player/>’s {item} is the newest 10M+ drop on DropTracker, shown the way our bot posts it. The next one replaces it automatically.",
+          {
+            player: () =>
+              drop.playerId !== null ? (
+                <Link
+                  href={entityPath("players", drop.playerId, drop.playerName)}
+                  className="hp-link"
+                >
+                  {drop.playerName}
+                </Link>
+              ) : (
+                drop.playerName
+              ),
+          },
+          { item: drop.itemName },
         )}
-        &rsquo;s {drop.itemName} is the newest 10M+ drop on DropTracker, shown the way our bot
-        posts it. The next one replaces it automatically.
       </figcaption>
     </figure>
   );
@@ -226,12 +234,13 @@ export function DiscordPreview({
  * the homepage.
  */
 function BoardFrame({ groupId, children }: { groupId: number; children: React.ReactNode }) {
+  const t = useT();
   if (groupId === GLOBAL_GROUP_ID) return <div className="hp-board-frame">{children}</div>;
   return (
     <Link
       href={`/groups/${groupId}/lootboard` as Route}
       className="hp-board-frame"
-      title="Open this clan's interactive lootboard"
+      title={t("Open this clan's interactive lootboard")}
     >
       {children}
     </Link>
@@ -256,6 +265,7 @@ export function LiveLootboard({
   const [active, setActive] = useState(0);
   const [failed, setFailed] = useState<ReadonlySet<number>>(new Set());
   const [bucket, setBucket] = useState(Math.floor(renderedAt / LOOTBOARD_BUCKET_SECONDS));
+  const t = useT();
 
   // Step the cache-busting bucket at the cadence the generator rewrites the
   // file, so a visitor who lingers sees the board change under them.
@@ -272,7 +282,7 @@ export function LiveLootboard({
 
   return (
     <figure className="hp-board">
-      <div className="hp-board-tabs" role="group" aria-label="Choose a lootboard">
+      <div className="hp-board-tabs" role="group" aria-label={t("Choose a lootboard")}>
         {usable.map((choice, i) => (
           <button
             key={choice.groupId}
@@ -288,7 +298,9 @@ export function LiveLootboard({
       <BoardFrame groupId={current.groupId}>
         <img
           src={lootboardUrl(current.groupId, bucket)}
-          alt={`${current.label}: this month's lootboard, generated from live submissions`}
+          alt={t("{name}: this month's lootboard, generated from live submissions", {
+            name: current.label,
+          })}
           width={1074}
           height={795}
           loading="lazy"
@@ -308,7 +320,7 @@ export function LiveLootboard({
               href={entityPath("groups", current.groupId, current.label)}
               className="hp-link"
             >
-              open clan page
+              {t("open clan page")}
             </Link>
           </>
         )}

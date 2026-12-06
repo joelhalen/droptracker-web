@@ -23,6 +23,20 @@ import { BossActivityList, RecordsShowcase, TopPlayersList } from "@/components/
 import { SubmissionList } from "@/components/submission-list";
 import { EmptyState, StatTile } from "@/components/ui";
 import { BLOCK_META, type Block } from "@/components/site-builder/block-forms";
+import { msg, type Translator } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/groups";
+
+/** Period values as the placeholder cards name them. */
+const PERIOD_LABELS: Record<string, string> = {
+  month: msg("This month"),
+  week: msg("This week"),
+  all: msg("All time"),
+};
+
+function periodLabel(t: Translator, period: string): string {
+  const label = PERIOD_LABELS[period];
+  return label ? t(label) : period;
+}
 
 function PlaceholderCard({
   type,
@@ -31,38 +45,40 @@ function PlaceholderCard({
   type: string;
   detail?: string;
 }) {
+  const t = useT();
   const meta = BLOCK_META[type];
   return (
     <div className="border-osrs-bronze/40 bg-osrs-surface-1/60 rounded-xl border border-dashed p-5 text-center">
       <div className="text-2xl">{meta?.icon ?? "◇"}</div>
-      <div className="text-osrs-gold mt-1 font-semibold">{meta?.label ?? type}</div>
+      <div className="text-osrs-gold mt-1 font-semibold">{meta ? t(meta.label) : type}</div>
       <div className="text-osrs-parchment-dark/60 mt-0.5 text-xs">
-        {detail ?? "Renders with live data on your site — check the draft preview."}
+        {detail ?? t("Renders with live data on your site — check the draft preview.")}
       </div>
     </div>
   );
 }
 
 function StatsRowPreview({ group, stats }: { group: GroupProfile; stats: string[] }) {
+  const t = useT();
   return (
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
       {stats.includes("members") && (
         <StatTile
-          label="Members"
+          label={t("Members")}
           value={<CountUp value={group.member_count} formatted={group.member_count.toLocaleString()} />}
         />
       )}
       {stats.includes("monthly_loot") && (
         <StatTile
-          label="Monthly loot"
+          label={t("Monthly loot")}
           value={group.monthly_loot ? group.monthly_loot.value_formatted : "—"}
         />
       )}
       {stats.includes("rank") && (
-        <StatTile label="Global rank" value={`#${group.global_rank ?? "—"}`} />
+        <StatTile label={t("Global rank")} value={`#${group.global_rank ?? "—"}`} />
       )}
       {stats.includes("top_player") && (
-        <StatTile label="Top player" value={group.top_player?.name ?? "—"} />
+        <StatTile label={t("Top player")} value={group.top_player?.name ?? "—"} />
       )}
     </div>
   );
@@ -77,7 +93,7 @@ function CardShell({ title, children }: { title: string; children: React.ReactNo
   );
 }
 
-function renderPreview(block: SiteBlock, group: GroupProfile) {
+function renderPreview(block: SiteBlock, group: GroupProfile, t: Translator) {
   switch (block.type) {
     case "hero":
       return (
@@ -107,37 +123,37 @@ function renderPreview(block: SiteBlock, group: GroupProfile) {
       return <StatsRowPreview group={group} stats={block.stats} />;
     case "top_players":
       return (
-        <CardShell title="Top players">
+        <CardShell title={t("Top players")}>
           {(group.top_players?.length ?? 0) > 0 ? (
             <TopPlayersList players={(group.top_players ?? []).slice(0, block.limit)} />
           ) : (
-            <EmptyState title="No ranked players yet" />
+            <EmptyState title={t("No ranked players yet")} />
           )}
         </CardShell>
       );
     case "records":
       return (
-        <CardShell title="Clan records">
+        <CardShell title={t("Clan records")}>
           {(group.records?.length ?? 0) > 0 ? (
             <RecordsShowcase records={group.records ?? []} />
           ) : (
-            <EmptyState title="No records yet" />
+            <EmptyState title={t("No records yet")} />
           )}
         </CardShell>
       );
     case "boss_activity":
       return (
-        <CardShell title="Most active bosses">
+        <CardShell title={t("Most active bosses")}>
           {(group.top_bosses?.length ?? 0) > 0 ? (
             <BossActivityList bosses={(group.top_bosses ?? []).slice(0, block.limit)} />
           ) : (
-            <EmptyState title="No boss activity yet" />
+            <EmptyState title={t("No boss activity yet")} />
           )}
         </CardShell>
       );
     case "recent_drops":
       return (
-        <CardShell title="Recent drops">
+        <CardShell title={t("Recent drops")}>
           <SubmissionList submissions={group.recent_submissions.slice(0, block.limit)} showPlayer />
         </CardShell>
       );
@@ -156,7 +172,7 @@ function renderPreview(block: SiteBlock, group: GroupProfile) {
           )}
         </figure>
       ) : (
-        <PlaceholderCard type="image" detail="Set an image URL in the settings panel." />
+        <PlaceholderCard type="image" detail={t("Set an image URL in the settings panel.")} />
       );
     case "buttons":
       return (
@@ -166,7 +182,7 @@ function renderPreview(block: SiteBlock, group: GroupProfile) {
               key={i}
               className="bg-osrs-bronze rounded px-4 py-2 text-sm font-medium"
             >
-              {item.label || "Button"}
+              {item.label || t("Button")}
             </span>
           ))}
         </div>
@@ -184,42 +200,46 @@ function renderPreview(block: SiteBlock, group: GroupProfile) {
       ) : (
         <PlaceholderCard
           type="custom_html"
-          detail="The sanitized preview appears after your first save."
+          detail={t("The sanitized preview appears after your first save.")}
         />
       );
     case "lootboard":
-      return <PlaceholderCard type="lootboard" detail={`Period: ${block.period}`} />;
+      return <PlaceholderCard type="lootboard" detail={t("Period: {period}", { period: periodLabel(t, block.period) })} />;
     case "pb_board":
       return (
         <PlaceholderCard
           type="pb_board"
-          detail={block.boss_id ? `Boss #${block.boss_id}` : "Your most-contested boss"}
+          detail={block.boss_id ? t("Boss #{id}", { id: block.boss_id }) : t("Your most-contested boss")}
         />
       );
     case "leaderboard":
-      return <PlaceholderCard type="leaderboard" detail={`Top ${block.limit}, live updates`} />;
+      return <PlaceholderCard type="leaderboard" detail={t("Top {count}, live updates", { count: block.limit })} />;
     case "npc_board":
       return (
         <PlaceholderCard
           type="npc_board"
-          detail={block.npc_id ? `Boss #${block.npc_id} · ${block.period}` : "Set a boss NPC id"}
+          detail={
+            block.npc_id
+              ? t("Boss #{id} · {period}", { id: block.npc_id, period: periodLabel(t, block.period) })
+              : t("Set a boss NPC id")
+          }
         />
       );
     case "recap":
-      return <PlaceholderCard type="recap" detail={`Latest ${block.period}ly recap`} />;
+      return <PlaceholderCard type="recap" detail={block.period === "year" ? t("Latest yearly recap") : t("Latest monthly recap")} />;
     case "announcements":
-      return <PlaceholderCard type="announcements" detail={`Latest ${block.limit}`} />;
+      return <PlaceholderCard type="announcements" detail={t("Latest {count}", { count: block.limit })} />;
     case "live_ticker":
-      return <PlaceholderCard type="live_ticker" detail="Real-time clan drop feed" />;
+      return <PlaceholderCard type="live_ticker" detail={t("Real-time clan drop feed")} />;
     case "wom_achievements":
-      return <PlaceholderCard type="wom_achievements" detail={`Latest ${block.limit} milestones`} />;
+      return <PlaceholderCard type="wom_achievements" detail={t("Latest {count} milestones", { count: block.limit })} />;
     case "member_roster":
-      return <PlaceholderCard type="member_roster" detail={`Top ${block.limit} by monthly loot`} />;
+      return <PlaceholderCard type="member_roster" detail={t("Top {count} by monthly loot", { count: block.limit })} />;
     case "event_standings":
       return (
         <PlaceholderCard
           type="event_standings"
-          detail={block.event_id ? `Event #${block.event_id}` : "Newest active event"}
+          detail={block.event_id ? t("Event #{id}", { id: block.event_id }) : t("Newest active event")}
         />
       );
     default:
@@ -228,14 +248,15 @@ function renderPreview(block: SiteBlock, group: GroupProfile) {
 }
 
 export function BlockPreview({ block, group }: { block: Block; group: GroupProfile }) {
+  const t = useT();
   const parsed = SiteBlockSchema.safeParse(block);
   if (!parsed.success) {
     return (
       <PlaceholderCard
         type={(block.type as string) ?? "?"}
-        detail="This block needs configuration before it can render."
+        detail={t("This block needs configuration before it can render.")}
       />
     );
   }
-  return <>{renderPreview(parsed.data, group)}</>;
+  return <>{renderPreview(parsed.data, group, t)}</>;
 }

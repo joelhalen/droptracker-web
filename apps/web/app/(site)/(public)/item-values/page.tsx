@@ -3,44 +3,51 @@ import Link from "next/link";
 import { api } from "@/lib/api";
 import { ItemDbIcon } from "@/components/item-db-icon";
 import { EmptyState } from "@/components/ui";
+import { getT } from "@/lib/i18n/server";
+import { rich } from "@/lib/i18n";
 
 export const revalidate = 120;
 
-export const metadata: Metadata = {
-  title: "Item values",
-  description:
-    "How DropTracker values items that are dropped with a 0gp in-game value because they are a component of a tradeable item.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return {
+    title: t("Item values"),
+    description: t(
+      "How DropTracker values items that are dropped with a 0gp in-game value because they are a component of a tradeable item.",
+    ),
+  };
+}
 
 export default async function ItemValuesPage() {
   const items = await api.itemValues();
+  const t = await getT();
 
   return (
     <div className="space-y-6">
       <header>
-        <h1 className="text-osrs-gold text-3xl font-bold">Item values</h1>
+        <h1 className="text-osrs-gold text-3xl font-bold">{t("Item values")}</h1>
         <p className="text-osrs-parchment-dark/80 mt-2 max-w-2xl">
-          Some items are dropped with a <strong>0&nbsp;gp</strong> in-game value even though they are
-          worth something, because they are a <em>component</em> of a tradeable item. After a drop is
-          submitted, DropTracker re-values these using live Grand Exchange prices so they count fairly
-          toward loot totals, leaderboards, and notification thresholds. The current rules and their
-          live values are below.
+          {rich(
+            t,
+            "Some items are dropped with a <b>0\u00a0gp</b> in-game value even though they are worth something, because they are a <em>component</em> of a tradeable item. After a drop is submitted, DropTracker re-values these using live Grand Exchange prices so they count fairly toward loot totals, leaderboards, and notification thresholds. The current rules and their live values are below.",
+            { b: (c) => <strong>{c}</strong>, em: (c) => <em>{c}</em> },
+          )}
         </p>
       </header>
 
       {items.length === 0 ? (
         <EmptyState
-          title="Nothing to show yet"
-          hint="No post-submission item valuations are configured right now."
+          title={t("Nothing to show yet")}
+          hint={t("No post-submission item valuations are configured right now.")}
         />
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full min-w-[36rem] border-collapse text-sm">
             <thead>
               <tr className="border-osrs-bronze/30 text-osrs-parchment-dark/70 border-b text-left">
-                <th className="py-2 pr-4 font-medium">Item</th>
-                <th className="py-2 pr-4 font-medium">How it’s valued</th>
-                <th className="py-2 pr-4 text-right font-medium">Current value</th>
+                <th className="py-2 pr-4 font-medium">{t("Item")}</th>
+                <th className="py-2 pr-4 font-medium">{t("How it’s valued")}</th>
+                <th className="py-2 pr-4 text-right font-medium">{t("Current value")}</th>
               </tr>
             </thead>
             <tbody>
@@ -63,7 +70,7 @@ export default async function ItemValuesPage() {
                   </td>
                   <td className="py-3 pr-4 text-right tabular-nums">
                     <span className="text-osrs-gold-bright">{it.value.value_formatted}</span>
-                    {!it.priced && <div className="text-osrs-parchment-dark/50 text-xs">fallback</div>}
+                    {!it.priced && <div className="text-osrs-parchment-dark/50 text-xs">{t("fallback")}</div>}
                   </td>
                 </tr>
               ))}
@@ -73,11 +80,17 @@ export default async function ItemValuesPage() {
       )}
 
       <p className="text-osrs-parchment-dark/60 text-xs">
-        Values refresh roughly every couple of minutes from live GE prices. See{" "}
-        <Link href="/docs/how-it-works" className="text-osrs-gold-bright hover:underline">
-          how it works
-        </Link>{" "}
-        for the full submission pipeline.
+        {rich(
+          t,
+          "Values refresh roughly every couple of minutes from live GE prices. See <a>how it works</a> for the full submission pipeline.",
+          {
+            a: (c) => (
+              <Link href="/docs/how-it-works" className="text-osrs-gold-bright hover:underline">
+                {c}
+              </Link>
+            ),
+          },
+        )}
       </p>
     </div>
   );

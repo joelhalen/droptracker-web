@@ -14,6 +14,7 @@
  * Nothing here reads cookies, so static (ISR) pages stay static.
  */
 import { useCallback, useEffect, useState } from "react";
+import { useT } from "@/lib/i18n/areas/common";
 
 export const MOTION_STORAGE_KEY = "dt-motion";
 /** Fired on window whenever the switch flips, so live islands can react. */
@@ -106,8 +107,9 @@ function MotionGlyph({ off, className }: { off: boolean; className: string }) {
 
 /** Header icon button: one click turns every animation on the site off (or back on). */
 export function MotionToggle() {
+  const t = useT();
   const { off, setOff } = useMotionSwitch();
-  const label = off ? "Turn animations back on" : "Turn off animations";
+  const label = off ? t("Turn animations back on") : t("Turn off animations");
   return (
     <button
       type="button"
@@ -126,16 +128,18 @@ export function MotionToggle() {
 
 /** Settings-page version: a labelled switch with the same state. */
 export function MotionSetting() {
+  const t = useT();
   const { off, setOff } = useMotionSwitch();
   return (
     <label className="border-osrs-bronze/30 bg-osrs-surface-1 flex cursor-pointer items-center justify-between gap-4 rounded-xl border p-4">
       <span className="flex items-center gap-3">
         <MotionGlyph off={off} className="text-osrs-gold size-5 shrink-0" />
         <span>
-          <span className="block font-medium">Turn off animations</span>
+          <span className="block font-medium">{t("Turn off animations")}</span>
           <span className="text-osrs-parchment-dark/70 block text-xs">
-            Stops the moving bosses, falling loot and every other animation on the site. Stored on
-            this device. Also available from the sparkles icon in the header.
+            {t(
+              "Stops the moving bosses, falling loot and every other animation on the site. Stored on this device. Also available from the sparkles icon in the header.",
+            )}
           </span>
         </span>
       </span>

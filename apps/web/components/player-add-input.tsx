@@ -19,6 +19,7 @@ import { useEffect, useRef, useState } from "react";
 import type { EventTeamBulkAddResult } from "@droptracker/api-types";
 import { getErrorMessage } from "@/lib/errors";
 import { Button } from "@/components/ui";
+import { useT } from "@/lib/i18n/areas/events";
 
 /** `guest`: not in any of the event's clans, so adding them makes a guest. */
 export type PlayerHit = { id: number; name: string; guest?: boolean };
@@ -42,7 +43,7 @@ const field =
   "border-osrs-bronze/40 bg-osrs-brown-dark/40 focus:border-osrs-gold w-full rounded border px-3 py-2 text-sm outline-none";
 
 export function PlayerAddInput({
-  placeholder = "Add players — type a name, or paste a list…",
+  placeholder,
   existingIds,
   disabled = false,
   search,
@@ -57,6 +58,7 @@ export function PlayerAddInput({
   onPick: (player: PlayerHit) => void;
   onBulkAdd?: (names: string[]) => Promise<EventTeamBulkAddResult>;
 }) {
+  const t = useT();
   const [value, setValue] = useState("");
   const [results, setResults] = useState<PlayerHit[]>([]);
   const [searching, setSearching] = useState(false);
@@ -85,7 +87,7 @@ export function PlayerAddInput({
     }
     setSearching(true);
     const mine = ++seq.current;
-    const t = setTimeout(async () => {
+    const timer = setTimeout(async () => {
       try {
         const rows = await search(q);
         if (seq.current === mine) {
@@ -96,13 +98,13 @@ export function PlayerAddInput({
       } catch (err) {
         if (seq.current === mine) {
           setResults([]);
-          setError(getErrorMessage(err, "Search failed. Please try again."));
+          setError(getErrorMessage(err, t("Search failed. Please try again.")));
         }
       } finally {
         if (seq.current === mine) setSearching(false);
       }
     }, 250);
-    return () => clearTimeout(t);
+    return () => clearTimeout(timer);
   }, [value, listMode]);
 
   // Click-away closes the dropdown.
@@ -132,7 +134,7 @@ export function PlayerAddInput({
       setBulkResult(result);
       setValue("");
     } catch (err) {
-      setError(getErrorMessage(err, "Couldn't add the list. Please try again."));
+      setError(getErrorMessage(err, t("Couldn't add the list. Please try again.")));
     } finally {
       setBulkPending(false);
     }
@@ -173,10 +175,10 @@ export function PlayerAddInput({
               setOpen(false);
             }
           }}
-          placeholder={placeholder}
+          placeholder={placeholder ?? t("Add players — type a name, or paste a list…")}
           disabled={disabled || bulkPending}
           className={`${field} flex-1`}
-          aria-label="Add players by name"
+          aria-label={t("Add players by name")}
         />
         {listMode && (
           <Button
@@ -186,21 +188,22 @@ export function PlayerAddInput({
             className="shrink-0 px-3"
           >
             {bulkPending
-              ? "Adding…"
-              : `Add ${listNames.length} player${listNames.length === 1 ? "" : "s"}`}
+              ? t("Adding…")
+              : t.plural(listNames.length, "Add {count} player", "Add {count} players")}
           </Button>
         )}
       </div>
 
       {listMode && !bulkPending && (
         <p className="text-osrs-parchment-dark/60 mt-1 text-xs">
-          Looks like a list — players who exist and are eligible get added; anything else is
-          reported back, nothing is moved off other teams.
+          {t(
+            "Looks like a list — players who exist and are eligible get added; anything else is reported back, nothing is moved off other teams.",
+          )}
         </p>
       )}
 
       {searching && !listMode && (
-        <p className="text-osrs-parchment-dark/50 mt-1 text-xs">Searching…</p>
+        <p className="text-osrs-parchment-dark/50 mt-1 text-xs">{t("Searching…")}</p>
       )}
       {error && <p className="text-osrs-red mt-1 text-xs">{error}</p>}
 
@@ -220,19 +223,19 @@ export function PlayerAddInput({
                     {p.guest && (
                       <span
                         className="border-osrs-bronze/40 text-osrs-parchment-dark/70 shrink-0 rounded border px-1 text-[10px] uppercase"
-                        title="Not in this event's clans. They join as a guest."
+                        title={t("Not in this event's clans. They join as a guest.")}
                       >
-                        guest
+                        {t("guest")}
                       </span>
                     )}
                   </span>
-                  <span className="text-osrs-gold-bright text-xs">Add</span>
+                  <span className="text-osrs-gold-bright text-xs">{t("Add")}</span>
                 </button>
               </li>
             ))
           ) : (
             <li className="text-osrs-parchment-dark/50 px-3 py-2 text-xs">
-              No matching players found.
+              {t("No matching players found.")}
             </li>
           )}
         </ul>
@@ -244,23 +247,25 @@ export function PlayerAddInput({
             <p>
               {bulkResult.added.length > 0 ? (
                 <span className="text-osrs-green">
-                  Added {bulkResult.added.length} player
-                  {bulkResult.added.length === 1 ? "" : "s"}
                   {(() => {
+                    const added = bulkResult.added.length;
                     const guests = bulkResult.added.filter((a) => a.guest).length;
-                    return guests ? ` (${guests} as guest${guests === 1 ? "" : "s"})` : "";
+                    return guests
+                      ? t.plural(added, "Added {count} player ({guests}).", "Added {count} players ({guests}).", {
+                          guests: t.plural(guests, "{count} as guest", "{count} as guests"),
+                        })
+                      : t.plural(added, "Added {count} player.", "Added {count} players.");
                   })()}
-                  .
                 </span>
               ) : (
-                <span className="text-osrs-parchment-dark/70">No players added.</span>
+                <span className="text-osrs-parchment-dark/70">{t("No players added.")}</span>
               )}
             </p>
             <button
               type="button"
               onClick={() => setBulkResult(null)}
               className="text-osrs-parchment-dark/60 hover:text-osrs-parchment shrink-0"
-              aria-label="Dismiss result"
+              aria-label={t("Dismiss result")}
             >
               ✕
             </button>

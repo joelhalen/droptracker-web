@@ -17,6 +17,13 @@
  * "Add ladders & chutes" tool.
  */
 
+import type { Translator } from "@/lib/i18n";
+import { makeTranslator } from "@/lib/i18n/core";
+// i18n-area: events
+
+/** English fallback for validateBoardLinks' optional translator. */
+const EN = makeTranslator("en", null);
+
 export type LinkKind = "ladder" | "chute";
 
 export type LinkTile = {
@@ -33,45 +40,59 @@ export function linkKind(idx: number, target: number): LinkKind {
 }
 
 /** Human-readable problems, in tile order. Empty = the layout will save. */
-export function validateBoardLinks(tiles: LinkTile[]): string[] {
+export function validateBoardLinks(tiles: LinkTile[], t: Translator = EN): string[] {
   const problems: string[] = [];
-  const byIdx = new Map(tiles.map((t) => [t.idx, t]));
-  const linked = new Set(tiles.filter((t) => t.jumpTo != null).map((t) => t.idx));
-  const required = tiles.filter((t) => t.tileKind === "required").map((t) => t.idx);
-  for (const t of tiles) {
-    if (t.jumpTo == null) continue;
-    const target = t.jumpTo;
-    if (target === t.idx) {
-      problems.push(`Tile ${t.idx} links to itself.`);
+  const byIdx = new Map(tiles.map((tile) => [tile.idx, tile]));
+  const linked = new Set(tiles.filter((tile) => tile.jumpTo != null).map((tile) => tile.idx));
+  const required = tiles.filter((tile) => tile.tileKind === "required").map((tile) => tile.idx);
+  for (const tile of tiles) {
+    if (tile.jumpTo == null) continue;
+    const target = tile.jumpTo;
+    const idx = tile.idx;
+    if (target === idx) {
+      problems.push(t("Tile {idx} links to itself.", { idx }));
       continue;
     }
-    if (t.tileKind === "start" || t.tileKind === "finish") {
-      problems.push(`Tile ${t.idx} is the ${t.tileKind} tile — it can't carry a chute or ladder.`);
+    if (tile.tileKind === "start" || tile.tileKind === "finish") {
+      problems.push(
+        tile.tileKind === "start"
+          ? t("Tile {idx} is the start tile — it can't carry a chute or ladder.", { idx })
+          : t("Tile {idx} is the finish tile — it can't carry a chute or ladder.", { idx }),
+      );
       continue;
     }
     if (!byIdx.has(target)) {
-      problems.push(`Tile ${t.idx} links to tile ${target}, which doesn't exist.`);
+      problems.push(t("Tile {idx} links to tile {target}, which doesn't exist.", { idx, target }));
       continue;
     }
     if (linked.has(target)) {
       problems.push(
-        `Tile ${t.idx} links to tile ${target}, which is itself a chute or ladder — links can't chain.`,
+        t("Tile {idx} links to tile {target}, which is itself a chute or ladder — links can't chain.", {
+          idx,
+          target,
+        }),
       );
     }
-    if (target > t.idx) {
-      const crossed = required.filter((r) => r > t.idx && r < target).sort((a, b) => a - b);
+    if (target > idx) {
+      const crossed = required.filter((r) => r > idx && r < target).sort((a, b) => a - b);
       if (crossed.length > 0) {
         problems.push(
-          `The ladder on tile ${t.idx} would carry teams past required tile ${crossed[0]} — end it at or before that tile.`,
+          t(
+            "The ladder on tile {idx} would carry teams past required tile {required} — end it at or before that tile.",
+            { idx, required: crossed[0] },
+          ),
         );
       }
     }
-    if (t.jumpWhen === "complete") {
-      if (target < t.idx) {
-        problems.push(`Tile ${t.idx}: only a ladder can wait for the task to be completed.`);
-      } else if (!t.hasTask) {
+    if (tile.jumpWhen === "complete") {
+      if (target < idx) {
+        problems.push(t("Tile {idx}: only a ladder can wait for the task to be completed.", { idx }));
+      } else if (!tile.hasTask) {
         problems.push(
-          `Tile ${t.idx}: a ladder that climbs on completion needs a task — give the tile a difficulty or pin a task.`,
+          t(
+            "Tile {idx}: a ladder that climbs on completion needs a task — give the tile a difficulty or pin a task.",
+            { idx },
+          ),
         );
       }
     }

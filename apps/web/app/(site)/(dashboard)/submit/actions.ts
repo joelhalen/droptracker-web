@@ -2,6 +2,7 @@
 
 import { ManualSubmissionSchema, type ManualSubmission } from "@droptracker/api-types";
 import { api, ApiError } from "@/lib/api";
+import { getT } from "@/lib/i18n/server";
 
 /**
  * Server Action: validate and forward a manual submission to the Web API.
@@ -20,7 +21,8 @@ export async function submitDrop(
     return { ok: true as const, id: result.id };
   } catch (err) {
     if (err instanceof ApiError) return { ok: false as const, error: err.message };
-    return { ok: false as const, error: "Couldn't submit. Check your inputs and try again." };
+    const t = await getT();
+    return { ok: false as const, error: t("Couldn't submit. Check your inputs and try again.") };
   }
 }
 

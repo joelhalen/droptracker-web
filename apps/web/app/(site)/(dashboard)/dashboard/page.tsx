@@ -8,8 +8,12 @@ import { EventRecruitingBanner } from "@/components/event-recruiting-banner";
 import { PlayerNextSteps } from "@/components/player-next-steps";
 import { SiteClaimRsn } from "@/components/setup/claim-rsn-site";
 import { EmptyState, EntityChip, RoleBadge } from "@/components/ui";
+import { getT } from "@/lib/i18n/server";
 
-export const metadata: Metadata = { title: "My accounts" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("My accounts") };
+}
 
 export default async function DashboardPage() {
   // Resolve the session here (not just in the layout): App Router renders
@@ -17,13 +21,14 @@ export default async function DashboardPage() {
   // itself rather than trusting the layout's redirect to run first.
   const user = await requireUser("/dashboard");
   const recruiting = await api.eventRecruiting().catch(() => []);
+  const t = await getT();
 
   return (
     <div className="space-y-10">
       {recruiting.length > 0 && <EventRecruitingBanner items={recruiting} />}
       <PlayerNextSteps players={user.players} groups={user.groups} />
       <section>
-        <h1 className="text-osrs-gold mb-4 text-2xl font-bold">My OSRS accounts</h1>
+        <h1 className="text-osrs-gold mb-4 text-2xl font-bold">{t("My OSRS accounts")}</h1>
         {user.players.length ? (
           <ul className="divide-osrs-bronze/20 divide-y">
             {user.players.map((p) => (
@@ -32,7 +37,7 @@ export default async function DashboardPage() {
                   <EntityChip
                     href={entityPath("players", p.id, p.name)}
                     name={p.name}
-                    subtitle={`Global rank #${p.global_rank ?? "—"}`}
+                    subtitle={t("Global rank #{rank}", { rank: p.global_rank ?? "—" })}
                     playerId={p.id}
                   />
                 </EntityHoverCard>
@@ -44,7 +49,7 @@ export default async function DashboardPage() {
                     href={`/profile-builder/${p.id}` as Route}
                     className="border-osrs-bronze/50 hover:bg-osrs-bronze/30 rounded border px-2 py-1 text-xs"
                   >
-                    Customize
+                    {t("Customize")}
                   </Link>
                 </span>
               </li>
@@ -52,13 +57,15 @@ export default async function DashboardPage() {
           </ul>
         ) : (
           <EmptyState
-            title="No linked accounts yet"
-            hint="Claim your RuneScape name below. Once the DropTracker RuneLite plugin has tracked something for you, it takes ten seconds."
+            title={t("No linked accounts yet")}
+            hint={t(
+              "Claim your RuneScape name below. Once the DropTracker RuneLite plugin has tracked something for you, it takes ten seconds.",
+            )}
           />
         )}
         <div id="claim" className="border-osrs-bronze/30 mt-4 scroll-mt-24 rounded border p-4">
           <h3 className="text-osrs-gold mb-2 text-sm font-semibold">
-            {user.players.length ? "Claim another account" : "Claim your account"}
+            {user.players.length ? t("Claim another account") : t("Claim your account")}
           </h3>
           <SiteClaimRsn compact />
         </div>
@@ -66,12 +73,12 @@ export default async function DashboardPage() {
 
       <section>
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-osrs-gold text-2xl font-bold">My groups</h2>
+          <h2 className="text-osrs-gold text-2xl font-bold">{t("My groups")}</h2>
           <Link
             href="/groups/new"
             className="bg-osrs-bronze hover:bg-osrs-gold hover:text-osrs-brown-dark rounded px-3 py-1.5 text-sm font-medium"
           >
-            + Create group
+            {t("+ Create group")}
           </Link>
         </div>
         {user.groups.length ? (
@@ -94,7 +101,7 @@ export default async function DashboardPage() {
                       href={`/groups/${g.id}/admin` as Route}
                       className="bg-osrs-bronze/60 hover:bg-osrs-bronze shrink-0 rounded px-2 py-1 text-xs"
                     >
-                      Manage
+                      {t("Manage")}
                     </Link>
                   )}
                 </li>
@@ -103,14 +110,16 @@ export default async function DashboardPage() {
           </ul>
         ) : (
           <EmptyState
-            title="You're not in any groups yet"
-            hint="Clans add you from their Wise Old Man group. Running one? Create a group to link it to your Discord server."
+            title={t("You're not in any groups yet")}
+            hint={t(
+              "Clans add you from their Wise Old Man group. Running one? Create a group to link it to your Discord server.",
+            )}
             action={
               <Link
                 href="/groups/new"
                 className="bg-osrs-bronze hover:bg-osrs-gold hover:text-osrs-brown-dark rounded px-3 py-1.5 text-sm font-medium"
               >
-                + Create group
+                {t("+ Create group")}
               </Link>
             }
           />

@@ -16,12 +16,14 @@ import {
 import { api, ApiError, type DiscordChannelList, type LootboardStyleList, type PbBossList } from "@/lib/api";
 import { getUser, canAdminGroup } from "@/lib/auth";
 import { hasEntitlement } from "@/lib/entitlements";
+import { getT } from "@/lib/i18n/server";
 
 /** Server Action: persist a group-config patch after an authorization check. */
 export async function saveGroupConfig(groupId: number, patch: GroupConfigPatch) {
   const user = await getUser();
   if (!user || !canAdminGroup(user, groupId)) {
-    throw new Error("Forbidden: you do not administer this group.");
+    const t = await getT();
+    throw new Error(t("Forbidden: you do not administer this group."));
   }
   const parsed = GroupConfigPatchSchema.parse(patch);
 
@@ -31,7 +33,8 @@ export async function saveGroupConfig(groupId: number, patch: GroupConfigPatch) 
   if (hofKeys.length > 0 && !user.is_superadmin) {
     const sub = await api.groupSubscription(groupId);
     if (!hasEntitlement(sub, "hall_of_fame")) {
-      throw new Error("Hall of Fame requires a higher subscription tier.");
+      const t = await getT();
+      throw new Error(t("Hall of Fame requires a higher subscription tier."));
     }
   }
 
@@ -53,7 +56,8 @@ export async function saveGroupConfig(groupId: number, patch: GroupConfigPatch) 
 export async function repostGroupBoard(groupId: number, board: RepostBoard) {
   const user = await getUser();
   if (!user || !canAdminGroup(user, groupId)) {
-    throw new Error("Forbidden: you do not administer this group.");
+    const t = await getT();
+    throw new Error(t("Forbidden: you do not administer this group."));
   }
   try {
     await api.repostGroupBoard(groupId, board);
@@ -68,7 +72,8 @@ export async function repostGroupBoard(groupId: number, board: RepostBoard) {
 export async function uploadGroupIcon(groupId: number, form: FormData) {
   const user = await getUser();
   if (!user || !canAdminGroup(user, groupId)) {
-    throw new Error("Forbidden: you do not administer this group.");
+    const t = await getT();
+    throw new Error(t("Forbidden: you do not administer this group."));
   }
   try {
     const { icon_url } = await api.uploadGroupIcon(groupId, form);
@@ -85,7 +90,8 @@ export async function uploadGroupIcon(groupId: number, form: FormData) {
 export async function removeGroupIcon(groupId: number) {
   const user = await getUser();
   if (!user || !canAdminGroup(user, groupId)) {
-    throw new Error("Forbidden: you do not administer this group.");
+    const t = await getT();
+    throw new Error(t("Forbidden: you do not administer this group."));
   }
   try {
     await api.deleteGroupIcon(groupId);
@@ -108,7 +114,8 @@ export async function generateTimeframeBoard(
 ): Promise<{ url: string; start_date: string; end_date: string }> {
   const user = await getUser();
   if (!user || !canAdminGroup(user, groupId)) {
-    throw new Error("Forbidden: you do not administer this group.");
+    const t = await getT();
+    throw new Error(t("Forbidden: you do not administer this group."));
   }
   try {
     const { url, start_date, end_date } = await api.generateTimeframeBoard(
@@ -127,7 +134,8 @@ export async function generateTimeframeBoard(
 export async function fetchGroupDiscordChannels(groupId: number): Promise<DiscordChannelList> {
   const user = await getUser();
   if (!user || !canAdminGroup(user, groupId)) {
-    throw new Error("Forbidden: you do not administer this group.");
+    const t = await getT();
+    throw new Error(t("Forbidden: you do not administer this group."));
   }
   return api.groupDiscordChannels(groupId);
 }
@@ -136,7 +144,8 @@ export async function fetchGroupDiscordChannels(groupId: number): Promise<Discor
 export async function fetchGroupPbBosses(groupId: number): Promise<PbBossList> {
   const user = await getUser();
   if (!user || !canAdminGroup(user, groupId)) {
-    throw new Error("Forbidden: you do not administer this group.");
+    const t = await getT();
+    throw new Error(t("Forbidden: you do not administer this group."));
   }
   return api.groupPbBosses(groupId);
 }
@@ -145,7 +154,8 @@ export async function fetchGroupPbBosses(groupId: number): Promise<PbBossList> {
 export async function fetchLootboardStyles(groupId: number): Promise<LootboardStyleList> {
   const user = await getUser();
   if (!user || !canAdminGroup(user, groupId)) {
-    throw new Error("Forbidden: you do not administer this group.");
+    const t = await getT();
+    throw new Error(t("Forbidden: you do not administer this group."));
   }
   return api.lootboardStyles();
 }
@@ -164,7 +174,8 @@ export async function searchBlacklistCandidates(
 ): Promise<EventMetaEntry[]> {
   const user = await getUser();
   if (!user || !canAdminGroup(user, groupId)) {
-    throw new Error("Forbidden: you do not administer this group.");
+    const t = await getT();
+    throw new Error(t("Forbidden: you do not administer this group."));
   }
   if (query.trim().length < 2) return [];
   if (kind === "region") {
@@ -192,7 +203,8 @@ export async function addBlacklistEntry(
 ): Promise<NotificationBlacklist> {
   const user = await getUser();
   if (!user || !canAdminGroup(user, groupId)) {
-    throw new Error("Forbidden: you do not administer this group.");
+    const t = await getT();
+    throw new Error(t("Forbidden: you do not administer this group."));
   }
   try {
     const result = await api.addGroupNotificationBlacklistEntry(groupId, kind, name, gameId);
@@ -213,7 +225,8 @@ export async function removeBlacklistEntry(
 ): Promise<NotificationBlacklist> {
   const user = await getUser();
   if (!user || !canAdminGroup(user, groupId)) {
-    throw new Error("Forbidden: you do not administer this group.");
+    const t = await getT();
+    throw new Error(t("Forbidden: you do not administer this group."));
   }
   try {
     const result = await api.removeGroupNotificationBlacklistEntry(groupId, entryId);
@@ -236,7 +249,8 @@ export async function addAlwaysListEntry(
 ): Promise<NotificationBlacklist> {
   const user = await getUser();
   if (!user || !canAdminGroup(user, groupId)) {
-    throw new Error("Forbidden: you do not administer this group.");
+    const t = await getT();
+    throw new Error(t("Forbidden: you do not administer this group."));
   }
   try {
     const result = await api.addGroupNotificationAlwaysListEntry(groupId, kind, name, gameId);
@@ -257,7 +271,8 @@ export async function removeAlwaysListEntry(
 ): Promise<NotificationBlacklist> {
   const user = await getUser();
   if (!user || !canAdminGroup(user, groupId)) {
-    throw new Error("Forbidden: you do not administer this group.");
+    const t = await getT();
+    throw new Error(t("Forbidden: you do not administer this group."));
   }
   try {
     const result = await api.removeGroupNotificationAlwaysListEntry(groupId, entryId);
@@ -279,7 +294,8 @@ export async function setMemberDeathMessageBlock(
 ): Promise<GroupMemberDeathMessages> {
   const user = await getUser();
   if (!user || !canAdminGroup(user, groupId)) {
-    throw new Error("Forbidden: you do not administer this group.");
+    const t = await getT();
+    throw new Error(t("Forbidden: you do not administer this group."));
   }
   try {
     const result = await api.setGroupMemberDeathMessageBlock(groupId, playerId, blocked, type);
@@ -295,7 +311,8 @@ export async function setMemberDeathMessageBlock(
 export async function fetchGroupPetCatalog(groupId: number) {
   const user = await getUser();
   if (!user || !canAdminGroup(user, groupId)) {
-    throw new Error("Forbidden: you do not administer this group.");
+    const t = await getT();
+    throw new Error(t("Forbidden: you do not administer this group."));
   }
   return api.eventPetCategories();
 }

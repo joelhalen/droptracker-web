@@ -23,24 +23,26 @@ import {
 import { formatRelativeTime } from "@/lib/format";
 import { entityPath } from "@/lib/slug";
 import { caTierIcon, compactNumber, rebaseImg, skillLabel } from "@/lib/player-progress";
+import { msg } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/players";
 
-const PERIOD_LABEL: Record<OverviewPeriod, string> = { day: "Day", week: "Week", month: "Month" };
-const PERIOD_PHRASE: Record<OverviewPeriod, string> = {
-  day: "the last 24 hours",
-  week: "the last 7 days",
-  month: "the last 30 days",
+const PERIOD_LABEL: Record<OverviewPeriod, string> = { day: msg("Day"), week: msg("Week"), month: msg("Month") };
+const PERIOD_NOTHING: Record<OverviewPeriod, string> = {
+  day: msg("Nothing tracked in the last 24 hours."),
+  week: msg("Nothing tracked in the last 7 days."),
+  month: msg("Nothing tracked in the last 30 days."),
 };
 
 const TYPE_LABEL: Record<string, { label: string; tone: string }> = {
-  drop: { label: "Drop", tone: "text-osrs-gp-green" },
-  clog: { label: "Collection log", tone: "text-sky-300" },
-  pb: { label: "Personal best", tone: "text-osrs-gold-bright" },
-  ca: { label: "Combat achievement", tone: "text-orange-300" },
-  quest: { label: "Quest", tone: "text-cyan-300" },
-  pet: { label: "Pet", tone: "text-pink-300" },
-  level: { label: "Level", tone: "text-osrs-green" },
-  total_level: { label: "Total level", tone: "text-osrs-green" },
-  kc: { label: "Kill count", tone: "text-purple-300" },
+  drop: { label: msg("Drop"), tone: "text-osrs-gp-green" },
+  clog: { label: msg("Collection log"), tone: "text-sky-300" },
+  pb: { label: msg("Personal best"), tone: "text-osrs-gold-bright" },
+  ca: { label: msg("Combat achievement"), tone: "text-orange-300" },
+  quest: { label: msg("Quest"), tone: "text-cyan-300" },
+  pet: { label: msg("Pet"), tone: "text-pink-300" },
+  level: { label: msg("Level"), tone: "text-osrs-green" },
+  total_level: { label: msg("Total level"), tone: "text-osrs-green" },
+  kc: { label: msg("Kill count"), tone: "text-purple-300" },
 };
 
 export type ProfileOverviewEmbed = { imgBase: string; links: boolean };
@@ -62,12 +64,14 @@ function itemHref(item: PlayerActivityItem): Route | null {
 }
 
 function Feed({ items, embed }: { items: PlayerActivityItem[]; embed: ProfileOverviewEmbed }) {
+  const t = useT();
   const [shown, setShown] = useState(12);
   if (items.length === 0) {
     return (
       <p className="text-osrs-parchment-dark/60 px-3 py-6 text-center text-sm">
-        Nothing tracked yet. Drops, collection log slots, personal bests and combat achievements
-        show up here as the plugin reports them.
+        {t(
+          "Nothing tracked yet. Drops, collection log slots, personal bests and combat achievements show up here as the plugin reports them.",
+        )}
       </p>
     );
   }
@@ -113,7 +117,7 @@ function Feed({ items, embed }: { items: PlayerActivityItem[]; embed: ProfileOve
                   )}
                 </div>
                 <div className="text-xs">
-                  {meta && <span className={meta.tone}>{meta.label}</span>}
+                  {meta && <span className={meta.tone}>{t(meta.label)}</span>}
                   {item.detail && item.detail !== meta?.label && (
                     <span className="text-osrs-parchment-dark/60">
                       {meta ? " · " : ""}
@@ -129,7 +133,7 @@ function Feed({ items, embed }: { items: PlayerActivityItem[]; embed: ProfileOve
                 className="text-osrs-parchment-dark/50 shrink-0 text-xs tabular-nums"
                 suppressHydrationWarning
               >
-                {formatRelativeTime(item.ts)}
+                {formatRelativeTime(item.ts, t)}
               </time>
             </li>
           );
@@ -141,7 +145,7 @@ function Feed({ items, embed }: { items: PlayerActivityItem[]; embed: ProfileOve
           onClick={() => setShown((n) => n + 12)}
           className="text-osrs-parchment-dark/70 hover:text-osrs-gold-bright w-full py-2 text-xs tracking-wide uppercase transition-colors"
         >
-          Show more
+          {t("Show more")}
         </button>
       )}
     </div>
@@ -210,6 +214,7 @@ export function ProfileOverview({
   overview: PlayerOverview;
   embed: ProfileOverviewEmbed;
 }) {
+  const t = useT();
   const [period, setPeriod] = useState<OverviewPeriod>("week");
   const gains = overview.gains[period];
   const xp = overview.skills.gains[period];
@@ -243,7 +248,7 @@ export function ProfileOverview({
     <div className="grid lg:grid-cols-2">
       <section className="border-osrs-bronze/25 border-b lg:border-r lg:border-b-0">
         <h3 className="font-osrs text-osrs-gold-bright border-osrs-bronze/25 border-b px-3 py-2 text-base">
-          Recent achievements
+          {t("Recent achievements")}
         </h3>
         <div className="max-h-[32rem] overflow-y-auto">
           <Feed items={overview.activity} embed={embed} />
@@ -252,8 +257,8 @@ export function ProfileOverview({
 
       <section>
         <div className="border-osrs-bronze/25 flex items-center justify-between gap-3 border-b px-3 py-1.5">
-          <h3 className="font-osrs text-osrs-gold-bright text-base">Gained</h3>
-          <div className="border-osrs-bronze/40 flex overflow-hidden rounded border" role="group" aria-label="Period">
+          <h3 className="font-osrs text-osrs-gold-bright text-base">{t("Gained")}</h3>
+          <div className="border-osrs-bronze/40 flex overflow-hidden rounded border" role="group" aria-label={t("Period")}>
             {OVERVIEW_PERIODS.map((p) => (
               <button
                 key={p}
@@ -266,7 +271,7 @@ export function ProfileOverview({
                     : "text-osrs-parchment-dark/70 hover:bg-osrs-bronze/15"
                 }`}
               >
-                {PERIOD_LABEL[p]}
+                {t(PERIOD_LABEL[p])}
               </button>
             ))}
           </div>
@@ -275,21 +280,21 @@ export function ProfileOverview({
         <div className="p-3">
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             <Figure
-              label="Loot"
+              label={t("Loot")}
               value={gains.loot.value > 0 ? `${gains.loot.value_formatted} gp` : "0"}
               tone="text-osrs-gp-green"
             />
-            <Figure label="Drops" value={gains.drops.toLocaleString("en-US")} />
-            <Figure label="XP" value={xpTotal ? compactNumber(xpTotal) : "0"} tone="text-osrs-green" />
-            <Figure label="Log slots" value={String(gains.clog)} />
-            <Figure label="Combat tasks" value={String(gains.combat_achievements)} />
-            <Figure label="Personal bests" value={String(gains.personal_bests)} />
+            <Figure label={t("Drops")} value={gains.drops.toLocaleString("en-US")} />
+            <Figure label={t("XP")} value={xpTotal ? compactNumber(xpTotal) : "0"} tone="text-osrs-green" />
+            <Figure label={t("Log slots")} value={String(gains.clog)} />
+            <Figure label={t("Combat tasks")} value={String(gains.combat_achievements)} />
+            <Figure label={t("Personal bests")} value={String(gains.personal_bests)} />
           </div>
           {(gains.quests > 0 || gains.pets > 0) && (
             <p className="text-osrs-parchment-dark/70 mt-2 text-xs">
               {[
-                gains.quests > 0 ? `${gains.quests} quest${gains.quests === 1 ? "" : "s"} completed` : null,
-                gains.pets > 0 ? `${gains.pets} new pet${gains.pets === 1 ? "" : "s"}` : null,
+                gains.quests > 0 ? t.plural(gains.quests, "{count} quest completed", "{count} quests completed") : null,
+                gains.pets > 0 ? t.plural(gains.pets, "{count} new pet", "{count} new pets") : null,
               ]
                 .filter(Boolean)
                 .join(" · ")}
@@ -298,7 +303,7 @@ export function ProfileOverview({
 
           {gains.top_npcs.length > 0 && (
             <>
-              <SectionLabel>Most loot from</SectionLabel>
+              <SectionLabel>{t("Most loot from")}</SectionLabel>
               <ul className="space-y-1.5">
                 {gains.top_npcs.map((npc) => {
                   const icon = rebaseImg(npc.icon_url, embed.imgBase);
@@ -325,7 +330,7 @@ export function ProfileOverview({
                           name
                         )}
                         <span className="text-osrs-parchment-dark/50 ml-auto shrink-0 text-xs tabular-nums">
-                          {npc.drops.toLocaleString("en-US")} drops
+                          {t.plural(npc.drops, "{count} drop", "{count} drops", { count: npc.drops.toLocaleString("en-US") })}
                         </span>
                         <span className="text-osrs-gp-green w-16 shrink-0 text-right tabular-nums">
                           {npc.loot.value_formatted}
@@ -347,11 +352,14 @@ export function ProfileOverview({
           {xp && xp.total > 0 && (
             <>
               <SectionLabel>
-                XP gained
+                {t("XP gained")}
                 {xp.partial && (
                   <span className="normal-case">
                     {" "}
-                    · since {new Date(xp.since * 1000).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
+                    ·{" "}
+                    {t("since {date}", {
+                      date: new Date(xp.since * 1000).toLocaleDateString(undefined, { month: "short", day: "numeric" }),
+                    })}
                   </span>
                 )}
               </SectionLabel>
@@ -363,13 +371,13 @@ export function ProfileOverview({
             <>
               {womGains.total_xp > 0 && (
                 <>
-                  <SectionLabel>XP gained · Wise Old Man</SectionLabel>
+                  <SectionLabel>{t("XP gained · Wise Old Man")}</SectionLabel>
                   <SkillGains skills={womGains.skills} imgBase={embed.imgBase} />
                 </>
               )}
               {womGains.bosses.length > 0 && (
                 <>
-                  <SectionLabel>Boss kills · Wise Old Man</SectionLabel>
+                  <SectionLabel>{t("Boss kills · Wise Old Man")}</SectionLabel>
                   <ul className="grid grid-cols-2 gap-x-4 gap-y-1">
                     {womGains.bosses.slice(0, 8).map((boss) => {
                       const icon = rebaseImg(boss.icon_url, embed.imgBase);
@@ -397,12 +405,12 @@ export function ProfileOverview({
 
           {gains.drops === 0 && !xpTotal && gains.clog + gains.combat_achievements + gains.personal_bests === 0 && (
             <p className="text-osrs-parchment-dark/60 mt-4 text-sm">
-              Nothing tracked in {PERIOD_PHRASE[period]}.
+              {t(PERIOD_NOTHING[period])}
             </p>
           )}
           {xp == null && !womGains && overview.skills.has_data && (
             <p className="text-osrs-parchment-dark/50 mt-4 text-xs">
-              XP gains appear once the plugin has synced this account on two different days.
+              {t("XP gains appear once the plugin has synced this account on two different days.")}
             </p>
           )}
         </div>

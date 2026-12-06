@@ -6,8 +6,12 @@ import { orAccessDenied } from "@/lib/fetch";
 import { EventManager } from "@/components/event-manager";
 import { EventClanPanel } from "@/components/event-clan-panel";
 import { FeatureGate } from "@/components/feature-gate";
+import { getT } from "@/lib/i18n/server";
 
-export const metadata: Metadata = { title: "Manage event" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Manage event") };
+}
 
 type Params = Promise<{ id: string; eventId: string }>;
 

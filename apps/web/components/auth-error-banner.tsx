@@ -11,15 +11,18 @@
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Alert } from "@/components/ui";
+import { msg } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/common";
 
 const MESSAGES: Record<string, string> = {
-  error: "Sign-in didn't complete. Please try again.",
-  state_mismatch: "That sign-in attempt expired or was already used. Please try again.",
-  exchange_failed: "Discord sign-in failed on our end. Please try again in a moment.",
+  error: msg("Sign-in didn't complete. Please try again."),
+  state_mismatch: msg("That sign-in attempt expired or was already used. Please try again."),
+  exchange_failed: msg("Discord sign-in failed on our end. Please try again in a moment."),
 };
-const GENERIC = "Sign-in didn't complete. Please try again.";
+const GENERIC = msg("Sign-in didn't complete. Please try again.");
 
 function Banner({ className }: { className: string }) {
+  const t = useT();
   const router = useRouter();
   const code = useSearchParams().get("auth");
   const [dismissed, setDismissed] = useState(false);
@@ -27,10 +30,10 @@ function Banner({ className }: { className: string }) {
 
   return (
     <Alert variant="error" className={`flex items-center justify-between gap-3 ${className}`}>
-      <span>{MESSAGES[code] ?? GENERIC}</span>
+      <span>{t(MESSAGES[code] ?? GENERIC)}</span>
       <button
         type="button"
-        aria-label="Dismiss"
+        aria-label={t("Dismiss")}
         onClick={() => {
           // Hide immediately, then drop ?auth= so a refresh doesn't resurrect it.
           setDismissed(true);

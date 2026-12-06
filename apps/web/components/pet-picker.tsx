@@ -13,6 +13,7 @@ import type { EventPetCategory } from "@droptracker/api-types";
 import { PET_CATEGORY_LABELS } from "@/lib/events";
 import { Alert } from "@/components/ui";
 import { ItemDbIcon } from "@/components/item-db-icon";
+import { useT } from "@/lib/i18n/areas/groups";
 
 const field =
   "bg-osrs-brown-dark/60 border-osrs-bronze/30 text-osrs-parchment placeholder:text-osrs-parchment-dark/40 rounded border px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-osrs-gold/60";
@@ -56,6 +57,7 @@ export function PetPicker({
   /** The count line, e.g. "3 of 70 pets pay on duplicates". */
   summary: (picked: number, total: number | null) => string;
 }) {
+  const t = useT();
   const [query, setQuery] = useState("");
   const groups = useMemo(() => groupPetCatalog(catalog ?? []), [catalog]);
   const total = useMemo(() => groups.reduce((n, g) => n + g.pets.length, 0), [groups]);
@@ -85,8 +87,8 @@ export function PetPicker({
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search pets…"
-          aria-label="Search pets"
+          placeholder={t("Search pets…")}
+          aria-label={t("Search pets")}
           className={`${field} w-full sm:w-64`}
         />
         <span className="text-osrs-parchment-dark/70 text-xs">
@@ -94,9 +96,9 @@ export function PetPicker({
         </span>
       </div>
       {catalog === null ? (
-        <p className="text-osrs-parchment-dark/60 text-xs">Loading pets…</p>
+        <p className="text-osrs-parchment-dark/60 text-xs">{t("Loading pets…")}</p>
       ) : groups.length === 0 ? (
-        <Alert variant="error">Couldn&apos;t load the pet list. Please refresh.</Alert>
+        <Alert variant="error">{t("Couldn't load the pet list. Please refresh.")}</Alert>
       ) : (
         groups.map((g) => {
           const shown = needle ? g.pets.filter((p) => p.name.toLowerCase().includes(needle)) : g.pets;
@@ -106,7 +108,7 @@ export function PetPicker({
             <div key={g.key} className="space-y-1.5">
               <div className="flex flex-wrap items-center gap-3">
                 <span className="text-osrs-gold/90 text-xs font-semibold uppercase">
-                  {PET_CATEGORY_LABELS[g.key] ?? g.key}
+                  {PET_CATEGORY_LABELS[g.key] ? t(PET_CATEGORY_LABELS[g.key]) : g.key}
                 </span>
                 <span className="text-osrs-parchment-dark/50 text-xs">
                   {picked}/{g.pets.length}
@@ -117,7 +119,7 @@ export function PetPicker({
                   onClick={() => setMany(g.pets, true)}
                   className="text-osrs-parchment-dark/70 hover:text-osrs-gold-bright text-xs underline-offset-2 hover:underline"
                 >
-                  Select all
+                  {t("Select all")}
                 </button>
                 <button
                   type="button"
@@ -125,7 +127,7 @@ export function PetPicker({
                   onClick={() => setMany(g.pets, false)}
                   className="text-osrs-parchment-dark/70 hover:text-osrs-gold-bright text-xs underline-offset-2 hover:underline"
                 >
-                  Clear
+                  {t("Clear")}
                 </button>
               </div>
               <div className="flex flex-wrap gap-1.5">

@@ -11,11 +11,14 @@ import { useState, useTransition } from "react";
 import type { MyNitroBoost } from "@droptracker/api-types";
 import { getErrorMessage } from "@/lib/errors";
 import { Alert } from "@/components/ui";
+import { rich } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/account";
 import { setNitroBoostGroup } from "@/app/(site)/(dashboard)/settings/actions";
 
 const fmtUsd = (cents: number) => `$${(cents / 100).toFixed(cents % 100 ? 2 : 0)}`;
 
 export function NitroBoostCard({ initial }: { initial: MyNitroBoost }) {
+  const t = useT();
   const [state, setState] = useState(initial);
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -35,39 +38,60 @@ export function NitroBoostCard({ initial }: { initial: MyNitroBoost }) {
       try {
         setState(await setNitroBoostGroup(groupId));
       } catch (err) {
-        setError(getErrorMessage(err, "Couldn't save your choice. Please try again."));
+        setError(getErrorMessage(err, t("Couldn't save your choice. Please try again.")));
       }
     });
   };
 
   return (
     <section className="max-w-xl">
-      <h2 className="heading-rule text-osrs-gold mb-3 pb-1 text-lg font-semibold">Discord boost</h2>
+      <h2 className="heading-rule text-osrs-gold mb-3 pb-1 text-lg font-semibold">{t("Discord boost")}</h2>
       <p className="text-osrs-parchment-dark/70 mb-4 text-sm">
-        If you boost the{" "}
-        <a href="/discord" className="text-osrs-gold-bright hover:underline">
-          DropTracker Discord
-        </a>
-        , each boost adds {fmtUsd(state.per_boost_cents)}/mo of premium credit toward one of your
-        clans&apos; subscriptions — helping unlock more features.
+        {rich(
+          t,
+          "If you boost the <a>DropTracker Discord</a>, each boost adds {amount}/mo of premium credit toward one of your clans' subscriptions — helping unlock more features.",
+          {
+            a: (c) => (
+              <a href="/discord" className="text-osrs-gold-bright hover:underline">
+                {c}
+              </a>
+            ),
+          },
+          { amount: fmtUsd(state.per_boost_cents) },
+        )}
       </p>
 
       {/* A member can place more than one boost; all of them credit one clan. */}
       {slots > 1 && (
         <p className="text-osrs-parchment-dark/90 mb-3 text-sm">
-          You&apos;re boosting <span className="text-osrs-gold">{slots}×</span>, contributing{" "}
-          <span className="text-osrs-gold">{fmtUsd(slots * state.per_boost_cents)}/mo</span>.
+          {rich(
+            t,
+            "You're boosting <gold>{slots}×</gold>, contributing <gold>{amount}/mo</gold>.",
+            { gold: (c) => <span className="text-osrs-gold">{c}</span> },
+            { slots, amount: fmtUsd(slots * state.per_boost_cents) },
+          )}
         </p>
       )}
 
       {soleGroup ? (
         <p className="text-osrs-parchment-dark/90 text-sm">
-          Your {slots > 1 ? "boosts support" : "boost supports"}{" "}
-          <span className="text-osrs-gold">{soleGroup.name}</span>.
+          {slots > 1
+            ? rich(
+                t,
+                "Your boosts support <gold>{group}</gold>.",
+                { gold: (c) => <span className="text-osrs-gold">{c}</span> },
+                { group: soleGroup.name },
+              )
+            : rich(
+                t,
+                "Your boost supports <gold>{group}</gold>.",
+                { gold: (c) => <span className="text-osrs-gold">{c}</span> },
+                { group: soleGroup.name },
+              )}
         </p>
       ) : (
         <label className="block text-sm">
-          <span className="text-osrs-parchment-dark/80 mb-1 block">Boost supports</span>
+          <span className="text-osrs-parchment-dark/80 mb-1 block">{t("Boost supports")}</span>
           <select
             value={state.designated_group_id ?? ""}
             disabled={pending}
@@ -75,7 +99,9 @@ export function NitroBoostCard({ initial }: { initial: MyNitroBoost }) {
             className="bg-osrs-surface-1 border-osrs-bronze/40 text-osrs-parchment w-full rounded border px-3 py-2 disabled:opacity-50"
           >
             <option value="">
-              Auto-pick{effectiveName ? ` (currently ${effectiveName})` : ""}
+              {effectiveName
+                ? t("Auto-pick (currently {group})", { group: effectiveName })
+                : t("Auto-pick")}
             </option>
             {state.groups.map((g) => (
               <option key={g.id} value={g.id}>

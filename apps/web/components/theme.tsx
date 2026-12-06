@@ -8,27 +8,29 @@
  * there is no flash of the default palette.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
+import { msg } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/common";
 
 export const THEME_STORAGE_KEY = "dt-theme";
 
 export const THEMES = [
   {
     id: "dusk",
-    label: "Gielinor Dusk",
-    hint: "The classic dark bronze & gold",
+    label: msg("Gielinor Dusk"),
+    hint: msg("The classic dark bronze & gold"),
     /** Preview swatches: [canvas, accent] of the target theme. */
     swatch: ["#211a12", "#ffb83f"],
   },
   {
     id: "parchment",
-    label: "Parchment",
-    hint: "Bright paper-and-ink light mode",
+    label: msg("Parchment"),
+    hint: msg("Bright paper-and-ink light mode"),
     swatch: ["#f6efdd", "#8a5f04"],
   },
   {
     id: "wilderness",
-    label: "Wilderness",
-    hint: "Near-black lit by ember and red",
+    label: msg("Wilderness"),
+    hint: msg("Near-black lit by ember and red"),
     swatch: ["#141316", "#ff5c33"],
   },
 ] as const;
@@ -87,6 +89,7 @@ function Swatch({ colors }: { colors: readonly [string, string] | readonly strin
  * closes on outside click / Escape.
  */
 export function ThemeMenu() {
+  const t = useT();
   const { theme, setTheme } = useTheme();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -118,8 +121,8 @@ export function ThemeMenu() {
         type="button"
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label="Change theme"
-        title="Change theme"
+        aria-label={t("Change theme")}
+        title={t("Change theme")}
         onClick={() => setOpen((o) => !o)}
         className="hover:bg-osrs-bronze/30 text-osrs-parchment-dark/80 hover:text-osrs-gold-bright flex size-8 cursor-pointer items-center justify-center rounded-lg transition-colors"
       >
@@ -135,26 +138,26 @@ export function ThemeMenu() {
       {open && (
         <div role="menu" className="card-pop menu-in absolute right-0 top-full z-50 w-56 p-1.5">
           <div className="text-osrs-parchment-dark/60 px-2.5 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-wider">
-            Theme
+            {t("Theme")}
           </div>
-          {THEMES.map((t) => (
+          {THEMES.map((opt) => (
             <button
-              key={t.id}
+              key={opt.id}
               role="menuitemradio"
-              aria-checked={theme === t.id}
+              aria-checked={theme === opt.id}
               onClick={() => {
-                setTheme(t.id);
+                setTheme(opt.id);
                 setOpen(false);
               }}
               className={`hover:bg-osrs-bronze/25 flex w-full cursor-pointer items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-left text-sm transition-colors ${
-                theme === t.id ? "text-osrs-gold-bright" : ""
+                theme === opt.id ? "text-osrs-gold-bright" : ""
               }`}
             >
               <span className="flex items-center gap-2.5">
-                <Swatch colors={t.swatch} />
-                {t.label}
+                <Swatch colors={opt.swatch} />
+                {t(opt.label)}
               </span>
-              {theme === t.id && <span aria-hidden>✓</span>}
+              {theme === opt.id && <span aria-hidden>✓</span>}
             </button>
           ))}
         </div>
@@ -168,18 +171,19 @@ export function ThemeMenu() {
  * and description per theme.
  */
 export function ThemePicker() {
+  const t = useT();
   const { theme, setTheme } = useTheme();
   return (
-    <div role="radiogroup" aria-label="Site theme" className="grid gap-3 sm:grid-cols-3">
-      {THEMES.map((t) => {
-        const active = theme === t.id;
+    <div role="radiogroup" aria-label={t("Site theme")} className="grid gap-3 sm:grid-cols-3">
+      {THEMES.map((opt) => {
+        const active = theme === opt.id;
         return (
           <button
-            key={t.id}
+            key={opt.id}
             type="button"
             role="radio"
             aria-checked={active}
-            onClick={() => setTheme(t.id)}
+            onClick={() => setTheme(opt.id)}
             className={`cursor-pointer rounded-xl border p-4 text-left transition-colors ${
               active
                 ? "border-osrs-gold/70 bg-osrs-surface-2"
@@ -187,11 +191,13 @@ export function ThemePicker() {
             }`}
           >
             <div className="flex items-center justify-between">
-              <Swatch colors={t.swatch} />
-              {active && <span className="text-osrs-gold-bright text-xs font-semibold">Active</span>}
+              <Swatch colors={opt.swatch} />
+              {active && (
+                <span className="text-osrs-gold-bright text-xs font-semibold">{t("Active")}</span>
+              )}
             </div>
-            <div className="mt-2 font-medium">{t.label}</div>
-            <div className="text-osrs-parchment-dark/70 mt-0.5 text-xs">{t.hint}</div>
+            <div className="mt-2 font-medium">{t(opt.label)}</div>
+            <div className="text-osrs-parchment-dark/70 mt-0.5 text-xs">{t(opt.hint)}</div>
           </button>
         );
       })}

@@ -14,6 +14,8 @@
 import type { LootSweepConfigItem, LootSweepSet } from "@droptracker/api-types";
 import { ItemDbIcon } from "@/components/item-db-icon";
 import { CARD_SECTION_CLASS } from "@/components/hover-card";
+import { rich } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/events";
 import { decaySequence } from "@/lib/loot-sweep";
 import {
   fmtPoints,
@@ -63,25 +65,32 @@ export function IconCluster({
 /** Decay-schedule chips; each chip's title is that receipt's exact points, so
  * you can hover "the 5th one" to see what it awards. */
 function ScheduleChips({ item, set }: { item: LootSweepConfigItem; set: Pick<LootSweepSet, "decay_percent" | "decay_mode"> }) {
+  const t = useT();
   const max = maxAwardsOf(item);
   const apt = item.awards_per_tier ?? 1;
   const seq = decaySequence(item.points, max, set.decay_percent, apt, set.decay_mode);
   const SHOWN = 12;
   return (
-    <div className="flex flex-wrap items-center gap-1" aria-label="points per receipt">
+    <div className="flex flex-wrap items-center gap-1" aria-label={t("points per receipt")}>
       {seq.slice(0, SHOWN).map((pts, i) => (
         <span
           key={i}
           className="bg-osrs-surface-2 text-osrs-parchment-dark/80 rounded px-1.5 py-0.5 text-[11px] font-medium leading-none tabular-nums"
-          title={`Receipt ${i + 1} → ${fmt(pts)} pts`}
+          title={t("Receipt {n} → {points} pts", { n: i + 1, points: fmt(pts) })}
         >
           {fmt(pts)}
         </span>
       ))}
       {seq.length > SHOWN && (
-        <span className="text-osrs-parchment-dark/45 text-[10px]">+{seq.length - SHOWN} more</span>
+        <span className="text-osrs-parchment-dark/45 text-[10px]">
+          {t("+{count} more", { count: seq.length - SHOWN })}
+        </span>
       )}
-      {apt > 1 && <span className="text-osrs-parchment-dark/50 text-[10px]">×{apt} per step</span>}
+      {apt > 1 && (
+        <span className="text-osrs-parchment-dark/50 text-[10px]">
+          {t("×{count} per step", { count: apt })}
+        </span>
+      )}
     </div>
   );
 }
@@ -94,6 +103,7 @@ export function ItemInfoCard({
   item: LootSweepConfigItem;
   set: Pick<LootSweepSet, "label" | "decay_percent" | "decay_mode">;
 }) {
+  const t = useT();
   const ids = iconIdsOf(item);
   const max = maxAwardsOf(item);
   const isPet = item.source === "pet";
@@ -109,44 +119,54 @@ export function ItemInfoCard({
             {item.item_name}
             {(isPet || bonus) && (
               <span className="text-osrs-gold/70 ring-osrs-gold/30 ml-1.5 rounded px-1 align-middle text-[9px] font-medium uppercase tracking-wider ring-1">
-                {isPet ? "pet" : "bonus"}
+                {isPet ? t("pet") : t("bonus")}
               </span>
             )}
           </p>
           <p className="text-osrs-parchment-dark/60 truncate text-xs">
-            worth {fmt(item.points)} first, up to {max}
+            {t("worth {points} first, up to {max}", { points: fmt(item.points), max })}
           </p>
         </div>
       </div>
 
       {pieces.length > 0 && (
         <p className="text-osrs-parchment-dark/70 mt-2 text-xs leading-relaxed">
-          {item.virtual ? "Any of these count" : "Also counts"}: {pieces.join(", ")}
+          {item.virtual
+            ? t("Any of these count: {pieces}", { pieces: pieces.join(", ") })
+            : t("Also counts: {pieces}", { pieces: pieces.join(", ") })}
           {required > 1 && (
             <>
               {" "}
-              — need <span className="text-osrs-gold-bright font-medium">{required}</span> to clear
-              this slot.
+              {rich(
+                t,
+                "— need <b>{count}</b> to clear this slot.",
+                { b: (c) => <span className="text-osrs-gold-bright font-medium">{c}</span> },
+                { count: required },
+              )}
             </>
           )}
         </p>
       )}
       {pieces.length === 0 && required > 1 && (
         <p className="text-osrs-parchment-dark/70 mt-2 text-xs">
-          Need <span className="text-osrs-gold-bright font-medium">{required}</span> to clear this
-          slot.
+          {rich(
+            t,
+            "Need <b>{count}</b> to clear this slot.",
+            { b: (c) => <span className="text-osrs-gold-bright font-medium">{c}</span> },
+            { count: required },
+          )}
         </p>
       )}
 
       {item.per_drop && (
         <p className="text-osrs-parchment-dark/70 mt-2 text-xs">
-          Each drop counts once, however many came in it.
+          {t("Each drop counts once, however many came in it.")}
         </p>
       )}
 
       <div className="mt-2.5">
         <p className="text-osrs-parchment-dark/50 mb-1.5 text-[10px] font-medium uppercase tracking-wider">
-          Points per receipt
+          {t("Points per receipt")}
         </p>
         <ScheduleChips item={item} set={set} />
       </div>
@@ -164,6 +184,7 @@ export function SectionInfoCard({
   /** When set, describe only this sub-group (meta-set row); else the whole set. */
   groupIdx?: number;
 }) {
+  const t = useT();
   const groups = groupIdx != null ? [set.groups[groupIdx]!] : set.groups;
   const title = groupIdx != null ? set.groups[groupIdx]!.label || set.label : set.label;
   const clear =
@@ -193,7 +214,7 @@ export function SectionInfoCard({
           )}
           {isBonus && (
             <span className="text-osrs-gold/60 ml-1 text-[9px] uppercase">
-              {it.source === "pet" ? "pet" : "bonus"}
+              {it.source === "pet" ? t("pet") : t("bonus")}
             </span>
           )}
         </span>
@@ -207,11 +228,22 @@ export function SectionInfoCard({
     <div className="p-3 text-sm">
       <p className="text-osrs-gold truncate font-semibold">{title}</p>
       <p className="text-osrs-parchment-dark/60 mt-0.5 text-xs">
-        Clear it for <span className="text-osrs-gold-bright font-medium">{fmt(clear)} pts</span>
+        {rich(
+          t,
+          "Clear it for <b>{points} pts</b>",
+          { b: (c) => <span className="text-osrs-gold-bright font-medium">{c}</span> },
+          { points: fmt(clear) },
+        )}
         <span className="text-osrs-parchment-dark/50">
           {" "}
-          — clear it again for less each time (decays {set.decay_percent}%)
-          {groupIdx == null && <>, up to {fmt(max)} total</>}
+          {groupIdx == null
+            ? t(
+                "— clear it again for less each time (decays {percent}%), up to {max} total",
+                { percent: set.decay_percent, max: fmt(max) },
+              )
+            : t("— clear it again for less each time (decays {percent}%)", {
+                percent: set.decay_percent,
+              })}
         </span>
       </p>
       <div className={CARD_SECTION_CLASS}>
@@ -219,9 +251,9 @@ export function SectionInfoCard({
           <ul className="space-y-1.5">{all.map(renderItem)}</ul>
         ) : (
           <>
-            <p className={`${caption} mb-1.5`}>Need to clear · 1 of each</p>
+            <p className={`${caption} mb-1.5`}>{t("Need to clear · 1 of each")}</p>
             <ul className="space-y-1.5">{required.map(renderItem)}</ul>
-            <p className={`${caption} mb-1.5 mt-3`}>Bonus · extra points, not required</p>
+            <p className={`${caption} mb-1.5 mt-3`}>{t("Bonus · extra points, not required")}</p>
             <ul className="space-y-1.5">{bonus.map(renderItem)}</ul>
           </>
         )}

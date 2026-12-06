@@ -12,6 +12,7 @@ import { formatRelativeTime } from "@/lib/format";
 import { openExternal } from "@/lib/activity/discord-sdk";
 import { npcIcon } from "@/lib/activity/img";
 import { gpAmount, gpText } from "@/lib/activity/money";
+import { useT } from "@/lib/i18n/areas/activity";
 
 export function LoadingBlock({ rows = 4 }: { rows?: number }) {
   return (
@@ -42,11 +43,12 @@ export function EmptyNote({ children }: { children: React.ReactNode }) {
 
 /** Pushed-view header: back chevron + title, sticky above the content. */
 export function BackBar({ title, onBack }: { title: string; onBack: () => void }) {
+  const t = useT();
   return (
     <div className="mb-3 flex items-center gap-2">
       <button
         onClick={onBack}
-        aria-label="Back"
+        aria-label={t("Back")}
         className="text-osrs-parchment-dark/70 hover:text-osrs-gold-bright border-osrs-bronze/30 bg-osrs-surface-1 -ml-1 rounded-lg border px-2.5 py-1.5 text-sm"
       >
         ←
@@ -121,8 +123,9 @@ export function SubmissionRow({
   submission: Submission;
   onPlayer?: (id: number) => void;
 }) {
+  const t = useT();
   const kindLabel =
-    s.type === "pb" ? "Personal best" : s.type === "clog" ? "Collection log" : "Drop";
+    s.type === "pb" ? t("Personal best") : s.type === "clog" ? t("Collection log") : t("Drop");
   const who =
     s.player_name && onPlayer && s.player_id ? (
       <button
@@ -161,7 +164,7 @@ export function SubmissionRow({
         <span className="text-osrs-parchment-dark/55 block truncate text-[11px]">
           {kindLabel}
           {s.npc_name ? ` · ${s.npc_name}` : ""}
-          {who ? <> · {who}</> : ""} · {formatRelativeTime(s.ts)}
+          {who ? <> · {who}</> : ""} · {formatRelativeTime(s.ts, t)}
         </span>
       </span>
       {s.value != null && gpAmount(s.value) > 0 && (

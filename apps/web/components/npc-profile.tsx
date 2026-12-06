@@ -1,3 +1,5 @@
+"use client";
+
 /**
  * An NPC's page body: loot totals, its wiki drop table with the latest
  * receiver per item, top players, recent drops and the personal-best boards.
@@ -13,6 +15,7 @@ import { ExternalLink } from "@/components/entity-link";
 import { NpcDropTableCard } from "@/components/npc-drop-table";
 import { PbBoards } from "@/components/pb-boards";
 import { Card, StatTile } from "@/components/ui";
+import { useT } from "@/lib/i18n/areas/players";
 
 export function NpcProfile({
   npc,
@@ -25,6 +28,7 @@ export function NpcProfile({
   pbBoard: PbBossBoard | null;
   nav?: React.ReactNode;
 }) {
+  const t = useT();
   return (
     <div className="space-y-6">
       <header>
@@ -39,7 +43,7 @@ export function NpcProfile({
           <div className="min-w-0 flex-1">
             <h1 className="text-osrs-gold truncate text-2xl font-bold">{npc.name}</h1>
             <p className="text-osrs-parchment-dark/70 text-sm">
-              Loot, drop table &amp; personal bests ·{" "}
+              {t("Loot, drop table & personal bests")} ·{" "}
               <ExternalLink href={npc.wiki_url} className="text-osrs-gold-bright hover:underline">
                 OSRS Wiki ↗
               </ExternalLink>
@@ -49,21 +53,24 @@ export function NpcProfile({
       </header>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatTile label="Total looted" value={npc.lifetime.loot.value_formatted} hint="all time" />
+        <StatTile label={t("Total looted")} value={npc.lifetime.loot.value_formatted} hint={t("all time")} />
         <StatTile
-          label="Tracked drops"
+          label={t("Tracked drops")}
           value={npc.lifetime.drop_count.toLocaleString()}
-          hint="all time"
+          hint={t("all time")}
         />
         <StatTile
-          label="Players looting"
+          label={t("Players looting")}
           value={npc.lifetime.unique_players.toLocaleString()}
-          hint="all time"
+          hint={t("all time")}
         />
         <StatTile
-          label="This month"
+          label={t("This month")}
           value={npc.month.loot.value_formatted}
-          hint={`${npc.month.drop_count.toLocaleString()} drops · ${npc.month.unique_players.toLocaleString()} players`}
+          hint={t("{drops} drops · {players} players", {
+            drops: npc.month.drop_count.toLocaleString(),
+            players: npc.month.unique_players.toLocaleString(),
+          })}
         />
       </div>
 
@@ -73,11 +80,11 @@ export function NpcProfile({
         </div>
         <div className="min-w-0 space-y-6">
           <Card>
-            <h2 className="text-osrs-gold mb-3 text-lg font-semibold">Top players</h2>
+            <h2 className="text-osrs-gold mb-3 text-lg font-semibold">{t("Top players")}</h2>
             <TopPlayersList rows={npc.top_players} />
           </Card>
           <Card>
-            <h2 className="text-osrs-gold mb-3 text-lg font-semibold">Recent drops</h2>
+            <h2 className="text-osrs-gold mb-3 text-lg font-semibold">{t("Recent drops")}</h2>
             <RecentDropsList
               rows={npc.recent_drops.map((d) => ({
                 drop_id: d.drop_id,
@@ -99,10 +106,12 @@ export function NpcProfile({
       {pbBoard && (
         <section className="space-y-3">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="text-osrs-gold text-lg font-semibold">Personal bests</h2>
+            <h2 className="text-osrs-gold text-lg font-semibold">{t("Personal bests")}</h2>
             <span className="text-osrs-parchment-dark/60 text-xs">
-              {pbBoard.player_count.toLocaleString()} ranked players ·{" "}
-              {pbBoard.entry_count.toLocaleString()} recorded times
+              {t("{players} ranked players · {times} recorded times", {
+                players: pbBoard.player_count.toLocaleString(),
+                times: pbBoard.entry_count.toLocaleString(),
+              })}
             </span>
           </div>
           <PbBoards board={pbBoard} />

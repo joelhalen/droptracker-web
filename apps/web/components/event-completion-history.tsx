@@ -4,11 +4,13 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { CompletionHistory, CompletionHistoryEntry, CompletionHistoryMode } from "@/lib/api";
 import { METRIC_TASK_TYPES, contributionSummary, taskTypeLabel } from "@/lib/events";
 import { formatRelativeTime } from "@/lib/format";
+import { useT } from "@/lib/i18n/areas/events";
+import type { Translator } from "@/lib/i18n";
 
 /** How much a row moved, read the way its task type means it — "1.20M gp",
  * "14 kills", "×24" — because a loot_value row's quantity is GP, and rendering
  * it as a bare "×1200000" next to an item name reads as nonsense. */
-function amountLabel(e: CompletionHistoryEntry): string | null {
+function amountLabel(e: CompletionHistoryEntry, t: Translator): string | null {
   if (!METRIC_TASK_TYPES.has(e.task_type ?? "")) {
     return e.quantity > 1 ? `×${e.quantity.toLocaleString()}` : null;
   }
@@ -20,8 +22,8 @@ function amountLabel(e: CompletionHistoryEntry): string | null {
     // A collapsed run spans many items; the per-row name isn't representative.
     matched_target: null,
     created_at: e.created_at,
-  });
-  return summary === "credited" ? null : summary;
+  }, t);
+  return summary === t("credited") ? null : summary;
 }
 
 /** Public, read-only completion timeline for an event — the centralized
@@ -51,6 +53,7 @@ export function EventCompletionHistory({
    * `target="_blank"` link does nothing inside the iframe. */
   openLink?: (url: string) => void;
 }) {
+  const t = useT();
   const [data, setData] = useState<CompletionHistory | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -81,7 +84,7 @@ export function EventCompletionHistory({
           const res = await fetch(`/api/events/${eventId}/completions/history?${q}`, {
             cache: "no-store",
           });
-          if (!res.ok) throw new Error(`Failed to load (${res.status})`);
+          if (!res.ok) throw new Error(t("Failed to load ({status})", { status: res.status }));
           json = (await res.json()) as CompletionHistory;
         }
         setData(json);
@@ -92,7 +95,7 @@ export function EventCompletionHistory({
         setLoading(false);
       }
     },
-    [eventId, team, playerCommitted, mode, taskType, fetchHistory],
+    [eventId, team, playerCommitted, mode, taskType, fetchHistory, t],
   );
 
   useEffect(() => {
@@ -114,25 +117,25 @@ export function EventCompletionHistory({
       <div className="flex flex-wrap items-end gap-2">
         {teams.length > 1 && (
           <label className="block">
-            <span className="text-osrs-parchment-dark/60 mb-1 block text-xs">Team</span>
+            <span className="text-osrs-parchment-dark/60 mb-1 block text-xs">{t("Team")}</span>
             <select value={team} onChange={(e) => setTeam(e.target.value)} className={field}>
-              <option value="">All teams</option>
-              {teams.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
+              <option value="">{t("All teams")}</option>
+              {teams.map((tm) => (
+                <option key={tm.id} value={tm.id}>
+                  {tm.name}
                 </option>
               ))}
             </select>
           </label>
         )}
         <label className="block">
-          <span className="text-osrs-parchment-dark/60 mb-1 block text-xs">Player</span>
+          <span className="text-osrs-parchment-dark/60 mb-1 block text-xs">{t("Player")}</span>
           <input
             value={player}
             onChange={(e) => setPlayer(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && setPlayerCommitted(player)}
             onBlur={() => setPlayerCommitted(player)}
-            placeholder="search RSN…"
+            placeholder={t("search RSN…")}
             className={`${field} w-44`}
           />
         </label>
@@ -144,10 +147,10 @@ export function EventCompletionHistory({
             className="accent-osrs-gold"
           />
           <span>
-            Show progress updates
+            {t("Show progress updates")}
             {hiddenProgress > 0 && (
               <span className="text-osrs-parchment-dark/50 ml-1 text-xs tabular-nums">
-                ({hiddenProgress.toLocaleString()} hidden)
+                {t("({count} hidden)", { count: hiddenProgress.toLocaleString() })}
               </span>
             )}
           </span>
@@ -156,17 +159,17 @@ export function EventCompletionHistory({
 
       {chips.length > 1 && (
         <div className="flex flex-wrap gap-1.5">
-          {["", ...chips].map((t) => (
+          {["", ...chips].map((type) => (
             <button
-              key={t || "all"}
-              onClick={() => setTaskType(t)}
+              key={type || "all"}
+              onClick={() => setTaskType(type)}
               className={`rounded-full border px-3 py-1 text-xs transition ${
-                taskType === t
+                taskType === type
                   ? "border-osrs-gold bg-osrs-gold/15 text-osrs-gold"
                   : "border-osrs-bronze/40 text-osrs-parchment-dark/70 hover:bg-osrs-bronze/15"
               }`}
             >
-              {t ? taskTypeLabel(t) : "All types"}
+              {type ? taskTypeLabel(type, t) : t("All types")}
             </button>
           ))}
         </div>
@@ -175,21 +178,25 @@ export function EventCompletionHistory({
       {error && <div className="text-osrs-red text-sm">{error}</div>}
 
       {loading && !data ? (
-        <div className="text-osrs-parchment-dark/60 p-6 text-center text-sm">Loading…</div>
+        <div className="text-osrs-parchment-dark/60 p-6 text-center text-sm">{t("Loading…")}</div>
       ) : data && data.entries.length === 0 ? (
         <div className="border-osrs-bronze/20 text-osrs-parchment-dark/60 space-y-3 rounded border p-6 text-center text-sm">
           <p>
             {hiddenProgress > 0
-              ? "Nothing has been completed yet — but progress is being made."
-              : "No completions recorded yet."}
+              ? t("Nothing has been completed yet — but progress is being made.")
+              : t("No completions recorded yet.")}
           </p>
           {hiddenProgress > 0 && (
             <button
               onClick={() => setMode("all")}
               className="border-osrs-bronze/50 hover:bg-osrs-bronze/30 rounded border px-3 py-1"
             >
-              Show {hiddenProgress.toLocaleString()} progress update
-              {hiddenProgress === 1 ? "" : "s"}
+              {t.plural(
+                hiddenProgress,
+                "Show {count} progress update",
+                "Show {count} progress updates",
+                { count: hiddenProgress.toLocaleString() },
+              )}
             </button>
           )}
         </div>
@@ -198,24 +205,24 @@ export function EventCompletionHistory({
           <table className="w-full min-w-[36rem] text-left text-sm">
             <thead className="bg-osrs-brown-dark/60 text-osrs-parchment-dark/70">
               <tr>
-                <th className="whitespace-nowrap px-3 py-2 font-medium">When</th>
+                <th className="whitespace-nowrap px-3 py-2 font-medium">{t("When")}</th>
                 <th className="px-3 py-2 font-medium">
-                  {mode === "completions" ? "Completed" : "Activity"}
+                  {mode === "completions" ? t("Completed") : t("Activity")}
                 </th>
-                <th className="px-3 py-2 font-medium">Player</th>
-                {teams.length > 1 && <th className="px-3 py-2 font-medium">Team</th>}
-                <th className="whitespace-nowrap px-3 py-2 text-right font-medium">Points</th>
-                <th className="whitespace-nowrap px-3 py-2 font-medium">Proof</th>
+                <th className="px-3 py-2 font-medium">{t("Player")}</th>
+                {teams.length > 1 && <th className="px-3 py-2 font-medium">{t("Team")}</th>}
+                <th className="whitespace-nowrap px-3 py-2 text-right font-medium">{t("Points")}</th>
+                <th className="whitespace-nowrap px-3 py-2 font-medium">{t("Proof")}</th>
               </tr>
             </thead>
             <tbody className="divide-osrs-bronze/15 divide-y">
               {data?.entries.map((e) => (
                 <tr key={e.completion_id} className="hover:bg-osrs-bronze/5">
                   <td className="text-osrs-parchment-dark/70 whitespace-nowrap px-3 py-2 tabular-nums">
-                    {formatRelativeTime(e.created_at ?? 0)}
+                    {formatRelativeTime(e.created_at ?? 0, t)}
                     {!!e.collapsed && e.collapsed > 1 && e.collapsed_since != null && (
                       <span className="text-osrs-parchment-dark/40 block text-xs">
-                        since {formatRelativeTime(e.collapsed_since)}
+                        {t("since {time}", { time: formatRelativeTime(e.collapsed_since, t) })}
                       </span>
                     )}
                   </td>
@@ -223,9 +230,9 @@ export function EventCompletionHistory({
                     <span className="text-osrs-parchment">
                       {e.matched_target || e.task_label || "—"}
                     </span>
-                    {amountLabel(e) && (
+                    {amountLabel(e, t) && (
                       <span className="text-osrs-parchment-dark/50 ml-1 text-xs">
-                        {amountLabel(e)}
+                        {amountLabel(e, t)}
                       </span>
                     )}
                     {e.matched_target && e.task_label && e.matched_target !== e.task_label && (
@@ -233,7 +240,7 @@ export function EventCompletionHistory({
                     )}
                     {!!e.collapsed && e.collapsed > 1 && (
                       <span className="border-osrs-bronze/40 text-osrs-parchment-dark/60 ml-2 rounded-full border px-2 py-0.5 text-xs">
-                        advanced {e.collapsed.toLocaleString()} times
+                        {t("advanced {count} times", { count: e.collapsed.toLocaleString() })}
                       </span>
                     )}
                     {e.note && (
@@ -250,7 +257,7 @@ export function EventCompletionHistory({
                           : ""
                       }
                     >
-                      {e.player_name ?? (e.source_type === "manual" ? "Manual award" : "—")}
+                      {e.player_name ?? (e.source_type === "manual" ? t("Manual award") : "—")}
                     </span>
                   </td>
                   {teams.length > 1 && (
@@ -266,7 +273,7 @@ export function EventCompletionHistory({
                         onClick={() => openLink(e.proof_url!)}
                         className="text-osrs-gold hover:underline"
                       >
-                        view
+                        {t("view")}
                       </button>
                     ) : e.proof_url ? (
                       <a
@@ -275,7 +282,7 @@ export function EventCompletionHistory({
                         rel="noreferrer"
                         className="text-osrs-gold hover:underline"
                       >
-                        view
+                        {t("view")}
                       </a>
                     ) : (
                       <span className="text-osrs-parchment-dark/30">—</span>
@@ -291,7 +298,7 @@ export function EventCompletionHistory({
       {meta && data && data.entries.length > 0 && (
         <div className="text-osrs-parchment-dark/60 flex items-center justify-between text-sm">
           <span>
-            Page {meta.page} of {totalPages} · {meta.total} total
+            {t("Page {page} of {pages} · {total} total", { page: meta.page, pages: totalPages, total: meta.total })}
           </span>
           <div className="flex gap-2">
             <button
@@ -299,14 +306,14 @@ export function EventCompletionHistory({
               onClick={() => load(page - 1)}
               className="border-osrs-bronze/50 hover:bg-osrs-bronze/30 rounded border px-3 py-1 disabled:opacity-40"
             >
-              Prev
+              {t("Prev")}
             </button>
             <button
               disabled={page >= totalPages || loading}
               onClick={() => load(page + 1)}
               className="border-osrs-bronze/50 hover:bg-osrs-bronze/30 rounded border px-3 py-1 disabled:opacity-40"
             >
-              Next
+              {t("Next")}
             </button>
           </div>
         </div>

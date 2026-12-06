@@ -9,6 +9,8 @@ import type { Route } from "next";
 import Link from "next/link";
 import type { SetupCheck, SetupStatus } from "@droptracker/api-types";
 import { Card } from "@/components/ui";
+import { msg } from "@/lib/i18n";
+import { getT } from "@/lib/i18n/server";
 
 const PLUGIN_URL = "https://www.droptracker.io/runelite";
 
@@ -23,19 +25,19 @@ function fixLink(fix: string, groupId: number, inviteUrl: string | null): { labe
   const settings = `/groups/${groupId}/settings`;
   switch (fix) {
     case "invite_bot":
-      return inviteUrl ? { label: "Add the bot", href: inviteUrl, external: true } : null;
+      return inviteUrl ? { label: msg("Add the bot"), href: inviteUrl, external: true } : null;
     case "pick_channel":
-      return { label: "Pick a channel", href: `${settings}#cfg-channels` };
+      return { label: msg("Pick a channel"), href: `${settings}#cfg-channels` };
     case "link_wom":
-      return { label: "Link Wise Old Man", href: `${settings}#cfg-integration` };
+      return { label: msg("Link Wise Old Man"), href: `${settings}#cfg-integration` };
     case "sync_members":
-      return { label: "Members", href: `/groups/${groupId}/members` };
+      return { label: msg("Members"), href: `/groups/${groupId}/members` };
     case "share_plugin":
-      return { label: "Plugin link to share", href: PLUGIN_URL, external: true };
+      return { label: msg("Plugin link to share"), href: PLUGIN_URL, external: true };
     case "minimum_value":
-      return { label: "Adjust minimum", href: `${settings}#cfg-drops` };
+      return { label: msg("Adjust minimum"), href: `${settings}#cfg-drops` };
     case "link_server":
-      return { label: "Settings", href: settings };
+      return { label: msg("Settings"), href: settings };
     default:
       return null;
   }
@@ -53,21 +55,22 @@ export function showSetupChecklist(status: SetupStatus): boolean {
   return status.onboarding || status.summary.failing > 0;
 }
 
-export function GroupSetupChecklist({
+export async function GroupSetupChecklist({
   status,
   inviteUrl,
 }: {
   status: SetupStatus;
   inviteUrl: string | null;
 }) {
+  const t = await getT();
   const { summary } = status;
   const allGood = summary.failing === 0 && status.checks.every((c) => c.status === "ok" || c.status === "unknown");
   return (
     <Card>
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-osrs-gold text-lg font-semibold">Setup checklist</h2>
+        <h2 className="text-osrs-gold text-lg font-semibold">{t("Setup checklist")}</h2>
         <span className="text-osrs-parchment-dark/70 text-sm">
-          {allGood ? "Everything's working" : `${summary.ok} of ${summary.total} done`}
+          {allGood ? t("Everything's working") : t("{ok} of {total} done", { ok: summary.ok, total: summary.total })}
         </span>
       </div>
       <ul className="divide-osrs-bronze/20 divide-y">
@@ -86,11 +89,11 @@ export function GroupSetupChecklist({
               {link &&
                 (link.external ? (
                   <a href={link.href} target="_blank" rel="noopener noreferrer" className="border-osrs-bronze/50 hover:bg-osrs-bronze/30 shrink-0 rounded border px-2.5 py-1 text-xs font-medium">
-                    {link.label} ↗
+                    {t(link.label)} ↗
                   </a>
                 ) : (
                   <Link href={link.href as Route} className="border-osrs-bronze/50 hover:bg-osrs-bronze/30 shrink-0 rounded border px-2.5 py-1 text-xs font-medium">
-                    {link.label}
+                    {t(link.label)}
                   </Link>
                 ))}
             </li>
@@ -102,16 +105,23 @@ export function GroupSetupChecklist({
 }
 
 /** One red line across admin pages while something is broken. */
-export function SetupBanner({ status, groupId }: { status: SetupStatus | null; groupId: number }) {
+export async function SetupBanner({ status, groupId }: { status: SetupStatus | null; groupId: number }) {
   if (!status?.summary.failing || !status.summary.headline) return null;
+  const t = await getT();
   return (
     <div role="alert" className="border-osrs-red/50 bg-osrs-red/10 flex flex-wrap items-center justify-between gap-2 rounded-lg border px-4 py-2.5 text-sm">
       <span>
         <strong className="text-osrs-red">{status.summary.headline}.</strong>{" "}
-        {status.summary.failing > 1 ? `${status.summary.failing - 1} more problem${status.summary.failing > 2 ? "s" : ""} need attention.` : ""}
+        {status.summary.failing > 1
+          ? t.plural(
+              status.summary.failing - 1,
+              "{count} more problem needs attention.",
+              "{count} more problems need attention.",
+            )
+          : ""}
       </span>
       <Link href={`/groups/${groupId}/admin` as Route} className="text-osrs-gold-bright underline">
-        See the checklist
+        {t("See the checklist")}
       </Link>
     </div>
   );

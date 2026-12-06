@@ -1,4 +1,7 @@
 import type { ClanLog, ClanLogItem, ClanLogSection } from "@droptracker/api-types";
+import { intlLocale, msg, type Translator } from "@/lib/i18n";
+
+// i18n-area: groups
 
 /**
  * Pure shaping for the Clan Log board. Kept out of the component so the
@@ -21,20 +24,22 @@ const CATEGORY_ORDER = [
 ];
 
 const CATEGORY_LABELS: Record<string, string> = {
-  raids: "Raids",
+  raids: msg("Raids"),
   gwd: "God Wars Dungeon",
   desert_treasure: "Desert Treasure II",
-  bosses: "Bosses",
+  bosses: msg("Bosses"),
   slayer: "Slayer",
   wilderness: "Wilderness",
-  group_bosses: "Multi-boss sets",
-  skilling_bosses: "Skilling bosses",
+  group_bosses: msg("Multi-boss sets"),
+  skilling_bosses: msg("Skilling bosses"),
   clues: "Treasure Trails",
-  misc: "Miscellaneous",
+  misc: msg("Miscellaneous"),
 };
 
-export function categoryLabel(category: string): string {
-  return CATEGORY_LABELS[category] ?? category.replace(/_/g, " ");
+export function categoryLabel(category: string, t?: Translator): string {
+  const label = CATEGORY_LABELS[category];
+  if (label && t) return t(label);
+  return label ?? category.replace(/_/g, " ");
 }
 
 export type ClanLogCategory = {
@@ -76,8 +81,8 @@ export function groupByCategory(sections: ClanLogSection[]): ClanLogCategory[] {
 }
 
 /** "all" → "All time", "2026" → "2026", "2026-08" → "August 2026". */
-export function formatClanLogPeriod(period: string): string {
-  if (period === "all") return "All time";
+export function formatClanLogPeriod(period: string, t?: Translator): string {
+  if (period === "all") return t ? t("All time") : "All time";
   if (/^\d{4}$/.test(period)) return period;
   const [year, month] = period.split("-");
   const index = Number(month) - 1;
@@ -85,6 +90,10 @@ export function formatClanLogPeriod(period: string): string {
     "January", "February", "March", "April", "May", "June",
     "July", "August", "September", "October", "November", "December",
   ];
+  if (names[index] && t) {
+    const d = new Date(Date.UTC(Number(year), index, 1));
+    return d.toLocaleDateString(intlLocale(t.locale), { month: "long", year: "numeric", timeZone: "UTC" });
+  }
   return names[index] ? `${names[index]} ${year}` : period;
 }
 
@@ -116,11 +125,11 @@ export function completionTone(pct: number): string {
 }
 
 /** Short "12 Aug 2026" for a hover card; the payload carries ISO strings. */
-export function formatObtainedAt(iso: string | undefined): string {
+export function formatObtainedAt(iso: string | undefined, t?: Translator): string {
   if (!iso) return "";
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleDateString(undefined, {
+  return date.toLocaleDateString(t ? intlLocale(t.locale) : undefined, {
     day: "numeric",
     month: "short",
     year: "numeric",

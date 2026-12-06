@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { LootboardStyle } from "@/lib/api";
 import { Button, Input } from "@/components/ui";
+import { useT } from "@/lib/i18n/areas/groups";
 
 /**
  * Preview-driven picker for the `loot_board_type` config key — the return of
@@ -28,6 +29,7 @@ export function BoardStylePicker({
   onChange: (v: string) => void;
   disabled?: boolean;
 }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
 
   // Legacy rows store "0"/"" as "unset"; the generator renders style 1 then.
@@ -43,7 +45,7 @@ export function BoardStylePicker({
         onChange={(e) => onChange(e.target.value)}
         disabled={disabled}
         className="w-full disabled:cursor-not-allowed"
-        placeholder="Style id (catalog unavailable)"
+        placeholder={t("Style id (catalog unavailable)")}
       />
     );
   }
@@ -64,7 +66,7 @@ export function BoardStylePicker({
           </div>
         )}
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium">{current ? current.name : `Style ${effectiveId}`}</p>
+          <p className="truncate text-sm font-medium">{current ? current.name : t("Style {id}", { id: effectiveId })}</p>
           {current && <p className="text-osrs-parchment-dark/60 truncate text-xs">{catLabel(current.category)}</p>}
         </div>
         <Button
@@ -75,7 +77,7 @@ export function BoardStylePicker({
           disabled={disabled}
           className="shrink-0 rounded-lg"
         >
-          Browse styles…
+          {t("Browse styles…")}
         </Button>
       </div>
 
@@ -105,6 +107,7 @@ function BoardStyleModal({
   onSelect: (id: number) => void;
   onClose: () => void;
 }) {
+  const t = useT();
   const categories = useMemo(
     () => Array.from(new Set(styles.map((s) => s.category))),
     [styles],
@@ -136,20 +139,20 @@ function BoardStyleModal({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Select a lootboard style"
+        aria-label={t("Select a lootboard style")}
         className="border-osrs-bronze/30 bg-osrs-surface-1 relative flex max-h-[85vh] w-full max-w-5xl flex-col rounded-xl border shadow-2xl"
       >
         <div className="border-osrs-bronze/20 flex items-center justify-between gap-3 border-b px-5 py-4">
           <div>
-            <h3 className="text-osrs-gold text-lg font-semibold">Select a lootboard style</h3>
+            <h3 className="text-osrs-gold text-lg font-semibold">{t("Select a lootboard style")}</h3>
             <p className="text-osrs-parchment-dark/60 text-xs">
-              {styles.length} styles — click a preview to view it full size, then choose Select.
+              {t("{count} styles — click a preview to view it full size, then choose Select.", { count: styles.length })}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close"
+            aria-label={t("Close")}
             className="text-osrs-parchment-dark/70 hover:text-osrs-gold-bright rounded px-2 py-1 text-xl leading-none"
           >
             ×
@@ -168,7 +171,7 @@ function BoardStyleModal({
                   : "bg-osrs-surface-2/60 text-osrs-parchment-dark/70 hover:bg-osrs-surface-2"
               }`}
             >
-              {cat === "all" ? `All (${styles.length})` : catLabel(cat)}
+              {cat === "all" ? t("All ({count})", { count: styles.length }) : catLabel(cat)}
             </button>
           ))}
         </div>
@@ -191,16 +194,16 @@ function BoardStyleModal({
                     target="_blank"
                     rel="noreferrer"
                     className="group relative block"
-                    title="Open full-size preview"
+                    title={t("Open full-size preview")}
                   >
                     <img
                       src={s.preview_url}
-                      alt={`${s.name} preview`}
+                      alt={t("{name} preview", { name: s.name })}
                       loading="lazy"
                       className="aspect-[4/3] w-full bg-black/40 object-cover object-top transition-transform group-hover:scale-[1.02]"
                     />
                     <span className="absolute inset-0 flex items-center justify-center bg-black/50 text-xs font-medium text-white opacity-0 transition-opacity group-hover:opacity-100">
-                      View full size ↗
+                      {t("View full size ↗")}
                     </span>
                   </a>
                   <div className="flex flex-1 flex-col gap-1 p-3">
@@ -222,7 +225,7 @@ function BoardStyleModal({
                           : "bg-osrs-bronze text-osrs-parchment hover:bg-osrs-gold hover:text-osrs-brown-dark"
                       }`}
                     >
-                      {selected ? "✓ Selected" : "Select style"}
+                      {selected ? t("✓ Selected") : t("Select style")}
                     </button>
                   </div>
                 </div>

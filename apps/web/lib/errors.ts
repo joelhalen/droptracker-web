@@ -1,8 +1,11 @@
 /** Client-safe helper to derive a user-facing message from a thrown value. */
+// i18n-area: common
+import { msg } from "@/lib/i18n";
 
 /** Shown when an action fails only because the tab is running a superseded build. */
-export const STALE_DEPLOYMENT_MESSAGE =
-  "DropTracker was updated while this page was open, so that request couldn't be delivered. Reload the page to continue.";
+export const STALE_DEPLOYMENT_MESSAGE = msg(
+  "DropTracker was updated while this page was open, so that request couldn't be delivered. Reload the page to continue.",
+);
 
 /**
  * True when a Server Action failed because the browser is running an older

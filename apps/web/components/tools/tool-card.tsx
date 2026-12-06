@@ -3,6 +3,7 @@
 import { useId, useState } from "react";
 import { Card } from "@/components/ui";
 import type { ToolListing } from "@/lib/tools-directory";
+import { useT } from "@/lib/i18n/areas/account";
 
 function Monogram({ tool }: { tool: ToolListing }) {
   if (tool.logo_url) {
@@ -40,6 +41,7 @@ function hostOf(href: string): string {
 }
 
 export function ToolCard({ tool, onEdit }: { tool: ToolListing; onEdit?: () => void }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const [primary, ...rest] = tool.links;
@@ -66,7 +68,7 @@ export function ToolCard({ tool, onEdit }: { tool: ToolListing; onEdit?: () => v
             </h3>
             {!tool.visible && (
               <span className="bg-osrs-red/20 text-osrs-red rounded px-1.5 py-0.5 text-[11px] font-medium">
-                Hidden
+                {t("Hidden")}
               </span>
             )}
           </div>
@@ -80,7 +82,7 @@ export function ToolCard({ tool, onEdit }: { tool: ToolListing; onEdit?: () => v
             onClick={onEdit}
             className="text-osrs-parchment-dark/70 hover:text-osrs-gold-bright shrink-0 text-sm"
           >
-            Edit
+            {t("Edit")}
           </button>
         )}
       </div>
@@ -102,7 +104,7 @@ export function ToolCard({ tool, onEdit }: { tool: ToolListing; onEdit?: () => v
           ))}
           {tool.fit_note && (
             <p className="border-osrs-gold/40 bg-osrs-bronze/10 text-osrs-parchment-dark/85 rounded-r border-l-2 px-3 py-2 text-sm">
-              <span className="text-osrs-gold font-semibold">With The DropTracker: </span>
+              <span className="text-osrs-gold font-semibold">{t("With The DropTracker:")} </span>
               {tool.fit_note}
             </p>
           )}
@@ -145,7 +147,7 @@ export function ToolCard({ tool, onEdit }: { tool: ToolListing; onEdit?: () => v
             onClick={() => setOpen((v) => !v)}
             className="text-osrs-parchment-dark/70 hover:text-osrs-gold-bright"
           >
-            {open ? "Show less" : "Show more"} <span aria-hidden>{open ? "▴" : "▾"}</span>
+            {open ? t("Show less") : t("Show more")} <span aria-hidden>{open ? "▴" : "▾"}</span>
           </button>
         ) : (
           <span />
@@ -157,7 +159,7 @@ export function ToolCard({ tool, onEdit }: { tool: ToolListing; onEdit?: () => v
             rel="noopener noreferrer"
             className="text-osrs-gold-bright hover:underline"
           >
-            Visit <span aria-hidden>↗</span>
+            {t("Visit")} <span aria-hidden>↗</span>
           </a>
         )}
       </div>

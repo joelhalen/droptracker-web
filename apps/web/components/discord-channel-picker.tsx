@@ -18,6 +18,8 @@
 import { useMemo, useState } from "react";
 import type { DiscordChannel } from "@/lib/api";
 import { Input } from "@/components/ui";
+import { rich } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/groups";
 
 function channelLabel(c: DiscordChannel, byId: Map<string, DiscordChannel>): string {
   if (c.type === "thread") {
@@ -34,7 +36,7 @@ export function DiscordChannelPicker({
   channels,
   value,
   onChange,
-  placeholder = "Discord channel id",
+  placeholder,
   disabled = false,
   mode = "sendable",
 }: {
@@ -51,6 +53,7 @@ export function DiscordChannelPicker({
    * stat displays, which rename the channel instead of posting in it. */
   mode?: "sendable" | "forum" | "category" | "voice";
 }) {
+  const t = useT();
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   // `null` = no explicit user choice yet — follow channel-list availability
@@ -97,7 +100,7 @@ export function DiscordChannelPicker({
           type="text"
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          placeholder={placeholder}
+          placeholder={placeholder ?? t("Discord channel id")}
           disabled={disabled}
           className="w-full disabled:cursor-not-allowed disabled:opacity-60"
         />
@@ -107,7 +110,7 @@ export function DiscordChannelPicker({
             onClick={() => setManualOverride(false)}
             className="text-osrs-parchment-dark/60 hover:text-osrs-gold-bright text-xs"
           >
-            Choose from channel list instead
+            {t("Choose from channel list instead")}
           </button>
         )}
       </div>
@@ -119,7 +122,7 @@ export function DiscordChannelPicker({
     : selected
       ? channelLabel(selected, byId)
       : value
-        ? `Unknown channel (${value})`
+        ? t("Unknown channel ({id})", { id: value })
         : "";
   // Saved id missing from the loaded list — usually a channel that was
   // deleted on Discord (it drops out of the bot's cache), sometimes one the
@@ -142,12 +145,12 @@ export function DiscordChannelPicker({
         onBlur={() => setTimeout(() => setOpen(false), 150)}
         placeholder={
           mode === "forum"
-            ? "Search forum channels…"
+            ? t("Search forum channels…")
             : mode === "category"
-              ? "Search categories…"
+              ? t("Search categories…")
               : mode === "voice"
-                ? "Search voice channels…"
-                : "Search channels…"
+                ? t("Search voice channels…")
+                : t("Search channels…")
         }
         disabled={disabled}
         className="w-full disabled:cursor-not-allowed disabled:opacity-60"
@@ -166,12 +169,12 @@ export function DiscordChannelPicker({
                 }}
                 className="text-osrs-parchment-dark/70 hover:bg-osrs-bronze/20 border-osrs-bronze/20 flex w-full items-center border-b px-3 py-2 text-left italic"
               >
-                — No channel —
+                {t("— No channel —")}
               </button>
             </li>
           )}
           {matches.length === 0 ? (
-            <li className="text-osrs-parchment-dark/60 px-3 py-2">No matching channels.</li>
+            <li className="text-osrs-parchment-dark/60 px-3 py-2">{t("No matching channels.")}</li>
           ) : (
             matches.map((c, i) => {
               // Group headers: when a run of threads starts, name the forum
@@ -185,7 +188,9 @@ export function DiscordChannelPicker({
                 <li key={c.id}>
                   {startsThreadRun && parent && (
                     <div className="text-osrs-gold-bright/80 border-osrs-bronze/20 border-t px-3 pt-2 pb-1 text-xs font-semibold">
-                      {parent.type === "forum" ? "Forum" : "Threads in"} #{parent.name}
+                      {parent.type === "forum"
+                        ? t("Forum #{name}", { name: parent.name })
+                        : t("Threads in #{name}", { name: parent.name })}
                     </div>
                   )}
                   <button
@@ -203,9 +208,9 @@ export function DiscordChannelPicker({
                     <span className="truncate">{c.type === "thread" ? c.name : channelLabel(c, byId)}</span>
                     <span className="flex shrink-0 items-center gap-2">
                       {c.type === "thread" && (
-                        <span className="text-osrs-parchment-dark/50 text-xs">thread</span>
+                        <span className="text-osrs-parchment-dark/50 text-xs">{t("thread")}</span>
                       )}
-                      {c.id === value && <span className="text-osrs-gold-bright text-xs">selected</span>}
+                      {c.id === value && <span className="text-osrs-gold-bright text-xs">{t("selected")}</span>}
                     </span>
                   </button>
                 </li>
@@ -216,16 +221,22 @@ export function DiscordChannelPicker({
       )}
       {unknown && !open && (
         <p className="mt-1 text-xs text-amber-300/90">
-          This channel no longer exists on Discord (or the bot can&apos;t see it).{" "}
-          <button
-            type="button"
-            onClick={() => onChange("")}
-            disabled={disabled}
-            className="text-osrs-gold-bright underline hover:no-underline disabled:opacity-50"
-          >
-            Clear it
-          </button>{" "}
-          or pick another channel, then save.
+          {rich(
+            t,
+            "This channel no longer exists on Discord (or the bot can't see it). <clear>Clear it</clear> or pick another channel, then save.",
+            {
+              clear: (c) => (
+                <button
+                  type="button"
+                  onClick={() => onChange("")}
+                  disabled={disabled}
+                  className="text-osrs-gold-bright underline hover:no-underline disabled:opacity-50"
+                >
+                  {c}
+                </button>
+              ),
+            },
+          )}
         </p>
       )}
       <button
@@ -234,7 +245,7 @@ export function DiscordChannelPicker({
         disabled={disabled}
         className="text-osrs-parchment-dark/60 hover:text-osrs-gold-bright mt-1 text-xs disabled:opacity-50"
       >
-        Enter a channel ID manually instead
+        {t("Enter a channel ID manually instead")}
       </button>
     </div>
   );
@@ -247,13 +258,12 @@ export function DiscordChannelPicker({
  * the bot resolves it at send time, threads included).
  */
 export function ChannelListDelayHint({ className = "" }: { className?: string }) {
+  const t = useT();
   return (
     <p className={`text-osrs-parchment-dark/60 text-xs ${className}`}>
-      Just created a channel or thread on Discord? Due to Discord rate limits it can take up to ~5
-      minutes to appear in these lists (usually much less — reload the page after a moment). You can
-      skip the wait by pasting its ID directly: enable Developer Mode in Discord (Settings →
-      Advanced), then right-click the channel or thread → Copy ID. Threads inside forum channels
-      work too.
+      {t(
+        "Just created a channel or thread on Discord? Due to Discord rate limits it can take up to ~5 minutes to appear in these lists (usually much less — reload the page after a moment). You can skip the wait by pasting its ID directly: enable Developer Mode in Discord (Settings → Advanced), then right-click the channel or thread → Copy ID. Threads inside forum channels work too.",
+      )}
     </p>
   );
 }

@@ -11,6 +11,9 @@ import {
   type FeedbackAttribution,
   type FeedbackGroup,
 } from "@droptracker/api-types";
+import { msg, type Translator } from "@/lib/i18n";
+
+// i18n-area: common
 
 /** The card waits this long after the page settles, and longer than a
  * pop-up notice so the two never open on top of each other. */
@@ -40,16 +43,18 @@ export function defaultAttribution(groupId: number | null): FeedbackAttribution 
 
 export function attributionOptions(
   hasGroup: boolean,
+  t?: Translator,
 ): { value: FeedbackAttribution; label: string }[] {
+  const say = (s: string) => (t ? t(s) : s);
   return hasGroup
     ? [
-        { value: "clan", label: "Clan name only" },
-        { value: "full", label: "My name and clan" },
-        { value: "anon", label: "Anonymous" },
+        { value: "clan", label: say(msg("Clan name only")) },
+        { value: "full", label: say(msg("My name and clan")) },
+        { value: "anon", label: say(msg("Anonymous")) },
       ]
     : [
-        { value: "full", label: "My name" },
-        { value: "anon", label: "Anonymous" },
+        { value: "full", label: say(msg("My name")) },
+        { value: "anon", label: say(msg("Anonymous")) },
       ];
 }
 
@@ -87,9 +92,10 @@ export function draftGap(draft: FeedbackDraft): "score" | "words" | null {
 }
 
 /** What to tell the visitor about `draftGap`. */
-export function gapMessage(gap: "score" | "words" | null): string | null {
-  if (gap === "score") return "Pick a score to send.";
-  if (gap === "words") return "Tell us why in a sentence or two (in either box) to send this.";
+export function gapMessage(gap: "score" | "words" | null, t?: Translator): string | null {
+  const say = (s: string) => (t ? t(s) : s);
+  if (gap === "score") return say(msg("Pick a score to send."));
+  if (gap === "words") return say(msg("Tell us why in a sentence or two (in either box) to send this."));
   return null;
 }
 

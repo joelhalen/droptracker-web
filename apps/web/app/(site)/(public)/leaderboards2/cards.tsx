@@ -6,6 +6,8 @@
  * above that overlay with `.lb2-raise`, which keeps them clickable without
  * nesting anchors.
  */
+"use client";
+
 import Link from "next/link";
 import type { Route } from "next";
 import { NameTile } from "@/components/ui";
@@ -15,6 +17,7 @@ import { resolveFlair } from "@/lib/tier-flair";
 import { formatGp } from "@/lib/format";
 import { clanIcon, gpTier, type CardEntry } from "./board-data";
 import { ClanIcon } from "./clan-icon";
+import { useT } from "@/lib/i18n/areas/players";
 
 type CardProps = {
   entry: CardEntry;
@@ -57,18 +60,22 @@ function Bar({ value, leader }: { value: number; leader: number }) {
 
 /** "365 members · 130 active", the grid card's one-line roster summary. */
 function ClanMeta({ entry, phrase }: { entry: CardEntry; phrase: string }) {
+  const t = useT();
   const parts: string[] = [];
-  if (entry.member_count != null) parts.push(`${entry.member_count.toLocaleString("en-US")} members`);
-  if (entry.active_count != null) parts.push(`${entry.active_count.toLocaleString("en-US")} active`);
+  if (entry.member_count != null)
+    parts.push(t("{count} members", { count: entry.member_count.toLocaleString("en-US") }));
+  if (entry.active_count != null)
+    parts.push(t("{count} active", { count: entry.active_count.toLocaleString("en-US") }));
   if (!parts.length) return null;
   return (
-    <p className="lb2-meta" title={`Active = members with loot tracked ${phrase}`}>
+    <p className="lb2-meta" title={t("Active = members with loot tracked {phrase}", { phrase })}>
       {parts.join(" · ")}
     </p>
   );
 }
 
 export function GroupCard({ entry, leader, phrase, podium }: CardProps) {
+  const t = useT();
   const flair = resolveFlair(entry.flair?.style);
   const icon = clanIcon(entry.icon_url);
   const href = entityPath("groups", entry.id, entry.name);
@@ -79,11 +86,15 @@ export function GroupCard({ entry, leader, phrase, podium }: CardProps) {
       data-flair={entry.flair?.style}
       data-podium={podium ? entry.rank : undefined}
     >
-      <Link href={href} className="lb2-card-link" aria-label={`${entry.name}, rank ${entry.rank}`} />
+      <Link
+        href={href}
+        className="lb2-card-link"
+        aria-label={t("{name}, rank {rank}", { name: entry.name, rank: entry.rank })}
+      />
       <header className="lb2-card-head">
         <Rank rank={entry.rank} />
         {entry.flair && flair && (
-          <span className="lb2-tier" title={`${entry.flair.tier_name} supporter`}>
+          <span className="lb2-tier" title={t("{tier} supporter", { tier: entry.flair.tier_name })}>
             <span aria-hidden>{flair.marker}</span> {entry.flair.tier_name}
           </span>
         )}
@@ -107,13 +118,13 @@ export function GroupCard({ entry, leader, phrase, podium }: CardProps) {
         <dl className="lb2-stats">
           {entry.member_count != null && (
             <div>
-              <dt>Members</dt>
+              <dt>{t("Members")}</dt>
               <dd>{entry.member_count.toLocaleString("en-US")}</dd>
             </div>
           )}
           {entry.active_count != null && (
-            <div title={`Members with loot tracked ${phrase}`}>
-              <dt>Active</dt>
+            <div title={t("Members with loot tracked {phrase}", { phrase })}>
+              <dt>{t("Active")}</dt>
               <dd>{entry.active_count.toLocaleString("en-US")}</dd>
             </div>
           )}
@@ -122,7 +133,7 @@ export function GroupCard({ entry, leader, phrase, podium }: CardProps) {
 
       {entry.top_player && (
         <p className="lb2-top">
-          <span className="lb2-top-label">Top earner</span>
+          <span className="lb2-top-label">{t("Top earner")}</span>
           <Link
             href={entityPath("players", entry.top_player.id, entry.top_player.name)}
             className="lb2-raise lb2-top-name"
@@ -142,6 +153,7 @@ export function PlayerCard({
   podium,
   flash,
 }: Omit<CardProps, "phrase"> & { flash?: boolean }) {
+  const t = useT();
   const href = entityPath("players", entry.id, entry.name);
   return (
     <article
@@ -150,7 +162,11 @@ export function PlayerCard({
       data-podium={podium ? entry.rank : undefined}
       data-hit={flash ? "true" : undefined}
     >
-      <Link href={href} className="lb2-card-link" aria-label={`${entry.name}, rank ${entry.rank}`} />
+      <Link
+        href={href}
+        className="lb2-card-link"
+        aria-label={t("{name}, rank {rank}", { name: entry.name, rank: entry.rank })}
+      />
       <header className="lb2-card-head">
         <Rank rank={entry.rank} />
         {entry.badges?.length ? (
@@ -180,7 +196,7 @@ export function PlayerCard({
               )}
             </p>
           ) : (
-            <p className="lb2-desc">No clan</p>
+            <p className="lb2-desc">{t("No clan")}</p>
           )}
         </div>
       </div>

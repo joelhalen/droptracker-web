@@ -28,6 +28,8 @@ import {
   type SearchKind,
   type Suggestion,
 } from "@/lib/search-suggestions";
+import { useT } from "@/lib/i18n/areas/common";
+import { msg } from "@/lib/i18n";
 
 export type { SearchKind };
 
@@ -48,7 +50,7 @@ const BUTTON_SIZES = {
 
 export function EntitySearch({
   kinds = ALL_SEARCH_KINDS,
-  placeholder = "Find a player, clan, boss or item…",
+  placeholder = msg("Find a player, clan, boss or item…"),
   initial = "",
   size = "md",
   withButton = false,
@@ -75,6 +77,7 @@ export function EntitySearch({
   includeDocs?: boolean;
   className?: string;
 }) {
+  const t = useT();
   const router = useRouter();
   const listboxId = useId();
   const [q, setQ] = useState(initial);
@@ -107,7 +110,7 @@ export function EntitySearch({
         .then((res) => (res.ok ? res.json() : { players: [], groups: [] }))
         .then((results: SearchResults & { docs?: DocSearchHit[] }) => {
           if (cancelled) return;
-          setSuggestions(toSuggestions(results, kindsKey.split(",") as SearchKind[]));
+          setSuggestions(toSuggestions(results, kindsKey.split(",") as SearchKind[], t));
           setDocHits(includeDocs ? (results.docs ?? []) : []);
           setActive(-1);
           setSearched(true);
@@ -121,7 +124,7 @@ export function EntitySearch({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [q, interacted, kindsKey, includeDocs]);
+  }, [q, interacted, kindsKey, includeDocs, t]);
 
   // Close the popup when clicking anywhere outside the component.
   useEffect(() => {
@@ -201,8 +204,8 @@ export function EntitySearch({
             }}
             onFocus={() => searched && setOpen(true)}
             onKeyDown={onKeyDown}
-            placeholder={placeholder}
-            aria-label={placeholder}
+            placeholder={t(placeholder)}
+            aria-label={t(placeholder)}
             role="combobox"
             aria-expanded={showDropdown}
             aria-controls={listboxId}
@@ -214,7 +217,7 @@ export function EntitySearch({
         </div>
         {withButton && (
           <button type="submit" className={BUTTON_SIZES[size]}>
-            Search
+            {t("Search")}
           </button>
         )}
       </form>
@@ -250,7 +253,7 @@ export function EntitySearch({
                 </span>
                 {showKindBadge && (
                   <span className="text-osrs-parchment-dark/50 border-osrs-bronze/30 shrink-0 rounded border px-1.5 py-0.5 text-[10px] tracking-wide uppercase">
-                    {SEARCH_KIND_LABELS[s.kind]}
+                    {t(SEARCH_KIND_LABELS[s.kind])}
                   </span>
                 )}
               </button>
@@ -261,7 +264,7 @@ export function EntitySearch({
               role="presentation"
               className="text-osrs-parchment-dark/50 border-osrs-bronze/30 border-t px-4 pt-2 pb-1 text-[10px] tracking-wide uppercase"
             >
-              Docs
+              {t("Docs")}
             </li>
           )}
           {docHits.map((d, j) => {
@@ -296,7 +299,7 @@ export function EntitySearch({
           })}
           {rowCount === 0 && (
             <li className="text-osrs-parchment-dark/60 px-4 py-3 text-sm">
-              No matches — press Enter for full search.
+              {t("No matches — press Enter for full search.")}
             </li>
           )}
           <li className="border-osrs-bronze/30 border-t">
@@ -306,7 +309,7 @@ export function EntitySearch({
               onMouseEnter={() => setActive(-1)}
               className="text-osrs-gold-bright hover:bg-osrs-bronze/10 w-full px-4 py-2.5 text-left text-sm font-medium"
             >
-              View all results for “{q.trim()}” →
+              {t("View all results for “{query}” →", { query: q.trim() })}
             </button>
           </li>
         </ul>

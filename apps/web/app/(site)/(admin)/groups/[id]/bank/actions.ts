@@ -10,13 +10,15 @@ import type {
 } from "@droptracker/api-types";
 import { api, ApiError } from "@/lib/api";
 import { getUser, canAdminGroup } from "@/lib/auth";
+import { getT } from "@/lib/i18n/server";
 
 type Result<T = object> = ({ ok: true } & T) | { ok: false; message: string };
 
 async function assertAdmin(groupId: number) {
   const user = await getUser();
   if (!user || !canAdminGroup(user, groupId)) {
-    throw new Error("Forbidden: you do not administer this group.");
+    const t = await getT();
+    throw new Error(t("Forbidden: you do not administer this group."));
   }
 }
 

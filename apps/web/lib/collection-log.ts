@@ -7,7 +7,9 @@
  * unlock happened. Reconciling them is the only real logic on this page, so it
  * lives here rather than inside the component.
  */
+// i18n-area: players
 import type { CollectionLogDetail, CollectionLogItem } from "@droptracker/api-types";
+import type { Translator } from "@/lib/i18n";
 
 /**
  * The status line under a slot's name in its hover card.
@@ -18,7 +20,15 @@ import type { CollectionLogDetail, CollectionLogItem } from "@droptracker/api-ty
  * case names the real reason instead — the same one the page-level banner
  * gives when the game's slot count runs ahead of what we have recorded.
  */
-export function slotStatus(item: CollectionLogItem, detail?: CollectionLogDetail): string {
+export function slotStatus(item: CollectionLogItem, detail?: CollectionLogDetail, t?: Translator): string {
+  if (t) {
+    if (item.obtained) {
+      return item.quantity > 1
+        ? t("Obtained · ×{quantity}", { quantity: item.quantity.toLocaleString() })
+        : t("Obtained");
+    }
+    return detail ? t("Not in the last sync") : t("Not obtained");
+  }
   if (item.obtained) {
     return item.quantity > 1 ? `Obtained · ×${item.quantity.toLocaleString()}` : "Obtained";
   }

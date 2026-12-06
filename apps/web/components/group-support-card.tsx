@@ -12,6 +12,8 @@ import type { GroupSubscriptionSummary } from "@droptracker/api-types";
 import { getErrorMessage } from "@/lib/errors";
 import { Alert, Button, Card, TierBadge, buttonVariants } from "@/components/ui";
 import { contributeToGroup } from "@/app/(site)/(public)/groups/[id]/actions";
+import { useT } from "@/lib/i18n/areas/groups";
+import { rich } from "@/lib/i18n";
 
 const fmtUsd = (cents: number) => `$${(cents / 100).toFixed(cents % 100 ? 2 : 0)}`;
 
@@ -24,11 +26,13 @@ export function GroupSupportCard({
   summary: GroupSubscriptionSummary;
   signedIn: boolean;
 }) {
+  const t = useT();
   const [pending, startTransition] = useTransition();
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const next = summary.next_tier;
+  const highlight = { b: (c: React.ReactNode) => <span className="text-osrs-parchment">{c}</span> };
 
   const onContribute = () => {
     if (!next) return;
@@ -40,10 +44,10 @@ export function GroupSupportCard({
         if (url) {
           window.location.href = url;
         } else {
-          setNotice("Billing is not configured in this environment yet.");
+          setNotice(t("Billing is not configured in this environment yet."));
         }
       } catch (err) {
-        setError(getErrorMessage(err, "Couldn't start the contribution. Please try again."));
+        setError(getErrorMessage(err, t("Couldn't start the contribution. Please try again.")));
       }
     });
   };
@@ -53,33 +57,40 @@ export function GroupSupportCard({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="text-osrs-gold flex items-center gap-2 font-semibold">
-            Support this clan
+            {t("Support this clan")}
             {summary.tier_key && (
               <TierBadge tierKey={summary.tier_key} name={summary.tier_name ?? undefined} />
             )}
           </div>
           <p className="text-osrs-parchment-dark/70 mt-0.5 text-sm">
             {summary.tier_key ? (
-              <>
-                Members pool {fmtUsd(summary.total_monthly_cents)}/mo for{" "}
-                <span className="text-osrs-parchment">{summary.tier_name}</span>
-                {next && (
-                  <>
-                    {" "}
-                    — {fmtUsd(next.delta_cents)}/mo more unlocks{" "}
-                    <span className="text-osrs-parchment">{next.name}</span>
-                  </>
-                )}
-                .
-              </>
+              next ? (
+                rich(
+                  t,
+                  "Members pool {amount}/mo for <b>{tier}</b> — {delta}/mo more unlocks <b>{next}</b>.",
+                  highlight,
+                  {
+                    amount: fmtUsd(summary.total_monthly_cents),
+                    tier: summary.tier_name ?? "",
+                    delta: fmtUsd(next.delta_cents),
+                    next: next.name,
+                  },
+                )
+              ) : (
+                rich(t, "Members pool {amount}/mo for <b>{tier}</b>.", highlight, {
+                  amount: fmtUsd(summary.total_monthly_cents),
+                  tier: summary.tier_name ?? "",
+                })
+              )
             ) : next ? (
-              <>
-                Unlock <span className="text-osrs-parchment">{next.name}</span> perks for the
-                whole clan from {fmtUsd(next.delta_cents)}/mo — contributions from every member
-                add up.
-              </>
+              rich(
+                t,
+                "Unlock <b>{next}</b> perks for the whole clan from {delta}/mo — contributions from every member add up.",
+                highlight,
+                { next: next.name, delta: fmtUsd(next.delta_cents) },
+              )
             ) : (
-              "This clan enjoys the highest tier — thanks to its supporters!"
+              t("This clan enjoys the highest tier — thanks to its supporters!")
             )}
           </p>
         </div>
@@ -92,7 +103,7 @@ export function GroupSupportCard({
               disabled={pending}
               className="shrink-0"
             >
-              Contribute {fmtUsd(next.delta_cents)}/mo
+              {t("Contribute {amount}/mo", { amount: fmtUsd(next.delta_cents) })}
             </Button>
           ) : (
             <Link
@@ -100,7 +111,7 @@ export function GroupSupportCard({
               prefetch={false}
               className={buttonVariants({ variant: "ghost", size: "sm", className: "shrink-0" })}
             >
-              Sign in to contribute
+              {t("Sign in to contribute")}
             </Link>
           ))}
       </div>

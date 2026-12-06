@@ -3,21 +3,35 @@ import Link from "next/link";
 import type { ResolveCandidate } from "@droptracker/api-types";
 import type { EntityKind } from "@/lib/slug";
 import { Card, NameTile } from "@/components/ui";
+import { msg, intlLocale, type Translator } from "@/lib/i18n";
+import { getT } from "@/lib/i18n/server";
 
-const KIND_LABEL: Record<EntityKind, string> = {
-  groups: "groups",
-  players: "players",
-  npcs: "NPCs",
-  items: "items",
+const KIND_HEADING: Record<EntityKind, string> = {
+  groups: msg("Multiple groups named “{slug}”"),
+  players: msg("Multiple players named “{slug}”"),
+  npcs: msg("Multiple NPCs named “{slug}”"),
+  items: msg("Multiple items named “{slug}”"),
+};
+
+const KIND_HINT: Record<EntityKind, string> = {
+  groups: msg("More than one group shares this name — pick the one you’re looking for."),
+  players: msg("More than one player shares this name — pick the one you’re looking for."),
+  npcs: msg("More than one NPC shares this name — pick the one you’re looking for."),
+  items: msg("More than one item shares this name — pick the one you’re looking for."),
 };
 
 /** One-line distinguishing detail per candidate (fields are kind-specific). */
-function subtitle(c: ResolveCandidate): string | null {
+function subtitle(t: Translator, c: ResolveCandidate): string | null {
   const bits: string[] = [];
-  if (typeof c.member_count === "number") bits.push(`${c.member_count.toLocaleString()} members`);
-  if (c.total_loot) bits.push(`${c.total_loot.value_formatted} this month`);
+  if (typeof c.member_count === "number")
+    bits.push(t("{count} members", { count: c.member_count.toLocaleString() }));
+  if (c.total_loot) bits.push(t("{loot} this month", { loot: c.total_loot.value_formatted }));
   if (typeof c.created_ts === "number") {
-    bits.push(`created ${new Date(c.created_ts * 1000).toLocaleDateString()}`);
+    bits.push(
+      t("created {date}", {
+        date: new Date(c.created_ts * 1000).toLocaleDateString(intlLocale(t.locale)),
+      }),
+    );
   }
   return bits.length ? bits.join(" · ") : null;
 }
@@ -27,7 +41,7 @@ function subtitle(c: ResolveCandidate): string | null {
  * collision). Each candidate links to its guaranteed-unique id URL. NPC/item
  * duplicate names collapse to a primary id, so those never reach this page.
  */
-export function EntityDisambiguation({
+export async function EntityDisambiguation({
   kind,
   slug,
   candidates,
@@ -36,21 +50,21 @@ export function EntityDisambiguation({
   slug: string;
   candidates: ResolveCandidate[];
 }) {
+  const t = await getT();
   return (
     <div className="mx-auto max-w-xl space-y-6">
       <header className="space-y-1">
         <h1 className="text-osrs-gold text-2xl font-bold">
-          Multiple {KIND_LABEL[kind]} named “{slug}”
+          {t(KIND_HEADING[kind], { slug })}
         </h1>
         <p className="text-osrs-parchment-dark/70 text-sm">
-          More than one {KIND_LABEL[kind].replace(/s$/, "")} shares this name — pick the one you’re
-          looking for.
+          {t(KIND_HINT[kind])}
         </p>
       </header>
       <Card padding="p-2">
         <ul className="divide-osrs-bronze/15 divide-y">
           {candidates.map((c) => {
-            const sub = subtitle(c);
+            const sub = subtitle(t, c);
             return (
               <li key={c.id}>
                 <Link

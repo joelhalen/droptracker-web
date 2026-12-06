@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { api } from "@/lib/api";
 import { getUser } from "@/lib/auth";
+import { getT } from "@/lib/i18n/server";
 import { EventTeamsBoard } from "@/components/event-teams-board";
 import { CompetitionStandings } from "@/components/competition-standings";
 import { isCompetitionKind, isTeamRace } from "@/lib/competition";
@@ -14,14 +15,15 @@ type Params = Promise<{ id: string }>;
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { id } = await params;
+  const t = await getT();
   try {
     const event = await api.event(Number(id));
     return {
-      title: `Teams — ${event.name}`,
-      description: `Team standings and contributions for ${event.name}.`,
+      title: t("Teams — {name}", { name: event.name }),
+      description: t("Team standings and contributions for {name}.", { name: event.name }),
     };
   } catch {
-    return { title: "Teams" };
+    return { title: t("Teams") };
   }
 }
 

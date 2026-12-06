@@ -10,11 +10,19 @@ import {
   joinEvent as joinEventAction,
   leaveEvent as leaveEventAction,
 } from "@/app/(site)/(public)/events/[id]/actions";
+import { rich, type RichTags } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/events";
 
 const field =
   "border-osrs-bronze/40 bg-osrs-brown-dark/40 focus:border-osrs-gold rounded border px-3 py-2 text-sm outline-none";
 
 type LinkedPlayer = { id: number; name: string };
+
+/** Rich-text tags for "<name> is on <team>" lines: the name in gold, the rest dimmed. */
+const DIM: RichTags = {
+  n: (c) => <span className="text-osrs-gold-bright">{c}</span>,
+  d: (c) => <span className="text-osrs-parchment-dark/60">{c}</span>,
+};
 
 type JoinFn = (
   eventId: number,
@@ -46,6 +54,7 @@ export function EventJoinPanel({
   /** Called after a successful join/leave; defaults to router.refresh(). */
   onChanged?: () => void;
 }) {
+  const t = useT();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -56,7 +65,7 @@ export function EventJoinPanel({
   /** Teams the viewer may join on clan-vs-clan events (their clan's teams only). */
   const eligibleTeams = useMemo(() => {
     if (!isClanVsClan) return event.teams;
-    return event.teams.filter((t) => t.group_id != null && viewerGids.has(t.group_id));
+    return event.teams.filter((tm) => tm.group_id != null && viewerGids.has(tm.group_id));
   }, [event.teams, isClanVsClan, viewerGids]);
 
   // Which of the viewer's players are already on a team (derived from the
@@ -113,7 +122,7 @@ export function EventJoinPanel({
   if (!selfSignupMode && memberships.size === 0) {
     return (
       <p className="text-osrs-parchment-dark/60 text-sm">
-        Teams for this event are assigned by the event admins.
+        {t("Teams for this event are assigned by the event admins.")}
       </p>
     );
   }
@@ -122,7 +131,7 @@ export function EventJoinPanel({
   if (!signupsOpen && memberships.size === 0 && pooledIds.size === 0) {
     return (
       <p className="text-osrs-parchment-dark/60 text-sm">
-        Sign-ups closed when this event began. Ask an event admin if you still want in.
+        {t("Sign-ups closed when this event began. Ask an event admin if you still want in.")}
       </p>
     );
   }
@@ -130,13 +139,16 @@ export function EventJoinPanel({
   if (!players) {
     return (
       <p className="text-osrs-parchment-dark/70 text-sm">
-        <Link
-          href={`/api/auth/login?redirect=${encodeURIComponent(`/events/${event.id}`)}`}
-          className="text-osrs-gold-bright hover:underline"
-        >
-          Sign in
-        </Link>{" "}
-        to join this event.
+        {rich(t, "<a>Sign in</a> to join this event.", {
+          a: (c) => (
+            <Link
+              href={`/api/auth/login?redirect=${encodeURIComponent(`/events/${event.id}`)}`}
+              className="text-osrs-gold-bright hover:underline"
+            >
+              {c}
+            </Link>
+          ),
+        })}
       </p>
     );
   }
@@ -144,7 +156,7 @@ export function EventJoinPanel({
   if (players.length === 0) {
     return (
       <p className="text-osrs-parchment-dark/60 text-sm">
-        Link an OSRS account to your profile to join this event.
+        {t("Link an OSRS account to your profile to join this event.")}
       </p>
     );
   }
@@ -163,7 +175,7 @@ export function EventJoinPanel({
         if (onChanged) onChanged();
         else router.refresh();
       } catch (err) {
-        setError(getErrorMessage(err, "Couldn't join the event. Please try again."));
+        setError(getErrorMessage(err, t("Couldn't join the event. Please try again.")));
       }
     });
   };
@@ -176,7 +188,7 @@ export function EventJoinPanel({
         if (onChanged) onChanged();
         else router.refresh();
       } catch (err) {
-        setError(getErrorMessage(err, "Couldn't leave the event. Please try again."));
+        setError(getErrorMessage(err, t("Couldn't leave the event. Please try again.")));
       }
     });
   };
@@ -200,14 +212,13 @@ export function EventJoinPanel({
 
       {clanRecruiting && (
         <p className="text-osrs-gold-bright/90 text-sm">
-          Your clan is recruiting for this event — opt in below to join your clan&apos;s team.
+          {t("Your clan is recruiting for this event — opt in below to join your clan's team.")}
         </p>
       )}
 
       {noEligibleTeams && (
         <p className="text-osrs-parchment-dark/60 text-sm">
-          None of your clans have a team on this event yet. Ask an event admin to create one for
-          your clan.
+          {t("None of your clans have a team on this event yet. Ask an event admin to create one for your clan.")}
         </p>
       )}
 
@@ -219,17 +230,21 @@ export function EventJoinPanel({
             className="border-osrs-bronze/20 flex items-center justify-between rounded border px-3 py-2 text-sm"
           >
             <span>
-              <span className="text-osrs-gold-bright">{player?.name ?? `Player ${pid}`}</span>
-              <span className="text-osrs-parchment-dark/60">
-                {solo ? " is entered — competing on their own" : ` is on ${m.teamName}`}
-              </span>
+              {solo
+                ? rich(t, "<n>{name}</n><d> is entered — competing on their own</d>", DIM, {
+                    name: player?.name ?? t("Player {id}", { id: pid }),
+                  })
+                : rich(t, "<n>{name}</n><d> is on {team}</d>", DIM, {
+                    name: player?.name ?? t("Player {id}", { id: pid }),
+                    team: m.teamName,
+                  })}
             </span>
             <button
               onClick={() => onLeave(pid)}
               disabled={pending}
               className="text-osrs-red hover:bg-osrs-red/10 rounded px-2 py-1 text-xs disabled:opacity-50"
             >
-              Leave
+              {t("Leave")}
             </button>
           </div>
         );
@@ -244,18 +259,16 @@ export function EventJoinPanel({
             className="border-osrs-bronze/20 flex items-center justify-between rounded border px-3 py-2 text-sm"
           >
             <span>
-              <span className="text-osrs-gold-bright">{player?.name ?? `Player ${pid}`}</span>
-              <span className="text-osrs-parchment-dark/60">
-                {" "}
-                is in the sign-up pool — teams are assigned later.
-              </span>
+              {rich(t, "<n>{name}</n><d> is in the sign-up pool — teams are assigned later.</d>", DIM, {
+                name: player?.name ?? t("Player {id}", { id: pid }),
+              })}
             </span>
             <button
               onClick={() => onLeave(pid)}
               disabled={pending}
               className="text-osrs-red hover:bg-osrs-red/10 rounded px-2 py-1 text-xs disabled:opacity-50"
             >
-              Withdraw
+              {t("Withdraw")}
             </button>
           </div>
         );
@@ -263,7 +276,7 @@ export function EventJoinPanel({
 
       {oneAccount && hasEntry && (
         <p className="text-osrs-parchment-dark/50 text-xs">
-          One account per person takes part — you&apos;re in!
+          {t("One account per person takes part — you're in!")}
         </p>
       )}
 
@@ -274,7 +287,9 @@ export function EventJoinPanel({
         <form onSubmit={onJoin} className="space-y-2">
           <label className="block text-sm">
             <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
-              Enter with {oneAccount ? <strong>one account</strong> : "an account"}
+              {oneAccount
+                ? rich(t, "Enter with <b>one account</b>", { b: (c) => <strong>{c}</strong> })
+                : t("Enter with an account")}
             </span>
             <select
               value={playerId}
@@ -289,22 +304,22 @@ export function EventJoinPanel({
             </select>
             {oneAccount && (
               <span className="text-osrs-parchment-dark/50 mt-1 block text-xs">
-                You take part with a single account — choose which one.
+                {t("You take part with a single account — choose which one.")}
               </span>
             )}
           </label>
 
           {selfJoin && eligibleTeams.length > 1 && (
             <label className="block text-sm">
-              <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">Team</span>
+              <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">{t("Team")}</span>
               <select
                 value={teamId}
                 onChange={(e) => setTeamId(e.target.value ? Number(e.target.value) : "")}
                 className={`${field} w-full`}
               >
-                {eligibleTeams.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name} ({t.member_count} players)
+                {eligibleTeams.map((tm) => (
+                  <option key={tm.id} value={tm.id}>
+                    {t("{team} ({count} players)", { team: tm.name, count: tm.member_count })}
                   </option>
                 ))}
               </select>
@@ -313,32 +328,31 @@ export function EventJoinPanel({
 
           {autoAssign && (
             <p className="text-osrs-parchment-dark/50 text-xs">
-              You&apos;ll be placed on {isClanVsClan ? "your clan's" : "the"} smallest team
-              automatically.
+              {isClanVsClan
+                ? t("You'll be placed on your clan's smallest team automatically.")
+                : t("You'll be placed on the smallest team automatically.")}
             </p>
           )}
 
           {solo && (
             <p className="text-osrs-parchment-dark/50 text-xs">
-              It&apos;s a free-for-all — you compete on your own, ranked against every other
-              player.
+              {t("It's a free-for-all — you compete on your own, ranked against every other player.")}
             </p>
           )}
 
           {pool && (
             <p className="text-osrs-parchment-dark/50 text-xs">
-              You&apos;ll join the sign-up pool. Admins build the teams once sign-ups
-              close — keep an eye on this page.
+              {t("You'll join the sign-up pool. Admins build the teams once sign-ups close — keep an eye on this page.")}
             </p>
           )}
 
           {event.join_requires_code && (
             <label className="block text-sm">
-              <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">Join code</span>
+              <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">{t("Join code")}</span>
               <input
                 value={joinCode}
                 onChange={(e) => setJoinCode(e.target.value)}
-                placeholder="Code from your event admin"
+                placeholder={t("Code from your event admin")}
                 className={`${field} w-full`}
               />
             </label>
@@ -350,7 +364,7 @@ export function EventJoinPanel({
             disabled={pending || playerId === "" || (event.join_requires_code && !joinCode.trim())}
             className="w-full"
           >
-            {pending ? "Signing up…" : "Sign up!"}
+            {pending ? t("Signing up…") : t("Sign up!")}
           </Button>
         </form>
       )}

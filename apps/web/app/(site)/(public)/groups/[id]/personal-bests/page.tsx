@@ -7,6 +7,7 @@ import { resolveRef, resolveIdOrRedirect } from "@/lib/entity-ref";
 import { PbBoards } from "@/components/pb-boards";
 import { PbBossPicker } from "@/components/pb-boss-picker";
 import { EmptyState } from "@/components/ui";
+import { getT } from "@/lib/i18n/server";
 
 export const revalidate = 120;
 
@@ -19,14 +20,15 @@ function parseId(raw: string | undefined): number | null {
 }
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
+  const t = await getT();
   const ref = await resolveRef("group", (await params).id).catch(() => null);
-  if (!ref || ref.ambiguous) return { title: "Personal Bests" };
+  if (!ref || ref.ambiguous) return { title: t("Personal Bests") };
   const index = await api.pbBosses(ref.id);
   const name = index.group_name;
   return {
-    title: name ? `${name} — Personal Bests` : "Personal Bests",
+    title: name ? t("{name} — Personal Bests", { name }) : t("Personal Bests"),
     description: name
-      ? `The fastest kill times held by members of ${name}, ranked per boss and team size.`
+      ? t("The fastest kill times held by members of {name}, ranked per boss and team size.", { name })
       : undefined,
   };
 }
@@ -56,6 +58,7 @@ export default async function GroupPersonalBestsPage({
   // Keep the caller's URL form (slug or id) in this page's own nav links.
   const base = `/groups/${segment}`;
   const basePath = `${base}/personal-bests`;
+  const t = await getT();
 
   return (
     <div className="space-y-6">
@@ -65,26 +68,25 @@ export default async function GroupPersonalBestsPage({
             href={base as Route}
             className="text-osrs-parchment-dark/60 text-sm hover:text-osrs-gold-bright"
           >
-            ← {index.group_name ?? "Group"}
+            ← {index.group_name ?? t("Group")}
           </Link>
-          <h1 className="text-osrs-gold mt-1 text-2xl font-bold">Personal bests</h1>
+          <h1 className="text-osrs-gold mt-1 text-2xl font-bold">{t("Personal bests")}</h1>
           <p className="text-osrs-parchment-dark/70 mt-1 text-sm">
-            Kill-time leaderboards among this clan&apos;s members, with each time&apos;s global
-            standing.
+            {t("Kill-time leaderboards among this clan's members, with each time's global standing.")}
           </p>
         </div>
         <Link
           href={(selected !== undefined ? `/npcs/${selected}` : "/personal-bests") as Route}
           className="border-osrs-bronze/50 hover:bg-osrs-bronze/30 rounded border px-3 py-1.5 text-sm font-medium"
         >
-          Global boards →
+          {t("Global boards →")}
         </Link>
       </div>
 
       {index.bosses.length === 0 || !board ? (
         <EmptyState
-          title="No personal bests yet"
-          hint="Kill times appear here once members submit them with the RuneLite plugin."
+          title={t("No personal bests yet")}
+          hint={t("Kill times appear here once members submit them with the RuneLite plugin.")}
         />
       ) : (
         <>
@@ -97,7 +99,9 @@ export default async function GroupPersonalBestsPage({
               loading="lazy"
             />
             <span className="text-osrs-parchment-dark/60 text-sm">
-              {board.player_count.toLocaleString()} members ranked
+              {t.plural(board.player_count, "{n} member ranked", "{n} members ranked", {
+                n: board.player_count.toLocaleString(),
+              })}
             </span>
           </div>
           <PbBoards board={board} />

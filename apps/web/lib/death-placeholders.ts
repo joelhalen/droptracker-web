@@ -5,25 +5,27 @@
  * Single source for the embed editor's death token list and the death
  * message-list editor's token picker + sample preview values.
  */
+// i18n-area: groups
+import { msg } from "@/lib/i18n";
 
 export type PlaceholderDoc = { token: string; help: string; sample: string };
 
 export const DEATH_PLACEHOLDERS: PlaceholderDoc[] = [
-  { token: "{player_name}", help: "Player who died (links to their profile)", sample: "[RuneLite Ron](https://www.droptracker.io/players/1)" },
-  { token: "{player_name_plain}", help: "Player who died, with no profile link", sample: "RuneLite Ron" },
-  { token: "{source}", help: "What killed the player", sample: "Abyssal demon" },
-  { token: "{killer}", help: "Alias for {source}", sample: "Abyssal demon" },
-  { token: "{killer_combat_level}", help: "The killer's combat level (blank when unknown)", sample: "86" },
-  { token: "{location}", help: "Where the death occurred", sample: "Catacombs of Kourend" },
-  { token: "{region_name}", help: "The area the death happened in", sample: "Catacombs of Kourend" },
-  { token: "{region_id}", help: "OSRS region id", sample: "6551" },
-  { token: "{value_lost}", help: "GP value of the items lost (blank from plugins older than 6.0.4)", sample: "4.2M" },
-  { token: "{value_kept}", help: "GP value of the items kept (blank from plugins older than 6.0.4)", sample: "18.9M" },
-  { token: "{timestamp}", help: "When the death occurred", sample: "today" },
-  { token: "{plugin_version}", help: "RuneLite plugin version that submitted the event (empty if unknown)", sample: "5.4.0" },
-  { token: "{image_url}", help: "Screenshot URL (when submitted)", sample: "" },
-  { token: "{video_url}", help: "Video URL (when submitted)", sample: "" },
-  { token: "{video_link}", help: "Markdown link to the video", sample: "" },
+  { token: "{player_name}", help: msg("Player who died (links to their profile)"), sample: "[RuneLite Ron](https://www.droptracker.io/players/1)" },
+  { token: "{player_name_plain}", help: msg("Player who died, with no profile link"), sample: "RuneLite Ron" },
+  { token: "{source}", help: msg("What killed the player"), sample: "Abyssal demon" },
+  { token: "{killer}", help: msg("Alias for {source}"), sample: "Abyssal demon" },
+  { token: "{killer_combat_level}", help: msg("The killer's combat level (blank when unknown)"), sample: "86" },
+  { token: "{location}", help: msg("Where the death occurred"), sample: "Catacombs of Kourend" },
+  { token: "{region_name}", help: msg("The area the death happened in"), sample: "Catacombs of Kourend" },
+  { token: "{region_id}", help: msg("OSRS region id"), sample: "6551" },
+  { token: "{value_lost}", help: msg("GP value of the items lost (blank from plugins older than 6.0.4)"), sample: "4.2M" },
+  { token: "{value_kept}", help: msg("GP value of the items kept (blank from plugins older than 6.0.4)"), sample: "18.9M" },
+  { token: "{timestamp}", help: msg("When the death occurred"), sample: "today" },
+  { token: "{plugin_version}", help: msg("RuneLite plugin version that submitted the event (empty if unknown)"), sample: "5.4.0" },
+  { token: "{image_url}", help: msg("Screenshot URL (when submitted)"), sample: "" },
+  { token: "{video_url}", help: msg("Video URL (when submitted)"), sample: "" },
+  { token: "{video_link}", help: msg("Markdown link to the video"), sample: "" },
 ];
 
 /**
@@ -34,7 +36,7 @@ export const DEATH_PLACEHOLDERS: PlaceholderDoc[] = [
  */
 export const DEATH_MESSAGE_PLACEHOLDER: PlaceholderDoc = {
   token: "{death_message}",
-  help: "The death message: the member's own if your group allows those, else one of your death messages, else \"… has died!\"",
+  help: msg("The death message: the member's own if your group allows those, else one of your death messages, else \"… has died!\""),
   sample: "**RuneLite Ron** has died!",
 };
 

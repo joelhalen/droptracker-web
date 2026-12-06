@@ -12,6 +12,8 @@ import { EVENT_TASK_DIFFICULTIES } from "@droptracker/api-types";
 import { TASK_DIFFICULTY_LABELS } from "@/lib/events";
 import { boardTileTags } from "@/lib/board-tasks";
 import { EventTaskCombobox } from "@/components/event-task-search";
+import { msg } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/events";
 
 export type TileListRow = {
   label: string;
@@ -22,10 +24,10 @@ export type TileListRow = {
 };
 
 const KIND_LABELS: Record<TileListRow["tileKind"], string> = {
-  start: "Start",
+  start: msg("Start"),
   normal: "",
-  required: "Required stop",
-  finish: "Finish",
+  required: msg("Required stop"),
+  finish: msg("Finish"),
 };
 
 const field =
@@ -45,15 +47,16 @@ export function BoardTileList({
   /** Open the full tile editor for this tile (links, kind, points). */
   onOpen: (idx: number) => void;
 }) {
+  const t = useT();
   const [onlyEmpty, setOnlyEmpty] = useState(false);
   // Which tiles already pin each task, so a duplicate pin is visible in the
   // picker ("#12" next to a task that sits on tile 12).
   const tags = useMemo(
-    () => boardTileTags(tasks, tiles.map((t, idx) => ({ idx, task_id: t.taskId }))),
+    () => boardTileTags(tasks, tiles.map((tile, idx) => ({ idx, task_id: tile.taskId }))),
     [tasks, tiles],
   );
-  const assigned = tiles.filter((t) => t.taskId != null || t.difficulty).length;
-  const unplaced = tasks.filter((t) => !tags.has(t.id)).length;
+  const assigned = tiles.filter((tile) => tile.taskId != null || tile.difficulty).length;
+  const unplaced = tasks.filter((task) => !tags.has(task.id)).length;
   const rows = tiles
     .map((tile, idx) => ({ tile, idx }))
     .filter(({ tile }) => !onlyEmpty || (tile.taskId == null && !tile.difficulty));
@@ -62,8 +65,8 @@ export function BoardTileList({
     <div className="space-y-2">
       <div className="text-osrs-parchment-dark/70 flex flex-wrap items-center gap-3 text-xs">
         <span>
-          {assigned} of {tiles.length} tiles have a task
-          {unplaced > 0 && ` · ${unplaced} task${unplaced === 1 ? "" : "s"} not on any tile yet`}
+          {t("{assigned} of {total} tiles have a task", { assigned, total: tiles.length })}
+          {unplaced > 0 && ` · ${t.plural(unplaced, "{count} task not on any tile yet", "{count} tasks not on any tile yet")}`}
         </span>
         <label className="ml-auto flex items-center gap-1.5">
           <input
@@ -71,15 +74,15 @@ export function BoardTileList({
             checked={onlyEmpty}
             onChange={(e) => setOnlyEmpty(e.target.checked)}
           />
-          Only tiles without a task
+          {t("Only tiles without a task")}
         </label>
       </div>
 
       <div className="text-osrs-parchment-dark/50 hidden grid-cols-[3.5rem_minmax(0,1fr)_9rem_minmax(0,12rem)_4rem] gap-2 px-1 text-[11px] uppercase sm:grid">
-        <span>Tile</span>
-        <span>Pinned task</span>
-        <span>Or roll a tier</span>
-        <span>Label</span>
+        <span>{t("Tile")}</span>
+        <span>{t("Pinned task")}</span>
+        <span>{t("Or roll a tier")}</span>
+        <span>{t("Label")}</span>
         <span />
       </div>
       <ul className="divide-osrs-bronze/20 divide-y">
@@ -92,12 +95,14 @@ export function BoardTileList({
               <span className="text-osrs-gold font-semibold">#{idx}</span>
               {KIND_LABELS[tile.tileKind] && (
                 <span className="text-osrs-parchment-dark/60 block text-[11px]">
-                  {KIND_LABELS[tile.tileKind]}
+                  {t(KIND_LABELS[tile.tileKind])}
                 </span>
               )}
               {tile.jumpTo != null && (
                 <span className="text-osrs-parchment-dark/60 block text-[11px]">
-                  {tile.jumpTo > idx ? "Ladder" : "Chute"} to #{tile.jumpTo}
+                  {tile.jumpTo > idx
+                    ? t("Ladder to #{tile}", { tile: tile.jumpTo })
+                    : t("Chute to #{tile}", { tile: tile.jumpTo })}
                 </span>
               )}
             </span>
@@ -109,8 +114,8 @@ export function BoardTileList({
               onChange={(taskId) =>
                 onChange(idx, taskId != null ? { taskId, difficulty: null } : { taskId: null })
               }
-              placeholder="Find a task"
-              clearLabel="Unpin"
+              placeholder={t("Find a task")}
+              clearLabel={t("Unpin")}
             />
             <select
               value={tile.taskId != null ? "" : (tile.difficulty ?? "")}
@@ -121,13 +126,13 @@ export function BoardTileList({
                   taskId: null,
                 })
               }
-              aria-label={`Tile ${idx} difficulty`}
+              aria-label={t("Tile {idx} difficulty", { idx })}
               className={field}
             >
-              <option value="">{tile.taskId != null ? "Pinned" : "Rest tile"}</option>
+              <option value="">{tile.taskId != null ? t("Pinned") : t("Rest tile")}</option>
               {EVENT_TASK_DIFFICULTIES.map((d) => (
                 <option key={d} value={d}>
-                  {TASK_DIFFICULTY_LABELS[d]}
+                  {t(TASK_DIFFICULTY_LABELS[d])}
                 </option>
               ))}
             </select>
@@ -135,25 +140,25 @@ export function BoardTileList({
               value={tile.label}
               disabled={!editable}
               onChange={(e) => onChange(idx, { label: e.target.value })}
-              placeholder="Label (optional)"
+              placeholder={t("Label (optional)")}
               maxLength={255}
-              aria-label={`Tile ${idx} label`}
+              aria-label={t("Tile {idx} label", { idx })}
               className={field}
             />
             <button
               type="button"
               onClick={() => onOpen(idx)}
               className="text-osrs-parchment-dark/70 hover:text-osrs-gold-bright text-xs"
-              title="Open this tile on the board for links, tile type and points"
+              title={t("Open this tile on the board for links, tile type and points")}
             >
-              Open
+              {t("Open")}
             </button>
           </li>
         ))}
       </ul>
       {rows.length === 0 && (
         <p className="text-osrs-parchment-dark/60 text-sm">
-          {tiles.length ? "Every tile has a task." : "No tiles yet. Generate a board or add tiles first."}
+          {tiles.length ? t("Every tile has a task.") : t("No tiles yet. Generate a board or add tiles first.")}
         </p>
       )}
     </div>

@@ -28,6 +28,8 @@ import type {
   PointRule,
 } from "@droptracker/api-types";
 import { getErrorMessage } from "@/lib/errors";
+import { msg, rich } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/groups";
 import { groupEntries, listEntryPayload } from "@/lib/point-lists";
 import { Alert, Card, EmptyState } from "@/components/ui";
 import { NameSearch } from "@/components/event-task-form";
@@ -58,30 +60,36 @@ const field =
   "bg-osrs-brown-dark/60 border-osrs-bronze/30 text-osrs-parchment placeholder:text-osrs-parchment-dark/40 rounded border px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-osrs-gold/60";
 
 const REASON_LABELS: Record<string, string> = {
-  drop: "Drops",
-  pb: "Personal bests",
-  pet: "New pets",
-  clog: "Collection log slots",
-  easy_ca: "Easy combat achievements",
-  medium_ca: "Medium combat achievements",
-  hard_ca: "Hard combat achievements",
-  elite_ca: "Elite combat achievements",
-  master_ca: "Master combat achievements",
-  grandmaster_ca: "Grandmaster combat achievements",
+  drop: msg("Drops"),
+  pb: msg("Personal bests"),
+  pet: msg("New pets"),
+  clog: msg("Collection log slots"),
+  easy_ca: msg("Easy combat achievements"),
+  medium_ca: msg("Medium combat achievements"),
+  hard_ca: msg("Hard combat achievements"),
+  elite_ca: msg("Elite combat achievements"),
+  master_ca: msg("Master combat achievements"),
+  grandmaster_ca: msg("Grandmaster combat achievements"),
 };
 
 const EVENT_TYPE_OPTIONS = [
-  { value: "any", label: "Any submission type" },
-  { value: "drop", label: "Drops" },
-  { value: "pb", label: "Personal bests" },
-  { value: "pet", label: "Pets" },
-  { value: "clog", label: "Collection log" },
+  { value: "any", label: msg("Any submission type") },
+  { value: "drop", label: msg("Drops") },
+  { value: "pb", label: msg("Personal bests") },
+  { value: "pet", label: msg("Pets") },
+  { value: "clog", label: msg("Collection log") },
 ];
 
 const LIST_TYPE_HELP: Record<PointListType, string> = {
-  blacklist: "Matching submissions never award points.",
-  whitelist: "When any whitelist entries exist, ONLY matching submissions award points.",
-  no_split: "Matching submissions award only the receiver — never split to teammates.",
+  blacklist: msg("Matching submissions never award points."),
+  whitelist: msg("When any whitelist entries exist, ONLY matching submissions award points."),
+  no_split: msg("Matching submissions award only the receiver — never split to teammates."),
+};
+
+const LIST_TYPE_LABELS: Record<PointListType, string> = {
+  blacklist: msg("Blacklist"),
+  whitelist: msg("Whitelist"),
+  no_split: msg("No split"),
 };
 
 function SectionHeading({ title, hint }: { title: string; hint?: string }) {
@@ -133,6 +141,7 @@ function SearchInput({
   placeholder: string;
   className?: string;
 }) {
+  const t = useT();
   return (
     <div className={`relative ${className}`}>
       <svg
@@ -158,7 +167,7 @@ function SearchInput({
         <button
           type="button"
           onClick={() => onChange("")}
-          aria-label="Clear search"
+          aria-label={t("Clear search")}
           className="text-osrs-parchment-dark/50 hover:text-osrs-gold absolute right-2 top-1/2 -translate-y-1/2"
         >
           ✕
@@ -180,6 +189,7 @@ function Pager({
   onPage: (p: number) => void;
   summary: string;
 }) {
+  const t = useT();
   return (
     <div className="flex flex-wrap items-center justify-between gap-2">
       <span className="text-osrs-parchment-dark/50 text-xs">{summary}</span>
@@ -191,10 +201,10 @@ function Pager({
             disabled={page <= 1}
             className="text-osrs-gold-bright disabled:text-osrs-parchment-dark/30 hover:underline"
           >
-            ← Prev
+            {t("← Prev")}
           </button>
           <span className="text-osrs-parchment-dark/60">
-            Page {page} of {totalPages}
+            {t("Page {page} of {total}", { page, total: totalPages })}
           </span>
           <button
             type="button"
@@ -202,7 +212,7 @@ function Pager({
             disabled={page >= totalPages}
             className="text-osrs-gold-bright disabled:text-osrs-parchment-dark/30 hover:underline"
           >
-            Next →
+            {t("Next →")}
           </button>
         </div>
       )}
@@ -221,10 +231,20 @@ function TargetChip({
   itemId?: number | null;
   npcId?: number | null;
 }) {
-  const parts: string[] = [];
-  if (itemName || itemId) parts.push(itemName ?? `Item #${itemId}`);
-  if (npcName || npcId) parts.push(`from ${npcName ?? `NPC #${npcId}`}`);
-  return <span>{parts.length ? parts.join(" ") : "Anything"}</span>;
+  const t = useT();
+  const item = itemName || itemId ? (itemName ?? `Item #${itemId}`) : null;
+  const npc = npcName || npcId ? (npcName ?? `NPC #${npcId}`) : null;
+  return (
+    <span>
+      {item && npc
+        ? t("{item} from {npc}", { item, npc })
+        : item
+          ? item
+          : npc
+            ? t("from {npc}", { npc })
+            : t("Anything")}
+    </span>
+  );
 }
 
 /* -------------------------------------------------------------------------- */
@@ -244,32 +264,34 @@ export function PointsManager({
   initialBoosts: PointBoost[];
   initialHistory: PointsHistoryPage;
 }) {
+  const t = useT();
   const enabled = initialSettings.enabled;
 
   return (
     <div className="space-y-8">
       {!enabled && (
         <Alert variant="info">
-          The custom points system requires a subscription tier that includes it. Your current
-          configuration is shown below, but points are not being awarded and changes are locked.{" "}
+          {t(
+            "The custom points system requires a subscription tier that includes it. Your current configuration is shown below, but points are not being awarded and changes are locked.",
+          )}{" "}
           <Link
             href={`/groups/${groupId}/subscription` as Route}
             className="text-osrs-gold-bright font-medium hover:underline"
           >
-            View subscription options →
+            {t("View subscription options →")}
           </Link>
         </Alert>
       )}
 
       <p className="text-osrs-parchment-dark/80 max-w-3xl text-sm">
-        Award points to members automatically for drops, personal bests, pets, collection log
-        slots and combat achievements — with per-item and per-boss overrides, timed boost events,
-        and a points leaderboard.{" "}
+        {t(
+          "Award points to members automatically for drops, personal bests, pets, collection log slots and combat achievements — with per-item and per-boss overrides, timed boost events, and a points leaderboard.",
+        )}{" "}
         <Link
           href={`/groups/${groupId}/points/leaderboard` as Route}
           className="text-osrs-gold-bright font-medium hover:underline"
         >
-          View the leaderboard →
+          {t("View the leaderboard →")}
         </Link>
       </p>
 
@@ -311,6 +333,7 @@ function PointsSwitch({
   initial: boolean;
   disabled: boolean;
 }) {
+  const t = useT();
   const [on, setOn] = useState(initial);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -338,12 +361,12 @@ function PointsSwitch({
         />
         <span>
           <span className="text-osrs-parchment font-semibold">
-            Points system {on ? "on" : "off"}
+            {on ? t("Points system on") : t("Points system off")}
           </span>
           <span className="text-osrs-parchment-dark/60 block text-xs">
             {on
-              ? "Members earn points by the rules below. Their points show on their profiles and on your points leaderboard."
-              : "Nothing is awarded and no points are shown for this clan. Your rules are kept, so you can set them up first and turn points on when you are ready."}
+              ? t("Members earn points by the rules below. Their points show on their profiles and on your points leaderboard.")
+              : t("Nothing is awarded and no points are shown for this clan. Your rules are kept, so you can set them up first and turn points on when you are ready.")}
           </span>
         </span>
       </label>
@@ -363,6 +386,7 @@ function RulesSection({
   initial: PointRule[];
   disabled: boolean;
 }) {
+  const t = useT();
   const [rules, setRules] = useState(initial);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -389,23 +413,25 @@ function RulesSection({
   return (
     <section className="space-y-3">
       <SectionHeading
-        title="Award rules"
-        hint="Base points per submission type. Drops award (GP value ÷ divisor) × award, rounded; the divisor is also a minimum, so a drop worth less than it awards nothing. Everything else is a flat award. Set an award to 0 to disable that type."
+        title={t("Award rules")}
+        hint={t(
+          "Base points per submission type. Drops award (GP value ÷ divisor) × award, rounded; the divisor is also a minimum, so a drop worth less than it awards nothing. Everything else is a flat award. Set an award to 0 to disable that type.",
+        )}
       />
       <Card padding="p-0" className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
             <tr className="border-osrs-bronze/25 text-osrs-parchment-dark/60 border-b text-left text-xs uppercase">
-              <th className="px-4 py-2.5">Submission type</th>
-              <th className="px-4 py-2.5">Points awarded</th>
-              <th className="px-4 py-2.5">GP divisor</th>
+              <th className="px-4 py-2.5">{t("Submission type")}</th>
+              <th className="px-4 py-2.5">{t("Points awarded")}</th>
+              <th className="px-4 py-2.5">{t("GP divisor")}</th>
             </tr>
           </thead>
           <tbody>
             {rules.map((r) => (
               <tr key={r.reason} className="border-osrs-bronze/15 border-b last:border-0">
                 <td className="px-4 py-2">
-                  <div className="font-medium">{REASON_LABELS[r.reason] ?? r.reason}</div>
+                  <div className="font-medium">{REASON_LABELS[r.reason] ? t(REASON_LABELS[r.reason]) : r.reason}</div>
                   {r.description && (
                     <div className="text-osrs-parchment-dark/50 text-xs">{r.description}</div>
                   )}
@@ -438,14 +464,14 @@ function RulesSection({
         </table>
       </Card>
       {error && <Alert variant="error">{error}</Alert>}
-      {saved && <Alert variant="success">Award rules saved.</Alert>}
+      {saved && <Alert variant="success">{t("Award rules saved.")}</Alert>}
       <button
         type="button"
         onClick={save}
         disabled={disabled || pending}
         className="bg-osrs-gold/90 text-osrs-brown-dark rounded px-4 py-2 text-sm font-semibold hover:bg-osrs-gold disabled:opacity-50"
       >
-        {pending ? "Saving…" : "Save award rules"}
+        {pending ? t("Saving…") : t("Save award rules")}
       </button>
     </section>
   );
@@ -462,6 +488,7 @@ function BehaviorSection({
   initial: PointsBehavior;
   disabled: boolean;
 }) {
+  const t = useT();
   const [behavior, setBehavior] = useState(initial);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -507,60 +534,64 @@ function BehaviorSection({
 
   return (
     <section className="space-y-3">
-      <SectionHeading title="Behavior" hint="How points are calculated, shared and displayed." />
+      <SectionHeading title={t("Behavior")} hint={t("How points are calculated, shared and displayed.")} />
       <Card padding="p-4" className="space-y-4 text-sm">
         {toggle(
           "stacks_award_points",
-          "Stacked drops pool their value",
-          "On: a stack's full GP value is used for the divisor formula. Off: each item in the stack is valued separately (no remainder pooling).",
+          t("Stacked drops pool their value"),
+          t("On: a stack's full GP value is used for the divisor formula. Off: each item in the stack is valued separately (no remainder pooling)."),
         )}
         {toggle(
           "point_sharing",
-          "Share points with teammates",
-          "Award points to other group members listed on a submission (e.g. raid teammates).",
+          t("Share points with teammates"),
+          t("Award points to other group members listed on a submission (e.g. raid teammates)."),
         )}
         {behavior.point_sharing && (
           <label className="ml-7 flex items-center gap-3">
-            <span className="text-osrs-parchment-dark/80">Sharing method</span>
+            <span className="text-osrs-parchment-dark/80">{t("Sharing method")}</span>
             <select
               value={behavior.point_sharing_method}
               disabled={disabled}
               onChange={(e) => set("point_sharing_method", e.target.value as never)}
               className={field}
             >
-              <option value="equal_split">Split equally between participants</option>
-              <option value="award_all">Everyone gets the full award</option>
+              <option value="equal_split">{t("Split equally between participants")}</option>
+              <option value="award_all">{t("Everyone gets the full award")}</option>
             </select>
           </label>
         )}
         {toggle(
           "points_require_group_only",
-          "Group-only content",
-          "Only award points for solo content, or group content that includes at least one other member of this group.",
+          t("Group-only content"),
+          t("Only award points for solo content, or group content that includes at least one other member of this group."),
         )}
         {toggle(
           "points_leaderboard_public",
-          "Public leaderboard",
-          "Anyone can view your points leaderboard. Off: only group members and admins can see it.",
+          t("Public leaderboard"),
+          t("Anyone can view your points leaderboard. Off: only group members and admins can see it."),
         )}
         {toggle(
           "points_combine_accounts",
-          "Combine each member's accounts",
-          "Count every RuneScape account a member has claimed on Discord — and that is currently in this group — as one leaderboard entry with one total. Off: each account is ranked on its own. This changes how points are shown, not how they are earned, so you can switch it back at any time.",
+          t("Combine each member's accounts"),
+          t(
+            "Count every RuneScape account a member has claimed on Discord — and that is currently in this group — as one leaderboard entry with one total. Off: each account is ranked on its own. This changes how points are shown, not how they are earned, so you can switch it back at any time.",
+          ),
         )}
         <p className="text-osrs-parchment-dark/50 text-xs">
-          Only current members appear on the leaderboard and in the Discord commands. When an
-          account leaves the group its points stop counting — nothing is deleted, so they return if
-          it rejoins. The award history below still lists everyone.
+          {t(
+            "Only current members appear on the leaderboard and in the Discord commands. When an account leaves the group its points stop counting — nothing is deleted, so they return if it rejoins. The award history below still lists everyone.",
+          )}
         </p>
         {toggle(
           "points_ephemeral_messages",
-          "Ephemeral messages",
-          "On: replies to /add-group-points, /remove-group-points and the Modify Entry menu are only shown to the admin who used them. Off: changes are posted in the channel, so everyone can see what changed and who changed it.",
+          t("Ephemeral messages"),
+          t(
+            "On: replies to /add-group-points, /remove-group-points and the Modify Entry menu are only shown to the admin who used them. Off: changes are posted in the channel, so everyone can see what changed and who changed it.",
+          ),
         )}
         <div className="flex flex-wrap gap-6">
           <label className="flex items-center gap-3">
-            <span className="text-osrs-parchment-dark/80">Minimum points per submission</span>
+            <span className="text-osrs-parchment-dark/80">{t("Minimum points per submission")}</span>
             <QuantityInput
               min={0}
               value={behavior.min_submission_pts}
@@ -572,7 +603,7 @@ function BehaviorSection({
             />
           </label>
           <label className="flex items-center gap-3">
-            <span className="text-osrs-parchment-dark/80">Maximum points per submission</span>
+            <span className="text-osrs-parchment-dark/80">{t("Maximum points per submission")}</span>
             <QuantityInput
               min={0}
               value={behavior.max_submission_pts}
@@ -585,18 +616,18 @@ function BehaviorSection({
           </label>
         </div>
         <p className="text-osrs-parchment-dark/50 text-xs">
-          Bounds apply per player per submission; 0 disables a bound.
+          {t("Bounds apply per player per submission; 0 disables a bound.")}
         </p>
       </Card>
       {error && <Alert variant="error">{error}</Alert>}
-      {saved && <Alert variant="success">Behavior settings saved.</Alert>}
+      {saved && <Alert variant="success">{t("Behavior settings saved.")}</Alert>}
       <button
         type="button"
         onClick={save}
         disabled={disabled || pending}
         className="bg-osrs-gold/90 text-osrs-brown-dark rounded px-4 py-2 text-sm font-semibold hover:bg-osrs-gold disabled:opacity-50"
       >
-        {pending ? "Saving…" : "Save behavior"}
+        {pending ? t("Saving…") : t("Save behavior")}
       </button>
     </section>
   );
@@ -625,6 +656,7 @@ function TargetPicker({
    * never matches. */
   exclusive?: boolean;
 }) {
+  const t = useT();
   const showItem = !exclusive || !target.npc;
   const showNpc = !exclusive || !target.item;
   return (
@@ -641,7 +673,7 @@ function TargetPicker({
             </button>
           ) : (
             <NameSearch
-              placeholder={exclusive ? "Item…" : "Item (optional)…"}
+              placeholder={exclusive ? t("Item…") : t("Item (optional)…")}
               iconBase="itemdb"
               disabled={disabled}
               search={(q) => searchPointItems(groupId, q)}
@@ -668,7 +700,7 @@ function TargetPicker({
             </button>
           ) : (
             <NameSearch
-              placeholder={exclusive ? "…or an NPC / boss" : "NPC / boss (optional)…"}
+              placeholder={exclusive ? t("…or an NPC / boss") : t("NPC / boss (optional)…")}
               iconBase="npcdb"
               disabled={disabled}
               search={(q) => searchPointNpcs(groupId, q)}
@@ -696,6 +728,7 @@ function ModsSection({
   initial: PointMod[];
   disabled: boolean;
 }) {
+  const t = useT();
   const [mods, setMods] = useState(initial);
   const [target, setTarget] = useState<PickedTarget>({});
   const [eventType, setEventType] = useState("any");
@@ -757,8 +790,10 @@ function ModsSection({
     <section className="space-y-3">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <SectionHeading
-          title="Item & boss overrides"
-          hint="Replace the default award for specific items and/or NPCs. For drops with a quantity, an override awards points per item; otherwise it's the divisor formula (or a flat award for non-drop types)."
+          title={t("Item & boss overrides")}
+          hint={t(
+            "Replace the default award for specific items and/or NPCs. For drops with a quantity, an override awards points per item; otherwise it's the divisor formula (or a flat award for non-drop types).",
+          )}
         />
         {mods.length > 0 && (
           <SearchInput
@@ -767,18 +802,18 @@ function ModsSection({
               setQuery(v);
               setPage(1);
             }}
-            placeholder="Search overrides…"
+            placeholder={t("Search overrides…")}
             className="w-full sm:w-72"
           />
         )}
       </div>
 
       {mods.length === 0 ? (
-        <EmptyState title="No overrides yet" hint="All submissions use the base award rules." />
+        <EmptyState title={t("No overrides yet")} hint={t("All submissions use the base award rules.")} />
       ) : filtered.length === 0 ? (
         <Card padding="p-6">
           <p className="text-osrs-parchment-dark/50 text-center text-sm">
-            No overrides match “{query}”.
+            {t("No overrides match “{query}”.", { query })}
           </p>
         </Card>
       ) : (
@@ -787,10 +822,10 @@ function ModsSection({
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-osrs-bronze/25 text-osrs-parchment-dark/60 border-b text-left text-xs uppercase">
-                  <th className="px-4 py-2.5">Target</th>
-                  <th className="px-4 py-2.5">Applies to</th>
-                  <th className="px-4 py-2.5">Award</th>
-                  <th className="px-4 py-2.5">Divisor</th>
+                  <th className="px-4 py-2.5">{t("Target")}</th>
+                  <th className="px-4 py-2.5">{t("Applies to")}</th>
+                  <th className="px-4 py-2.5">{t("Award")}</th>
+                  <th className="px-4 py-2.5">{t("Divisor")}</th>
                   <th className="px-4 py-2.5" />
                 </tr>
               </thead>
@@ -809,7 +844,10 @@ function ModsSection({
                       )}
                     </td>
                     <td className="px-4 py-2">
-                      {EVENT_TYPE_OPTIONS.find((o) => o.value === m.event_type)?.label ?? m.event_type}
+                      {(() => {
+                        const label = EVENT_TYPE_OPTIONS.find((o) => o.value === m.event_type)?.label;
+                        return label ? t(label) : m.event_type;
+                      })()}
                     </td>
                     <td className="px-4 py-2">
                       <QuantityInput
@@ -839,7 +877,7 @@ function ModsSection({
                           disabled={disabled || pending}
                           className="text-osrs-red/80 text-xs hover:underline disabled:opacity-50"
                         >
-                          Remove
+                          {t("Remove")}
                         </button>
                       )}
                     </td>
@@ -852,13 +890,19 @@ function ModsSection({
             page={current}
             totalPages={totalPages}
             onPage={setPage}
-            summary={`${filtered.length}${q ? ` of ${mods.length}` : ""} override${mods.length === 1 ? "" : "s"}`}
+            summary={
+              q
+                ? t.plural(mods.length, "{shown} of {count} override", "{shown} of {count} overrides", {
+                    shown: filtered.length,
+                  })
+                : t.plural(mods.length, "{shown} override", "{shown} overrides", { shown: filtered.length })
+            }
           />
         </>
       )}
 
       <Card padding="p-4" className="space-y-3">
-        <div className="text-osrs-parchment text-sm font-medium">Add an override</div>
+        <div className="text-osrs-parchment text-sm font-medium">{t("Add an override")}</div>
         <TargetPicker groupId={groupId} target={target} setTarget={setTarget} disabled={disabled} />
         <div className="flex flex-wrap items-center gap-3 text-sm">
           <select
@@ -869,12 +913,12 @@ function ModsSection({
           >
             {EVENT_TYPE_OPTIONS.map((o) => (
               <option key={o.value} value={o.value}>
-                {o.label}
+                {t(o.label)}
               </option>
             ))}
           </select>
           <label className="flex items-center gap-2">
-            <span className="text-osrs-parchment-dark/70">Award</span>
+            <span className="text-osrs-parchment-dark/70">{t("Award")}</span>
             <QuantityInput
               min={0}
               value={award}
@@ -884,7 +928,7 @@ function ModsSection({
             />
           </label>
           <label className="flex items-center gap-2">
-            <span className="text-osrs-parchment-dark/70">Divisor</span>
+            <span className="text-osrs-parchment-dark/70">{t("Divisor")}</span>
             <QuantityInput
               min={1}
               value={divisor}
@@ -896,7 +940,7 @@ function ModsSection({
           <input
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder="Note (optional)"
+            placeholder={t("Note (optional)")}
             disabled={disabled}
             className={`${field} flex-1`}
           />
@@ -906,7 +950,7 @@ function ModsSection({
             disabled={disabled || pending || (!target.item && !target.npc)}
             className="bg-osrs-gold/90 text-osrs-brown-dark rounded px-4 py-2 font-semibold hover:bg-osrs-gold disabled:opacity-50"
           >
-            Add override
+            {t("Add override")}
           </button>
         </div>
       </Card>
@@ -946,29 +990,31 @@ function SourceRestriction({
   setExcluded: (ids: number[]) => void;
   disabled: boolean;
 }) {
+  const t = useT();
   const note = "text-osrs-parchment-dark/60 text-xs";
   if (state === "loading")
-    return <p className={note}>Loading drop sources for {itemName}…</p>;
+    return <p className={note}>{t("Loading drop sources for {item}…", { item: itemName })}</p>;
   if (state === "error")
     return (
       <p className={note}>
-        Couldn&apos;t load drop sources — this entry will apply to {itemName} from any
-        source.
+        {t("Couldn't load drop sources — this entry will apply to {item} from any source.", { item: itemName })}
       </p>
     );
   if (!sources || sources.length === 0)
     return (
       <p className={note}>
-        No recorded drop sources for {itemName} — this entry applies to it from any
-        source.
+        {t("No recorded drop sources for {item} — this entry applies to it from any source.", { item: itemName })}
       </p>
     );
   if (sources.length === 1)
     return (
       <p className={note}>
-        {itemName} is only recorded from{" "}
-        <span className="text-osrs-parchment">{sources[0]?.name}</span>, so this entry
-        applies to every one of its drops.
+        {rich(
+          t,
+          "{item} is only recorded from <b>{source}</b>, so this entry applies to every one of its drops.",
+          { b: (c) => <span className="text-osrs-parchment">{c}</span> },
+          { item: itemName, source: sources[0]?.name ?? "" },
+        )}
       </p>
     );
 
@@ -982,7 +1028,7 @@ function SourceRestriction({
   return (
     <div className="border-osrs-bronze/20 bg-osrs-brown-dark/30 rounded border p-2">
       <div className="flex items-center gap-2 text-xs">
-        <span className="text-osrs-parchment-dark/80">Drop sources for {itemName}</span>
+        <span className="text-osrs-parchment-dark/80">{t("Drop sources for {item}", { item: itemName })}</span>
         <span className="text-osrs-gold-bright ml-auto shrink-0 tabular-nums">
           {on.length}/{sources.length}
         </span>
@@ -995,7 +1041,7 @@ function SourceRestriction({
             onClick={() => toggle(src)}
             aria-pressed={isOn(src)}
             disabled={disabled}
-            title={`${src.name}${src.tracked ? "" : " · never seen in tracked drops"}`}
+            title={src.tracked ? src.name : t("{name} · never seen in tracked drops", { name: src.name })}
             className={`flex items-center gap-1.5 rounded border px-2 py-1 text-xs ${
               isOn(src)
                 ? "border-osrs-gold bg-osrs-gold/15 text-osrs-gold-bright"
@@ -1014,7 +1060,7 @@ function SourceRestriction({
             />
             <span>{src.name}</span>
             {!src.tracked && (
-              <span className="text-amber-500" title="Never seen in tracked drops">
+              <span className="text-amber-500" title={t("Never seen in tracked drops")}>
                 ⚠
               </span>
             )}
@@ -1027,12 +1073,16 @@ function SourceRestriction({
         }`}
       >
         {on.length === 0
-          ? "Keep at least one source selected."
+          ? t("Keep at least one source selected.")
           : excluded.length === 0
-            ? "All selected — this entry applies to every drop of the item, including from sources we haven't recorded yet."
-            : `This entry only applies to drops from the ${on.length} selected source${
-                on.length === 1 ? "" : "s"
-              }.`}
+            ? t(
+                "All selected — this entry applies to every drop of the item, including from sources we haven't recorded yet.",
+              )
+            : t.plural(
+                on.length,
+                "This entry only applies to drops from the {count} selected source.",
+                "This entry only applies to drops from the {count} selected sources.",
+              )}
       </p>
     </div>
   );
@@ -1055,6 +1105,7 @@ function ListCard({
   disabled: boolean;
   pending: boolean;
 }) {
+  const t = useT();
   const items = groupEntries(entries.filter((e) => e.list_type === type));
   const q = query.trim().toLowerCase();
   // Match on any row so a search never shows part of a multi-source entry.
@@ -1072,16 +1123,16 @@ function ListCard({
   return (
     <Card padding="p-4">
       <div className="text-osrs-parchment text-sm font-semibold capitalize">
-        {type.replace("_", " ")}
+        {t(LIST_TYPE_LABELS[type])}
         <span className="text-osrs-parchment-dark/40 ml-1.5 text-xs font-normal tabular-nums">
           {items.length}
         </span>
       </div>
-      <p className="text-osrs-parchment-dark/60 mb-2 mt-0.5 text-xs">{LIST_TYPE_HELP[type]}</p>
+      <p className="text-osrs-parchment-dark/60 mb-2 mt-0.5 text-xs">{t(LIST_TYPE_HELP[type])}</p>
       {items.length === 0 ? (
-        <p className="text-osrs-parchment-dark/40 text-sm">Empty.</p>
+        <p className="text-osrs-parchment-dark/40 text-sm">{t("Empty.")}</p>
       ) : filtered.length === 0 ? (
-        <p className="text-osrs-parchment-dark/40 text-sm">No matches.</p>
+        <p className="text-osrs-parchment-dark/40 text-sm">{t("No matches.")}</p>
       ) : (
         <>
           <ul className="space-y-1 text-sm">
@@ -1096,8 +1147,9 @@ function ListCard({
                   />
                   {g.sources.length > 0 && (
                     <div className="text-osrs-parchment-dark/60 text-xs">
-                      only from{" "}
-                      {g.sources.map((s) => s.name ?? `NPC #${s.id}`).join(", ")}
+                      {t("only from {sources}", {
+                        sources: g.sources.map((s) => s.name ?? `NPC #${s.id}`).join(", "),
+                      })}
                     </div>
                   )}
                 </div>
@@ -1107,7 +1159,7 @@ function ListCard({
                   disabled={disabled || pending}
                   className="text-osrs-red/80 shrink-0 text-xs hover:underline disabled:opacity-50"
                 >
-                  Remove
+                  {t("Remove")}
                 </button>
               </li>
             ))}
@@ -1120,7 +1172,7 @@ function ListCard({
                 disabled={current <= 1}
                 className="text-osrs-gold-bright disabled:text-osrs-parchment-dark/30 hover:underline"
               >
-                ← Prev
+                {t("← Prev")}
               </button>
               <span className="tabular-nums">
                 {current}/{totalPages}
@@ -1131,7 +1183,7 @@ function ListCard({
                 disabled={current >= totalPages}
                 className="text-osrs-gold-bright disabled:text-osrs-parchment-dark/30 hover:underline"
               >
-                Next →
+                {t("Next →")}
               </button>
             </div>
           )}
@@ -1150,6 +1202,7 @@ function ListsSection({
   initial: PointListEntry[];
   disabled: boolean;
 }) {
+  const t = useT();
   const [entries, setEntries] = useState(initial);
   const [listType, setListType] = useState<PointListType>("blacklist");
   const [target, setTarget] = useState<PickedTarget>({});
@@ -1224,23 +1277,25 @@ function ListsSection({
     <section className="space-y-3">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <SectionHeading
-          title="Include / exclude lists"
-          hint="Fine-grained gates evaluated before any award: blacklist blocks, whitelist restricts, no-split prevents teammate sharing."
+          title={t("Include / exclude lists")}
+          hint={t(
+            "Fine-grained gates evaluated before any award: blacklist blocks, whitelist restricts, no-split prevents teammate sharing.",
+          )}
         />
         {entries.length > 0 && (
           <SearchInput
             value={query}
             onChange={setQuery}
-            placeholder="Search entries…"
+            placeholder={t("Search entries…")}
             className="w-full sm:w-72"
           />
         )}
       </div>
       <div className="grid gap-3 lg:grid-cols-3">
-        {(["blacklist", "whitelist", "no_split"] as const).map((t) => (
+        {(["blacklist", "whitelist", "no_split"] as const).map((listKind) => (
           <ListCard
-            key={t}
-            type={t}
+            key={listKind}
+            type={listKind}
             entries={entries}
             query={query}
             onRemove={remove}
@@ -1250,7 +1305,7 @@ function ListsSection({
         ))}
       </div>
       <Card padding="p-4" className="space-y-3">
-        <div className="text-osrs-parchment text-sm font-medium">Add a list entry</div>
+        <div className="text-osrs-parchment text-sm font-medium">{t("Add a list entry")}</div>
         <div className="flex flex-wrap items-start gap-3 text-sm">
           <select
             value={listType}
@@ -1258,9 +1313,9 @@ function ListsSection({
             disabled={disabled}
             className={field}
           >
-            <option value="blacklist">Blacklist</option>
-            <option value="whitelist">Whitelist</option>
-            <option value="no_split">No split</option>
+            <option value="blacklist">{t(LIST_TYPE_LABELS.blacklist)}</option>
+            <option value="whitelist">{t(LIST_TYPE_LABELS.whitelist)}</option>
+            <option value="no_split">{t(LIST_TYPE_LABELS.no_split)}</option>
           </select>
           <div className="min-w-64 flex-1">
             <TargetPicker
@@ -1283,7 +1338,7 @@ function ListsSection({
             }
             className="bg-osrs-gold/90 text-osrs-brown-dark rounded px-4 py-2 font-semibold hover:bg-osrs-gold disabled:opacity-50"
           >
-            Add entry
+            {t("Add entry")}
           </button>
         </div>
         {target.item && (
@@ -1331,11 +1386,26 @@ function useLocalTz(): string {
 /** Standard disclosure under datetime-local inputs: windows are entered and
  * shown in the viewer's local timezone but stored as exact instants. */
 function LocalTzNote({ tz, what }: { tz: string; what: string }) {
+  const t = useT();
   return (
     <div className="text-osrs-parchment-dark/60 text-xs">
-      Start and end times are in your local timezone{tz ? ` (${tz})` : ""} — the {what} activates
-      at that exact moment for everyone, and the windows listed above are shown in your local
-      time too.
+      {what === "season"
+        ? tz
+          ? t(
+              "Start and end times are in your local timezone ({tz}) — the season activates at that exact moment for everyone, and the windows listed above are shown in your local time too.",
+              { tz },
+            )
+          : t(
+              "Start and end times are in your local timezone — the season activates at that exact moment for everyone, and the windows listed above are shown in your local time too.",
+            )
+        : tz
+          ? t(
+              "Start and end times are in your local timezone ({tz}) — the boost activates at that exact moment for everyone, and the windows listed above are shown in your local time too.",
+              { tz },
+            )
+          : t(
+              "Start and end times are in your local timezone — the boost activates at that exact moment for everyone, and the windows listed above are shown in your local time too.",
+            )}
     </div>
   );
 }
@@ -1349,6 +1419,7 @@ function BoostsSection({
   initial: PointBoost[];
   disabled: boolean;
 }) {
+  const t = useT();
   const [boosts, setBoosts] = useState(initial);
   const [startAt, setStartAt] = useState("");
   const [endAt, setEndAt] = useState("");
@@ -1382,7 +1453,7 @@ function BoostsSection({
     end_at: new Date(endAt).toISOString(),
     event_type: eventType,
     target_type: targetType,
-    target_ids: targetType === "any" ? [] : targets.map((t) => t.id),
+    target_ids: targetType === "any" ? [] : targets.map((target) => target.id),
     operation,
     operation_value: operationValue,
     description: description || null,
@@ -1433,25 +1504,27 @@ function BoostsSection({
       : b.operation === "add"
         ? `+${b.operation_value}`
         : b.operation === "add_per_member"
-          ? `+${b.operation_value}/member`
+          ? t("+{value}/member", { value: b.operation_value })
           : `=${b.operation_value}`;
 
   return (
     <section className="space-y-3">
       <SectionHeading
-        title="Timed boosts"
-        hint="Multiply, add to, or fix the computed award during a time window — e.g. double points weekend, or bonus points for a specific boss. A boost can target several items or NPCs at once; when windows overlap, the most recently created matching boost wins (boosts never stack). 'Per clanmate present' pays its value once for each clan member the plugin sees at the drop (including the receiver): with point sharing on, every member's share gets the bonus added once; otherwise the receiver banks the whole bonus."
+        title={t("Timed boosts")}
+        hint={t(
+          "Multiply, add to, or fix the computed award during a time window — e.g. double points weekend, or bonus points for a specific boss. A boost can target several items or NPCs at once; when windows overlap, the most recently created matching boost wins (boosts never stack). 'Per clanmate present' pays its value once for each clan member the plugin sees at the drop (including the receiver): with point sharing on, every member's share gets the bonus added once; otherwise the receiver banks the whole bonus.",
+        )}
       />
       {boosts.length === 0 ? (
-        <EmptyState title="No boosts scheduled" hint="Awards always use the standard rules." />
+        <EmptyState title={t("No boosts scheduled")} hint={t("Awards always use the standard rules.")} />
       ) : (
         <Card padding="p-0" className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-osrs-bronze/25 text-osrs-parchment-dark/60 border-b text-left text-xs uppercase">
-                <th className="px-4 py-2.5">Window</th>
-                <th className="px-4 py-2.5">Applies to</th>
-                <th className="px-4 py-2.5">Effect</th>
+                <th className="px-4 py-2.5">{t("Window")}</th>
+                <th className="px-4 py-2.5">{t("Applies to")}</th>
+                <th className="px-4 py-2.5">{t("Effect")}</th>
                 <th className="px-4 py-2.5" />
               </tr>
             </thead>
@@ -1462,7 +1535,7 @@ function BoostsSection({
                     {new Date(b.start_at).toLocaleString()} → {new Date(b.end_at).toLocaleString()}
                     {b.active && (
                       <span className="bg-osrs-green/20 text-osrs-green ml-2 rounded px-1.5 py-0.5 text-xs">
-                        Active
+                        {t("Active")}
                       </span>
                     )}
                     {b.description && (
@@ -1471,18 +1544,25 @@ function BoostsSection({
                   </td>
                   <td className="px-4 py-2">
                     {b.target_type === "any"
-                      ? (EVENT_TYPE_OPTIONS.find((o) => o.value === b.event_type)?.label ??
-                        b.event_type)
+                      ? (() => {
+                          const label = EVENT_TYPE_OPTIONS.find((o) => o.value === b.event_type)?.label;
+                          return label ? t(label) : b.event_type;
+                        })()
                       : b.target_names.length > 0
                         ? <span title={b.target_names.join(", ")}>
                             {b.target_names.slice(0, 6).join(", ")}
                             {b.target_names.length > 6 && (
                               <span className="text-osrs-parchment-dark/60">
-                                {" "}+{b.target_names.length - 6} more
+                                {" "}
+                                {t("+{count} more", { count: b.target_names.length - 6 })}
                               </span>
                             )}
                           </span>
-                        : `Any ${b.target_type}`}
+                        : b.target_type === "item"
+                          ? t("Any item")
+                          : b.target_type === "npc"
+                            ? t("Any NPC")
+                            : t("Any {type}", { type: b.target_type })}
                   </td>
                   <td className="px-4 py-2 font-semibold">{opLabel(b)}</td>
                   <td className="space-x-3 px-4 py-2 text-right whitespace-nowrap">
@@ -1492,7 +1572,7 @@ function BoostsSection({
                       disabled={disabled || pending}
                       className="text-osrs-gold/90 text-xs hover:underline disabled:opacity-50"
                     >
-                      Edit
+                      {t("Edit")}
                     </button>
                     <button
                       type="button"
@@ -1500,7 +1580,7 @@ function BoostsSection({
                       disabled={disabled || pending}
                       className="text-osrs-red/80 text-xs hover:underline disabled:opacity-50"
                     >
-                      Remove
+                      {t("Remove")}
                     </button>
                   </td>
                 </tr>
@@ -1511,12 +1591,12 @@ function BoostsSection({
       )}
       <Card padding="p-4" className="space-y-3 text-sm">
         <div className="text-osrs-parchment font-medium">
-          {editingId !== null ? `Edit boost #${editingId}` : "Schedule a boost"}
+          {editingId !== null ? t("Edit boost #{id}", { id: editingId }) : t("Schedule a boost")}
         </div>
         <LocalTzNote tz={localTz} what="boost" />
         <div className="flex flex-wrap items-center gap-3">
           <label className="flex items-center gap-2">
-            <span className="text-osrs-parchment-dark/70">From</span>
+            <span className="text-osrs-parchment-dark/70">{t("From")}</span>
             <input
               type="datetime-local"
               value={startAt}
@@ -1526,7 +1606,7 @@ function BoostsSection({
             />
           </label>
           <label className="flex items-center gap-2">
-            <span className="text-osrs-parchment-dark/70">Until</span>
+            <span className="text-osrs-parchment-dark/70">{t("Until")}</span>
             <input
               type="datetime-local"
               value={endAt}
@@ -1543,7 +1623,7 @@ function BoostsSection({
           >
             {EVENT_TYPE_OPTIONS.map((o) => (
               <option key={o.value} value={o.value}>
-                {o.label}
+                {t(o.label)}
               </option>
             ))}
           </select>
@@ -1558,17 +1638,17 @@ function BoostsSection({
             disabled={disabled}
             className={field}
           >
-            <option value="any">Any target</option>
-            <option value="item">Specific item(s)</option>
-            <option value="npc">Specific NPC(s)</option>
+            <option value="any">{t("Any target")}</option>
+            <option value="item">{t("Specific item(s)")}</option>
+            <option value="npc">{t("Specific NPC(s)")}</option>
           </select>
           {targetType !== "any" && (
             <div className="min-w-64 flex-1 space-y-2">
               <NameSearch
                 placeholder={
                   targetType === "item"
-                    ? "Search items… (pick several to share one boost)"
-                    : "Search NPCs… (pick several to share one boost)"
+                    ? t("Search items… (pick several to share one boost)")
+                    : t("Search NPCs… (pick several to share one boost)")
                 }
                 iconBase={targetType === "item" ? "itemdb" : "npcdb"}
                 disabled={disabled}
@@ -1579,22 +1659,22 @@ function BoostsSection({
                 }
                 onPick={(e) =>
                   setTargets((prev) =>
-                    prev.some((t) => t.id === e.id) ? prev : [...prev, { id: e.id, name: e.name }],
+                    prev.some((target) => target.id === e.id) ? prev : [...prev, { id: e.id, name: e.name }],
                   )
                 }
               />
               {targets.length > 0 && (
                 <div className="flex flex-wrap gap-1.5">
-                  {targets.map((t) => (
+                  {targets.map((target) => (
                     <button
-                      key={t.id}
+                      key={target.id}
                       type="button"
                       disabled={disabled}
-                      onClick={() => setTargets((prev) => prev.filter((p) => p.id !== t.id))}
+                      onClick={() => setTargets((prev) => prev.filter((p) => p.id !== target.id))}
                       className="border-osrs-bronze/40 text-osrs-parchment bg-osrs-brown-dark/40 rounded border px-2 py-1 text-xs"
-                      title="Remove"
+                      title={t("Remove")}
                     >
-                      {t.name} <span className="text-osrs-parchment-dark/50">✕</span>
+                      {target.name} <span className="text-osrs-parchment-dark/50">✕</span>
                     </button>
                   ))}
                   {targets.length > 1 && (
@@ -1604,7 +1684,7 @@ function BoostsSection({
                       onClick={() => setTargets([])}
                       className="text-osrs-parchment-dark/60 px-1 text-xs hover:underline"
                     >
-                      {targets.length} selected · clear all
+                      {t("{count} selected · clear all", { count: targets.length })}
                     </button>
                   )}
                 </div>
@@ -1617,10 +1697,10 @@ function BoostsSection({
             disabled={disabled}
             className={field}
           >
-            <option value="multiply">Multiply award by</option>
-            <option value="add">Add to award</option>
-            <option value="set">Set award to</option>
-            <option value="add_per_member">Add per clanmate present</option>
+            <option value="multiply">{t("Multiply award by")}</option>
+            <option value="add">{t("Add to award")}</option>
+            <option value="set">{t("Set award to")}</option>
+            <option value="add_per_member">{t("Add per clanmate present")}</option>
           </select>
           <QuantityInput
             min={0}
@@ -1632,7 +1712,7 @@ function BoostsSection({
           <input
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder="Label (optional, e.g. Double-points weekend)"
+            placeholder={t("Label (optional, e.g. Double-points weekend)")}
             disabled={disabled}
             className={`${field} flex-1`}
           />
@@ -1644,7 +1724,7 @@ function BoostsSection({
             }
             className="bg-osrs-gold/90 text-osrs-brown-dark rounded px-4 py-2 font-semibold hover:bg-osrs-gold disabled:opacity-50"
           >
-            {editingId !== null ? "Save changes" : "Schedule boost"}
+            {editingId !== null ? t("Save changes") : t("Schedule boost")}
           </button>
           {editingId !== null && (
             <button
@@ -1653,7 +1733,7 @@ function BoostsSection({
               disabled={pending}
               className="text-osrs-parchment-dark/70 rounded px-3 py-2 text-sm hover:underline"
             >
-              Cancel
+              {t("Cancel")}
             </button>
           )}
         </div>
@@ -1674,6 +1754,7 @@ function SeasonsSection({
   initial: PointSeason[];
   disabled: boolean;
 }) {
+  const t = useT();
   const [seasons, setSeasons] = useState(initial);
   const [name, setName] = useState("");
   const [startAt, setStartAt] = useState("");
@@ -1714,13 +1795,15 @@ function SeasonsSection({
   return (
     <section className="space-y-3">
       <SectionHeading
-        title="Leaderboard seasons"
-        hint="Named time windows (a recruitment drive, a quarterly competition) that appear as selectable views on your points leaderboard, alongside the standard daily / weekly / monthly / all-time views."
+        title={t("Leaderboard seasons")}
+        hint={t(
+          "Named time windows (a recruitment drive, a quarterly competition) that appear as selectable views on your points leaderboard, alongside the standard daily / weekly / monthly / all-time views.",
+        )}
       />
       {seasons.length === 0 ? (
         <EmptyState
-          title="No seasons defined"
-          hint="The leaderboard offers daily, weekly, monthly and all-time views by default."
+          title={t("No seasons defined")}
+          hint={t("The leaderboard offers daily, weekly, monthly and all-time views by default.")}
         />
       ) : (
         <Card padding="p-0">
@@ -1731,7 +1814,7 @@ function SeasonsSection({
                   <span className="text-osrs-parchment font-medium">{s.name}</span>
                   {s.active && (
                     <span className="bg-osrs-green/20 text-osrs-green ml-2 rounded px-1.5 py-0.5 text-xs">
-                      Active
+                      {t("Active")}
                     </span>
                   )}
                   <div className="text-osrs-parchment-dark/50 text-xs">
@@ -1744,7 +1827,7 @@ function SeasonsSection({
                     href={`/groups/${groupId}/points/leaderboard?period=season:${s.id}` as Route}
                     className="text-osrs-gold-bright text-xs hover:underline"
                   >
-                    View standings
+                    {t("View standings")}
                   </Link>
                   <button
                     type="button"
@@ -1752,7 +1835,7 @@ function SeasonsSection({
                     disabled={disabled || pending}
                     className="text-osrs-red/80 text-xs hover:underline disabled:opacity-50"
                   >
-                    Delete
+                    {t("Delete")}
                   </button>
                 </div>
               </li>
@@ -1766,7 +1849,7 @@ function SeasonsSection({
         <input
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="Season name (e.g. Summer Comp 2026)"
+          placeholder={t("Season name (e.g. Summer Comp 2026)")}
           disabled={disabled}
           className={`${field} min-w-56 flex-1`}
         />
@@ -1791,7 +1874,7 @@ function SeasonsSection({
           disabled={disabled || pending || !name.trim() || !startAt || !endAt}
           className="bg-osrs-gold/90 text-osrs-brown-dark rounded px-4 py-2 font-semibold hover:bg-osrs-gold disabled:opacity-50"
         >
-          Create season
+          {t("Create season")}
         </button>
         </div>
       </Card>
@@ -1803,6 +1886,7 @@ function SeasonsSection({
 /* --- Manual adjustments --------------------------------------------------------------- */
 
 function AdjustSection({ groupId, disabled }: { groupId: number; disabled: boolean }) {
+  const t = useT();
   const [player, setPlayer] = useState<{ id: number; name: string } | null>(null);
   const [amount, setAmount] = useState(0);
   const [reason, setReason] = useState("");
@@ -1821,9 +1905,15 @@ function AdjustSection({ groupId, disabled }: { groupId: number; disabled: boole
           amount,
           reason: reason.trim(),
         });
+        const vars = {
+          amount: Math.abs(res.amount).toLocaleString(),
+          name: res.player_name,
+          total: res.new_total.toLocaleString(),
+        };
         setResult(
-          `${res.amount > 0 ? "Added" : "Removed"} ${Math.abs(res.amount).toLocaleString()} point(s) ` +
-            `${res.amount > 0 ? "to" : "from"} ${res.player_name}. New balance: ${res.new_total.toLocaleString()}.`,
+          res.amount > 0
+            ? t("Added {amount} point(s) to {name}. New balance: {total}.", vars)
+            : t("Removed {amount} point(s) from {name}. New balance: {total}.", vars),
         );
         setAmount(0);
         setReason("");
@@ -1836,8 +1926,10 @@ function AdjustSection({ groupId, disabled }: { groupId: number; disabled: boole
   return (
     <section className="space-y-3">
       <SectionHeading
-        title="Manual adjustment"
-        hint="Add or remove points for a member (use a negative amount to remove). Every adjustment is recorded in the audit log — same as the Discord /add-group-points and /remove-group-points commands."
+        title={t("Manual adjustment")}
+        hint={t(
+          "Add or remove points for a member (use a negative amount to remove). Every adjustment is recorded in the audit log — same as the Discord /add-group-points and /remove-group-points commands.",
+        )}
       />
       <Card padding="p-4" className="flex flex-wrap items-start gap-3 text-sm">
         <div className="min-w-56 flex-1">
@@ -1851,7 +1943,7 @@ function AdjustSection({ groupId, disabled }: { groupId: number; disabled: boole
             </button>
           ) : (
             <NameSearch
-              placeholder="Search a member's RSN…"
+              placeholder={t("Search a member's RSN…")}
               disabled={disabled}
               search={(q) => searchPointPlayers(groupId, q)}
               onPick={(e) => setPlayer({ id: e.id, name: e.name })}
@@ -1859,7 +1951,7 @@ function AdjustSection({ groupId, disabled }: { groupId: number; disabled: boole
           )}
         </div>
         <label className="flex items-center gap-2">
-          <span className="text-osrs-parchment-dark/70">Amount (±)</span>
+          <span className="text-osrs-parchment-dark/70">{t("Amount (±)")}</span>
           <QuantityInput
             min={null}
             value={amount}
@@ -1873,7 +1965,7 @@ function AdjustSection({ groupId, disabled }: { groupId: number; disabled: boole
         <input
           value={reason}
           onChange={(e) => setReason(e.target.value)}
-          placeholder="Reason (3–120 characters, shown in history)"
+          placeholder={t("Reason (3–120 characters, shown in history)")}
           disabled={disabled}
           className={`${field} min-w-64 flex-1`}
         />
@@ -1883,7 +1975,7 @@ function AdjustSection({ groupId, disabled }: { groupId: number; disabled: boole
           disabled={disabled || pending || !player || amount === 0 || reason.trim().length < 3}
           className="bg-osrs-gold/90 text-osrs-brown-dark rounded px-4 py-2 font-semibold hover:bg-osrs-gold disabled:opacity-50"
         >
-          {pending ? "Applying…" : "Apply adjustment"}
+          {pending ? t("Applying…") : t("Apply adjustment")}
         </button>
       </Card>
       {result && <Alert variant="success">{result}</Alert>}
@@ -1901,6 +1993,7 @@ function HistorySection({
   groupId: number;
   initial: PointsHistoryPage;
 }) {
+  const t = useT();
   const [page, setPage] = useState(initial);
   const [pageNum, setPageNum] = useState(1);
   const [manualOnly, setManualOnly] = useState(false);
@@ -1929,27 +2022,27 @@ function HistorySection({
   return (
     <section className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <SectionHeading title="Award history" hint="Every point award and manual adjustment." />
+        <SectionHeading title={t("Award history")} hint={t("Every point award and manual adjustment.")} />
         <label className="flex items-center gap-2 text-sm">
           <input
             type="checkbox"
             checked={manualOnly}
             onChange={(e) => load(1, e.target.checked)}
           />
-          <span className="text-osrs-parchment-dark/70">Manual adjustments only</span>
+          <span className="text-osrs-parchment-dark/70">{t("Manual adjustments only")}</span>
         </label>
       </div>
       {page.entries.length === 0 ? (
-        <EmptyState title="No point awards yet" hint="Awards appear here as members earn points." />
+        <EmptyState title={t("No point awards yet")} hint={t("Awards appear here as members earn points.")} />
       ) : (
         <Card padding="p-0" className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-osrs-bronze/25 text-osrs-parchment-dark/60 border-b text-left text-xs uppercase">
-                <th className="px-4 py-2.5">When</th>
-                <th className="px-4 py-2.5">Player</th>
-                <th className="px-4 py-2.5">Points</th>
-                <th className="px-4 py-2.5">Reason</th>
+                <th className="px-4 py-2.5">{t("When")}</th>
+                <th className="px-4 py-2.5">{t("Player")}</th>
+                <th className="px-4 py-2.5">{t("Points")}</th>
+                <th className="px-4 py-2.5">{t("Reason")}</th>
               </tr>
             </thead>
             <tbody>
@@ -1968,7 +2061,7 @@ function HistorySection({
                     {e.reason}
                     {e.manual && (
                       <span className="bg-osrs-gold/15 text-osrs-gold-bright ml-2 rounded px-1.5 py-0.5 text-xs">
-                        Manual
+                        {t("Manual")}
                       </span>
                     )}
                     {/* Paid by an event's clan-point awards (web114a). */}
@@ -1977,7 +2070,7 @@ function HistorySection({
                         href={`/events/${e.event_id}` as Route}
                         className="ml-2 rounded bg-sky-400/15 px-1.5 py-0.5 text-xs text-sky-400 hover:underline"
                       >
-                        Event
+                        {t("Event")}
                       </Link>
                     )}
                   </td>
@@ -1996,10 +2089,10 @@ function HistorySection({
             disabled={pending || pageNum <= 1}
             className="text-osrs-gold-bright disabled:text-osrs-parchment-dark/30 hover:underline"
           >
-            ← Newer
+            {t("← Newer")}
           </button>
           <span className="text-osrs-parchment-dark/60">
-            Page {pageNum} of {totalPages}
+            {t("Page {page} of {total}", { page: pageNum, total: totalPages })}
           </span>
           <button
             type="button"
@@ -2007,7 +2100,7 @@ function HistorySection({
             disabled={pending || pageNum >= totalPages}
             className="text-osrs-gold-bright disabled:text-osrs-parchment-dark/30 hover:underline"
           >
-            Older →
+            {t("Older →")}
           </button>
         </div>
       )}
@@ -2018,6 +2111,7 @@ function HistorySection({
 /* --- Danger zone ---------------------------------------------------------------------------- */
 
 function DangerSection({ groupId }: { groupId: number }) {
+  const t = useT();
   const [confirm, setConfirm] = useState("");
   const [result, setResult] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -2029,7 +2123,7 @@ function DangerSection({ groupId }: { groupId: number }) {
       setResult(null);
       try {
         const res = await resetGroupPoints(groupId);
-        setResult(`Points reset. Removed ${res.deleted.toLocaleString()} award rows.`);
+        setResult(t("Points reset. Removed {count} award rows.", { count: res.deleted.toLocaleString() }));
         setConfirm("");
       } catch (err) {
         setError(getErrorMessage(err));
@@ -2038,19 +2132,20 @@ function DangerSection({ groupId }: { groupId: number }) {
 
   return (
     <section className="space-y-3">
-      <SectionHeading title="Danger zone" />
+      <SectionHeading title={t("Danger zone")} />
       <Card padding="p-4" className="border-osrs-red/30 flex flex-wrap items-center gap-3 text-sm">
         <div className="min-w-64 flex-1">
-          <div className="text-osrs-parchment font-medium">Reset all points</div>
+          <div className="text-osrs-parchment font-medium">{t("Reset all points")}</div>
           <p className="text-osrs-parchment-dark/60 text-xs">
-            Permanently deletes every point award for this group — including manual adjustments.
-            Rules and settings are kept. This cannot be undone.
+            {t(
+              "Permanently deletes every point award for this group — including manual adjustments. Rules and settings are kept. This cannot be undone.",
+            )}
           </p>
         </div>
         <input
           value={confirm}
           onChange={(e) => setConfirm(e.target.value)}
-          placeholder='Type "RESET" to confirm'
+          placeholder={t('Type "RESET" to confirm')}
           className={`${field} w-48`}
         />
         <button
@@ -2059,7 +2154,7 @@ function DangerSection({ groupId }: { groupId: number }) {
           disabled={pending || confirm.trim().toUpperCase() !== "RESET"}
           className="bg-osrs-red/80 hover:bg-osrs-red rounded px-4 py-2 font-semibold text-white disabled:opacity-50"
         >
-          {pending ? "Resetting…" : "Reset points"}
+          {pending ? t("Resetting…") : t("Reset points")}
         </button>
       </Card>
       {result && <Alert variant="success">{result}</Alert>}

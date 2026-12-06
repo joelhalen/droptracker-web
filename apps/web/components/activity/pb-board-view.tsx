@@ -17,6 +17,7 @@ import { useActivityData } from "@/lib/activity/data-context";
 import { useActivityNav } from "@/lib/activity/nav";
 import { BackBar, EmptyNote, ErrorNote, LoadingBlock } from "@/components/activity/bits";
 import { npcIcon } from "@/lib/activity/img";
+import { useT } from "@/lib/i18n/areas/activity";
 
 export function PbBoardView({
   npcId,
@@ -28,6 +29,7 @@ export function PbBoardView({
   /** Open scoped to this group (pushed from a group's records). */
   groupId?: number;
 }) {
+  const t = useT();
   const nav = useActivityNav();
   const { group } = useActivityData();
   const scopeId = groupId ?? group?.id;
@@ -55,7 +57,7 @@ export function PbBoardView({
   // The scoped group's name: the board echoes it once loaded; before that the
   // launch group is the only name to hand.
   const scopeName =
-    (clanOnly ? board?.group_name : null) ?? (groupId == null ? group?.name : null) ?? "This clan";
+    (clanOnly ? board?.group_name : null) ?? (groupId == null ? group?.name : null) ?? t("This clan");
 
   return (
     <div>
@@ -65,7 +67,7 @@ export function PbBoardView({
         <button
           type="button"
           onClick={() => nav.push({ name: "npc", id: npcId, label: bossName })}
-          title="Drop table, loot and records"
+          title={t("Drop table, loot and records")}
           className="shrink-0"
         >
           <img src={npcIcon(npcId)} alt="" className="size-10 object-contain" />
@@ -77,7 +79,7 @@ export function PbBoardView({
               onClick={() => setClanOnly(false)}
               className={`px-2.5 py-1.5 ${!clanOnly ? "bg-osrs-surface-3 text-osrs-gold-bright font-semibold" : "text-osrs-parchment-dark/60"}`}
             >
-              Global
+              {t("Global")}
             </button>
             <button
               type="button"
@@ -90,19 +92,26 @@ export function PbBoardView({
         )}
         {board && (
           <span className="text-osrs-parchment-dark/55 text-[11.5px]">
-            {board.player_count.toLocaleString()} ranked · {board.entry_count.toLocaleString()}{" "}
-            times
+            {t("{players} ranked · {times} times", {
+              players: board.player_count.toLocaleString(),
+              times: board.entry_count.toLocaleString(),
+            })}
           </span>
         )}
       </div>
 
       {failed === "empty" ? (
         <EmptyNote>
-          No ranked times {clanOnly ? "in this clan " : ""}yet. Kill times appear here once players
-          submit them with the RuneLite plugin.
+          {clanOnly
+            ? t(
+                "No ranked times in this clan yet. Kill times appear here once players submit them with the RuneLite plugin.",
+              )
+            : t(
+                "No ranked times yet. Kill times appear here once players submit them with the RuneLite plugin.",
+              )}
         </EmptyNote>
       ) : failed ? (
-        <ErrorNote>Couldn&apos;t load this board.</ErrorNote>
+        <ErrorNote>{t("Couldn't load this board.")}</ErrorNote>
       ) : !board ? (
         <LoadingBlock rows={5} />
       ) : (
@@ -114,7 +123,7 @@ export function PbBoardView({
         onClick={() => nav.push({ name: "npc", id: npcId, label: bossName })}
         className="text-osrs-gold-bright mt-4 text-[12.5px] font-semibold hover:underline"
       >
-        Drop table &amp; loot for {bossName} →
+        {t("Drop table & loot for {name} →", { name: bossName })}
       </button>
     </div>
   );

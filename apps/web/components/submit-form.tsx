@@ -20,6 +20,12 @@ import { ItemNpcPicker, type PickerEntry } from "@/components/item-npc-picker";
 import { Alert, Button, FileInput } from "@/components/ui";
 import { GpInput } from "@/components/gp-input";
 import { QuantityInput } from "@/components/quantity-input";
+import { msg, rich, type Translator } from "@/lib/i18n";
+import { makeTranslator } from "@/lib/i18n/core";
+import { useT } from "@/lib/i18n/areas/account";
+
+/** The exported pure helpers below take an optional translator; English without one. */
+const ENGLISH = makeTranslator("en", null);
 
 const MAX_PROOF_BYTES = 10 * 1024 * 1024; // 10 MB — client-side sanity cap, not enforced server-side.
 
@@ -32,11 +38,11 @@ type ProofState =
 type SubType = ManualSubmission["type"];
 
 const TYPES: { value: SubType; label: string; hint: string }[] = [
-  { value: "drop", label: "Drop", hint: "Loot you received from an NPC or boss" },
-  { value: "clog", label: "Collection log", hint: "A new collection log unlock" },
-  { value: "pb", label: "Personal best", hint: "A new best kill time" },
-  { value: "ca", label: "Combat achievement", hint: "A completed CA task" },
-  { value: "pet", label: "Pet", hint: "A pet drop" },
+  { value: "drop", label: msg("Drop"), hint: msg("Loot you received from an NPC or boss") },
+  { value: "clog", label: msg("Collection log"), hint: msg("A new collection log unlock") },
+  { value: "pb", label: msg("Personal best"), hint: msg("A new best kill time") },
+  { value: "ca", label: msg("Combat achievement"), hint: msg("A completed CA task") },
+  { value: "pet", label: msg("Pet"), hint: msg("A pet drop") },
 ];
 
 const CA_TIERS = ["easy", "medium", "hard", "elite", "master", "grandmaster"] as const;
@@ -105,16 +111,21 @@ export function resolveSplitSize(typed: string, namedCount: number): number | un
 }
 
 /** Mirrors the server-side checks in web_api/routes/submissions.py::_parse_split. */
-export function splitValidationError(size: number | undefined, names: string[]): string | null {
+export function splitValidationError(
+  size: number | undefined,
+  names: string[],
+  t: Translator = ENGLISH,
+): string | null {
   if (size == null) return null;
   if (size < 2 || size > MAX_SPLIT_SIZE)
-    return `A split has to be between 2 and ${MAX_SPLIT_SIZE} players.`;
+    return t("A split has to be between 2 and {max} players.", { max: MAX_SPLIT_SIZE });
   if (size < names.length + 1)
-    return `You listed ${names.length} other player(s), so the split is at least ${
-      names.length + 1
-    } ways.`;
+    return t("You listed {count} other player(s), so the split is at least {min} ways.", {
+      count: names.length,
+      min: names.length + 1,
+    });
   const tooLong = names.find((n) => n.length > MAX_RSN_LENGTH);
-  return tooLong ? `“${tooLong}” isn't a valid RuneScape name.` : null;
+  return tooLong ? t("“{name}” isn't a valid RuneScape name.", { name: tooLong }) : null;
 }
 
 /**
@@ -134,14 +145,28 @@ export function describeSplit(
   size: number,
   namedCount: number,
   perShare: number | null,
+  t: Translator = ENGLISH,
 ): string {
   const untracked = size - namedCount - 1;
-  const each = perShare != null ? ` (${perShare.toLocaleString()} gp each)` : "";
-  const tail =
-    untracked > 0
-      ? ` — ${untracked} share${untracked === 1 ? "" : "s"} to players not tracked here, credited to nobody`
-      : "";
-  return `Split ${size} ways${each}${tail}.`;
+  const amount = perShare != null ? perShare.toLocaleString() : null;
+  if (untracked > 0) {
+    return amount != null
+      ? t.plural(
+          untracked,
+          "Split {size} ways ({amount} gp each) — {count} share to players not tracked here, credited to nobody.",
+          "Split {size} ways ({amount} gp each) — {count} shares to players not tracked here, credited to nobody.",
+          { size, amount },
+        )
+      : t.plural(
+          untracked,
+          "Split {size} ways — {count} share to players not tracked here, credited to nobody.",
+          "Split {size} ways — {count} shares to players not tracked here, credited to nobody.",
+          { size },
+        );
+  }
+  return amount != null
+    ? t("Split {size} ways ({amount} gp each).", { size, amount })
+    : t("Split {size} ways.", { size });
 }
 
 /**
@@ -186,6 +211,7 @@ export function SubmitForm({
   players: Me["players"];
   transport?: SubmitTransport;
 }) {
+  const t = useT();
   const [pending, startTransition] = useTransition();
   const [, startUpload] = useTransition();
   const [result, setResult] = useState<string | null>(null);
@@ -243,7 +269,7 @@ export function SubmitForm({
     const file = e.target.files?.[0];
     if (!file) return;
     if (file.size > MAX_PROOF_BYTES) {
-      setProof({ status: "error", message: "Image is too large (max 10 MB)." });
+      setProof({ status: "error", message: t("Image is too large (max 10 MB).") });
       return;
     }
 
@@ -258,7 +284,7 @@ export function SubmitForm({
         URL.revokeObjectURL(previewUrl);
         setProof({
           status: "error",
-          message: getErrorMessage(err, "Couldn't upload the image. Try again."),
+          message: getErrorMessage(err, t("Couldn't upload the image. Try again.")),
         });
       }
     });
@@ -280,25 +306,25 @@ export function SubmitForm({
   const missing: string | null = (() => {
     switch (type) {
       case "drop":
-        if (!item.length) return "Pick the item you received.";
-        if (!npc.length) return "Pick the NPC or boss it came from.";
-        if (isRaid && !raidParty) return "Say whether you did this raid solo or with a team.";
+        if (!item.length) return t("Pick the item you received.");
+        if (!npc.length) return t("Pick the NPC or boss it came from.");
+        if (isRaid && !raidParty) return t("Say whether you did this raid solo or with a team.");
         if (isRaid && raidParty === "team" && !splitWith.trim() && !splitSize.trim())
-          return "List who you split it with, or how many ways it went.";
+          return t("List who you split it with, or how many ways it went.");
         if (isVestige && !vestigeItself)
-          return "Confirm this was the vestige itself, not a Gold ring.";
+          return t("Confirm this was the vestige itself, not a Gold ring.");
         return null;
       case "clog":
-        return item.length ? null : "Pick the collection log item.";
+        return item.length ? null : t("Pick the collection log item.");
       case "pb":
-        if (!npc.length) return "Pick the boss.";
-        if (!killTime.trim()) return "Enter the kill time.";
-        if (timeMs == null) return "Kill time looks wrong — try a format like 1:23.40.";
+        if (!npc.length) return t("Pick the boss.");
+        if (!killTime.trim()) return t("Enter the kill time.");
+        if (timeMs == null) return t("Kill time looks wrong — try a format like 1:23.40.");
         return null;
       case "ca":
-        return caTask.trim() ? null : "Enter the combat achievement task name.";
+        return caTask.trim() ? null : t("Enter the combat achievement task name.");
       case "pet":
-        return item.length ? null : "Pick the pet.";
+        return item.length ? null : t("Pick the pet.");
     }
   })();
 
@@ -311,12 +337,12 @@ export function SubmitForm({
     () => (splitOn ? resolveSplitSize(splitSize, splitNames.length) : undefined),
     [splitOn, splitSize, splitNames],
   );
-  const splitError = splitOn ? splitValidationError(resolvedSplitSize, splitNames) : null;
+  const splitError = splitOn ? splitValidationError(resolvedSplitSize, splitNames, t) : null;
   const splitPreview = (() => {
     if (!splitOn || splitError || resolvedSplitSize == null) return null;
     const perShare =
       value > 0 ? Math.floor((value * Math.max(1, quantity)) / resolvedSplitSize) : null;
-    return describeSplit(resolvedSplitSize, splitNames.length, perShare);
+    return describeSplit(resolvedSplitSize, splitNames.length, perShare, t);
   })();
 
   const onSubmit = (e: React.FormEvent) => {
@@ -363,7 +389,7 @@ export function SubmitForm({
     startTransition(async () => {
       const res = await transport.submit(payload);
       if (res.ok) {
-        setResult(`Submitted (#${res.id}).`);
+        setResult(t("Submitted (#{id}).", { id: res.id }));
         removeProof();
         setNotes("");
       } else {
@@ -377,40 +403,49 @@ export function SubmitForm({
   const hint = "text-osrs-parchment-dark/50 mt-1 text-xs";
 
   const itemLabel =
-    type === "clog" ? "Collection log item" : type === "pet" ? "Pet" : "Item received";
+    type === "clog" ? t("Collection log item") : type === "pet" ? t("Pet") : t("Item received");
   const npcLabel =
-    type === "pb" ? "Boss" : type === "drop" ? "Source NPC / boss" : "Source NPC / boss (optional)";
+    type === "pb"
+      ? t("Boss")
+      : type === "drop"
+        ? t("Source NPC / boss")
+        : t("Source NPC / boss (optional)");
 
   return (
     <form onSubmit={onSubmit} className="max-w-2xl space-y-4">
       <div>
-        <span className={label}>What are you submitting?</span>
+        <span className={label}>{t("What are you submitting?")}</span>
         <div className="flex flex-wrap gap-2">
-          {TYPES.map((t) => (
+          {TYPES.map((opt) => (
             <button
-              key={t.value}
+              key={opt.value}
               type="button"
               onClick={() => {
-                setType(t.value);
+                setType(opt.value);
                 setResult(null);
                 setError(null);
               }}
-              title={t.hint}
+              title={t(opt.hint)}
               className={`rounded border px-3 py-1.5 text-sm transition-colors ${
-                type === t.value
+                type === opt.value
                   ? "border-osrs-gold bg-osrs-gold/15 text-osrs-gold-bright"
                   : "border-osrs-bronze/40 bg-osrs-brown-dark/40 text-osrs-parchment hover:border-osrs-gold/50"
               }`}
             >
-              {t.label}
+              {t(opt.label)}
             </button>
           ))}
         </div>
-        <p className={hint}>{TYPES.find((t) => t.value === type)?.hint}</p>
+        <p className={hint}>
+          {(() => {
+            const typeHint = TYPES.find((opt) => opt.value === type)?.hint;
+            return typeHint ? t(typeHint) : null;
+          })()}
+        </p>
       </div>
 
       <label className="block sm:max-w-md">
-        <span className={label}>Account</span>
+        <span className={label}>{t("Account")}</span>
         <select value={playerId} onChange={(e) => setPlayerId(Number(e.target.value))} className={field}>
           {players.map((p) => (
             <option key={p.id} value={p.id}>
@@ -422,12 +457,16 @@ export function SubmitForm({
 
       {notices.length > 0 && (
         <div className="border-osrs-gold/40 bg-osrs-gold/10 text-osrs-parchment-dark/90 space-y-1 rounded border px-3 py-2 text-xs">
-          <p className="text-osrs-gold-bright font-medium">Heads up about manual submissions:</p>
+          <p className="text-osrs-gold-bright font-medium">{t("Heads up about manual submissions:")}</p>
           <ul className="list-disc space-y-0.5 pl-4">
             {notices.map((n) => (
               <li key={n.group_id}>
-                <span className="text-osrs-parchment">{n.group_name}</span>: your submission{" "}
-                {n.message}.
+                {rich(
+                  t,
+                  "<group>{name}</group>: your submission {message}.",
+                  { group: (c) => <span className="text-osrs-parchment">{c}</span> },
+                  { name: n.group_name, message: n.message },
+                )}
               </li>
             ))}
           </ul>
@@ -443,7 +482,7 @@ export function SubmitForm({
             selected={item}
             onChange={setItem}
             search={transport.searchItems}
-            placeholder={type === "pet" ? "Search pets… (e.g. Vorki)" : "Search items…"}
+            placeholder={type === "pet" ? t("Search pets… (e.g. Vorki)") : t("Search items…")}
           />
         </div>
       )}
@@ -457,7 +496,7 @@ export function SubmitForm({
             selected={npc}
             onChange={setNpc}
             search={transport.searchNpcs}
-            placeholder={type === "pb" ? "Search bosses…" : "Search NPCs / bosses…"}
+            placeholder={type === "pb" ? t("Search bosses…") : t("Search NPCs / bosses…")}
           />
         </div>
       )}
@@ -465,19 +504,19 @@ export function SubmitForm({
       {type === "drop" && (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <label className="block">
-            <span className={label}>Value (GP, optional)</span>
+            <span className={label}>{t("Value (GP, optional)")}</span>
             <GpInput
               min={0}
               emptyAs={0}
               value={value}
               onChange={setValue}
               className={field}
-              placeholder="Leave blank to use the GE price"
-              hint="Uses the GE price"
+              placeholder={t("Leave blank to use the GE price")}
+              hint={t("Uses the GE price")}
             />
           </label>
           <label className="block">
-            <span className={label}>Quantity</span>
+            <span className={label}>{t("Quantity")}</span>
             <QuantityInput min={1} value={quantity} onChange={setQuantity} className={field} />
           </label>
         </div>
@@ -486,9 +525,11 @@ export function SubmitForm({
       {isVestige && (
         <div className="border-osrs-bronze/30 space-y-2 rounded border p-3 text-sm">
           <p className="text-osrs-parchment-dark/80">
-            A vestige only drops after two Gold ring rolls at its boss. Got a Gold ring? Submit
-            the <strong>Gold ring</strong> instead: events count it as the vestige, and your loot
-            gets the ring&apos;s real value.
+            {rich(
+              t,
+              "A vestige only drops after two Gold ring rolls at its boss. Got a Gold ring? Submit the <strong>Gold ring</strong> instead: events count it as the vestige, and your loot gets the ring's real value.",
+              { strong: (c) => <strong>{c}</strong> },
+            )}
           </p>
           <label className="flex items-center gap-2 font-medium">
             <input
@@ -496,7 +537,7 @@ export function SubmitForm({
               checked={vestigeItself}
               onChange={(e) => setVestigeItself(e.target.checked)}
             />
-            This was the vestige itself, not a Gold ring
+            {t("This was the vestige itself, not a Gold ring")}
           </label>
         </div>
       )}
@@ -505,7 +546,7 @@ export function SubmitForm({
         <div className="border-osrs-bronze/30 space-y-3 rounded border p-3">
           {isRaid ? (
             <fieldset className="space-y-1.5">
-              <legend className="text-sm font-medium">Who was in the raid?</legend>
+              <legend className="text-sm font-medium">{t("Who was in the raid?")}</legend>
               <label className="flex items-center gap-2 text-sm">
                 <input
                   type="radio"
@@ -513,7 +554,7 @@ export function SubmitForm({
                   checked={raidParty === "solo"}
                   onChange={() => setRaidParty("solo")}
                 />
-                Just me
+                {t("Just me")}
               </label>
               <label className="flex items-center gap-2 text-sm">
                 <input
@@ -522,7 +563,7 @@ export function SubmitForm({
                   checked={raidParty === "team"}
                   onChange={() => setRaidParty("team")}
                 />
-                A team (the loot is split)
+                {t("A team (the loot is split)")}
               </label>
             </fieldset>
           ) : (
@@ -532,27 +573,32 @@ export function SubmitForm({
                 checked={wasSplit}
                 onChange={(e) => setWasSplit(e.target.checked)}
               />
-              This drop was split with other players
+              {t("This drop was split with other players")}
             </label>
           )}
           {splitOn && (
             <>
               <label className="block">
-                <span className={label}>Split with</span>
+                <span className={label}>{t("Split with")}</span>
                 <input
                   value={splitWith}
                   onChange={(e) => setSplitWith(e.target.value)}
                   className={field}
-                  placeholder="RSNs, comma-separated — don't include yourself"
+                  placeholder={t("RSNs, comma-separated — don't include yourself")}
                 />
                 <p className={hint}>
                   {splitNames.length
-                    ? `${splitNames.length} other player${splitNames.length === 1 ? "" : "s"}: ${splitNames.join(", ")}`
-                    : "Leave blank if nobody else you split with is on the DropTracker."}
+                    ? t.plural(
+                        splitNames.length,
+                        "{count} other player: {names}",
+                        "{count} other players: {names}",
+                        { names: splitNames.join(", ") },
+                      )
+                    : t("Leave blank if nobody else you split with is on the DropTracker.")}
                 </p>
               </label>
               <label className="block">
-                <span className={label}>Split how many ways?</span>
+                <span className={label}>{t("Split how many ways?")}</span>
                 <input
                   type="number"
                   min={2}
@@ -563,9 +609,9 @@ export function SubmitForm({
                   placeholder={String(splitNames.length + 1)}
                 />
                 <p className={hint}>
-                  Counting yourself. Set this higher than the names above if some
-                  of the people you split with aren&apos;t tracked here — their
-                  share still comes out of everyone&apos;s cut.
+                  {t(
+                    "Counting yourself. Set this higher than the names above if some of the people you split with aren't tracked here — their share still comes out of everyone's cut.",
+                  )}
                 </p>
               </label>
               {splitPreview && <p className="text-osrs-gold text-xs">{splitPreview}</p>}
@@ -577,26 +623,28 @@ export function SubmitForm({
       {type === "pb" && (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <label className="block">
-            <span className={label}>Kill time</span>
+            <span className={label}>{t("Kill time")}</span>
             <input
               value={killTime}
               onChange={(e) => setKillTime(e.target.value)}
               className={field}
-              placeholder="e.g. 1:23.40"
+              placeholder={t("e.g. 1:23.40")}
             />
             <p className={hint}>
-              {timeMs != null ? `Reads as ${formatMs(timeMs)}` : "minutes:seconds — decimals allowed"}
+              {timeMs != null
+                ? t("Reads as {time}", { time: formatMs(timeMs) })
+                : t("minutes:seconds — decimals allowed")}
             </p>
           </label>
           <label className="block">
-            <span className={label}>Team size (optional)</span>
+            <span className={label}>{t("Team size (optional)")}</span>
             <input
               type="number"
               min={1}
               value={teamSize}
               onChange={(e) => setTeamSize(e.target.value)}
               className={field}
-              placeholder="Solo"
+              placeholder={t("Solo")}
             />
           </label>
         </div>
@@ -605,25 +653,25 @@ export function SubmitForm({
       {type === "ca" && (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <label className="block">
-            <span className={label}>Task name</span>
+            <span className={label}>{t("Task name")}</span>
             <input
               value={caTask}
               onChange={(e) => setCaTask(e.target.value)}
               className={field}
-              placeholder="e.g. Perfect Zulrah"
+              placeholder={t("e.g. Perfect Zulrah")}
               maxLength={120}
             />
           </label>
           <label className="block">
-            <span className={label}>Tier</span>
+            <span className={label}>{t("Tier")}</span>
             <select
               value={caTier}
               onChange={(e) => setCaTier(e.target.value as (typeof CA_TIERS)[number])}
               className={field}
             >
-              {CA_TIERS.map((t) => (
-                <option key={t} value={t}>
-                  {t.charAt(0).toUpperCase() + t.slice(1)}
+              {CA_TIERS.map((tier) => (
+                <option key={tier} value={tier}>
+                  {tier.charAt(0).toUpperCase() + tier.slice(1)}
                 </option>
               ))}
             </select>
@@ -633,20 +681,20 @@ export function SubmitForm({
 
       {(type === "clog" || type === "pet") && (
         <label className="block sm:max-w-xs">
-          <span className={label}>Kill count (optional)</span>
+          <span className={label}>{t("Kill count (optional)")}</span>
           <input
             type="number"
             min={0}
             value={kc}
             onChange={(e) => setKc(e.target.value)}
             className={field}
-            placeholder="KC when it dropped"
+            placeholder={t("KC when it dropped")}
           />
         </label>
       )}
 
       <label className="block">
-        <span className={label}>Notes (optional)</span>
+        <span className={label}>{t("Notes (optional)")}</span>
         <textarea
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
@@ -657,12 +705,12 @@ export function SubmitForm({
       </label>
 
       <div className="block">
-        <span className={label}>Screenshot proof (optional)</span>
+        <span className={label}>{t("Screenshot proof (optional)")}</span>
         {proof.status === "done" ? (
           <div className="flex items-center gap-3">
             <img
               src={proof.previewUrl}
-              alt="Proof preview"
+              alt={t("Proof preview")}
               className="border-osrs-bronze/40 h-16 w-16 rounded border object-cover"
             />
             <button
@@ -670,7 +718,7 @@ export function SubmitForm({
               onClick={removeProof}
               className="text-osrs-parchment-dark/60 hover:text-osrs-red text-sm"
             >
-              Remove
+              {t("Remove")}
             </button>
           </div>
         ) : (
@@ -682,7 +730,7 @@ export function SubmitForm({
           />
         )}
         {proof.status === "uploading" && (
-          <p className="text-osrs-parchment-dark/60 mt-1 text-xs">Uploading…</p>
+          <p className="text-osrs-parchment-dark/60 mt-1 text-xs">{t("Uploading…")}</p>
         )}
         {proof.status === "error" && <p className="text-osrs-red mt-1 text-xs">{proof.message}</p>}
       </div>
@@ -695,7 +743,7 @@ export function SubmitForm({
             pending || proof.status === "uploading" || !playerId || missing != null || splitError != null
           }
         >
-          {pending ? "Submitting…" : "Submit"}
+          {pending ? t("Submitting…") : t("Submit")}
         </Button>
         {missing && !pending && (
           <span className="text-osrs-parchment-dark/60 text-xs">{missing}</span>

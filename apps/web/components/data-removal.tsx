@@ -23,6 +23,8 @@ import {
 import { getErrorMessage, unwrapActionResult } from "@/lib/errors";
 import { Alert, Button } from "@/components/ui";
 import { cancelLabel, isOpenRemoval, namesMatch, removalStatusText } from "@/lib/data-removal";
+import { rich } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/account";
 
 function TypeToConfirm({
   title,
@@ -39,6 +41,7 @@ function TypeToConfirm({
   onConfirm: (typed: string) => Promise<void>;
   onClose: () => void;
 }) {
+  const t = useT();
   const [typed, setTyped] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -54,14 +57,19 @@ function TypeToConfirm({
         <div className="text-osrs-parchment-dark/80 space-y-2 text-sm">{children}</div>
         <label className="block text-sm">
           <span className="text-osrs-parchment-dark/70">
-            Type <strong className="text-osrs-parchment">{name}</strong> to confirm
+            {rich(
+              t,
+              "Type <strong>{name}</strong> to confirm",
+              { strong: (c) => <strong className="text-osrs-parchment">{c}</strong> },
+              { name },
+            )}
           </span>
           <input
             value={typed}
             onChange={(e) => setTyped(e.target.value)}
             autoFocus
             className="border-osrs-bronze/40 bg-osrs-surface-2 mt-1 block w-full rounded border px-3 py-2 text-sm"
-            aria-label={`Type ${name} to confirm`}
+            aria-label={t("Type {name} to confirm", { name })}
           />
         </label>
         {error && <Alert variant="error">{error}</Alert>}
@@ -72,7 +80,7 @@ function TypeToConfirm({
             disabled={pending}
             className="border-osrs-bronze/40 rounded border px-4 py-2 text-sm disabled:opacity-50"
           >
-            Cancel
+            {t("Cancel")}
           </button>
           <Button
             variant="primary"
@@ -83,12 +91,12 @@ function TypeToConfirm({
                 try {
                   await onConfirm(typed);
                 } catch (err) {
-                  setError(getErrorMessage(err, "Couldn't send the request. Please try again."));
+                  setError(getErrorMessage(err, t("Couldn't send the request. Please try again.")));
                 }
               })
             }
           >
-            {pending ? "Sending…" : confirmLabel}
+            {pending ? t("Sending…") : confirmLabel}
           </Button>
         </div>
       </div>
@@ -105,22 +113,29 @@ function RequestStatus({
   groupId?: number;
   onChange: (r: DataRemovalRequest) => void;
 }) {
+  const t = useT();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   return (
     <div className="space-y-2 text-sm">
-      <p className="text-osrs-parchment-dark/90">{removalStatusText(req)}</p>
+      <p className="text-osrs-parchment-dark/90">{removalStatusText(req, t)}</p>
       {req.status === "awaiting_verification" && req.verification_phrase && (
         <p className="text-osrs-parchment-dark/80">
-          Log in to <strong>{req.subject_name}</strong>, type{" "}
-          <code className="bg-osrs-surface-2 rounded px-1">{req.verification_phrase}</code> in the
-          chatbox, and post a screenshot of your whole RuneLite client in the ticket.
+          {rich(
+            t,
+            "Log in to <strong>{name}</strong>, type <code>{phrase}</code> in the chatbox, and post a screenshot of your whole RuneLite client in the ticket.",
+            {
+              strong: (c) => <strong>{c}</strong>,
+              code: (c) => <code className="bg-osrs-surface-2 rounded px-1">{c}</code>,
+            },
+            { name: req.subject_name, phrase: req.verification_phrase },
+          )}
         </p>
       )}
       <div className="flex flex-wrap items-center gap-3">
         {req.ticket_id != null && (
           <Link href={`/tickets/${req.ticket_id}`} className="text-osrs-gold underline">
-            Open ticket #{req.ticket_id}
+            {t("Open ticket #{id}", { id: req.ticket_id })}
           </Link>
         )}
         {req.can_cancel && (
@@ -139,7 +154,7 @@ function RequestStatus({
             }
             className="border-osrs-bronze/40 rounded border px-3 py-1 text-xs disabled:opacity-50"
           >
-            {pending ? "Working…" : cancelLabel(req)}
+            {pending ? t("Working…") : t(cancelLabel(req))}
           </button>
         )}
       </div>
@@ -159,6 +174,7 @@ export function AccountDataRemoval({
   accounts: Account[];
   initial: DataRemovalRequest[];
 }) {
+  const t = useT();
   // Newest request per account; older finished ones are history.
   const [requests, setRequests] = useState<Record<number, DataRemovalRequest>>(() => {
     const out: Record<number, DataRemovalRequest> = {};
@@ -193,18 +209,20 @@ export function AccountDataRemoval({
 
   return (
     <section className="space-y-3">
-      <h2 className="heading-rule text-osrs-gold pb-1 text-lg font-semibold">Your data</h2>
+      <h2 className="heading-rule text-osrs-gold pb-1 text-lg font-semibold">{t("Your data")}</h2>
       <p className="text-osrs-parchment-dark/70 text-sm">
-        You can ask us to remove everything The DropTracker holds about one of your accounts:
-        drops, personal bests, collection log, points and screenshots.{" "}
+        {t(
+          "You can ask us to remove everything The DropTracker holds about one of your accounts: drops, personal bests, collection log, points and screenshots.",
+        )}{" "}
         <Link href="/docs/data-removal" className="text-osrs-gold underline">
-          How removal works
+          {t("How removal works")}
         </Link>
       </p>
       {listed.length === 0 ? (
         <p className="text-osrs-parchment-dark/60 text-sm">
-          You have no claimed accounts. To remove data for an account, claim it first, or open a
-          support ticket.
+          {t(
+            "You have no claimed accounts. To remove data for an account, claim it first, or open a support ticket.",
+          )}
         </p>
       ) : (
         <ul className="divide-osrs-bronze/20 divide-y">
@@ -221,7 +239,7 @@ export function AccountDataRemoval({
                       onClick={() => setAsking(a)}
                       className="rounded border border-red-500/40 px-3 py-1 text-xs text-red-300 hover:bg-red-500/10"
                     >
-                      Remove this account&apos;s data
+                      {t("Remove this account's data")}
                     </button>
                   )}
                 </div>
@@ -233,9 +251,9 @@ export function AccountDataRemoval({
       )}
       {asking && (
         <TypeToConfirm
-          title="Remove this account's data?"
+          title={t("Remove this account's data?")}
           name={asking.name}
-          confirmLabel="Request removal"
+          confirmLabel={t("Request removal")}
           onClose={() => setAsking(null)}
           onConfirm={async (typed) => {
             const res = unwrapActionResult(await requestPlayerRemoval(asking.id, typed));
@@ -244,23 +262,25 @@ export function AccountDataRemoval({
           }}
         >
           <p>
-            This opens a support ticket. To prove the account is yours, you will type a short
-            phrase in the game chatbox and post a screenshot of your whole RuneLite client.
+            {t(
+              "This opens a support ticket. To prove the account is yours, you will type a short phrase in the game chatbox and post a screenshot of your whole RuneLite client.",
+            )}
           </p>
           <p>
-            Once our staff approve, the account is hidden straight away and everything is
-            removed 12 hours later. You can cancel until then, and undo the removal for 7 days
-            after it. Your other accounts are not affected.
+            {t(
+              "Once our staff approve, the account is hidden straight away and everything is removed 12 hours later. You can cancel until then, and undo the removal for 7 days after it. Your other accounts are not affected.",
+            )}
           </p>
           <p>
-            If you keep the plugin running, or a clan that tracks you still lists this account,
-            it will start collecting data again.
+            {t(
+              "If you keep the plugin running, or a clan that tracks you still lists this account, it will start collecting data again.",
+            )}
           </p>
         </TypeToConfirm>
       )}
       {groupReqs.length > 0 && (
         <div className="space-y-2">
-          <h3 className="text-osrs-parchment-dark/80 text-sm font-semibold">Removed groups</h3>
+          <h3 className="text-osrs-parchment-dark/80 text-sm font-semibold">{t("Removed groups")}</h3>
           <ul className="divide-osrs-bronze/20 divide-y">
             {groupReqs.map((r) => (
               <li key={r.id} className="space-y-2 py-3">
@@ -288,6 +308,7 @@ export function GroupDataRemovalPanel({
   initial: DataRemovalRequest | null;
   canRequest: boolean;
 }) {
+  const t = useT();
   const [req, setReq] = useState<DataRemovalRequest | null>(initial);
   const [asking, setAsking] = useState(false);
   const open = isOpenRemoval(req);
@@ -295,12 +316,14 @@ export function GroupDataRemovalPanel({
   if (!canRequest && !req) return null;
   return (
     <section className="space-y-3 rounded border border-red-500/30 p-4">
-      <h2 className="text-sm font-semibold tracking-wide text-red-300 uppercase">Delete group</h2>
+      <h2 className="text-sm font-semibold tracking-wide text-red-300 uppercase">{t("Delete group")}</h2>
       <p className="text-osrs-parchment-dark/70 text-sm">
-        Remove {groupName} and all of its data from The DropTracker: settings, boards, events,
-        points and history. Members&apos; own drops stay on their accounts.{" "}
+        {t(
+          "Remove {group} and all of its data from The DropTracker: settings, boards, events, points and history. Members' own drops stay on their accounts.",
+          { group: groupName },
+        )}{" "}
         <Link href="/docs/data-removal" className="text-osrs-gold underline">
-          How removal works
+          {t("How removal works")}
         </Link>
       </p>
       {req && <RequestStatus req={req} groupId={groupId} onChange={setReq} />}
@@ -310,14 +333,14 @@ export function GroupDataRemovalPanel({
           onClick={() => setAsking(true)}
           className="rounded border border-red-500/40 px-3 py-1.5 text-sm text-red-300 hover:bg-red-500/10"
         >
-          Request group deletion
+          {t("Request group deletion")}
         </button>
       )}
       {asking && (
         <TypeToConfirm
-          title="Delete this group?"
+          title={t("Delete this group?")}
           name={groupName}
-          confirmLabel="Request deletion"
+          confirmLabel={t("Request deletion")}
           onClose={() => setAsking(false)}
           onConfirm={async (typed) => {
             setReq(unwrapActionResult(await requestGroupRemoval(groupId, typed)).request);
@@ -325,13 +348,14 @@ export function GroupDataRemovalPanel({
           }}
         >
           <p>
-            This opens a support ticket. Every admin of the group who is in our Discord is added
-            to it and asked to confirm.
+            {t(
+              "This opens a support ticket. Every admin of the group who is in our Discord is added to it and asked to confirm.",
+            )}
           </p>
           <p>
-            Once our staff approve, the group is removed 12 hours later. You can cancel until then,
-            and the group&apos;s owner can undo the removal from their Settings page for 7 days
-            after it.
+            {t(
+              "Once our staff approve, the group is removed 12 hours later. You can cancel until then, and the group's owner can undo the removal from their Settings page for 7 days after it.",
+            )}
           </p>
         </TypeToConfirm>
       )}

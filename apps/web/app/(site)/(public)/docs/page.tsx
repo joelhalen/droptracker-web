@@ -3,15 +3,20 @@ import Link from "next/link";
 import { api } from "@/lib/api";
 import { groupDocsByCategory } from "@/lib/docs";
 import { ScrollPanel } from "@/components/scroll-panel";
+import { msg } from "@/lib/i18n";
+import { getT } from "@/lib/i18n/server";
 
-export const metadata: Metadata = {
-  title: "Documentation",
-  description: "Guides for using DropTracker — getting started, accounts, groups, and more.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return {
+    title: t("Documentation"),
+    description: t("Guides for using DropTracker — getting started, accounts, groups, and more."),
+  };
+}
 
 // TODO: swap these for the real repo URLs
 const GITHUB_LINKS = [
-  { label: "RuneLite Plugin", href: "https://github.com/joelhalen/droptracker-plugin" },
+  { label: msg("RuneLite Plugin"), href: "https://github.com/joelhalen/droptracker-plugin" },
   { label: "Core", href: "https://github.com/DropTracker-io/droptracker-core" },
   { label: "Web", href: "https://github.com/DropTracker-io/droptracker-web" },
 ];
@@ -26,6 +31,7 @@ function GitHubIcon({ className }: { className?: string }) {
 
 export default async function DocsIndexPage() {
   const groups = groupDocsByCategory(await api.docs());
+  const t = await getT();
 
   return (
     <ScrollPanel>
@@ -34,16 +40,16 @@ export default async function DocsIndexPage() {
             doesn't push the page content down. */}
         <Link
           href={"/docs/dev" as Route}
-          title="Internal workings — API, architecture, and contributor guides"
+          title={t("Internal workings — API, architecture, and contributor guides")}
           className="ink-link ink-rule absolute right-0 top-0 hidden items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm font-medium transition-opacity hover:opacity-80 sm:inline-flex"
         >
           <span aria-hidden="true">{"</>"}</span>
-          Developer Docs
+          {t("Developer Docs")}
         </Link>
 
-        <h1 className="ink-heading text-2xl font-bold sm:text-3xl">Documentation</h1>
+        <h1 className="ink-heading text-2xl font-bold sm:text-3xl">{t("Documentation")}</h1>
         <p className="ink-muted mt-2">
-          Everything you need to track loot, run a clan, and configure the DropTracker.
+          {t("Everything you need to track loot, run a clan, and configure the DropTracker.")}
         </p>
 
         {/* On small screens the corner button would collide with the title,
@@ -53,7 +59,7 @@ export default async function DocsIndexPage() {
           className="ink-link ink-rule mt-3 inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm font-medium sm:hidden"
         >
           <span aria-hidden="true">{"</>"}</span>
-          Developer Docs
+          {t("Developer Docs")}
         </Link>
       </header>
 
@@ -77,25 +83,27 @@ export default async function DocsIndexPage() {
         ))}
         <section>
           <h2 className="ink-heading ink-rule mb-3 border-b pb-1 text-lg font-semibold">
-            Developers
+            {t("Developers")}
           </h2>
           <ul className="space-y-2">
             <li>
               <Link href={"/docs/api" as Route} className="ink-link font-medium">
-                Data API
+                {t("Data API")}
               </Link>
               <p className="ink-muted text-sm">
-                Read your clan&apos;s data from your own site or bot. Every endpoint, with real
-                example responses, and how to get a key.
+                {t(
+                  "Read your clan's data from your own site or bot. Every endpoint, with real example responses, and how to get a key.",
+                )}
               </p>
             </li>
             <li>
               <Link href={"/docs/wom-api" as Route} className="ink-link font-medium">
-                Wise Old Man compatible API
+                {t("Wise Old Man compatible API")}
               </Link>
               <p className="ink-muted text-sm">
-                Point a tool built for the Wise Old Man API at DropTracker: the same paths and
-                responses, with higher limits.
+                {t(
+                  "Point a tool built for the Wise Old Man API at DropTracker: the same paths and responses, with higher limits.",
+                )}
               </p>
             </li>
           </ul>
@@ -105,7 +113,7 @@ export default async function DocsIndexPage() {
       {/* Source links for the three parts of the app */}
       <footer className="ink-rule mt-10 border-t pt-4">
         <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm">
-          <span className="ink-muted">Source code:</span>
+          <span className="ink-muted">{t("Source code:")}</span>
           {GITHUB_LINKS.map((repo) => (
             <a
               key={repo.label}
@@ -115,7 +123,7 @@ export default async function DocsIndexPage() {
               className="ink-link inline-flex items-center gap-1.5 font-medium"
             >
               <GitHubIcon className="h-4 w-4" />
-              {repo.label}
+              {t(repo.label)}
             </a>
           ))}
         </div>

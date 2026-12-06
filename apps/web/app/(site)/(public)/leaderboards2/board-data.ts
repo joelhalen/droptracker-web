@@ -7,9 +7,11 @@
  * preview: fold `CardEntrySchema` into `LeaderboardEntrySchema` when this
  * page replaces /leaderboards.
  */
+// i18n-area: players
 import { z } from "zod";
 import { LeaderboardEntrySchema, MoneySchema, PageMetaSchema } from "@droptracker/api-types";
 import type { PeriodKey } from "@/lib/period";
+import { intlLocale, type Translator } from "@/lib/i18n";
 
 export const CardEntrySchema = LeaderboardEntrySchema.extend({
   icon_url: z.string().optional(),
@@ -48,27 +50,24 @@ export function clanIcon(url: string | undefined): string | undefined {
   return url;
 }
 
-const MONTHS = [
-  "January", "February", "March", "April", "May", "June",
-  "July", "August", "September", "October", "November", "December",
-];
-
 /** "in September" / "this week" / "today" / "of all time". */
-export function periodPhrase(key: PeriodKey, now = new Date()): string {
+export function periodPhrase(key: PeriodKey, t: Translator, now = new Date()): string {
   switch (key) {
     case "week":
-      return "this week";
+      return t("this week");
     case "day":
-      return "today";
+      return t("today");
     case "all":
-      return "of all time";
+      return t("of all time");
     default:
-      return `in ${MONTHS[now.getUTCMonth()]}`;
+      return t("in {month}", {
+        month: now.toLocaleDateString(intlLocale(t.locale), { month: "long", timeZone: "UTC" }),
+      });
   }
 }
 
 /** Time left before the period's board starts over (UTC), e.g. "6d 4h". */
-export function resetsIn(key: PeriodKey, now = new Date()): string | null {
+export function resetsIn(key: PeriodKey, t: Translator, now = new Date()): string | null {
   const y = now.getUTCFullYear();
   const m = now.getUTCMonth();
   const d = now.getUTCDate();
@@ -92,8 +91,8 @@ export function resetsIn(key: PeriodKey, now = new Date()): string | null {
   const mins = Math.max(0, Math.floor((end - now.getTime()) / 60_000));
   const days = Math.floor(mins / 1440);
   const hours = Math.floor((mins % 1440) / 60);
-  if (days > 0) return `${days}d ${hours}h`;
-  return `${hours}h ${mins % 60}m`;
+  if (days > 0) return t("{days}d {hours}h", { days, hours });
+  return t("{hours}h {minutes}m", { hours, minutes: mins % 60 });
 }
 
 /** Value tier for colouring a GP figure, same thresholds as the homepage. */

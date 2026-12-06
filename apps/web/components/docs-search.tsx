@@ -14,6 +14,7 @@ import type { DocSearchHit } from "@/lib/api/types";
 import { docHitHref, highlightRuns } from "@/lib/docs";
 import { cycleActive } from "@/lib/listbox";
 import { MIN_SEARCH_LENGTH, SEARCH_DEBOUNCE_MS } from "@/lib/search-suggestions";
+import { useT } from "@/lib/i18n/areas/account";
 
 function Highlighted({ text, query }: { text: string; query: string }) {
   return (
@@ -32,6 +33,7 @@ function Highlighted({ text, query }: { text: string; query: string }) {
 }
 
 export function DocsSearch() {
+  const t = useT();
   const router = useRouter();
   const listboxId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -116,8 +118,8 @@ export function DocsSearch() {
           onChange={(e) => setQ(e.target.value)}
           onFocus={() => searched && setOpen(true)}
           onKeyDown={onKeyDown}
-          placeholder="Search the docs"
-          aria-label="Search the docs"
+          placeholder={t("Search the docs")}
+          aria-label={t("Search the docs")}
           role="combobox"
           aria-expanded={showDropdown}
           aria-controls={listboxId}
@@ -162,7 +164,7 @@ export function DocsSearch() {
           ))}
           {hits.length === 0 && (
             <li className="text-osrs-parchment-dark/60 px-3 py-3 text-sm">
-              Nothing in the docs matches that. Try fewer words, or ask in our Discord.
+              {t("Nothing in the docs matches that. Try fewer words, or ask in our Discord.")}
             </li>
           )}
         </ul>

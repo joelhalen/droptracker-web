@@ -11,6 +11,7 @@ import { Suspense, type CSSProperties, type ReactNode } from "react";
 import type { BlockSurface, BlockWidth, PageTheme } from "@droptracker/api-types";
 import { SITE_THEMES } from "@/lib/site-themes";
 import { ScrollPanel } from "@/components/scroll-panel";
+import { getT } from "@/lib/i18n/server";
 
 const WIDTH_CLASS: Record<BlockWidth, string> = {
   full: "md:col-span-12",
@@ -69,7 +70,7 @@ function BlockTitle({ title, light }: { title: string; light: boolean }) {
   );
 }
 
-export function BlockSlot({
+export async function BlockSlot({
   id,
   label,
   width,
@@ -88,6 +89,7 @@ export function BlockSlot({
   preview?: boolean;
   children: ReactNode;
 }) {
+  const t = await getT();
   const light = LIGHT_SURFACES.has(surface);
   // Each block streams on its own: a slow data block (a PB board, the
   // lootboard) never holds up the rest of the page, or the builder preview.
@@ -134,7 +136,12 @@ export function BlockSlot({
       {...(preview
         ? {
             "data-block-id": id,
-            "data-block-label": hideOn === "none" ? label : `${label} (${hideOn === "mobile" ? "desktop only" : "phone only"})`,
+            "data-block-label":
+              hideOn === "none"
+                ? label
+                : hideOn === "mobile"
+                  ? t("{label} (desktop only)", { label })
+                  : t("{label} (phone only)", { label }),
           }
         : {})}
     >

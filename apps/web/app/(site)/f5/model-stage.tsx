@@ -7,6 +7,8 @@
  * for the item card.
  */
 import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { rich } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/home";
 import { useReducedMotion } from "../(home)/live-hooks";
 import type { ItemRef } from "./content";
 import { ItemHud, type HudTarget } from "./item-hud";
@@ -28,6 +30,7 @@ export function ModelStage({
   /** Accessible name of the picture. */
   label: string;
 }) {
+  const t = useT();
   const rootRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stageRef = useRef<StageHandle | null>(null);
@@ -115,7 +118,7 @@ export function ModelStage({
     >
       <canvas ref={canvasRef} aria-hidden />
       {formNames.length > 1 && (
-        <div className="f5-forms f5-mstage-forms" role="group" aria-label="Variant">
+        <div className="f5-forms f5-mstage-forms" role="group" aria-label={t("Variant")}>
           {formNames.map((name, i) => (
             <button
               key={name}
@@ -132,14 +135,12 @@ export function ModelStage({
         </div>
       )}
       <p className="f5-mstage-hint">
-        Drag to turn
-        {loot.length > 0 && (
-          <>
-            {" · "}
-            <span className="f5-if-hover">hover</span>
-            <span className="f5-if-touch">tap</span> an item
-          </>
-        )}
+        {loot.length > 0
+          ? rich(t, "Drag to turn · <hover>hover</hover><tap>tap</tap> an item", {
+              hover: (c) => <span className="f5-if-hover">{c}</span>,
+              tap: (c) => <span className="f5-if-touch">{c}</span>,
+            })
+          : t("Drag to turn")}
       </p>
       {hud && <ItemHud target={hud} npc={npc} bossName={npc.name} onClose={() => setHud(null)} />}
     </div>

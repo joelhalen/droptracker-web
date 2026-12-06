@@ -35,6 +35,8 @@ import {
   peakHour,
   shortDate,
 } from "@/lib/diagnostics";
+import { msg, rich } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/groups";
 
 /** True only after hydration — gates browser-timezone rendering. */
 function useMounted(): boolean {
@@ -54,10 +56,10 @@ export type DailyPoint = {
 type Metric = "drops" | "gp" | "players" | "announcements";
 
 const METRICS: { key: Metric; label: string; format: (n: number) => string }[] = [
-  { key: "drops", label: "Drops", format: (n) => n.toLocaleString() },
-  { key: "gp", label: "Loot", format: (n) => formatGp(n) },
-  { key: "players", label: "Active players", format: (n) => n.toLocaleString() },
-  { key: "announcements", label: "Discord posts", format: (n) => n.toLocaleString() },
+  { key: "drops", label: msg("Drops"), format: (n) => n.toLocaleString() },
+  { key: "gp", label: msg("Loot"), format: (n) => formatGp(n) },
+  { key: "players", label: msg("Active players"), format: (n) => n.toLocaleString() },
+  { key: "announcements", label: msg("Discord posts"), format: (n) => n.toLocaleString() },
 ];
 
 /* -------------------------------------------------------------------------- */
@@ -65,6 +67,7 @@ const METRICS: { key: Metric; label: string; format: (n: number) => string }[] =
 /* -------------------------------------------------------------------------- */
 
 export function ActivityChart({ daily }: { daily: DailyPoint[] }) {
+  const t = useT();
   const [metric, setMetric] = useState<Metric>("drops");
   const [hover, setHover] = useState<number | null>(null);
 
@@ -90,20 +93,20 @@ export function ActivityChart({ daily }: { daily: DailyPoint[] }) {
                   : "text-osrs-parchment-dark/60 hover:text-osrs-parchment"
               }`}
             >
-              {m.label}
+              {t(m.label)}
             </button>
           ))}
         </div>
         <div className="text-osrs-parchment-dark/70 min-h-[1.25rem] text-xs tabular-nums">
           {active ? (
-            <>
-              <span className="text-osrs-gold-bright font-semibold">
-                {spec.format(active[metric])}
-              </span>{" "}
-              on {active.date}
-            </>
+            rich(
+              t,
+              "<b>{value}</b> on {date}",
+              { b: (c) => <span className="text-osrs-gold-bright font-semibold">{c}</span> },
+              { value: spec.format(active[metric]), date: active.date },
+            )
           ) : (
-            <>Peak {spec.format(max)}</>
+            <>{t("Peak {value}", { value: spec.format(max) })}</>
           )}
         </div>
       </div>
@@ -112,7 +115,7 @@ export function ActivityChart({ daily }: { daily: DailyPoint[] }) {
         className="flex h-44 items-stretch gap-px"
         onMouseLeave={() => setHover(null)}
         role="img"
-        aria-label={`${spec.label} per day for the selected window`}
+        aria-label={t("{metric} per day for the selected window", { metric: t(spec.label) })}
       >
         {daily.map((d, i) => (
           <div
@@ -141,7 +144,7 @@ export function ActivityChart({ daily }: { daily: DailyPoint[] }) {
             key={d.date}
             className="text-osrs-parchment-dark/50 flex-1 text-center text-[10px] tabular-nums"
           >
-            {i % labelEvery === 0 ? shortDate(d.date) : " "}
+            {i % labelEvery === 0 ? shortDate(d.date, t) : " "}
           </div>
         ))}
       </div>
@@ -154,6 +157,7 @@ export function ActivityChart({ daily }: { daily: DailyPoint[] }) {
 /* -------------------------------------------------------------------------- */
 
 export function ActivityHeatmap({ matrix }: { matrix: number[][] }) {
+  const t = useT();
   const mounted = useMounted();
   const [hover, setHover] = useState<{ d: number; h: number } | null>(null);
 
@@ -161,7 +165,7 @@ export function ActivityHeatmap({ matrix }: { matrix: number[][] }) {
   // browser then shifts it into the viewer's zone.
   const offsetMinutes = mounted ? -new Date().getTimezoneOffset() : 0;
   const zone = mounted
-    ? Intl.DateTimeFormat().resolvedOptions().timeZone || "local time"
+    ? Intl.DateTimeFormat().resolvedOptions().timeZone || t("local time")
     : "UTC";
 
   const local = useMemo(
@@ -177,24 +181,24 @@ export function ActivityHeatmap({ matrix }: { matrix: number[][] }) {
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2 text-xs">
         <span className="text-osrs-parchment-dark/70">
           {hover ? (
-            <>
-              <span className="text-osrs-gold-bright font-semibold tabular-nums">
-                {hovered!.toLocaleString()}
-              </span>{" "}
-              drops · {DAY_LABELS[hover.d]} {hourLabel(hover.h)}
-            </>
+            rich(
+              t,
+              "<b>{count}</b> drops · {day} {hour}",
+              { b: (c) => <span className="text-osrs-gold-bright font-semibold tabular-nums">{c}</span> },
+              { count: hovered!.toLocaleString(), day: t(DAY_LABELS[hover.d]), hour: hourLabel(hover.h, t) },
+            )
           ) : peak ? (
-            <>
-              Busiest:{" "}
-              <span className="text-osrs-gold-bright font-semibold">
-                {DAY_LABELS[peak[0]]} around {hourLabel(peak[1])}
-              </span>
-            </>
+            rich(
+              t,
+              "Busiest: <b>{day} around {hour}</b>",
+              { b: (c) => <span className="text-osrs-gold-bright font-semibold">{c}</span> },
+              { day: t(DAY_LABELS[peak[0]]), hour: hourLabel(peak[1], t) },
+            )
           ) : (
-            <>No tracked activity in this window</>
+            <>{t("No tracked activity in this window")}</>
           )}
         </span>
-        <span className="text-osrs-parchment-dark/50">Times shown in {zone}</span>
+        <span className="text-osrs-parchment-dark/50">{t("Times shown in {zone}", { zone })}</span>
       </div>
 
       <div className="overflow-x-auto">
@@ -202,7 +206,7 @@ export function ActivityHeatmap({ matrix }: { matrix: number[][] }) {
           {local.map((row, d) => (
             <div key={d} className="flex items-center gap-1">
               <span className="text-osrs-parchment-dark/50 w-8 shrink-0 text-right text-[10px]">
-                {DAY_LABELS[d]}
+                {t(DAY_LABELS[d])}
               </span>
               <div className="flex flex-1 gap-px">
                 {row.map((v, h) => (
@@ -216,7 +220,7 @@ export function ActivityHeatmap({ matrix }: { matrix: number[][] }) {
                     // than the cell.
                     className="bg-osrs-gold h-4 flex-1 rounded-[1px] transition-opacity"
                     style={{ opacity: v === 0 ? 0.05 : 0.15 + 0.85 * (v / max) }}
-                    title={`${DAY_LABELS[d]} ${hourLabel(h)} — ${v.toLocaleString()} drops`}
+                    title={t("{day} {hour} — {count} drops", { day: t(DAY_LABELS[d]), hour: hourLabel(h, t), count: v.toLocaleString() })}
                   />
                 ))}
               </div>
@@ -226,7 +230,7 @@ export function ActivityHeatmap({ matrix }: { matrix: number[][] }) {
             <span className="w-8 shrink-0" />
             <div className="text-osrs-parchment-dark/40 flex flex-1 justify-between text-[10px]">
               {[0, 6, 12, 18, 23].map((h) => (
-                <span key={h}>{hourLabel(h)}</span>
+                <span key={h}>{hourLabel(h, t)}</span>
               ))}
             </div>
           </div>

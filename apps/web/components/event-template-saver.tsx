@@ -12,6 +12,7 @@ import { useState, useTransition } from "react";
 import { saveEventTemplate } from "@/app/(site)/(admin)/groups/[id]/events/actions";
 import { getErrorMessage } from "@/lib/errors";
 import { Button } from "@/components/ui";
+import { useT } from "@/lib/i18n/areas/events";
 
 const field =
   "border-osrs-bronze/40 bg-osrs-brown-dark/40 focus:border-osrs-gold w-full rounded border px-3 py-2 text-sm outline-none";
@@ -34,6 +35,7 @@ export function EventTemplateSaver({
   const [savedAs, setSavedAs] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const t = useT();
 
   const onSave = (e: React.FormEvent) => {
     e.preventDefault();
@@ -55,7 +57,7 @@ export function EventTemplateSaver({
         setSavedAs(name.trim());
         setOpen(false);
       } catch (err) {
-        setError(getErrorMessage(err, "Couldn't save the template. Please try again."));
+        setError(getErrorMessage(err, t("Couldn't save the template. Please try again.")));
       }
     });
   };
@@ -65,7 +67,7 @@ export function EventTemplateSaver({
       <span className="flex items-center gap-2">
         {savedAs && (
           <span className="text-osrs-gold-bright/80 text-xs" role="status">
-            Saved as “{savedAs}” ✓
+            {t("Saved as “{name}” ✓", { name: savedAs })}
           </span>
         )}
         <button
@@ -75,9 +77,9 @@ export function EventTemplateSaver({
             setOpen(true);
           }}
           className="text-osrs-parchment-dark/70 hover:text-osrs-gold-bright text-sm"
-          title="Save this event's structure (tasks, board, team names) to reuse or share"
+          title={t("Save this event's structure (tasks, board, team names) to reuse or share")}
         >
-          Save as template
+          {t("Save as template")}
         </button>
       </span>
     );
@@ -89,25 +91,26 @@ export function EventTemplateSaver({
       className="border-osrs-bronze/25 bg-osrs-brown-dark/30 grid w-full gap-3 rounded-lg border p-4"
     >
       <div className="flex items-center justify-between">
-        <h4 className="text-osrs-gold text-sm font-semibold">Save as template</h4>
+        <h4 className="text-osrs-gold text-sm font-semibold">{t("Save as template")}</h4>
         <button
           type="button"
           onClick={() => setOpen(false)}
           className="text-osrs-parchment-dark/60 hover:text-osrs-gold-bright text-sm"
         >
-          Close
+          {t("Close")}
         </button>
       </div>
       <p className="text-osrs-parchment-dark/60 text-xs">
-        Saves the event&apos;s settings, tasks, bingo board and team names so it can be rerun later
-        or shared. Dates, rosters and scores are never saved.
+        {t(
+          "Saves the event's settings, tasks, bingo board and team names so it can be rerun later or shared. Dates, rosters and scores are never saved.",
+        )}
       </p>
       {error && <p className="text-osrs-red text-xs">{error}</p>}
       <input
         value={name}
         onChange={(e) => setName(e.target.value)}
         maxLength={120}
-        placeholder="Template name"
+        placeholder={t("Template name")}
         className={field}
       />
       <textarea
@@ -115,7 +118,7 @@ export function EventTemplateSaver({
         onChange={(e) => setDescription(e.target.value)}
         rows={2}
         maxLength={2000}
-        placeholder="Description (optional — shown in the template picker)"
+        placeholder={t("Description (optional — shown in the template picker)")}
         className={field}
       />
       <div className="grid gap-2">
@@ -128,9 +131,13 @@ export function EventTemplateSaver({
             className="mt-0.5"
           />
           <span>
-            Private — save for {groupId == null ? "site staff" : "this clan"} only
+            {groupId == null
+              ? t("Private — save for site staff only")
+              : t("Private — save for this clan only")}
             <span className="text-osrs-parchment-dark/50 block text-xs">
-              Only {groupId == null ? "superadmins" : "your clan's admins"} see it in the picker.
+              {groupId == null
+                ? t("Only superadmins see it in the picker.")
+                : t("Only your clan's admins see it in the picker.")}
             </span>
           </span>
         </label>
@@ -143,9 +150,9 @@ export function EventTemplateSaver({
             className="mt-0.5"
           />
           <span>
-            Public — any clan can run it
+            {t("Public — any clan can run it")}
             <span className="text-osrs-parchment-dark/50 block text-xs">
-              Appears in every clan&apos;s template picker.
+              {t("Appears in every clan's template picker.")}
             </span>
           </span>
         </label>
@@ -158,9 +165,9 @@ export function EventTemplateSaver({
           className="mt-0.5 size-4"
         />
         <span>
-          Include team names
+          {t("Include team names")}
           <span className="text-osrs-parchment-dark/50 block text-xs">
-            Team names only — members are never saved.
+            {t("Team names only — members are never saved.")}
           </span>
         </span>
       </label>
@@ -172,10 +179,11 @@ export function EventTemplateSaver({
           className="mt-0.5 size-4"
         />
         <span>
-          Include Discord settings
+          {t("Include Discord settings")}
           <span className="text-osrs-parchment-dark/50 block text-xs">
-            The server, channels, ping roles and team channel settings. They only carry over
-            when the new event posts to the same server.
+            {t(
+              "The server, channels, ping roles and team channel settings. They only carry over when the new event posts to the same server.",
+            )}
           </span>
         </span>
       </label>
@@ -185,13 +193,13 @@ export function EventTemplateSaver({
           variant="secondary"
           size="sm"
           loading={pending}
-          loadingLabel="Saving…"
+          loadingLabel={t("Saving…")}
           disabled={!name.trim()}
         >
-          Save template
+          {t("Save template")}
         </Button>
         <span className="text-osrs-parchment-dark/50 text-xs">
-          Re-saving with the same name updates the existing template.
+          {t("Re-saving with the same name updates the existing template.")}
         </span>
       </div>
     </form>

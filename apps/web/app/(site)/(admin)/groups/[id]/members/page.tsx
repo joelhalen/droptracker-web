@@ -5,8 +5,12 @@ import { api } from "@/lib/api";
 import { MembersManager } from "@/components/members-manager";
 import { normalizeQuery } from "@/lib/points-leaderboard";
 import { GROUP_MEMBER_STATUS_FILTERS, type GroupMemberStatusFilter } from "@droptracker/api-types";
+import { getT } from "@/lib/i18n/server";
 
-export const metadata: Metadata = { title: "Members" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Members") };
+}
 
 type Params = Promise<{ id: string }>;
 type SearchParams = Promise<{ page?: string; q?: string; status?: string }>;

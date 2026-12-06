@@ -6,24 +6,31 @@
 import type { TesterBuild } from "@droptracker/api-types";
 import { Badge } from "@/components/ui";
 import { buildSummaryLine, versionLabel } from "@/lib/tester-builds";
+import { rich } from "@/lib/i18n";
+import { getT } from "@/lib/i18n/server";
 import { When } from "./build-bits";
 
-export function EarlierBuilds({ builds }: { builds: TesterBuild[] }) {
+export async function EarlierBuilds({ builds }: { builds: TesterBuild[] }) {
+  const t = await getT();
   return (
     <ul className="divide-osrs-bronze/20 divide-y">
       {builds.map((build) => {
-        const summary = buildSummaryLine(build);
+        const summary = buildSummaryLine(build, t);
         return (
           <li key={build.build_id} className="py-3 first:pt-0 last:pb-0">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <Badge variant="bronze">{versionLabel(build.version)}</Badge>
+              <Badge variant="bronze">{versionLabel(build.version, undefined, t)}</Badge>
               {build.runelite_version && (
                 <span className="text-osrs-parchment-dark/80 text-sm">
                   RuneLite {build.runelite_version}
                 </span>
               )}
               <span className="text-osrs-parchment-dark/55 text-xs">
-                Built <When unix={build.built_at} mode="date" empty="on an unknown date" />
+                {rich(t, "Built <when/>", {
+                  when: () => (
+                    <When unix={build.built_at} mode="date" empty={t("on an unknown date")} />
+                  ),
+                })}
               </span>
             </div>
             {summary ? (

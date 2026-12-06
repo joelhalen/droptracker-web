@@ -31,6 +31,8 @@ import {
 } from "@/app/(site)/(admin)/groups/[id]/events/clan-points-actions";
 import { isCompetitionKind } from "@/lib/competition";
 import { ordinal, placeBadge, statusText, trimPlacement } from "@/lib/clan-points";
+import { msg, rich } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/events";
 
 const field =
   "border-osrs-bronze/40 bg-osrs-brown-dark/40 focus:border-osrs-gold rounded border px-3 py-2 text-sm outline-none";
@@ -38,8 +40,8 @@ const fmt = (n: number) => n.toLocaleString("en-US");
 const ROW_PREVIEW = 25;
 
 const SKIP_REASON: Record<string, string> = {
-  not_member: "not a member of this clan",
-  inactive: "on a placing team but took no part",
+  not_member: msg("not a member of this clan"),
+  inactive: msg("on a placing team but took no part"),
 };
 
 function PreviewTable({
@@ -49,17 +51,18 @@ function PreviewTable({
   rows: EventClanPointsRow[];
   showHours: boolean;
 }) {
+  const t = useT();
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
         <thead>
           <tr className="border-osrs-bronze/25 text-osrs-parchment-dark/60 border-b text-left text-xs uppercase">
-            <th className="px-3 py-2">Player</th>
-            <th className="px-3 py-2">Team</th>
-            <th className="px-3 py-2 text-right">Placement</th>
+            <th className="px-3 py-2">{t("Player")}</th>
+            <th className="px-3 py-2">{t("Team")}</th>
+            <th className="px-3 py-2 text-right">{t("Placement")}</th>
             {showHours && <th className="px-3 py-2 text-right">EHE</th>}
-            <th className="px-3 py-2 text-right">Participation</th>
-            <th className="px-3 py-2 text-right">Total</th>
+            <th className="px-3 py-2 text-right">{t("Participation")}</th>
+            <th className="px-3 py-2 text-right">{t("Total")}</th>
           </tr>
         </thead>
         <tbody>
@@ -70,7 +73,7 @@ function PreviewTable({
               <td className="px-3 py-1.5 text-right tabular-nums">
                 {r.placement ? (
                   <>
-                    {r.place ? <span className="mr-1">{placeBadge(r.place)}</span> : null}+{fmt(r.placement)}
+                    {r.place ? <span className="mr-1">{placeBadge(r.place, t)}</span> : null}+{fmt(r.placement)}
                   </>
                 ) : (
                   "—"
@@ -102,6 +105,7 @@ export function EventClanPointsManager({
   groupId: number;
   event: EventDetail;
 }) {
+  const t = useT();
   const [data, setData] = useState<EventClanPoints | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -178,7 +182,7 @@ export function EventClanPointsManager({
           ...draft,
           placement: trimPlacement(draft.placement),
         }),
-      () => "Saved.",
+      () => t("Saved."),
     );
 
   const onAward = () =>
@@ -189,8 +193,14 @@ export function EventClanPointsManager({
         const num = (k: string) => Number((s as Record<string, unknown>)[k] ?? 0);
         const changed = num("inserted") + num("updated") + num("removed");
         return changed
-          ? `Done — ${fmt(num("total_points"))} points across ${fmt(num("players"))} members (${num("inserted")} new, ${num("updated")} changed, ${num("removed")} removed).`
-          : "Already up to date — nothing changed.";
+          ? t("Done — {points} points across {players} members ({inserted} new, {updated} changed, {removed} removed).", {
+              points: fmt(num("total_points")),
+              players: fmt(num("players")),
+              inserted: num("inserted"),
+              updated: num("updated"),
+              removed: num("removed"),
+            })
+          : t("Already up to date — nothing changed.");
       },
     );
 
@@ -200,18 +210,18 @@ export function EventClanPointsManager({
       () => revokeEventClanPoints(groupId, event.id),
       (d) => {
         const s = (d.summary ?? {}) as Record<string, unknown>;
-        return `Revoked ${fmt(Number(s.removed_points ?? 0))} points.`;
+        return t("Revoked {points} points.", { points: fmt(Number(s.removed_points ?? 0)) });
       },
     );
   };
 
   if (loadError) return <Alert variant="error">{loadError}</Alert>;
-  if (!data) return <p className="text-osrs-parchment-dark/60 text-sm">Loading clan points…</p>;
+  if (!data) return <p className="text-osrs-parchment-dark/60 text-sm">{t("Loading clan points…")}</p>;
   if (!scope) {
     return (
       <EmptyState
-        title="Clan points aren't available here"
-        hint="Clan points are paid into a clan's own points, so they need an event run by (or taking part as) a clan."
+        title={t("Clan points aren't available here")}
+        hint={t("Clan points are paid into a clan's own points, so they need an event run by (or taking part as) a clan.")}
       />
     );
   }
@@ -222,23 +232,24 @@ export function EventClanPointsManager({
   const rows = preview?.rows ?? [];
   const shown = showAll ? rows : rows.slice(0, ROW_PREVIEW);
   const awardLabel =
-    scope.status === "awarded" ? "Re-sync awards" : scope.status === "revoked" ? "Award again" : "Award now";
+    scope.status === "awarded" ? t("Re-sync awards") : scope.status === "revoked" ? t("Award again") : t("Award now");
 
   return (
     <div className="space-y-5">
       <p className="text-osrs-parchment-dark/70 max-w-2xl text-sm">
-        Pay members of <strong>{scope.group_name ?? "this clan"}</strong> clan points for how the
-        event went — a fixed amount per member for each finishing place, and participation priced
-        from their EHE (Efficient Hours towards Event). Points land in the clan&apos;s normal points
-        ledger, leaderboards and seasons, labelled with the event.
+        {rich(
+          t,
+          "Pay members of <b>{clan}</b> clan points for how the event went — a fixed amount per member for each finishing place, and participation priced from their EHE (Efficient Hours towards Event). Points land in the clan's normal points ledger, leaderboards and seasons, labelled with the event.",
+          { b: (c) => <strong>{c}</strong> },
+          { clan: scope.group_name ?? t("this clan") },
+        )}
         {event.mode === "clan_vs_clan" &&
-          " On a clan-vs-clan event each clan sets its own payout for its own members."}
+          ` ${t("On a clan-vs-clan event each clan sets its own payout for its own members.")}`}
       </p>
 
       {!scope.available && (
         <Alert variant="info">
-          This clan&apos;s points system is off. Turn it on in the clan&apos;s Points settings
-          to pay these out. You can set the payout up now, and nothing is paid until it&apos;s on.
+          {t("This clan's points system is off. Turn it on in the clan's Points settings to pay these out. You can set the payout up now, and nothing is paid until it's on.")}
         </Alert>
       )}
 
@@ -252,9 +263,9 @@ export function EventClanPointsManager({
             className="mt-0.5"
           />
           <span>
-            <span className="font-medium">Award clan points for this event</span>
+            <span className="font-medium">{t("Award clan points for this event")}</span>
             <span className="text-osrs-parchment-dark/50 block text-xs">
-              Only current members of the clan are ever paid.
+              {t("Only current members of the clan are ever paid.")}
             </span>
           </span>
         </label>
@@ -263,12 +274,12 @@ export function EventClanPointsManager({
           <div className="space-y-5">
             <fieldset className="space-y-1.5">
               <legend className="text-osrs-parchment-dark/70 mb-1 text-xs font-semibold uppercase">
-                When to award
+                {t("When to award")}
               </legend>
               {(
                 [
-                  ["auto", "Automatically when the event ends", "The end announcement lists the payout. You can still re-sync or revoke afterwards."],
-                  ["review", "After I review the results", "Nothing is paid until an admin checks the preview below and clicks Award."],
+                  ["auto", msg("Automatically when the event ends"), msg("The end announcement lists the payout. You can still re-sync or revoke afterwards.")],
+                  ["review", msg("After I review the results"), msg("Nothing is paid until an admin checks the preview below and clicks Award.")],
                 ] as const
               ).map(([mode, label, hint]) => (
                 <label key={mode} className="flex items-start gap-2 text-sm">
@@ -281,8 +292,8 @@ export function EventClanPointsManager({
                     className="accent-osrs-gold mt-1"
                   />
                   <span>
-                    {label}
-                    <span className="text-osrs-parchment-dark/50 block text-xs">{hint}</span>
+                    {t(label)}
+                    <span className="text-osrs-parchment-dark/50 block text-xs">{t(hint)}</span>
                   </span>
                 </label>
               ))}
@@ -290,20 +301,18 @@ export function EventClanPointsManager({
 
             <fieldset className="space-y-2">
               <legend className="text-osrs-parchment-dark/70 mb-1 text-xs font-semibold uppercase">
-                Placement
+                {t("Placement")}
               </legend>
               <p className="text-osrs-parchment-dark/50 text-xs">
                 {competition
-                  ? "Points for the players finishing in each place."
-                  : "Points each member of the team finishing in that place receives."}{" "}
-                Ties share a place (two teams tied 1st both get 1st; the next is 3rd). Anyone who
-                scored nothing isn&apos;t placed.
+                  ? t("Points for the players finishing in each place. Ties share a place (two teams tied 1st both get 1st; the next is 3rd). Anyone who scored nothing isn't placed.")
+                  : t("Points each member of the team finishing in that place receives. Ties share a place (two teams tied 1st both get 1st; the next is 3rd). Anyone who scored nothing isn't placed.")}
               </p>
               {draft.placement.map((amount, i) => (
                 <div key={i} className="flex items-center gap-2">
                   <span className="w-14 text-sm">
-                    {i < 3 && <span className="mr-1">{placeBadge(i + 1)}</span>}
-                    <span className="text-osrs-parchment-dark/60 text-xs">{ordinal(i + 1)}</span>
+                    {i < 3 && <span className="mr-1">{placeBadge(i + 1, t)}</span>}
+                    <span className="text-osrs-parchment-dark/60 text-xs">{ordinal(i + 1, t)}</span>
                   </span>
                   <QuantityInput
                     min={0}
@@ -312,10 +321,10 @@ export function EventClanPointsManager({
                     disabled={!canEdit}
                     onChange={(v) => setPlace(i, v)}
                     className={`${field} w-32`}
-                    aria-label={`${ordinal(i + 1)} place points`}
+                    aria-label={t("{place} place points", { place: ordinal(i + 1, t) })}
                   />
                   <span className="text-osrs-parchment-dark/50 text-xs">
-                    {competition ? "points" : "points each"}
+                    {competition ? t("points") : t("points each")}
                   </span>
                   {canEdit && i === draft.placement.length - 1 && (
                     <button
@@ -325,7 +334,7 @@ export function EventClanPointsManager({
                       }
                       className="text-osrs-parchment-dark/50 hover:text-osrs-red ml-1 text-xs"
                     >
-                      Remove
+                      {t("Remove")}
                     </button>
                   )}
                 </div>
@@ -345,7 +354,7 @@ export function EventClanPointsManager({
                   }
                   className="text-osrs-gold-bright text-sm hover:underline"
                 >
-                  + Add {ordinal(draft.placement.length + 1)} place
+                  {t("+ Add {place} place", { place: ordinal(draft.placement.length + 1, t) })}
                 </button>
               )}
               {!competition && (
@@ -359,10 +368,9 @@ export function EventClanPointsManager({
                     className="mt-0.5"
                   />
                   <span>
-                    Only members who took part
+                    {t("Only members who took part")}
                     <span className="text-osrs-parchment-dark/50 block text-xs">
-                      A member needs some credited contribution or tracked effort — an AFK
-                      sign-up on the winning team gets nothing.
+                      {t("A member needs some credited contribution or tracked effort — an AFK sign-up on the winning team gets nothing.")}
                     </span>
                   </span>
                 </label>
@@ -371,24 +379,22 @@ export function EventClanPointsManager({
 
             <fieldset className="space-y-2">
               <legend className="text-osrs-parchment-dark/70 mb-1 text-xs font-semibold uppercase">
-                Participation
+                {t("Participation")}
               </legend>
               {competition ? (
                 <p className="text-osrs-parchment-dark/50 text-xs">
-                  EHE isn&apos;t tracked on Skill/Boss of the Week events — the race itself is the
-                  effort — so participation is a flat amount for everyone who gained anything.
+                  {t("EHE isn't tracked on Skill/Boss of the Week events — the race itself is the effort — so participation is a flat amount for everyone who gained anything.")}
                 </p>
               ) : (
                 <p className="text-osrs-parchment-dark/50 text-xs">
-                  Priced from each member&apos;s EHE: hours of kills at the bosses this
-                  event&apos;s tasks care about, whether or not anything dropped.
+                  {t("Priced from each member's EHE: hours of kills at the bosses this event's tasks care about, whether or not anything dropped.")}
                 </p>
               )}
               <div className="grid gap-3 sm:grid-cols-2">
                 {!competition && (
                   <label className="text-sm">
                     <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
-                      Points per EHE hour
+                      {t("Points per EHE hour")}
                     </span>
                     <QuantityInput
                       min={0}
@@ -404,7 +410,7 @@ export function EventClanPointsManager({
                 )}
                 <label className="text-sm">
                   <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
-                    Flat points for taking part
+                    {t("Flat points for taking part")}
                   </span>
                   <QuantityInput
                     min={0}
@@ -418,7 +424,7 @@ export function EventClanPointsManager({
                 {!competition && (
                   <label className="text-sm">
                     <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
-                      Minimum EHE hours (0 = any)
+                      {t("Minimum EHE hours (0 = any)")}
                     </span>
                     <QuantityInput
                       min={0}
@@ -434,7 +440,7 @@ export function EventClanPointsManager({
                 )}
                 <label className="text-sm">
                   <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
-                    Cap per member (0 = none)
+                    {t("Cap per member (0 = none)")}
                   </span>
                   <QuantityInput
                     min={0}
@@ -453,13 +459,13 @@ export function EventClanPointsManager({
         {canEdit ? (
           <div className="flex items-center gap-3">
             <Button size="sm" disabled={pending || !dirty} onClick={onSave}>
-              {pending ? "Saving…" : "Save clan points"}
+              {pending ? t("Saving…") : t("Save clan points")}
             </Button>
-            {dirty && <span className="text-osrs-gold text-xs">Unsaved changes</span>}
+            {dirty && <span className="text-osrs-gold text-xs">{t("Unsaved changes")}</span>}
           </div>
         ) : (
           <p className="text-osrs-parchment-dark/50 text-xs">
-            Only this clan&apos;s admins and event managers can change its clan points.
+            {t("Only this clan's admins and event managers can change its clan points.")}
           </p>
         )}
       </Card>
@@ -473,10 +479,10 @@ export function EventClanPointsManager({
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h4 className="text-osrs-gold font-semibold">
-                {scope.status === "awarded" ? "Awarded" : past ? "Ready to award" : "If it ended now"}
+                {scope.status === "awarded" ? t("Awarded") : past ? t("Ready to award") : t("If it ended now")}
               </h4>
               <p className="text-osrs-parchment-dark/60 text-xs">
-                {statusText(scope, event.status)}
+                {statusText(scope, event.status, t)}
                 {scope.status === "awarded" && scope.awarded_at != null && (
                   <>
                     {" · "}
@@ -496,7 +502,7 @@ export function EventClanPointsManager({
                     (scope.status === "awarded" && !preview.out_of_sync)
                   }
                   onClick={onAward}
-                  title={dirty ? "Save your changes first" : preview.blocker ?? undefined}
+                  title={dirty ? t("Save your changes first") : preview.blocker ?? undefined}
                 >
                   {awardLabel}
                 </Button>
@@ -504,15 +510,15 @@ export function EventClanPointsManager({
                   (confirmRevoke ? (
                     <>
                       <Button size="sm" variant="danger" disabled={pending} onClick={onRevoke}>
-                        Yes, take the points back
+                        {t("Yes, take the points back")}
                       </Button>
                       <Button size="sm" variant="ghost" onClick={() => setConfirmRevoke(false)}>
-                        Cancel
+                        {t("Cancel")}
                       </Button>
                     </>
                   ) : (
                     <Button size="sm" variant="ghost" onClick={() => setConfirmRevoke(true)}>
-                      Revoke all
+                      {t("Revoke all")}
                     </Button>
                   ))}
               </div>
@@ -527,41 +533,46 @@ export function EventClanPointsManager({
           )}
           {!preview.rates_known && preview.ehe_supported && (
             <Alert variant="info">
-              EHE can&apos;t be priced right now (the WiseOldMan rate table is unavailable), so the
-              hours below read low. Awarding waits until it&apos;s back.
+              {t("EHE can't be priced right now (the WiseOldMan rate table is unavailable), so the hours below read low. Awarding waits until it's back.")}
             </Alert>
           )}
           {scope.status === "awarded" && preview.out_of_sync && preview.changes && (
             <Alert variant="info">
-              The standings or the payout changed since the award: re-syncing would add{" "}
-              {preview.changes.insert}, change {preview.changes.update} and remove{" "}
-              {preview.changes.remove} award{preview.changes.remove === 1 ? "" : "s"}.
+              {t.plural(
+                preview.changes.remove,
+                "The standings or the payout changed since the award: re-syncing would add {insert}, change {update} and remove {count} award.",
+                "The standings or the payout changed since the award: re-syncing would add {insert}, change {update} and remove {count} awards.",
+                { insert: preview.changes.insert, update: preview.changes.update },
+              )}
             </Alert>
           )}
           {scope.status === "awarded" && (preview.changes?.reset ?? 0) > 0 && (
             <p className="text-osrs-parchment-dark/50 text-xs">
-              {preview.changes!.reset} award{preview.changes!.reset === 1 ? " was" : "s were"} wiped
-              by a points reset since — re-syncing leaves {preview.changes!.reset === 1 ? "it" : "them"} wiped.
+              {t.plural(
+                preview.changes!.reset,
+                "{count} award was wiped by a points reset since — re-syncing leaves it wiped.",
+                "{count} awards were wiped by a points reset since — re-syncing leaves them wiped.",
+              )}
             </p>
           )}
 
           <div className="grid gap-3 sm:grid-cols-4">
-            <StatTile label="Total points" value={fmt(preview.total_points)} />
-            <StatTile label="Members paid" value={fmt(preview.players)} hint={`of ${fmt(preview.roster_size)} on the roster`} />
-            <StatTile label="Placement" value={fmt(preview.placement_points)} />
-            <StatTile label="Participation" value={fmt(preview.participation_points)} />
+            <StatTile label={t("Total points")} value={fmt(preview.total_points)} />
+            <StatTile label={t("Members paid")} value={fmt(preview.players)} hint={t("of {count} on the roster", { count: fmt(preview.roster_size) })} />
+            <StatTile label={t("Placement")} value={fmt(preview.placement_points)} />
+            <StatTile label={t("Participation")} value={fmt(preview.participation_points)} />
           </div>
 
           {preview.placements.length > 0 && (
             <ul className="space-y-1 text-sm">
               {preview.placements.map((p) => (
                 <li key={`${p.place}-${p.team_id ?? p.player_id}`}>
-                  {placeBadge(p.place)} <strong>{p.label}</strong>{" "}
+                  {placeBadge(p.place, t)} <strong>{p.label}</strong>{" "}
                   <span className="text-osrs-gold-bright">+{fmt(p.amount)}</span>
-                  {p.team ? " each" : ""}
+                  {p.team ? ` ${t("each")}` : ""}
                   <span className="text-osrs-parchment-dark/50 text-xs">
                     {" "}
-                    · {p.players} paid
+                    · {t("{count} paid", { count: p.players })}
                   </span>
                 </li>
               ))}
@@ -570,11 +581,11 @@ export function EventClanPointsManager({
 
           {rows.length === 0 ? (
             <EmptyState
-              title="Nobody would be paid yet"
+              title={t("Nobody would be paid yet")}
               hint={
                 past
-                  ? "No member placed or met the participation rules."
-                  : "Payouts appear here as teams score and members put in hours."
+                  ? t("No member placed or met the participation rules.")
+                  : t("Payouts appear here as teams score and members put in hours.")
               }
             />
           ) : (
@@ -586,7 +597,7 @@ export function EventClanPointsManager({
                   onClick={() => setShowAll((v) => !v)}
                   className="text-osrs-gold-bright text-xs hover:underline"
                 >
-                  {showAll ? "Show fewer" : `Show all ${fmt(rows.length)}`}
+                  {showAll ? t("Show fewer") : t("Show all {count}", { count: fmt(rows.length) })}
                 </button>
               )}
             </>
@@ -595,13 +606,12 @@ export function EventClanPointsManager({
           {preview.skipped.length > 0 && (
             <details className="text-sm">
               <summary className="text-osrs-parchment-dark/60 cursor-pointer text-xs">
-                {preview.skipped.length} roster player{preview.skipped.length === 1 ? "" : "s"} not
-                paid
+                {t.plural(preview.skipped.length, "{count} roster player not paid", "{count} roster players not paid")}
               </summary>
               <ul className="text-osrs-parchment-dark/70 mt-2 space-y-0.5 text-xs">
                 {preview.skipped.map((sk) => (
                   <li key={sk.player_id}>
-                    {sk.player_name ?? `Player ${sk.player_id}`} — {SKIP_REASON[sk.reason] ?? sk.reason}
+                    {sk.player_name ?? t("Player {id}", { id: sk.player_id })} — {SKIP_REASON[sk.reason] ? t(SKIP_REASON[sk.reason]!) : sk.reason}
                   </li>
                 ))}
               </ul>

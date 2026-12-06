@@ -68,6 +68,8 @@ import {
   type DraftTile,
 } from "@/lib/conquest";
 import { TEAM_COLORS } from "@/lib/events";
+import { rich } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/events";
 
 const input =
   "border-osrs-bronze/40 bg-osrs-brown-dark/60 text-osrs-parchment focus:border-osrs-gold/70 rounded border px-2 py-1 text-sm outline-none";
@@ -84,6 +86,7 @@ export function ConquestDesigner({
   /** Refresh the manager after a change that created or removed tasks. */
   onDetail?: (detail: EventDetail) => void;
 }) {
+  const t = useT();
   const [map, setMap] = useState<ConquestMap | null>(null);
   const [draft, setDraft] = useState<ConquestDraft>({
     regions: [],
@@ -150,7 +153,7 @@ export function ConquestDesigner({
   const patchTile = (key: string, fn: (t: DraftTile) => DraftTile) =>
     patchDraft((d) => ({ ...d, tiles: d.tiles.map((t) => (t.key === key ? fn(t) : t)) }));
 
-  const problems = useMemo(() => draftProblems(draft), [draft]);
+  const problems = useMemo(() => draftProblems(draft, t), [draft, t]);
   const lonely = useMemo(() => isolatedTiles(draft), [draft]);
   const parts = useMemo(() => draftParts(draft), [draft]);
   const usedTaskIds = useMemo(
@@ -166,25 +169,25 @@ export function ConquestDesigner({
     return error ? (
       <Alert>{error}</Alert>
     ) : (
-      <p className="text-osrs-parchment-dark/60 text-sm">Loading the map…</p>
+      <p className="text-osrs-parchment-dark/60 text-sm">{t("Loading the map…")}</p>
     );
   }
 
   const colors = conquestTeamColors(event.teams, TEAM_COLORS);
   const fromMap = canvasFromMap(map, { tile: "t", region: "r" });
   const canvasTiles: CanvasTile[] = editable
-    ? draft.tiles.map((t) => ({
-        key: t.key,
-        label: t.label || "New tile",
-        x: t.x,
-        y: t.y,
-        kind: t.kind,
-        icon_npc_id: t.icon_npc_id,
-        icon_item_id: t.icon_item_id,
+    ? draft.tiles.map((tile) => ({
+        key: tile.key,
+        label: tile.label || t("New tile"),
+        x: tile.x,
+        y: tile.y,
+        kind: tile.kind,
+        icon_npc_id: tile.icon_npc_id,
+        icon_item_id: tile.icon_item_id,
         owner_team_id: null,
         defense: 0,
-        region_key: t.region_key,
-        shape: t.shape,
+        region_key: tile.region_key,
+        shape: tile.shape,
       }))
     : fromMap.tiles;
   const canvasRegions: CanvasRegion[] = editable
@@ -201,12 +204,14 @@ export function ConquestDesigner({
     const uniqueTroops = Number(form.get("unique_troops"));
     const phases = Number(form.get("phases") || 1);
     if (presets?.regions.length && !picked.size) {
-      setError("Pick at least one tile to build.");
+      setError(t("Pick at least one tile to build."));
       return;
     }
     if (
       draft.tiles.length &&
-      !window.confirm("This replaces the current map, including the tasks its tiles use. Continue?")
+      !window.confirm(
+        t("This replaces the current map, including the tasks its tiles use. Continue?"),
+      )
     ) {
       return;
     }
@@ -222,7 +227,7 @@ export function ConquestDesigner({
       // A smaller pick is drawn fresh on the server: ask again until it's ready.
       let res = await applyConquestPreset(groupId, event.id, body);
       for (let tries = 0; res.ok && !("tiles" in res.data) && tries < 100; tries++) {
-        setNotice(res.data.message ?? "Drawing your map…");
+        setNotice(res.data.message ?? t("Drawing your map…"));
         await new Promise((r) => setTimeout(r, 3000));
         res = await applyConquestPreset(groupId, event.id, body);
       }
@@ -233,7 +238,7 @@ export function ConquestDesigner({
       }
       if (!("tiles" in res.data)) {
         setNotice(null);
-        setError("The map is taking too long to draw. Try again in a minute.");
+        setError(t("The map is taking too long to draw. Try again in a minute."));
         return;
       }
       adopt(res.data);
@@ -241,11 +246,14 @@ export function ConquestDesigner({
       const summary = res.data.preset_summary;
       setNotice(
         summary
-          ? `Built ${summary.tiles} tiles in ${summary.regions} regions.` +
+          ? t("Built {tiles} tiles in {regions} regions.", {
+              tiles: summary.tiles,
+              regions: summary.regions,
+            }) +
               (summary.skipped.length
-                ? ` Left out ${summary.skipped.length} tile${summary.skipped.length === 1 ? "" : "s"} this server can't build yet.`
+                ? ` ${t.plural(summary.skipped.length, "Left out {count} tile this server can't build yet.", "Left out {count} tiles this server can't build yet.")}`
                 : "")
-          : "Map built.",
+          : t("Map built."),
       );
       await refreshManager();
     });
@@ -260,7 +268,7 @@ export function ConquestDesigner({
         return;
       }
       adopt(res.data);
-      setNotice("Map saved.");
+      setNotice(t("Map saved."));
       await refreshManager();
     });
   };
@@ -276,7 +284,7 @@ export function ConquestDesigner({
         ...d.tiles,
         {
           key,
-          label: "New tile",
+          label: t("New tile"),
           x: 0.5,
           y: 0.5,
           kind: "normal",
@@ -318,7 +326,7 @@ export function ConquestDesigner({
         ...d.regions,
         {
           key,
-          name: `Region ${d.regions.length + 1}`,
+          name: t("Region {number}", { number: d.regions.length + 1 }),
           color: REGION_COLORS[d.regions.length % REGION_COLORS.length]!,
           bonus: 1,
           label_x: null,
@@ -362,8 +370,9 @@ export function ConquestDesigner({
 
       {!editable && (
         <p className="text-osrs-parchment-dark/70 text-sm">
-          The map is locked now the event has started. Settings can still change, and you can
-          correct a tile below.
+          {t(
+            "The map is locked now the event has started. Settings can still change, and you can correct a tile below.",
+          )}
         </p>
       )}
 
@@ -373,12 +382,13 @@ export function ConquestDesigner({
           className="border-osrs-gold/30 bg-osrs-brown-dark/30 space-y-3 rounded-lg border p-4"
         >
           <div>
-            <h4 className="text-osrs-gold text-base font-semibold">Start from a ready-made map</h4>
+            <h4 className="text-osrs-gold text-base font-semibold">
+              {t("Start from a ready-made map")}
+            </h4>
             <p className="text-osrs-parchment-dark/70 mt-1 text-sm">
-              Every boss gets its own tile in the part of Gielinor it lives in. Each tile pays a
-              troop for a set number of kills, sized so a troop takes about the same time at every
-              boss, plus bonus troops for any unique. Karamja adds TzHaar and Slayer, and The Seas
-              has a tile for every Sailing collection log page. Pick what your clan will play.
+              {t(
+                "Every boss gets its own tile in the part of Gielinor it lives in. Each tile pays a troop for a set number of kills, sized so a troop takes about the same time at every boss, plus bonus troops for any unique. Karamja adds TzHaar and Slayer, and The Seas has a tile for every Sailing collection log page. Pick what your clan will play.",
+              )}
             </p>
           </div>
           {presets.regions.length > 0 && (
@@ -386,7 +396,7 @@ export function ConquestDesigner({
           )}
           <div className="flex flex-wrap items-end gap-3 text-sm">
             <label className="space-y-1">
-              <span className="text-osrs-parchment-dark/70 block text-xs">Map</span>
+              <span className="text-osrs-parchment-dark/70 block text-xs">{t("Map")}</span>
               <select name="preset" className={input} defaultValue={presets.presets[0]?.key}>
                 {presets.presets.map((p) => (
                   <option key={p.key} value={p.key}>
@@ -397,7 +407,7 @@ export function ConquestDesigner({
             </label>
             <label className="space-y-1">
               <span className="text-osrs-parchment-dark/70 block text-xs">
-                One troop costs (efficient play)
+                {t("One troop costs (efficient play)")}
               </span>
               <select
                 name="troop_hours"
@@ -407,14 +417,18 @@ export function ConquestDesigner({
               >
                 {presets.troop_hours_choices.map((h) => (
                   <option key={h} value={h}>
-                    {h < 1 ? `${Math.round(h * 60)} minutes` : `${h} hour${h === 1 ? "" : "s"}`}
-                    {h === suggestedHours ? " (suggested)" : ""}
+                    {h < 1
+                      ? t("{count} minutes", { count: Math.round(h * 60) })
+                      : t.plural(h, "{count} hour", "{count} hours")}
+                    {h === suggestedHours ? ` ${t("(suggested)")}` : ""}
                   </option>
                 ))}
               </select>
             </label>
             <label className="space-y-1">
-              <span className="text-osrs-parchment-dark/70 block text-xs">Troops for a unique</span>
+              <span className="text-osrs-parchment-dark/70 block text-xs">
+                {t("Troops for a unique")}
+              </span>
               <select
                 name="unique_troops"
                 className={input}
@@ -422,17 +436,17 @@ export function ConquestDesigner({
               >
                 {[0, 1, 2, 3, 4, 5].map((n) => (
                   <option key={n} value={n}>
-                    {n === 0 ? "None" : n}
+                    {n === 0 ? t("None") : n}
                   </option>
                 ))}
               </select>
             </label>
             <label className="space-y-1">
-              <span className="text-osrs-parchment-dark/70 block text-xs">Phases</span>
+              <span className="text-osrs-parchment-dark/70 block text-xs">{t("Phases")}</span>
               <select name="phases" className={input} defaultValue={map.settings.phase_count}>
                 {[1, 2, 3, 4].map((n) => (
                   <option key={n} value={n}>
-                    {n === 1 ? "One phase" : `${n} phases`}
+                    {n === 1 ? t("One phase") : t("{count} phases", { count: n })}
                   </option>
                 ))}
               </select>
@@ -442,12 +456,17 @@ export function ConquestDesigner({
               size="sm"
               disabled={pending || (presets.regions.length > 0 && picked.size === 0)}
             >
-              {pending ? "Building…" : draft.tiles.length ? "Rebuild the map" : "Build the map"}
+              {pending
+                ? t("Building…")
+                : draft.tiles.length
+                  ? t("Rebuild the map")
+                  : t("Build the map")}
             </Button>
           </div>
           <p className="text-osrs-parchment-dark/50 text-xs">
-            The suggestion aims for about 20 troops per tile over the event, from its teams, roster
-            sizes and length, so fewer tiles want a higher cost. Bigger events want a higher cost.
+            {t(
+              "The suggestion aims for about 20 troops per tile over the event, from its teams, roster sizes and length, so fewer tiles want a higher cost. Bigger events want a higher cost.",
+            )}
           </p>
         </form>
       )}
@@ -456,13 +475,13 @@ export function ConquestDesigner({
         {editable && (
           <>
             <Button size="sm" variant="ghost" onClick={addTile} type="button">
-              Add tile
+              {t("Add tile")}
             </Button>
             <Button size="sm" variant="ghost" onClick={addRegion} type="button">
-              Add region
+              {t("Add region")}
             </Button>
             <label className="text-osrs-parchment-dark/70 hover:text-osrs-gold-bright cursor-pointer text-sm">
-              Upload map art
+              {t("Upload map art")}
               <input
                 type="file"
                 accept="image/png,image/jpeg,image/webp"
@@ -480,7 +499,7 @@ export function ConquestDesigner({
                 onClick={onClearBackground}
                 className="text-osrs-parchment-dark/70 hover:text-osrs-gold-bright text-sm"
               >
-                Use the drawn map
+                {t("Use the drawn map")}
               </button>
             )}
             <Button
@@ -493,7 +512,7 @@ export function ConquestDesigner({
                 setSelected(null);
               }}
             >
-              {connecting ? "Done connecting" : "Connect tiles"}
+              {connecting ? t("Done connecting") : t("Connect tiles")}
             </Button>
             {connecting && (
               <Button
@@ -502,37 +521,55 @@ export function ConquestDesigner({
                 type="button"
                 onClick={() => patchDraft((d) => autoConnect(d))}
               >
-                Connect nearby tiles
+                {t("Connect nearby tiles")}
               </Button>
             )}
           </>
         )}
         <span className="text-osrs-parchment-dark/60 ml-auto text-xs">
-          {draft.tiles.length} tiles · {draft.regions.length} regions · {liveEdges(draft).length}{" "}
-          connections
-          {editable && !connecting ? " · drag a tile to move it, click it to edit" : ""}
+          {t("{tiles} tiles · {regions} regions · {connections} connections", {
+            tiles: draft.tiles.length,
+            regions: draft.regions.length,
+            connections: liveEdges(draft).length,
+          })}
+          {editable && !connecting ? ` · ${t("drag a tile to move it, click it to edit")}` : ""}
         </span>
       </div>
 
       {editable && connecting && (
         <p className="text-osrs-parchment-dark/70 text-sm">
           {connectFrom
-            ? `Click the tiles that border ${
-                draft.tiles.find((t) => t.key === connectFrom)?.label ?? "this tile"
-              } to connect them (click again to disconnect). Click it again to pick another tile.`
-            : "Click a tile, then every tile it borders. Teams can only attack tiles connected to one they own."}
+            ? t(
+                "Click the tiles that border {tile} to connect them (click again to disconnect). Click it again to pick another tile.",
+                {
+                  tile:
+                    draft.tiles.find((tile) => tile.key === connectFrom)?.label ?? t("this tile"),
+                },
+              )
+            : t(
+                "Click a tile, then every tile it borders. Teams can only attack tiles connected to one they own.",
+              )}
         </p>
       )}
       {editable && draft.tiles.length > 1 && (lonely.length > 0 || parts > 1) && (
         <p className="text-osrs-gold-bright text-xs">
           {lonely.length > 0
-            ? `Not connected to anything: ${lonely
-                .slice(0, 4)
-                .map((t) => t.label)
-                .join(", ")}${lonely.length > 4 ? ` and ${lonely.length - 4} more` : ""}. `
+            ? `${
+                lonely.length > 4
+                  ? t("Not connected to anything: {tiles} and {count} more.", {
+                      tiles: lonely
+                        .slice(0, 4)
+                        .map((tile) => tile.label)
+                        .join(", "),
+                      count: lonely.length - 4,
+                    })
+                  : t("Not connected to anything: {tiles}.", {
+                      tiles: lonely.map((tile) => tile.label).join(", "),
+                    })
+              } `
             : ""}
-          {parts > 1 ? `The map is in ${parts} separate parts. ` : ""}
-          With attacks limited to neighbouring tiles, the event can&apos;t start like this.
+          {parts > 1 ? `${t("The map is in {count} separate parts.", { count: parts })} ` : ""}
+          {t("With attacks limited to neighbouring tiles, the event can't start like this.")}
         </p>
       )}
 
@@ -589,7 +626,7 @@ export function ConquestDesigner({
             onClick={onSave}
             disabled={pending || !dirty || problems.length > 0}
           >
-            {pending ? "Saving…" : "Save map"}
+            {pending ? t("Saving…") : t("Save map")}
           </Button>
           {dirty && (
             <button
@@ -600,15 +637,15 @@ export function ConquestDesigner({
                 setDirty(false);
               }}
             >
-              Discard changes
+              {t("Discard changes")}
             </button>
           )}
           {problems.length > 0 ? (
             <span className="text-osrs-red text-xs">{problems[0]}</span>
           ) : dirty ? (
-            <span className="text-osrs-gold-bright text-xs">Unsaved changes</span>
+            <span className="text-osrs-gold-bright text-xs">{t("Unsaved changes")}</span>
           ) : (
-            <span className="text-osrs-parchment-dark/60 text-xs">All changes saved</span>
+            <span className="text-osrs-parchment-dark/60 text-xs">{t("All changes saved")}</span>
           )}
         </div>
       )}
@@ -662,23 +699,24 @@ function TileEditor({
   onDelete: () => void;
   onClose: () => void;
 }) {
+  const t = useT();
   const [addTask, setAddTask] = useState<string>("");
   const [addTroops, setAddTroops] = useState(1);
   return (
     <section className="border-osrs-bronze/30 bg-osrs-brown-dark/30 space-y-3 rounded-lg border p-4">
       <div className="flex items-center justify-between gap-2">
-        <h4 className="text-osrs-gold text-base font-semibold">{tile.label || "New tile"}</h4>
+        <h4 className="text-osrs-gold text-base font-semibold">{tile.label || t("New tile")}</h4>
         <button
           type="button"
           onClick={onClose}
           className="text-osrs-parchment-dark/70 hover:text-osrs-gold-bright text-sm"
         >
-          Close
+          {t("Close")}
         </button>
       </div>
       <div className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
         <label className="space-y-1">
-          <span className="text-osrs-parchment-dark/70 block text-xs">Name</span>
+          <span className="text-osrs-parchment-dark/70 block text-xs">{t("Name")}</span>
           <input
             className={`${input} w-full`}
             value={tile.label}
@@ -687,13 +725,13 @@ function TileEditor({
           />
         </label>
         <label className="space-y-1">
-          <span className="text-osrs-parchment-dark/70 block text-xs">Region</span>
+          <span className="text-osrs-parchment-dark/70 block text-xs">{t("Region")}</span>
           <select
             className={`${input} w-full`}
             value={tile.region_key ?? ""}
             onChange={(e) => onChange((t) => ({ ...t, region_key: e.target.value || null }))}
           >
-            <option value="">No region</option>
+            <option value="">{t("No region")}</option>
             {regions.map((r) => (
               <option key={r.key} value={r.key}>
                 {r.name}
@@ -702,7 +740,9 @@ function TileEditor({
           </select>
         </label>
         <label className="space-y-1">
-          <span className="text-osrs-parchment-dark/70 block text-xs">Points while held</span>
+          <span className="text-osrs-parchment-dark/70 block text-xs">
+            {t("Points while held")}
+          </span>
           <input
             type="number"
             min={0}
@@ -716,7 +756,7 @@ function TileEditor({
           />
         </label>
         <label className="space-y-1">
-          <span className="text-osrs-parchment-dark/70 block text-xs">Kind</span>
+          <span className="text-osrs-parchment-dark/70 block text-xs">{t("Kind")}</span>
           <select
             className={`${input} w-full`}
             value={tile.kind}
@@ -724,8 +764,8 @@ function TileEditor({
               onChange((t) => ({ ...t, kind: e.target.value === "respawn" ? "respawn" : "normal" }))
             }
           >
-            <option value="normal">Territory</option>
-            <option value="respawn">Respawn point (can't be owned)</option>
+            <option value="normal">{t("Territory")}</option>
+            <option value="respawn">{t("Respawn point (can't be owned)")}</option>
           </select>
         </label>
       </div>
@@ -733,12 +773,12 @@ function TileEditor({
       {tile.kind === "normal" && (
         <div className="grid gap-3 text-sm sm:grid-cols-3">
           <label className="space-y-1">
-            <span className="text-osrs-parchment-dark/70 block text-xs">Most defense</span>
+            <span className="text-osrs-parchment-dark/70 block text-xs">{t("Most defense")}</span>
             <input
               type="number"
               min={1}
               max={20}
-              placeholder={`Map rule (${settings.max_defense})`}
+              placeholder={t("Map rule ({value})", { value: settings.max_defense })}
               className={`${input} w-full`}
               value={tile.max_defense ?? ""}
               onChange={(e) =>
@@ -748,13 +788,13 @@ function TileEditor({
           </label>
           <label className="space-y-1">
             <span className="text-osrs-parchment-dark/70 block text-xs">
-              Garrison while unowned
+              {t("Garrison while unowned")}
             </span>
             <input
               type="number"
               min={0}
               max={20}
-              placeholder={`Map rule (${settings.neutral_defense})`}
+              placeholder={t("Map rule ({value})", { value: settings.neutral_defense })}
               className={`${input} w-full`}
               value={tile.garrison ?? ""}
               onChange={(e) =>
@@ -763,7 +803,7 @@ function TileEditor({
             />
           </label>
           <label className="space-y-1">
-            <span className="text-osrs-parchment-dark/70 block text-xs">Home of</span>
+            <span className="text-osrs-parchment-dark/70 block text-xs">{t("Home of")}</span>
             <select
               className={`${input} w-full`}
               value={tile.home_team_id ?? ""}
@@ -774,7 +814,7 @@ function TileEditor({
                 }))
               }
             >
-              <option value="">No team</option>
+              <option value="">{t("No team")}</option>
               {teams.map((team) => (
                 <option key={team.id} value={team.id}>
                   {team.name}
@@ -783,10 +823,13 @@ function TileEditor({
             </select>
           </label>
           <p className="text-osrs-parchment-dark/50 text-xs sm:col-span-3">
-            Leave the defense boxes empty to use the map&apos;s rules.
             {settings.start_mode === "homes"
-              ? " Each team starts on its home tile, and comes back there if it loses everything."
-              : " Homes are used when teams start on a tile the organiser picks (see Rules)."}
+              ? t(
+                  "Leave the defense boxes empty to use the map's rules. Each team starts on its home tile, and comes back there if it loses everything.",
+                )
+              : t(
+                  "Leave the defense boxes empty to use the map's rules. Homes are used when teams start on a tile the organiser picks (see Rules).",
+                )}
           </p>
         </div>
       )}
@@ -794,11 +837,11 @@ function TileEditor({
       {tile.kind === "normal" && (
         <div className="space-y-2">
           <p className="text-osrs-parchment-dark/70 text-xs font-semibold uppercase tracking-wide">
-            What earns troops here
+            {t("What earns troops here")}
           </p>
           {tile.rules.length === 0 && (
             <p className="text-osrs-red text-xs">
-              Add at least one task, or the tile can never be taken.
+              {t("Add at least one task, or the tile can never be taken.")}
             </p>
           )}
           {tile.rules.map((rule, i) => (
@@ -819,9 +862,9 @@ function TileEditor({
                       ),
                     }))
                   }
-                  aria-label="Troops"
+                  aria-label={t("Troops")}
                 />
-                troops
+                {t("troops")}
               </label>
               <label className="text-osrs-parchment-dark/70 flex items-center gap-1 text-xs">
                 <input
@@ -836,13 +879,13 @@ function TileEditor({
                     }))
                   }
                 />
-                only once
+                {t("only once")}
               </label>
               {settings.phase_count > 1 && (
                 <select
                   className={input}
                   value={rule.phase}
-                  aria-label="Phase"
+                  aria-label={t("Phase")}
                   onChange={(e) =>
                     onChange((t) => ({
                       ...t,
@@ -852,10 +895,10 @@ function TileEditor({
                     }))
                   }
                 >
-                  <option value={0}>Every phase</option>
+                  <option value={0}>{t("Every phase")}</option>
                   {Array.from({ length: settings.phase_count }, (_, n) => n + 1).map((n) => (
                     <option key={n} value={n}>
-                      Phase {n} only
+                      {t("Phase {number} only", { number: n })}
                     </option>
                   ))}
                 </select>
@@ -867,7 +910,7 @@ function TileEditor({
                   onChange((t) => ({ ...t, rules: t.rules.filter((_, j) => j !== i) }))
                 }
               >
-                Remove
+                {t("Remove")}
               </button>
             </div>
           ))}
@@ -877,12 +920,12 @@ function TileEditor({
                 className={`${input} min-w-0 flex-1`}
                 value={addTask}
                 onChange={(e) => setAddTask(e.target.value)}
-                aria-label="Task to add"
+                aria-label={t("Task to add")}
               >
                 <option value="">
                   {eligible.length
-                    ? "Add a task from this event…"
-                    : "No unused tasks can drive a tile"}
+                    ? t("Add a task from this event…")
+                    : t("No unused tasks can drive a tile")}
                 </option>
                 {eligible.map((t) => (
                   <option key={t.id} value={t.id}>
@@ -898,9 +941,9 @@ function TileEditor({
                   className={`${input} w-16`}
                   value={addTroops}
                   onChange={(e) => setAddTroops(troopCount(e.target.value))}
-                  aria-label="Troops for the new task"
+                  aria-label={t("Troops for the new task")}
                 />
-                troops
+                {t("troops")}
               </label>
               <Button
                 type="button"
@@ -926,15 +969,14 @@ function TileEditor({
                   setAddTask("");
                 }}
               >
-                Add
+                {t("Add")}
               </Button>
             </div>
           )}
           <p className="text-osrs-parchment-dark/50 text-xs">
-            Every time a team reaches the task&apos;s target again, it earns the troops. Tick
-            &quot;only once&quot; for an achievement that pays a single time (a first pet, a rare
-            drop). Make new tasks, or change a task&apos;s target, in the Tasks tab (kills, items,
-            XP, loot value, pets, combat achievements, slayer tasks or manual).
+            {t(
+              "Every time a team reaches the task's target again, it earns the troops. Tick \"only once\" for an achievement that pays a single time (a first pet, a rare drop). Make new tasks, or change a task's target, in the Tasks tab (kills, items, XP, loot value, pets, combat achievements, slayer tasks or manual).",
+            )}
           </p>
         </div>
       )}
@@ -944,7 +986,7 @@ function TileEditor({
         onClick={onDelete}
         className="text-osrs-red/80 hover:text-osrs-red text-sm"
       >
-        Delete this tile
+        {t("Delete this tile")}
       </button>
     </section>
   );
@@ -957,18 +999,19 @@ function RegionsEditor({
   draft: ConquestDraft;
   onChange: (fn: (d: ConquestDraft) => ConquestDraft) => void;
 }) {
+  const t = useT();
   if (!draft.regions.length) return null;
   const counts = new Map<string, number>();
-  for (const t of draft.tiles) {
-    if (t.region_key) counts.set(t.region_key, (counts.get(t.region_key) ?? 0) + 1);
+  for (const tile of draft.tiles) {
+    if (tile.region_key) counts.set(tile.region_key, (counts.get(tile.region_key) ?? 0) + 1);
   }
   return (
     <section className="space-y-2">
-      <h4 className="text-osrs-gold text-base font-semibold">Regions</h4>
+      <h4 className="text-osrs-gold text-base font-semibold">{t("Regions")}</h4>
       <p className="text-osrs-parchment-dark/60 text-xs">
-        Holding every tile of a region pays its bonus on top of the tiles. A contested centre
-        multiplies its bonus and its tiles&apos; points (set how much in Rules), so every team wants
-        it.
+        {t(
+          "Holding every tile of a region pays its bonus on top of the tiles. A contested centre multiplies its bonus and its tiles' points (set how much in Rules), so every team wants it.",
+        )}
       </p>
       <div className="grid gap-2 md:grid-cols-2">
         {draft.regions.map((r, i) => (
@@ -988,7 +1031,7 @@ function RegionsEditor({
                 }))
               }
               className="h-7 w-8 cursor-pointer rounded border-0 bg-transparent p-0"
-              aria-label={`${r.name} colour`}
+              aria-label={t("{region} colour", { region: r.name })}
             />
             <input
               className={`${input} min-w-0 flex-1`}
@@ -1002,10 +1045,10 @@ function RegionsEditor({
                   ),
                 }))
               }
-              aria-label="Region name"
+              aria-label={t("Region name")}
             />
             <label className="text-osrs-parchment-dark/70 flex items-center gap-1 text-xs">
-              Bonus
+              {t("Bonus")}
               <input
                 type="number"
                 min={0}
@@ -1038,10 +1081,10 @@ function RegionsEditor({
                   }))
                 }
               />
-              Contested centre
+              {t("Contested centre")}
             </label>
             <span className="text-osrs-parchment-dark/60 text-xs">
-              {counts.get(r.key) ?? 0} tiles
+              {t.plural(counts.get(r.key) ?? 0, "{count} map tile", "{count} map tiles")}
             </span>
             <button
               type="button"
@@ -1050,14 +1093,14 @@ function RegionsEditor({
                 onChange((d) => ({
                   ...d,
                   regions: d.regions.filter((x) => x.key !== r.key),
-                  tiles: d.tiles.map((t) =>
-                    t.region_key === r.key ? { ...t, region_key: null } : t,
+                  tiles: d.tiles.map((tile) =>
+                    tile.region_key === r.key ? { ...tile, region_key: null } : tile,
                   ),
                   hotzones: d.hotzones.filter((z) => z.region_key !== r.key),
                 }))
               }
             >
-              Remove
+              {t("Remove")}
             </button>
           </div>
         ))}
@@ -1085,6 +1128,7 @@ function HotZonesEditor({
   window: { start: number | null; end: number | null };
   seed: number;
 }) {
+  const t = useT();
   const [every, setEvery] = useState(24);
   const [length, setLength] = useState(12);
   const regionName = new Map(draft.regions.map((r) => [r.key, r.name]));
@@ -1094,16 +1138,18 @@ function HotZonesEditor({
     onChange((d) => ({ ...d, hotzones: d.hotzones.map((z) => (z.key === key ? fn(z) : z)) }));
   return (
     <section className="space-y-2">
-      <h4 className="text-osrs-gold text-base font-semibold">Hot zones</h4>
+      <h4 className="text-osrs-gold text-base font-semibold">{t("Hot zones")}</h4>
       <p className="text-osrs-parchment-dark/60 text-xs">
-        While a region is hot, troops earned on its tiles count double, so the fighting moves around
-        the map. Everyone can see the plan ahead of time, and Discord announces each one when it
-        starts.
+        {t(
+          "While a region is hot, troops earned on its tiles count double, so the fighting moves around the map. Everyone can see the plan ahead of time, and Discord announces each one when it starts.",
+        )}
       </p>
       {canPlan && (
         <div className="flex flex-wrap items-end gap-2 text-sm">
           <label className="space-y-1">
-            <span className="text-osrs-parchment-dark/70 block text-xs">A new region every</span>
+            <span className="text-osrs-parchment-dark/70 block text-xs">
+              {t("A new region every")}
+            </span>
             <select
               className={input}
               value={every}
@@ -1111,13 +1157,13 @@ function HotZonesEditor({
             >
               {[12, 24, 48].map((h) => (
                 <option key={h} value={h}>
-                  {h} hours
+                  {t("{count} hours", { count: h })}
                 </option>
               ))}
             </select>
           </label>
           <label className="space-y-1">
-            <span className="text-osrs-parchment-dark/70 block text-xs">Hot for</span>
+            <span className="text-osrs-parchment-dark/70 block text-xs">{t("Hot for")}</span>
             <select
               className={input}
               value={length}
@@ -1125,7 +1171,7 @@ function HotZonesEditor({
             >
               {[6, 12, 24].map((h) => (
                 <option key={h} value={h}>
-                  {h} hours
+                  {t("{count} hours", { count: h })}
                 </option>
               ))}
             </select>
@@ -1148,7 +1194,7 @@ function HotZonesEditor({
               }))
             }
           >
-            {zones.length ? "Replan" : "Plan hot zones"}
+            {zones.length ? t("Replan") : t("Plan hot zones")}
           </Button>
           {zones.length > 0 && (
             <button
@@ -1156,14 +1202,14 @@ function HotZonesEditor({
               className="text-osrs-parchment-dark/60 hover:text-osrs-red text-xs"
               onClick={() => onChange((d) => ({ ...d, hotzones: [] }))}
             >
-              Clear all
+              {t("Clear all")}
             </button>
           )}
         </div>
       )}
       {!canPlan && (
         <p className="text-osrs-parchment-dark/60 text-xs">
-          Set the event&apos;s start and end dates to plan hot zones.
+          {t("Set the event's start and end dates to plan hot zones.")}
         </p>
       )}
       {zones.length > 0 && (
@@ -1173,7 +1219,7 @@ function HotZonesEditor({
               <select
                 className={input}
                 value={z.region_key}
-                aria-label="Region"
+                aria-label={t("Region")}
                 onChange={(e) => patchZone(z.key, (x) => ({ ...x, region_key: e.target.value }))}
               >
                 {draft.regions.map((r) => (
@@ -1185,29 +1231,32 @@ function HotZonesEditor({
               <input
                 type="datetime-local"
                 className={input}
-                aria-label="Starts"
+                aria-label={t("Starts")}
                 value={toLocalInput(z.starts_at)}
                 onChange={(e) => {
-                  const t = new Date(e.target.value).getTime();
-                  if (Number.isFinite(t)) patchZone(z.key, (x) => ({ ...x, starts_at: t / 1000 }));
+                  const ms = new Date(e.target.value).getTime();
+                  if (Number.isFinite(ms))
+                    patchZone(z.key, (x) => ({ ...x, starts_at: ms / 1000 }));
                 }}
               />
               <label className="text-osrs-parchment-dark/70 flex items-center gap-1 text-xs">
-                for
-                <input
-                  type="number"
-                  min={1}
-                  max={168}
-                  className={`${input} w-16`}
-                  value={z.hours}
-                  onChange={(e) =>
-                    patchZone(z.key, (x) => ({
-                      ...x,
-                      hours: Math.min(Math.max(Number(e.target.value) || 1, 1), 168),
-                    }))
-                  }
-                />
-                hours
+                {rich(t, "for <input/> hours", {
+                  input: () => (
+                    <input
+                      type="number"
+                      min={1}
+                      max={168}
+                      className={`${input} w-16`}
+                      value={z.hours}
+                      onChange={(e) =>
+                        patchZone(z.key, (x) => ({
+                          ...x,
+                          hours: Math.min(Math.max(Number(e.target.value) || 1, 1), 168),
+                        }))
+                      }
+                    />
+                  ),
+                })}
               </label>
               <span className="text-osrs-parchment-dark/50 text-xs">
                 {regionName.get(z.region_key)}
@@ -1219,7 +1268,7 @@ function HotZonesEditor({
                   onChange((d) => ({ ...d, hotzones: d.hotzones.filter((x) => x.key !== z.key) }))
                 }
               >
-                Remove
+                {t("Remove")}
               </button>
             </li>
           ))}

@@ -10,8 +10,13 @@ import { FooterEditor } from "@/components/footer-editor";
 import { EventLayoutEditor } from "@/components/event-layout-editor";
 import { NotificationLayoutEditor } from "@/components/notification-layout-editor";
 import { MessageStyleExplainer } from "@/components/message-style";
+import { rich } from "@/lib/i18n";
+import { getT } from "@/lib/i18n/server";
 
-export const metadata: Metadata = { title: "Discord embeds" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Discord embeds") };
+}
 
 type Params = Promise<{ id: string }>;
 type SearchParams = Promise<{ tab?: string }>;
@@ -30,6 +35,7 @@ export default async function GroupEmbedsPage({
   const groupId = Number(id);
   if (!Number.isFinite(groupId)) notFound();
   await requireGroupAdminPage(groupId); // web64a: event managers only reach Events
+  const t = await getT();
 
   const eventsTab = tab === "events";
   const componentsTab = tab === "components";
@@ -69,63 +75,54 @@ export default async function GroupEmbedsPage({
     <div>
       <div className="border-osrs-bronze/30 mb-4 inline-flex gap-1 rounded-lg border p-1">
         <Link href={`/groups/${groupId}/embeds`} className={tabClass(embedsTab)}>
-          Embed templates
+          {t("Embed templates")}
         </Link>
         <Link href={`/groups/${groupId}/embeds?tab=events`} className={tabClass(eventsTab)}>
-          Event messages
+          {t("Event messages")}
         </Link>
         {componentsEnabled && (
           <Link
             href={`/groups/${groupId}/embeds?tab=components`}
             className={tabClass(componentsTab)}
           >
-            Message style
+            {t("Message style")}
           </Link>
         )}
         <Link href={`/groups/${groupId}/embeds?tab=footer`} className={tabClass(footerTab)}>
-          Footer
+          {t("Footer")}
         </Link>
       </div>
 
       <p className="text-osrs-parchment-dark/70 mb-6 text-sm">
         {footerTab ? (
-          <>
-            Choose the footer under the bot&apos;s notification embeds: keep the DropTracker
-            footer, remove it, or write your own. Set it once for everything, or differently for
-            each type of notification.
-          </>
+          t(
+            "Choose the footer under the bot's notification embeds: keep the DropTracker footer, remove it, or write your own. Set it once for everything, or differently for each type of notification.",
+          )
         ) : componentsTab ? (
-          <>
-            Choose how each notification is sent: as the classic embed, or built out of Discord
-            components you arrange yourself. Every layout here starts as a copy of your embed, so
-            switching a type over changes how it&apos;s laid out, not what it says — and the same
-            placeholders like{" "}
-            <code className="text-osrs-gold-bright">{"{player_name}"}</code> work in both.
-          </>
+          rich(
+            t,
+            "Choose how each notification is sent: as the classic embed, or built out of Discord components you arrange yourself. Every layout here starts as a copy of your embed, so switching a type over changes how it's laid out, not what it says — and the same placeholders like <code/> work in both.",
+            { code: () => <code className="text-osrs-gold-bright">{"{player_name}"}</code> },
+          )
         ) : eventsTab ? (
-          <>
-            Customize the Discord messages the bot posts for your events — start/end
-            announcements, task completions, live standings, and more. These layouts apply to
-            every event your group runs; individual events can override them from their Discord
-            settings. Tokens like{" "}
-            <code className="text-osrs-gold-bright">{"{team_name}"}</code> are filled in when
-            each message is sent.
-          </>
+          rich(
+            t,
+            "Customize the Discord messages the bot posts for your events — start/end announcements, task completions, live standings, and more. These layouts apply to every event your group runs; individual events can override them from their Discord settings. Tokens like <code/> are filled in when each message is sent.",
+            { code: () => <code className="text-osrs-gold-bright">{"{team_name}"}</code> },
+          )
         ) : (
           plainText.all ? (
-          <>
-            Your notifications are sent as plain text, so there are no embeds to design. Write the
-            message each notification is sent with here; placeholders like{" "}
-            <code className="text-osrs-gold-bright">{"{player_name}"}</code> are filled in when
-            each one is sent.
-          </>
+          rich(
+            t,
+            "Your notifications are sent as plain text, so there are no embeds to design. Write the message each notification is sent with here; placeholders like <code/> are filled in when each one is sent.",
+            { code: () => <code className="text-osrs-gold-bright">{"{player_name}"}</code> },
+          )
           ) : (
-          <>
-            Customize the Discord embeds the bot posts for your group&apos;s notifications, like
-            drops, collection log slots and personal bests, and the message text sent above them. Placeholders like{" "}
-            <code className="text-osrs-gold-bright">{"{player_name}"}</code> are filled in when
-            each notification is sent.
-          </>
+          rich(
+            t,
+            "Customize the Discord embeds the bot posts for your group's notifications, like drops, collection log slots and personal bests, and the message text sent above them. Placeholders like <code/> are filled in when each notification is sent.",
+            { code: () => <code className="text-osrs-gold-bright">{"{player_name}"}</code> },
+          )
           )
         )}
       </p>
@@ -141,7 +138,7 @@ export default async function GroupEmbedsPage({
             <FooterEditor groupId={groupId} initial={footers} />
           ) : (
             <p className="text-osrs-parchment-dark/70 text-sm">
-              Footer settings are unavailable right now. Try again shortly.
+              {t("Footer settings are unavailable right now. Try again shortly.")}
             </p>
           )}
         </FeatureGate>
@@ -165,7 +162,7 @@ export default async function GroupEmbedsPage({
             </div>
           ) : (
             <p className="text-osrs-parchment-dark/70 text-sm">
-              Component layouts are unavailable right now — try again shortly.
+              {t("Component layouts are unavailable right now — try again shortly.")}
             </p>
           )
         ) : eventsTab ? (
@@ -181,7 +178,7 @@ export default async function GroupEmbedsPage({
             />
           ) : (
             <p className="text-osrs-parchment-dark/70 text-sm">
-              Event message layouts are unavailable right now — try again shortly.
+              {t("Event message layouts are unavailable right now — try again shortly.")}
             </p>
           )
         ) : embeds ? (
@@ -193,7 +190,7 @@ export default async function GroupEmbedsPage({
           />
         ) : (
           <p className="text-osrs-parchment-dark/70 text-sm">
-            Embed templates are unavailable right now — try again shortly.
+            {t("Embed templates are unavailable right now — try again shortly.")}
           </p>
         )}
       </FeatureGate>

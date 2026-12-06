@@ -7,6 +7,8 @@ import type {
   ManualSubmissionRow,
 } from "@droptracker/api-types";
 import { getErrorMessage } from "@/lib/errors";
+import { msg, type Translator } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/groups";
 import { Alert, Button, EmptyState } from "@/components/ui";
 import {
   approveManualSubmission,
@@ -16,10 +18,16 @@ import {
 } from "@/app/(site)/(admin)/groups/[id]/submissions/actions";
 
 const ENTRY_LABEL: Record<ManualEntryRow["type"], string> = {
-  clog: "Collection log",
-  pb: "Personal best",
-  ca: "Combat achievement",
-  pet: "Pet",
+  clog: msg("Collection log"),
+  pb: msg("Personal best"),
+  ca: msg("Combat achievement"),
+  pet: msg("Pet"),
+};
+
+const STATUS_LABEL: Record<string, string> = {
+  approved: msg("approved"),
+  rejected: msg("rejected"),
+  pending: msg("pending"),
 };
 
 type EntryDecision = "approved" | "rejected";
@@ -36,6 +44,7 @@ function ManualEntriesReview({
   groupId: number;
   initial: ManualEntryRow[];
 }) {
+  const t = useT();
   const [entries] = useState<ManualEntryRow[]>(initial);
   const [decided, setDecided] = useState<Record<number, EntryDecision>>({});
   const [error, setError] = useState<string | null>(null);
@@ -57,7 +66,7 @@ function ManualEntriesReview({
           return next;
         });
       } catch (err) {
-        setError(getErrorMessage(err, "Couldn't save that review."));
+        setError(getErrorMessage(err, t("Couldn't save that review.")));
       } finally {
         setBusyId(null);
       }
@@ -69,7 +78,9 @@ function ManualEntriesReview({
   return (
     <div>
       <h3 className="text-osrs-parchment mb-2 text-sm font-semibold">
-        Collection log, PBs, CAs &amp; pets{waiting ? ` (${waiting})` : ""}
+        {waiting
+          ? t("Collection log, PBs, CAs & pets ({count})", { count: waiting })
+          : t("Collection log, PBs, CAs & pets")}
       </h3>
       {error && (
         <div className="mb-2">
@@ -96,19 +107,19 @@ function ManualEntriesReview({
                 />
               ) : (
                 <div className="border-osrs-bronze/30 text-osrs-parchment-dark/40 flex h-12 w-12 shrink-0 items-center justify-center rounded border text-[10px]">
-                  no img
+                  {t("no img")}
                 </div>
               )}
               <div className="min-w-0 flex-1">
                 <div className="truncate">
-                  <span className="text-osrs-parchment-dark/60">{ENTRY_LABEL[entry.type]}: </span>
+                  <span className="text-osrs-parchment-dark/60">{t(ENTRY_LABEL[entry.type])}: </span>
                   <span className="font-medium">
-                    {entry.summary.replace(/^[^:]*:\s*/, "") || ENTRY_LABEL[entry.type]}
+                    {entry.summary.replace(/^[^:]*:\s*/, "") || t(ENTRY_LABEL[entry.type])}
                   </span>
                 </div>
                 <div className="text-osrs-parchment-dark/60 text-xs">
-                  {entry.player_name ?? "Unknown"}
-                  {submitted ? <> · {relTime(submitted)}</> : null}
+                  {entry.player_name ?? t("Unknown")}
+                  {submitted ? <> · {relTime(submitted, t)}</> : null}
                 </div>
               </div>
               {state ? (
@@ -120,19 +131,19 @@ function ManualEntriesReview({
                         : "bg-osrs-red/15 text-osrs-red"
                     }`}
                   >
-                    {state}
+                    {t(STATUS_LABEL[state] ?? state)}
                   </span>
                   <button
                     onClick={() => run(entry, "undo")}
                     disabled={busy}
                     title={
                       state === "approved"
-                        ? "Put this back in the queue (only possible until the announcement has been posted)."
-                        : "Put this back in the queue."
+                        ? t("Put this back in the queue (only possible until the announcement has been posted).")
+                        : t("Put this back in the queue.")
                     }
                     className="text-osrs-parchment-dark/70 hover:text-osrs-gold rounded px-2 py-1 text-xs underline-offset-2 hover:underline disabled:opacity-50"
                   >
-                    Undo
+                    {t("Undo")}
                   </button>
                 </div>
               ) : (
@@ -143,14 +154,14 @@ function ManualEntriesReview({
                     onClick={() => run(entry, "approve")}
                     disabled={busy}
                   >
-                    Approve
+                    {t("Approve")}
                   </Button>
                   <button
                     onClick={() => run(entry, "reject")}
                     disabled={busy}
                     className="text-osrs-parchment-dark/70 hover:text-osrs-red rounded px-2 py-1 text-xs disabled:opacity-50"
                   >
-                    Reject
+                    {t("Reject")}
                   </button>
                 </div>
               )}
@@ -162,12 +173,12 @@ function ManualEntriesReview({
   );
 }
 
-const relTime = (ts: number | null): string => {
+const relTime = (ts: number | null, t: Translator): string => {
   if (!ts) return "";
   const secs = Math.max(0, Math.floor(Date.now() / 1000) - ts);
-  if (secs < 3600) return `${Math.floor(secs / 60)}m ago`;
-  if (secs < 86400) return `${Math.floor(secs / 3600)}h ago`;
-  return `${Math.floor(secs / 86400)}d ago`;
+  if (secs < 3600) return t("{n}m ago", { n: Math.floor(secs / 60) });
+  if (secs < 86400) return t("{n}h ago", { n: Math.floor(secs / 3600) });
+  return t("{n}d ago", { n: Math.floor(secs / 86400) });
 };
 
 function Row({
@@ -177,6 +188,7 @@ function Row({
   row: ManualSubmissionRow;
   actions?: React.ReactNode;
 }) {
+  const t = useT();
   return (
     <li className="border-osrs-bronze/20 flex flex-wrap items-center gap-3 rounded border px-3 py-2 text-sm">
       {row.image_url ? (
@@ -187,22 +199,22 @@ function Row({
         />
       ) : (
         <div className="border-osrs-bronze/30 text-osrs-parchment-dark/40 flex h-12 w-12 shrink-0 items-center justify-center rounded border text-[10px]">
-          no img
+          {t("no img")}
         </div>
       )}
       <div className="min-w-0 flex-1">
         <div className="truncate">
-          <span className="font-medium">{row.item_name ?? "Unknown item"}</span>
+          <span className="font-medium">{row.item_name ?? t("Unknown item")}</span>
           {row.quantity > 1 && (
             <span className="text-osrs-parchment-dark/60"> ×{row.quantity}</span>
           )}
           {row.npc_name && (
-            <span className="text-osrs-parchment-dark/60"> from {row.npc_name}</span>
+            <span className="text-osrs-parchment-dark/60"> {t("from {npc}", { npc: row.npc_name })}</span>
           )}
         </div>
         <div className="text-osrs-parchment-dark/60 text-xs">
-          {row.player_name ?? "Unknown"} · {row.value.value_formatted} gp
-          {row.submitted_ts ? <> · {relTime(row.submitted_ts)}</> : null}
+          {row.player_name ?? t("Unknown")} · {row.value.value_formatted} gp
+          {row.submitted_ts ? <> · {relTime(row.submitted_ts, t)}</> : null}
         </div>
       </div>
       {actions}
@@ -217,6 +229,7 @@ export function ManualSubmissionsReview({
   groupId: number;
   initial: ManualSubmissionQueue;
 }) {
+  const t = useT();
   const [pending, setPending] = useState<ManualSubmissionRow[]>(initial.pending);
   const [recent, setRecent] = useState<ManualSubmissionRow[]>(initial.recent);
   const [error, setError] = useState<string | null>(null);
@@ -238,7 +251,7 @@ export function ManualSubmissionsReview({
         setPending((prev) => prev.filter((r) => r.drop_id !== row.drop_id));
         setRecent((prev) => [reviewed, ...prev].slice(0, 25));
       } catch (err) {
-        setError(getErrorMessage(err, approve ? "Couldn't approve." : "Couldn't reject."));
+        setError(getErrorMessage(err, approve ? t("Couldn't approve.") : t("Couldn't reject.")));
       } finally {
         setBusyId(null);
       }
@@ -257,7 +270,7 @@ export function ManualSubmissionsReview({
         setRecent((prev) => prev.filter((r) => r.drop_id !== row.drop_id));
         setPending((prev) => [requeued, ...prev]);
       } catch (err) {
-        setError(getErrorMessage(err, "Couldn't undo that review."));
+        setError(getErrorMessage(err, t("Couldn't undo that review.")));
       } finally {
         setBusyId(null);
       }
@@ -272,12 +285,14 @@ export function ManualSubmissionsReview({
 
       <div>
         <h3 className="text-osrs-parchment mb-2 text-sm font-semibold">
-          Awaiting review{pending.length ? ` (${pending.length})` : ""}
+          {pending.length
+            ? t("Awaiting review ({count})", { count: pending.length })
+            : t("Awaiting review")}
         </h3>
         {pending.length === 0 ? (
           <EmptyState
-            title="Nothing to review"
-            hint="Manual submissions held for approval will appear here."
+            title={t("Nothing to review")}
+            hint={t("Manual submissions held for approval will appear here.")}
           />
         ) : (
           <ul className="space-y-2">
@@ -293,14 +308,14 @@ export function ManualSubmissionsReview({
                       onClick={() => act(row, true)}
                       disabled={busyId === row.drop_id}
                     >
-                      Approve
+                      {t("Approve")}
                     </Button>
                     <button
                       onClick={() => act(row, false)}
                       disabled={busyId === row.drop_id}
                       className="text-osrs-parchment-dark/70 hover:text-osrs-red rounded px-2 py-1 text-xs disabled:opacity-50"
                     >
-                      Reject
+                      {t("Reject")}
                     </button>
                   </div>
                 }
@@ -312,7 +327,7 @@ export function ManualSubmissionsReview({
 
       {recent.length > 0 && (
         <div>
-          <h3 className="text-osrs-parchment-dark/70 mb-2 text-sm font-semibold">Recently reviewed</h3>
+          <h3 className="text-osrs-parchment-dark/70 mb-2 text-sm font-semibold">{t("Recently reviewed")}</h3>
           <ul className="space-y-2 opacity-80">
             {recent.map((row) => (
               <Row
@@ -327,19 +342,19 @@ export function ManualSubmissionsReview({
                           : "bg-osrs-red/15 text-osrs-red"
                       }`}
                     >
-                      {row.status}
+                      {t(STATUS_LABEL[row.status] ?? row.status)}
                     </span>
                     <button
                       onClick={() => undo(row)}
                       disabled={busyId === row.drop_id}
                       title={
                         row.status === "approved"
-                          ? "Put this back in the queue: the group's leaderboard credit is removed and the Discord announcement deleted."
-                          : "Put this back in the queue."
+                          ? t("Put this back in the queue: the group's leaderboard credit is removed and the Discord announcement deleted.")
+                          : t("Put this back in the queue.")
                       }
                       className="text-osrs-parchment-dark/70 hover:text-osrs-gold rounded px-2 py-1 text-xs underline-offset-2 hover:underline disabled:opacity-50"
                     >
-                      Undo
+                      {t("Undo")}
                     </button>
                   </div>
                 }

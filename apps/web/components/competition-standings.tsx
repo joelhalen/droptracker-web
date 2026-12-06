@@ -29,6 +29,8 @@ import { teamColorMap } from "@/lib/events";
 import { useEventStream } from "@/lib/use-event-stream";
 import { EmptyState, RankMedal } from "@/components/ui";
 import { CompetitionBreakdown, hasBossBreakdown, hasBreakdown } from "@/components/competition-breakdown";
+import type { Translator } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/events";
 
 const REFETCH_KINDS = new Set(["competition", "revoke", "recompute", "ended"]);
 
@@ -62,27 +64,31 @@ function bonusProgressSlots(row: CompetitionStandingRow) {
 /** A player's kills per boss, in the race's order ("Vardorvis 120"), for a
  * multi-boss race's expanded row. Kills with no boss on record trail as
  * "Other". */
-function bossSplit(row: CompetitionStandingRow, npcs: string[]): { label: string; value: number }[] {
+function bossSplit(
+  row: CompetitionStandingRow,
+  npcs: string[],
+  t: Translator,
+): { label: string; value: number }[] {
   const by = row.by_npc ?? {};
   const out = npcs
     .map((npc) => ({ label: npc.replace(/\b\w/g, (c) => c.toUpperCase()), value: by[npc] ?? 0 }))
     .filter((p) => p.value > 0);
   const other = row.gained - out.reduce((a, p) => a + p.value, 0);
-  if (other > 0) out.push({ label: "Other", value: other });
+  if (other > 0) out.push({ label: t("Other"), value: other });
   return out;
 }
 
 /** One line per distinct award in the drill-in, instead of one line per
  * ledger row: a 19-orb player reads "Awakener's orb ×19", not 19 rows of +1.
  * Capped (uncounted) rows stay their own struck-through line. */
-function groupAwards(awards: CompetitionPlayerDetail["awards"]) {
+function groupAwards(awards: CompetitionPlayerDetail["awards"], t: Translator) {
   const groups = new Map<
     string,
     { label: string; counted: boolean; count: number; points: number; contribution: number; progress: boolean }
   >();
   for (const a of awards) {
     const progress = a.contribution != null && a.points === 0;
-    const label = a.label ?? "Bonus award";
+    const label = a.label ?? t("Bonus award");
     const key = `${a.rule_id}|${label}|${a.counted}|${progress}`;
     const g = groups.get(key) ?? { label, counted: a.counted, count: 0, points: 0, contribution: 0, progress };
     g.count += 1;
@@ -142,6 +148,7 @@ export function CompetitionStandings({
   /** The breakdown's CSV download (the Activity iframe can't save files). */
   exportable?: boolean;
 }) {
+  const t = useT();
   const [board, setBoard] = useState(initial);
   useEffect(() => setBoard(initial), [initial]);
   // Rule id -> its sentence, so a meter can say what it is a meter FOR.
@@ -272,21 +279,21 @@ export function CompetitionStandings({
   if (!board.standings.length && !teamRace) {
     return (
       <EmptyState
-        title={board.status === "draft" ? "Standings appear when the race starts." : "No gains yet"}
+        title={board.status === "draft" ? t("Standings appear when the race starts.") : t("No gains yet")}
         hint={
-          board.status === "draft" ? undefined : "The first tracked kill or XP drop opens the board."
+          board.status === "draft" ? undefined : t("The first tracked kill or XP drop opens the board.")
         }
       />
     );
   }
 
   const viewSwitch = hasBreakdown(board) && (
-    <div className="flex gap-1" role="group" aria-label="Standings view">
+    <div className="flex gap-1" role="group" aria-label={t("Standings view")}>
       <ToggleChip shape="tab" active={view === "standings"} onClick={() => setView("standings")}>
-        Standings
+        {t("Standings")}
       </ToggleChip>
       <ToggleChip shape="tab" active={view === "breakdown"} onClick={() => setView("breakdown")}>
-        Breakdown
+        {t("Breakdown")}
       </ToggleChip>
     </div>
   );
@@ -316,19 +323,19 @@ export function CompetitionStandings({
       )}
 
       {showTeams && (
-        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter players by team">
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t("Filter players by team")}>
           <ToggleChip active={teamFilter == null} onClick={() => setTeamFilter(null)}>
-            All players
+            {t("All players")}
           </ToggleChip>
-          {(board.teams ?? []).map((t) => (
+          {(board.teams ?? []).map((team) => (
             <ToggleChip
-              key={t.team_id}
-              active={teamFilter === t.team_id}
-              onClick={() => setTeamFilter((cur) => (cur === t.team_id ? null : t.team_id))}
+              key={team.team_id}
+              active={teamFilter === team.team_id}
+              onClick={() => setTeamFilter((cur) => (cur === team.team_id ? null : team.team_id))}
               className="inline-flex items-center gap-1.5"
             >
-              <TeamDot color={accents.get(t.team_id)} />
-              {t.name}
+              <TeamDot color={accents.get(team.team_id)} />
+              {team.name}
             </ToggleChip>
           ))}
         </div>
@@ -338,10 +345,10 @@ export function CompetitionStandings({
         <EmptyState
           title={
             board.status === "draft"
-              ? "Standings appear when the race starts."
+              ? t("Standings appear when the race starts.")
               : activeFilter != null
-                ? "Nobody on this team has gained yet"
-                : "No gains yet"
+                ? t("Nobody on this team has gained yet")
+                : t("No gains yet")
           }
         />
       ) : (
@@ -350,13 +357,13 @@ export function CompetitionStandings({
             <thead>
               <tr className="border-osrs-bronze/30 text-osrs-parchment-dark/60 border-b text-left text-xs">
                 <th className="w-12 px-2.5 py-2 font-normal">#</th>
-                <th className="px-2.5 py-2 font-normal">Player</th>
-                {showTeamColumn && <th className="px-2.5 py-2 font-normal">Team</th>}
+                <th className="px-2.5 py-2 font-normal">{t("Player")}</th>
+                {showTeamColumn && <th className="px-2.5 py-2 font-normal">{t("Team")}</th>}
                 <th className="px-2.5 py-2 text-right font-normal">
-                  {metricKind === "skill" ? "XP gained" : "KC gained"}
+                  {metricKind === "skill" ? t("XP gained") : t("KC gained")}
                 </th>
-                {hasBonuses && <th className="px-2.5 py-2 text-right font-normal">Bonus</th>}
-                {pointsMode && <th className="px-2.5 py-2 text-right font-normal">Points</th>}
+                {hasBonuses && <th className="px-2.5 py-2 text-right font-normal">{t("Bonus")}</th>}
+                {pointsMode && <th className="px-2.5 py-2 text-right font-normal">{t("Points")}</th>}
               </tr>
             </thead>
             <tbody>
@@ -366,7 +373,7 @@ export function CompetitionStandings({
                 // player three items into a five-item set has earned nothing
                 // yet and is exactly the person who wants to see the meter.
                 const inFlight = bonusProgressSlots(row);
-                const split = splitBosses ? bossSplit(row, raceNpcs) : [];
+                const split = splitBosses ? bossSplit(row, raceNpcs, t) : [];
                 const expandable =
                   row.registered &&
                   row.player_id != null &&
@@ -402,7 +409,7 @@ export function CompetitionStandings({
                         </td>
                       )}
                       <td className="text-osrs-parchment px-2.5 py-2 text-right tabular-nums">
-                        {formatGained(row.gained, metricKind)}
+                        {formatGained(row.gained, metricKind, t)}
                       </td>
                       {hasBonuses && (
                         <td className="text-osrs-parchment-dark/80 px-2.5 py-2 text-right tabular-nums">
@@ -426,7 +433,7 @@ export function CompetitionStandings({
                       <tr className="border-osrs-bronze/15 bg-osrs-brown-dark/30 border-b">
                         <td colSpan={columns} className="px-4 py-2.5">
                           {split.length > 0 && (
-                            <ul className="mb-2.5 flex flex-wrap gap-1.5 text-xs" aria-label="Kills by boss">
+                            <ul className="mb-2.5 flex flex-wrap gap-1.5 text-xs" aria-label={t("Kills by boss")}>
                               {split.map((p) => (
                                 <li
                                   key={p.label}
@@ -446,12 +453,12 @@ export function CompetitionStandings({
                                 <li key={`p-${ruleId}`}>
                                   <div className="flex items-center justify-between gap-2">
                                     <span className="text-osrs-parchment-dark/70">
-                                      {ruleLabels.get(ruleId) ?? "Bonus"}
+                                      {ruleLabels.get(ruleId) ?? t("Bonus")}
                                     </span>
                                     <span className="text-osrs-parchment-dark/50 shrink-0 tabular-nums">
                                       {Math.min(progress, need).toLocaleString("en-US")} /{" "}
                                       {need.toLocaleString("en-US")}
-                                      {awarded > 0 ? ` · ${awarded} earned` : ""}
+                                      {awarded > 0 ? ` · ${t("{count} earned", { count: awarded })}` : ""}
                                     </span>
                                   </div>
                                   <div className="bg-osrs-brown-dark/70 mt-1 h-1 overflow-hidden rounded">
@@ -467,20 +474,20 @@ export function CompetitionStandings({
                             </ul>
                           )}
                           {detail === "loading" || detail === undefined ? (
-                            <p className="text-osrs-parchment-dark/50 text-xs">Loading awards…</p>
+                            <p className="text-osrs-parchment-dark/50 text-xs">{t("Loading awards…")}</p>
                           ) : detail.awards.length ? (
                             <>
                               <ul className="space-y-1 text-xs">
                                 {(allAwards
                                   ? detail.awards.map((a) => ({
-                                      label: a.label ?? "Bonus award",
+                                      label: a.label ?? t("Bonus award"),
                                       counted: a.counted,
                                       count: 1,
                                       points: a.points,
                                       contribution: a.contribution ?? 0,
                                       progress: a.contribution != null && a.points === 0,
                                     }))
-                                  : groupAwards(detail.awards)
+                                  : groupAwards(detail.awards, t)
                                 ).map((g, i) => (
                                   <li key={i} className="flex items-center justify-between gap-2">
                                     <span
@@ -505,12 +512,12 @@ export function CompetitionStandings({
                                           a bug. */}
                                       {g.progress
                                         ? `+${g.contribution.toLocaleString("en-US")}`
-                                        : `+${g.points.toLocaleString("en-US")} pts`}
+                                        : t("+{points} pts", { points: g.points.toLocaleString("en-US") })}
                                     </span>
                                   </li>
                                 ))}
                               </ul>
-                              {detail.awards.length > groupAwards(detail.awards).length && (
+                              {detail.awards.length > groupAwards(detail.awards, t).length && (
                                 <button
                                   type="button"
                                   onClick={(e) => {
@@ -520,13 +527,13 @@ export function CompetitionStandings({
                                   className="text-osrs-parchment-dark/60 hover:text-osrs-gold-bright mt-1.5 text-[11px] underline-offset-2 hover:underline"
                                 >
                                   {allAwards
-                                    ? "Group identical awards"
-                                    : `Show all ${detail.awards.length} awards`}
+                                    ? t("Group identical awards")
+                                    : t("Show all {count} awards", { count: detail.awards.length })}
                                 </button>
                               )}
                             </>
                           ) : (
-                            <p className="text-osrs-parchment-dark/50 text-xs">No bonus awards yet.</p>
+                            <p className="text-osrs-parchment-dark/50 text-xs">{t("No bonus awards yet.")}</p>
                           )}
                         </td>
                       </tr>
@@ -537,12 +544,14 @@ export function CompetitionStandings({
             </tbody>
           </table>
           <p className="text-osrs-parchment-dark/40 border-osrs-bronze/20 border-t px-2.5 py-1.5 text-[11px]">
-            {board.totals.participants} player{board.totals.participants === 1 ? "" : "s"} ·{" "}
-            {formatGained(board.totals.gained, metricKind)} gained
-            {hasBonuses ? ` · ${board.totals.bonus_points.toLocaleString("en-US")} bonus pts` : ""}
-            {board.finalized ? " · final" : ""}
+            {t.plural(board.totals.participants, "{count} player", "{count} players")} ·{" "}
+            {t("{amount} gained", { amount: formatGained(board.totals.gained, metricKind, t) })}
+            {hasBonuses
+              ? ` · ${t("{points} bonus pts", { points: board.totals.bonus_points.toLocaleString("en-US") })}`
+              : ""}
+            {board.finalized ? ` · ${t("final")}` : ""}
             {competition.wom
-              ? " · greyed rows are WiseOldMan participants without a DropTracker account"
+              ? ` · ${t("greyed rows are WiseOldMan participants without a DropTracker account")}`
               : ""}
           </p>
         </div>
@@ -576,6 +585,7 @@ function CompetitionTeamTable({
   eventId: number;
   onOpenTeam?: (teamId: number) => void;
 }) {
+  const t = useT();
   const { competition } = board;
   const teams = board.teams ?? [];
   const averaging = competition.team_scoring === "average";
@@ -587,73 +597,73 @@ function CompetitionTeamTable({
         <thead>
           <tr className="border-osrs-bronze/30 text-osrs-parchment-dark/60 border-b text-left text-xs">
             <th className="w-12 px-2.5 py-2 font-normal">#</th>
-            <th className="px-2.5 py-2 font-normal">Team</th>
+            <th className="px-2.5 py-2 font-normal">{t("Team")}</th>
             <th className="px-2.5 py-2 text-right font-normal">
-              {averaging ? "Per member" : mode === "points" ? "Points" : "Gained"}
+              {averaging ? t("Per member") : mode === "points" ? t("Points") : t("Gained")}
             </th>
-            {averaging && <th className="px-2.5 py-2 text-right font-normal">Total</th>}
-            <th className="px-2.5 py-2 text-right font-normal">Members</th>
-            <th className="hidden px-2.5 py-2 font-normal sm:table-cell">Top player</th>
+            {averaging && <th className="px-2.5 py-2 text-right font-normal">{t("Total")}</th>}
+            <th className="px-2.5 py-2 text-right font-normal">{t("Members")}</th>
+            <th className="hidden px-2.5 py-2 font-normal sm:table-cell">{t("Top player")}</th>
           </tr>
         </thead>
         <tbody>
-          {teams.map((t) => {
-            const mine = viewerTeamId != null && viewerTeamId === t.team_id;
-            const isSelected = selected === t.team_id;
+          {teams.map((team) => {
+            const mine = viewerTeamId != null && viewerTeamId === team.team_id;
+            const isSelected = selected === team.team_id;
             return (
               <tr
-                key={t.team_id}
-                onClick={() => onSelect(t.team_id)}
+                key={team.team_id}
+                onClick={() => onSelect(team.team_id)}
                 aria-selected={isSelected}
                 className={`border-osrs-bronze/15 hover:bg-osrs-brown-dark/40 cursor-pointer border-b last:border-b-0 ${
                   isSelected ? "bg-osrs-brown-dark/60" : mine ? "bg-osrs-brown-dark/40" : ""
                 }`}
               >
                 <td className="px-2.5 py-2">
-                  <RankMedal rank={t.rank} />
+                  <RankMedal rank={team.rank} />
                 </td>
                 <td className="px-2.5 py-2">
                   <span className="inline-flex items-center gap-1.5">
-                    <TeamDot color={accents.get(t.team_id)} />
+                    <TeamDot color={accents.get(team.team_id)} />
                     {onOpenTeam ? (
                       <button
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
-                          onOpenTeam(t.team_id);
+                          onOpenTeam(team.team_id);
                         }}
                         className="text-osrs-parchment hover:text-osrs-gold-bright text-left font-medium"
                       >
-                        {t.name}
+                        {team.name}
                       </button>
                     ) : (
                       <Link
-                        href={`/events/${eventId}/teams/${t.team_id}` as Route}
+                        href={`/events/${eventId}/teams/${team.team_id}` as Route}
                         onClick={(e) => e.stopPropagation()}
                         className="text-osrs-parchment hover:text-osrs-gold-bright font-medium"
                       >
-                        {t.name}
+                        {team.name}
                       </Link>
                     )}
                     {mine && (
-                      <span className="text-osrs-gold-bright text-[10px] uppercase">your team</span>
+                      <span className="text-osrs-gold-bright text-[10px] uppercase">{t("your team")}</span>
                     )}
                   </span>
                 </td>
                 <td className="text-osrs-gold-bright px-2.5 py-2 text-right font-medium tabular-nums">
-                  {t.score_text ?? teamScoreText(t.score, competition)}
+                  {team.score_text ?? teamScoreText(team.score, competition, t)}
                 </td>
                 {averaging && (
                   <td className="text-osrs-parchment-dark/80 px-2.5 py-2 text-right tabular-nums">
-                    {scoreText(t.total, mode, metricKind)}
+                    {scoreText(team.total, mode, metricKind, t)}
                   </td>
                 )}
                 <td className="text-osrs-parchment-dark/80 px-2.5 py-2 text-right tabular-nums">
-                  {t.active}/{t.members}
+                  {team.active}/{team.members}
                 </td>
                 <td className="text-osrs-parchment-dark/80 hidden px-2.5 py-2 sm:table-cell">
-                  {t.top_player
-                    ? `${t.top_player.player_name} · ${scoreText(t.top_player.value, mode, metricKind)}`
+                  {team.top_player
+                    ? `${team.top_player.player_name} · ${scoreText(team.top_player.value, mode, metricKind, t)}`
                     : "—"}
                 </td>
               </tr>
@@ -663,10 +673,8 @@ function CompetitionTeamTable({
       </table>
       <p className="text-osrs-parchment-dark/40 border-osrs-bronze/20 border-t px-2.5 py-1.5 text-[11px]">
         {averaging
-          ? "Teams rank by their total divided by everyone who has been on the team. "
-          : "Teams rank by everything their members gained. "}
-        Members shows who has gained anything out of the whole roster. Tap a team to filter the
-        players below.
+          ? t("Teams rank by their total divided by everyone who has been on the team. Members shows who has gained anything out of the whole roster. Tap a team to filter the players below.")
+          : t("Teams rank by everything their members gained. Members shows who has gained anything out of the whole roster. Tap a team to filter the players below.")}
       </p>
     </div>
   );
@@ -675,22 +683,23 @@ function CompetitionTeamTable({
 /** Top-3 chips — the compact strip above the page. Teams on a team race,
  * players otherwise. */
 export function CompetitionTopStrip({ board }: { board: EventCompetitionBoard }) {
+  const t = useT();
   const metricKind = board.competition.metric.kind;
   const mode = board.competition.ranking.mode;
   if (isTeamRace(board.competition) && board.teams?.length) {
     const accents = teamAccents(board.teams);
     return (
       <ol className="flex flex-wrap gap-2">
-        {board.teams.slice(0, 3).map((t) => (
+        {board.teams.slice(0, 3).map((team) => (
           <li
-            key={t.team_id}
+            key={team.team_id}
             className="border-osrs-bronze/40 bg-osrs-brown-dark/50 flex items-center gap-2 rounded border px-2.5 py-1.5 text-sm"
           >
-            <RankMedal rank={t.rank} />
-            <TeamDot color={accents.get(t.team_id)} />
-            <span className="text-osrs-parchment">{t.name}</span>
+            <RankMedal rank={team.rank} />
+            <TeamDot color={accents.get(team.team_id)} />
+            <span className="text-osrs-parchment">{team.name}</span>
             <span className="text-osrs-gold-bright tabular-nums">
-              {t.score_text ?? teamScoreText(t.score, board.competition)}
+              {team.score_text ?? teamScoreText(team.score, board.competition, t)}
             </span>
           </li>
         ))}
@@ -709,7 +718,7 @@ export function CompetitionTopStrip({ board }: { board: EventCompetitionBoard })
           <RankMedal rank={row.rank} />
           <span className="text-osrs-parchment">{row.player_name}</span>
           <span className="text-osrs-gold-bright tabular-nums">
-            {scoreText(mode === "points" ? row.points : row.gained, mode, metricKind)}
+            {scoreText(mode === "points" ? row.points : row.gained, mode, metricKind, t)}
           </span>
         </li>
       ))}

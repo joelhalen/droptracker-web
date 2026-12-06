@@ -17,6 +17,7 @@ import { ProofAttach, type ProofUpload, type ProofUploader } from "@/components/
 import { GpAmount } from "@/components/gp-amount";
 import { GpInput } from "@/components/gp-input";
 import { Checkbox } from "@/components/ui";
+import { useT } from "@/lib/i18n/areas/events";
 
 export interface PrizePotActions {
   /** Flip a buy-in's paid state (the tick). */
@@ -49,6 +50,7 @@ export function PrizePotPanel({
    * `ProofAttach`). Site: unset — a plain new-tab link. */
   openLink?: (url: string) => void;
 }) {
+  const t = useT();
   const [busy, setBusy] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
   const canManage = Boolean(actions && pot.can_manage);
@@ -71,7 +73,7 @@ export function PrizePotPanel({
         await fn();
         await onChanged?.();
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Something went wrong.");
+        setError(e instanceof Error ? e.message : t("Something went wrong."));
       } finally {
         setBusy((s) => {
           const n = new Set(s);
@@ -103,13 +105,16 @@ export function PrizePotPanel({
   return (
     <div className="border-osrs-gold/30 bg-osrs-brown-dark/30 rounded-xl border p-3.5">
       <div className="flex items-baseline justify-between gap-2">
-        <h2 className="text-osrs-gold text-sm font-semibold">💰 Prize Pot</h2>
+        <h2 className="text-osrs-gold text-sm font-semibold">💰 {t("Prize Pot")}</h2>
         <span className="text-osrs-gold-bright text-lg font-bold tabular-nums">
           <GpAmount money={pot.total} />
         </span>
       </div>
       <p className="text-osrs-parchment-dark/55 mt-0.5 text-[11px]">
-        {pot.buyin_total.value_formatted} in buy-ins · {pot.donation_total.value_formatted} donated
+        {t("{buyins} in buy-ins · {donations} donated", {
+          buyins: pot.buyin_total.value_formatted,
+          donations: pot.donation_total.value_formatted,
+        })}
       </p>
 
       {error && <p className="text-osrs-red mt-2 text-xs">{error}</p>}
@@ -117,15 +122,15 @@ export function PrizePotPanel({
       {pot.per_team.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-1.5">
           {pot.per_team
-            .filter((t) => t.total.value > 0)
-            .map((t) => (
+            .filter((team) => team.total.value > 0)
+            .map((team) => (
               <span
-                key={t.team_id}
+                key={team.team_id}
                 className="border-osrs-bronze/30 bg-osrs-brown-dark/40 rounded border px-2 py-0.5 text-[11px]"
               >
-                {t.name}:{" "}
+                {team.name}:{" "}
                 <span className="text-osrs-gold tabular-nums">
-                  <GpAmount money={t.total} />
+                  <GpAmount money={team.total} />
                 </span>
               </span>
             ))}
@@ -133,7 +138,7 @@ export function PrizePotPanel({
               them so the chips still add up to the headline. */}
           {pot.unassigned && pot.unassigned.total.value > 0 && (
             <span className="border-osrs-bronze/30 bg-osrs-brown-dark/40 rounded border px-2 py-0.5 text-[11px]">
-              Undrafted:{" "}
+              {t("Undrafted:")}{" "}
               <span className="text-osrs-gold tabular-nums">
                 <GpAmount money={pot.unassigned.total} />
               </span>
@@ -166,7 +171,7 @@ export function PrizePotPanel({
                         }
                         className="size-3.5"
                       />
-                      Paid
+                      {t("Paid")}
                     </label>
                   ) : (
                     <span
@@ -176,7 +181,7 @@ export function PrizePotPanel({
                           : "bg-osrs-stone/20 text-osrs-parchment-dark/60"
                       }`}
                     >
-                      {paid ? "paid" : "pledged"}
+                      {paid ? t("paid") : t("pledged")}
                     </span>
                   )}
                 </span>
@@ -191,7 +196,7 @@ export function PrizePotPanel({
           onClick={() => setShowAll((v) => !v)}
           className="text-osrs-parchment-dark/60 hover:text-osrs-gold-bright mt-1.5 text-xs underline-offset-2 hover:underline"
         >
-          {showAll ? "Show fewer" : `Show all ${buyins.length} buy-ins`}
+          {showAll ? t("Show fewer") : t("Show all {count} buy-ins", { count: buyins.length })}
         </button>
       )}
 
@@ -200,7 +205,7 @@ export function PrizePotPanel({
         <ul className="mt-3 space-y-1">
           {donations.map((d) => (
             <li key={d.id} className="flex items-center justify-between gap-2 text-[13px]">
-              <span className="min-w-0 truncate font-bold">{d.rsn ?? "Anonymous"}</span>
+              <span className="min-w-0 truncate font-bold">{d.rsn ?? t("Anonymous")}</span>
               <span className="flex items-center gap-2">
                 {proofCell(d)}
                 <span className="text-osrs-gold-bright font-bold tabular-nums">
@@ -213,11 +218,11 @@ export function PrizePotPanel({
       )}
 
       {rows.length === 0 && pot.contributors !== null && (
-        <p className="text-osrs-parchment-dark/40 mt-3 text-xs">No contributions yet.</p>
+        <p className="text-osrs-parchment-dark/40 mt-3 text-xs">{t("No contributions yet.")}</p>
       )}
       {pot.contributors === null && (
         <p className="text-osrs-parchment-dark/40 mt-3 text-xs">
-          Contributor list is hidden for this event.
+          {t("Contributor list is hidden for this event.")}
         </p>
       )}
 
@@ -247,6 +252,7 @@ function DonationAdd({
   uploader?: ProofUploader;
   openLink?: (url: string) => void;
 }) {
+  const t = useT();
   const [rsn, setRsn] = useState("");
   const [amount, setAmount] = useState(0);
   const [proof, setProof] = useState<ProofUpload | null>(null);
@@ -258,7 +264,7 @@ function DonationAdd({
         value={rsn}
         maxLength={24}
         onChange={(e) => setRsn(e.target.value)}
-        placeholder="Donor"
+        placeholder={t("Donor")}
         className="border-osrs-bronze/30 bg-osrs-surface-2/50 focus:border-osrs-gold/60 w-28 rounded border px-2 py-1 text-xs outline-none"
       />
       <GpInput
@@ -266,7 +272,7 @@ function DonationAdd({
         emptyAs={0}
         value={amount}
         onChange={setAmount}
-        placeholder="Amount"
+        placeholder={t("Amount")}
         className="border-osrs-bronze/30 bg-osrs-surface-2/50 focus:border-osrs-gold/60 w-24 rounded border px-2 py-1 text-xs outline-none"
       />
       {uploader && (
@@ -274,7 +280,7 @@ function DonationAdd({
           url={proof?.public_url ?? null}
           uploader={uploader}
           disabled={busy}
-          title="Attach a screenshot of the donation"
+          title={t("Attach a screenshot of the donation")}
           onUploaded={setProof}
           onRemove={() => setProof(null)}
           openLink={openLink}
@@ -291,7 +297,7 @@ function DonationAdd({
         }}
         className="border-osrs-gold/50 text-osrs-gold-bright hover:bg-osrs-gold/10 rounded border px-2 py-1 text-xs disabled:opacity-50"
       >
-        Add donation
+        {t("Add donation")}
       </button>
     </div>
   );

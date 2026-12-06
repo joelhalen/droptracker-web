@@ -16,10 +16,12 @@ import { MessageRow, TicketStatusBadge, TicketTypeBadge } from "@/components/tic
 import { DiscordJoinNudge } from "@/components/discord-join-nudge";
 import { Alert, SkeletonRows } from "@/components/ui";
 import { getErrorMessage } from "@/lib/errors";
+import { useT } from "@/lib/i18n/areas/common";
 import { useChatWidget } from "./widget-context";
 import { TicketReplyComposer } from "./ticket-reply-composer";
 
 export function TicketView({ ticketId }: { ticketId: number }) {
+  const t = useT();
   const { clearUnread, hint, refreshInbox } = useChatWidget();
   const [ticket, setTicket] = useState<TicketDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -43,8 +45,8 @@ export function TicketView({ ticketId }: { ticketId: number }) {
   useEffect(() => {
     setTicket(null);
     setError(null);
-    load().catch((err) => setError(getErrorMessage(err, "Couldn't load this ticket.")));
-  }, [load]);
+    load().catch((err) => setError(getErrorMessage(err, t("Couldn't load this ticket."))));
+  }, [load, t]);
 
   // Refetch when a realtime hint targets this ticket (new staff reply).
   useEffect(() => {
@@ -92,13 +94,13 @@ export function TicketView({ ticketId }: { ticketId: number }) {
   return (
     <div className="flex h-full flex-col">
       <div className="border-osrs-bronze/25 flex shrink-0 flex-wrap items-center gap-2 border-b px-4 py-2">
-        <TicketStatusBadge status={ticket.status} />
+        <TicketStatusBadge status={ticket.status} t={t} />
         <TicketTypeBadge type={ticket.type} />
         <Link
           href={`/tickets/${ticket.ticket_id}` as Route}
           className="text-osrs-gold-bright ml-auto text-xs hover:underline"
         >
-          Open full page →
+          {t("Open full page →")}
         </Link>
       </div>
 
@@ -109,7 +111,7 @@ export function TicketView({ ticketId }: { ticketId: number }) {
         <ol className="space-y-4">
           {ticket.messages.map((m) => (
             <li key={m.id}>
-              <MessageRow message={m} mentions={ticket.mentions} />
+              <MessageRow message={m} mentions={ticket.mentions} t={t} />
             </li>
           ))}
         </ol>
@@ -128,11 +130,11 @@ export function TicketView({ ticketId }: { ticketId: number }) {
           <TicketReplyComposer ticketId={ticket.ticket_id} onPosted={onPosted} />
         ) : ticket.status === "pending" ? (
           <p className="text-osrs-parchment-dark/60 text-xs">
-            We&apos;re setting up your ticket&apos;s Discord channel — replies open in a moment.
+            {t("We're setting up your ticket's Discord channel — replies open in a moment.")}
           </p>
         ) : (
           <p className="text-osrs-parchment-dark/60 text-xs">
-            This ticket is closed. Open a new one if you need anything else.
+            {t("This ticket is closed. Open a new one if you need anything else.")}
           </p>
         )}
       </div>

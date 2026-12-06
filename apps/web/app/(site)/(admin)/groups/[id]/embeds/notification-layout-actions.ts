@@ -10,6 +10,8 @@ import {
 import { api, ApiError } from "@/lib/api";
 import { getUser, canAdminGroup } from "@/lib/auth";
 import { hasEntitlement } from "@/lib/entitlements";
+import type { Translator } from "@/lib/i18n";
+import { getT } from "@/lib/i18n/server";
 
 /**
  * Server Actions for the notification components builder.
@@ -29,14 +31,14 @@ export type NotificationLayoutActionResult<T> =
   | { ok: true; data: T }
   | { ok: false; error: string };
 
-function errorText(err: unknown): string {
+function errorText(err: unknown, t: Translator): string {
   if (err instanceof ApiError) return err.message;
   if (err instanceof ZodError) {
     const first = err.issues[0];
-    return first ? `${first.path.join(".") || "input"}: ${first.message}` : "Invalid input.";
+    return first ? `${first.path.join(".") || "input"}: ${first.message}` : t("Invalid input.");
   }
   if (err instanceof Error && err.message) return err.message;
-  return "Something went wrong. Please try again.";
+  return t("Something went wrong. Please try again.");
 }
 
 /** Save (and optionally activate) the group's layout for one notification type. */
@@ -45,17 +47,18 @@ export async function saveGroupNotificationLayoutAction(
   notificationType: string,
   input: NotificationLayoutInput,
 ): Promise<NotificationLayoutActionResult<SavedNotificationLayout>> {
+  const t = await getT();
   try {
     const user = await getUser();
     if (!user || !canAdminGroup(user, groupId)) {
-      return { ok: false, error: "Forbidden: you do not administer this group." };
+      return { ok: false, error: t("Forbidden: you do not administer this group.") };
     }
     if (!user.is_superadmin) {
       const sub = await api.groupSubscription(groupId);
       if (!hasEntitlement(sub, "custom_embeds")) {
         return {
           ok: false,
-          error: "Choosing how notifications are sent requires a higher subscription tier.",
+          error: t("Choosing how notifications are sent requires a higher subscription tier."),
         };
       }
     }
@@ -64,7 +67,7 @@ export async function saveGroupNotificationLayoutAction(
     revalidatePath(`/groups/${groupId}/embeds`);
     return { ok: true, data: saved };
   } catch (err) {
-    return { ok: false, error: errorText(err) };
+    return { ok: false, error: errorText(err, t) };
   }
 }
 
@@ -73,15 +76,16 @@ export async function resetGroupNotificationLayoutAction(
   groupId: number,
   notificationType: string,
 ): Promise<NotificationLayoutActionResult<null>> {
+  const t = await getT();
   try {
     const user = await getUser();
     if (!user || !canAdminGroup(user, groupId)) {
-      return { ok: false, error: "Forbidden: you do not administer this group." };
+      return { ok: false, error: t("Forbidden: you do not administer this group.") };
     }
     await api.deleteGroupNotificationLayout(groupId, notificationType);
     revalidatePath(`/groups/${groupId}/embeds`);
     return { ok: true, data: null };
   } catch (err) {
-    return { ok: false, error: errorText(err) };
+    return { ok: false, error: errorText(err, t) };
   }
 }

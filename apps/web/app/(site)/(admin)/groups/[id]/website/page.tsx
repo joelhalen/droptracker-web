@@ -3,8 +3,12 @@ import { notFound } from "next/navigation";
 import { api } from "@/lib/api";
 import { requireGroupAdminPage } from "@/lib/auth";
 import { SiteBuilder } from "@/components/site-builder/site-builder";
+import { getT } from "@/lib/i18n/server";
 
-export const metadata: Metadata = { title: "Website" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Website") };
+}
 
 type Params = Promise<{ id: string }>;
 
@@ -17,6 +21,7 @@ export default async function GroupWebsitePage({ params }: { params: Params }) {
   const groupId = Number(id);
   if (!Number.isFinite(groupId)) notFound();
   await requireGroupAdminPage(groupId);
+  const t = await getT();
 
   // Tiers drive the "available on X and above" upsell copy; whether THIS
   // group may build comes from the API (it applies the superadmin bypass).
@@ -41,6 +46,6 @@ export default async function GroupWebsitePage({ params }: { params: Params }) {
       tiers={tiers}
     />
   ) : (
-    <p className="text-osrs-parchment-dark/70">Couldn&apos;t load the site builder.</p>
+    <p className="text-osrs-parchment-dark/70">{t("Couldn't load the site builder.")}</p>
   );
 }

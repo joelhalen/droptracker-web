@@ -29,8 +29,10 @@ import { useActivityNav } from "@/lib/activity/nav";
 import { GroupSetupWizard } from "@/components/setup/group-setup-wizard";
 import type { GroupSetupClient, SetupEnv } from "@/components/setup/ports";
 import { ErrorNote } from "./bits";
+import { useT } from "@/lib/i18n/areas/activity";
 
 export function GroupSetupView({ guildName }: { guildName?: string | null }) {
+  const t = useT();
   const { sessionToken } = useActivityAuth();
   const { guildId } = useActivityData();
   const nav = useActivityNav();
@@ -70,18 +72,18 @@ export function GroupSetupView({ guildName }: { guildName?: string | null }) {
   );
 
   if (!client) {
-    return <ErrorNote>Sign in with Discord to set up a group.</ErrorNote>;
+    return <ErrorNote>{t("Sign in with Discord to set up a group.")}</ErrorNote>;
   }
   if (!guildId) {
-    return <ErrorNote>Launch the activity inside a Discord server to set it up.</ErrorNote>;
+    return <ErrorNote>{t("Launch the activity inside a Discord server to set it up.")}</ErrorNote>;
   }
 
   return (
     <div className="space-y-4">
       <div>
-        <h2 className="text-osrs-gold text-xl font-bold">Set up DropTracker</h2>
+        <h2 className="text-osrs-gold text-xl font-bold">{t("Set up DropTracker")}</h2>
         <p className="text-osrs-parchment-dark/70 text-sm">
-          Bring loot tracking, leaderboards, and events to this server.
+          {t("Bring loot tracking, leaderboards, and events to this server.")}
         </p>
       </div>
       <GroupSetupWizard

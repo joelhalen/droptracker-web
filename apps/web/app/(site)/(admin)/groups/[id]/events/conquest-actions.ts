@@ -20,6 +20,8 @@ import type {
 } from "@droptracker/api-types";
 import { api, ApiError } from "@/lib/api";
 import { canManageEvents, getUser } from "@/lib/auth";
+import { msg } from "@/lib/i18n";
+import { getT } from "@/lib/i18n/server";
 
 export type ConquestResult<T> = { ok: true; data: T } | { ok: false; message: string };
 
@@ -37,8 +39,9 @@ async function assertCanManage(groupId: number | null) {
   }
 }
 
-function failed<T>(err: unknown, fallback: string): ConquestResult<T> {
-  if (err instanceof ApiError) return { ok: false, message: err.message || fallback };
+async function failed<T>(err: unknown, fallback: string): Promise<ConquestResult<T>> {
+  if (err instanceof ApiError)
+    return { ok: false, message: err.message || (await getT())(fallback) };
   throw err;
 }
 
@@ -57,7 +60,7 @@ export async function fetchConquestMap(
   try {
     return { ok: true, data: await api.eventConquest(eventId) };
   } catch (err) {
-    return failed(err, "Couldn't load the map.");
+    return failed(err, msg("Couldn't load the map."));
   }
 }
 
@@ -69,7 +72,7 @@ export async function fetchConquestPresets(
   try {
     return { ok: true, data: await api.eventConquestPresets(eventId) };
   } catch (err) {
-    return failed(err, "Couldn't load the map presets.");
+    return failed(err, msg("Couldn't load the map presets."));
   }
 }
 
@@ -84,7 +87,7 @@ export async function saveConquestMap(
     revalidate(groupId, eventId);
     return { ok: true, data: map };
   } catch (err) {
-    return failed(err, "Couldn't save the map.");
+    return failed(err, msg("Couldn't save the map."));
   }
 }
 
@@ -99,7 +102,7 @@ export async function applyConquestPreset(
     if ("tiles" in map) revalidate(groupId, eventId);
     return { ok: true, data: map };
   } catch (err) {
-    return failed(err, "Couldn't build the map.");
+    return failed(err, msg("Couldn't build the map."));
   }
 }
 
@@ -114,7 +117,7 @@ export async function saveConquestSettings(
     revalidate(groupId, eventId);
     return { ok: true, data: settings };
   } catch (err) {
-    return failed(err, "Couldn't save the settings.");
+    return failed(err, msg("Couldn't save the settings."));
   }
 }
 
@@ -129,7 +132,7 @@ export async function uploadConquestBackground(
     revalidate(groupId, eventId);
     return { ok: true, data: res };
   } catch (err) {
-    return failed(err, "Couldn't upload the map image.");
+    return failed(err, msg("Couldn't upload the map image."));
   }
 }
 
@@ -143,7 +146,7 @@ export async function clearConquestBackground(
     revalidate(groupId, eventId);
     return { ok: true, data: null };
   } catch (err) {
-    return failed(err, "Couldn't remove the map image.");
+    return failed(err, msg("Couldn't remove the map image."));
   }
 }
 
@@ -159,6 +162,6 @@ export async function adjustConquestTile(
     revalidate(groupId, eventId);
     return { ok: true, data: res };
   } catch (err) {
-    return failed(err, "Couldn't adjust the tile.");
+    return failed(err, msg("Couldn't adjust the tile."));
   }
 }

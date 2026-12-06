@@ -25,12 +25,14 @@ import {
   assignTeamLeadership,
   removeTeamLeadership,
 } from "@/app/(site)/(public)/events/[id]/actions";
+import { msg, rich } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/events";
 
 type Tab = "roster" | "signups" | "discord";
 
 const ROLE_LABEL: Record<NonNullable<EventMember["role"]>, string> = {
-  leader: "Leader",
-  co_leader: "Co-leader",
+  leader: msg("Leader"),
+  co_leader: msg("Co-leader"),
 };
 
 /**
@@ -43,17 +45,18 @@ const ROLE_LABEL: Record<NonNullable<EventMember["role"]>, string> = {
  * scopes every call to this clan's team.
  */
 export function EventClanPanel({ groupId, event }: { groupId: number; event: EventDetail }) {
+  const t = useT();
   const router = useRouter();
   const [tab, setTab] = useState<Tab>("roster");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
-  const team: EventTeam | undefined = event.teams.find((t) => t.group_id === groupId);
+  const team: EventTeam | undefined = event.teams.find((tm) => tm.group_id === groupId);
   const members = team?.members ?? [];
   const count = team?.member_count ?? members.length;
   const min = event.clan_roster_min ?? null;
   const max = event.clan_roster_max ?? null;
-  const size = rosterSizeText(min, max);
+  const size = rosterSizeText(min, max, t);
   const locked =
     event.status === "past" ||
     (event.status === "active" && (event.clan_roster_locked_at_start ?? true));
@@ -80,18 +83,17 @@ export function EventClanPanel({ groupId, event }: { groupId: number; event: Eve
     return (
       <Card>
         <p className="text-osrs-parchment-dark/70 text-sm">
-          Your clan doesn&apos;t have a team on this event. Accept the invite first, or ask
-          DropTracker staff if something looks wrong.
+          {t("Your clan doesn't have a team on this event. Accept the invite first, or ask DropTracker staff if something looks wrong.")}
         </p>
       </Card>
     );
   }
 
   const withdraw = () => {
-    if (!window.confirm("Withdraw your clan? Your team, roster and sign-ups will be removed.")) {
+    if (!window.confirm(t("Withdraw your clan? Your team, roster and sign-ups will be removed."))) {
       return;
     }
-    run(() => withdrawEventParticipant(event.id, groupId), "Couldn't withdraw.");
+    run(() => withdrawEventParticipant(event.id, groupId), t("Couldn't withdraw."));
   };
 
   return (
@@ -101,24 +103,30 @@ export function EventClanPanel({ groupId, event }: { groupId: number; event: Eve
           href={`/groups/${groupId}/events` as Route}
           className="text-osrs-parchment-dark/60 hover:text-osrs-gold-bright text-sm"
         >
-          ← Back to events
+          {t("← Back to events")}
         </Link>
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="text-osrs-gold text-xl font-bold">{event.name}</h2>
           <span className="bg-osrs-gold/15 text-osrs-gold rounded px-1.5 py-0.5 text-xs">
-            Global event
+            {t("Global event")}
           </span>
           <span className="text-osrs-parchment-dark/60 text-xs uppercase">{event.status}</span>
         </div>
         <p className="text-osrs-parchment-dark/70 text-sm">
-          DropTracker staff run this event. You pick who plays for your clan, your team&apos;s
-          leaders, and where messages go in your Discord.{" "}
-          <Link
-            href={`/events/${event.id}` as Route}
-            className="text-osrs-gold-bright hover:underline"
-          >
-            See the tasks and standings →
-          </Link>
+          {rich(
+            t,
+            "DropTracker staff run this event. You pick who plays for your clan, your team's leaders, and where messages go in your Discord. <a>See the tasks and standings →</a>",
+            {
+              a: (c) => (
+                <Link
+                  href={`/events/${event.id}` as Route}
+                  className="text-osrs-gold-bright hover:underline"
+                >
+                  {c}
+                </Link>
+              ),
+            },
+          )}
         </p>
       </header>
 
@@ -130,31 +138,34 @@ export function EventClanPanel({ groupId, event }: { groupId: number; event: Eve
           <p className="text-sm">
             <span className="text-osrs-parchment text-2xl font-semibold tabular-nums">{count}</span>
             <span className="text-osrs-parchment-dark/70 ml-2">
-              {count === 1 ? "player" : "players"} on your roster
-              {size ? ` (needs ${size})` : ""}
+              {size
+                ? t.plural(count, "player on your roster (needs {size})", "players on your roster (needs {size})", { size })
+                : t.plural(count, "player on your roster", "players on your roster")}
             </span>
           </p>
           {event.starts_at != null && event.status === "draft" && (
             <span className="text-osrs-parchment-dark/60 text-xs">
-              Starts <LocalTime unix={event.starts_at} />
+              {rich(t, "Starts <time/>", { time: () => <LocalTime unix={event.starts_at!} /> })}
             </span>
           )}
         </div>
         {short && event.status === "draft" && (
           <p className="text-osrs-ember mt-2 text-sm">
-            Add {min! - count} more {min! - count === 1 ? "player" : "players"} before the start, or
-            your clan will be left out.
+            {t.plural(
+              min! - count,
+              "Add {count} more player before the start, or your clan will be left out.",
+              "Add {count} more players before the start, or your clan will be left out.",
+            )}
           </p>
         )}
         {full && !locked && (
           <p className="text-osrs-parchment-dark/60 mt-2 text-xs">
-            Your roster is full. Remove someone to make room.
+            {t("Your roster is full. Remove someone to make room.")}
           </p>
         )}
         {locked && (
           <p className="text-osrs-parchment-dark/60 mt-2 text-xs">
-            Rosters are locked now that the event has started. Ask DropTracker staff if a change is
-            needed.
+            {t("Rosters are locked now that the event has started. Ask DropTracker staff if a change is needed.")}
           </p>
         )}
       </Card>
@@ -162,9 +173,9 @@ export function EventClanPanel({ groupId, event }: { groupId: number; event: Eve
       <div className="border-osrs-bronze/30 flex gap-1 border-b" role="tablist">
         {(
           [
-            ["roster", "Roster"],
-            ["signups", "Sign-ups"],
-            ["discord", "Discord"],
+            ["roster", msg("Roster")],
+            ["signups", msg("Sign-ups")],
+            ["discord", msg("Discord")],
           ] as const
         ).map(([key, label]) => (
           <button
@@ -178,7 +189,7 @@ export function EventClanPanel({ groupId, event }: { groupId: number; event: Eve
                 : "text-osrs-parchment-dark/70 hover:text-osrs-gold-bright border-transparent"
             }`}
           >
-            {label}
+            {t(label)}
           </button>
         ))}
       </div>
@@ -196,12 +207,12 @@ export function EventClanPanel({ groupId, event }: { groupId: number; event: Eve
                     name: teamName.trim(),
                     short_tag: chatTag.trim() || null,
                   }),
-                "Couldn't save the team.",
+                t("Couldn't save the team."),
               );
             }}
           >
             <label className="text-osrs-parchment-dark/70 min-w-0 flex-1 text-xs">
-              Team name
+              {t("Team name")}
               <Input
                 fieldSize="sm"
                 value={teamName}
@@ -211,7 +222,7 @@ export function EventClanPanel({ groupId, event }: { groupId: number; event: Eve
               />
             </label>
             <label className="text-osrs-parchment-dark/70 text-xs">
-              In-game chat tag
+              {t("In-game chat tag")}
               <Input
                 fieldSize="sm"
                 value={chatTag}
@@ -227,7 +238,7 @@ export function EventClanPanel({ groupId, event }: { groupId: number; event: Eve
               variant="secondary"
               disabled={pending || !teamName.trim()}
             >
-              Save
+              {t("Save")}
             </Button>
           </form>
 
@@ -235,7 +246,7 @@ export function EventClanPanel({ groupId, event }: { groupId: number; event: Eve
             <div>
               <PlayerAddInput
                 placeholder={
-                  full ? "Roster is full" : "Add clan members — type a name, or paste a list…"
+                  full ? t("Roster is full") : t("Add clan members — type a name, or paste a list…")
                 }
                 disabled={pending || full}
                 existingIds={members.map((m) => m.player_id)}
@@ -243,7 +254,7 @@ export function EventClanPanel({ groupId, event }: { groupId: number; event: Eve
                 onPick={(p) =>
                   run(
                     () => addEventTeamMember(groupId, event.id, team.id, p.id),
-                    "Couldn't add that player.",
+                    t("Couldn't add that player."),
                   )
                 }
                 onBulkAdd={async (names) => {
@@ -257,7 +268,7 @@ export function EventClanPanel({ groupId, event }: { groupId: number; event: Eve
 
           <EventMemberList
             members={members}
-            emptyLabel="Nobody on your roster yet. Pick players from the Sign-ups tab or add them above."
+            emptyLabel={t("Nobody on your roster yet. Pick players from the Sign-ups tab or add them above.")}
             listClassName="divide-osrs-bronze/10 divide-y"
             renderRow={(m: EventMember) => (
               <li
@@ -267,7 +278,7 @@ export function EventClanPanel({ groupId, event }: { groupId: number; event: Eve
                 <span className="min-w-0 truncate">
                   {m.player_name}
                   {m.role && (
-                    <span className="text-osrs-gold ml-2 text-xs">{ROLE_LABEL[m.role]}</span>
+                    <span className="text-osrs-gold ml-2 text-xs">{t(ROLE_LABEL[m.role])}</span>
                   )}
                 </span>
                 <span className="flex shrink-0 items-center gap-2 text-xs">
@@ -276,13 +287,13 @@ export function EventClanPanel({ groupId, event }: { groupId: number; event: Eve
                       onClick={() =>
                         run(
                           () => assignTeamLeadership(event.id, team.id, m.player_id, "leader"),
-                          "Couldn't set the leader.",
+                          t("Couldn't set the leader."),
                         )
                       }
                       disabled={pending}
                       className="text-osrs-parchment-dark/70 hover:text-osrs-gold-bright disabled:opacity-50"
                     >
-                      Make leader
+                      {t("Make leader")}
                     </button>
                   )}
                   {leadershipOn && m.role == null && event.leadership.co_leaders && (
@@ -290,13 +301,13 @@ export function EventClanPanel({ groupId, event }: { groupId: number; event: Eve
                       onClick={() =>
                         run(
                           () => assignTeamLeadership(event.id, team.id, m.player_id, "co_leader"),
-                          "Couldn't set the co-leader.",
+                          t("Couldn't set the co-leader."),
                         )
                       }
                       disabled={pending}
                       className="text-osrs-parchment-dark/70 hover:text-osrs-gold-bright disabled:opacity-50"
                     >
-                      Make co-leader
+                      {t("Make co-leader")}
                     </button>
                   )}
                   {leadershipOn && m.role != null && (
@@ -304,13 +315,13 @@ export function EventClanPanel({ groupId, event }: { groupId: number; event: Eve
                       onClick={() =>
                         run(
                           () => removeTeamLeadership(event.id, team.id, m.player_id),
-                          "Couldn't remove the role.",
+                          t("Couldn't remove the role."),
                         )
                       }
                       disabled={pending}
                       className="text-osrs-parchment-dark/70 hover:text-osrs-gold-bright disabled:opacity-50"
                     >
-                      Remove role
+                      {t("Remove role")}
                     </button>
                   )}
                   {!locked && (
@@ -318,13 +329,13 @@ export function EventClanPanel({ groupId, event }: { groupId: number; event: Eve
                       onClick={() =>
                         run(
                           () => removeEventTeamMember(groupId, event.id, team.id, m.player_id),
-                          "Couldn't remove that player.",
+                          t("Couldn't remove that player."),
                         )
                       }
                       disabled={pending}
                       className="text-osrs-red hover:bg-osrs-red/10 rounded px-2 py-1 disabled:opacity-50"
                     >
-                      Remove
+                      {t("Remove")}
                     </button>
                   )}
                 </span>
@@ -339,7 +350,7 @@ export function EventClanPanel({ groupId, event }: { groupId: number; event: Eve
                 disabled={pending}
                 className="text-osrs-parchment-dark/60 hover:text-osrs-red text-xs disabled:opacity-50"
               >
-                Withdraw your clan from this event
+                {t("Withdraw your clan from this event")}
               </button>
             </div>
           )}

@@ -10,6 +10,7 @@
 import { z } from "zod";
 import { FeedbackAnswerSchema, type FeedbackAnswer, type FeedbackPrompt } from "@droptracker/api-types";
 import { api, ApiError } from "@/lib/api";
+import { getT } from "@/lib/i18n/server";
 
 const IdSchema = z.number().int();
 
@@ -34,6 +35,7 @@ export async function snoozeFeedback(requestId: number, forever: boolean): Promi
 export type SubmitFeedbackResult = { ok: true } | { ok: false; error: string };
 
 export async function submitFeedback(answer: FeedbackAnswer): Promise<SubmitFeedbackResult> {
+  const t = await getT();
   const parsed = FeedbackAnswerSchema.safeParse(answer);
   if (!parsed.success) {
     // The one refusal a visitor can cause from the form: a score with no words.
@@ -41,8 +43,8 @@ export async function submitFeedback(answer: FeedbackAnswer): Promise<SubmitFeed
     return {
       ok: false,
       error: needsWords
-        ? "Tell us why in a sentence or two before sending."
-        : "Something in the form isn't right. Please check it.",
+        ? t("Tell us why in a sentence or two before sending.")
+        : t("Something in the form isn't right. Please check it."),
     };
   }
   try {
@@ -51,9 +53,9 @@ export async function submitFeedback(answer: FeedbackAnswer): Promise<SubmitFeed
   } catch (err) {
     if (err instanceof ApiError) {
       if (err.status === 409) return { ok: true }; // already answered: nothing to redo
-      if (err.status === 429) return { ok: false, error: "That's a lot of feedback for one hour. Try again later." };
-      if (err.status === 401) return { ok: false, error: "Please sign in again to send this." };
+      if (err.status === 429) return { ok: false, error: t("That's a lot of feedback for one hour. Try again later.") };
+      if (err.status === 401) return { ok: false, error: t("Please sign in again to send this.") };
     }
-    return { ok: false, error: "Couldn't send that. Please try again." };
+    return { ok: false, error: t("Couldn't send that. Please try again.") };
   }
 }

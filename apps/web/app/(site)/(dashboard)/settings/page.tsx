@@ -10,8 +10,12 @@ import { ThemePicker } from "@/components/theme";
 import { MotionSetting } from "@/components/motion";
 import { LanguageSetting } from "@/components/language-switch";
 import { AccountDataRemoval } from "@/components/data-removal";
+import { getT } from "@/lib/i18n/server";
 
-export const metadata: Metadata = { title: "Settings" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Settings") };
+}
 
 export default async function SettingsPage() {
   // requireUser guarantees a non-null session even though the layout also gates.
@@ -22,24 +26,26 @@ export default async function SettingsPage() {
     api.notificationPrefs(),
     // Best-effort per type: the rest of the page must still render if a read fails.
     Promise.all(
-      MEMBER_MESSAGE_TYPES.map((t) => api.myDeathMessages(t).catch(() => null)),
+      MEMBER_MESSAGE_TYPES.map((type) => api.myDeathMessages(type).catch(() => null)),
     ),
     api.myDataRemovals().catch(() => ({ requests: [] })),
   ]);
   const messagesByType: Partial<Record<MemberMessageType, MyDeathMessages>> = {};
-  MEMBER_MESSAGE_TYPES.forEach((t, i) => {
+  MEMBER_MESSAGE_TYPES.forEach((type, i) => {
     const data = memberMessages[i];
-    if (data && data.players.length > 0) messagesByType[t] = data;
+    if (data && data.players.length > 0) messagesByType[type] = data;
   });
+  const t = await getT();
 
   return (
     <div className="max-w-2xl space-y-10">
       <section>
-        <h1 className="text-osrs-gold mb-2 text-2xl font-bold">Settings</h1>
-        <h2 className="heading-rule text-osrs-gold mb-3 pb-1 text-lg font-semibold">Appearance</h2>
+        <h1 className="text-osrs-gold mb-2 text-2xl font-bold">{t("Settings")}</h1>
+        <h2 className="heading-rule text-osrs-gold mb-3 pb-1 text-lg font-semibold">{t("Appearance")}</h2>
         <p className="text-osrs-parchment-dark/70 mb-4 text-sm">
-          Pick a site theme — stored on this device, applied instantly. Also available from the
-          palette icon in the header.
+          {t(
+            "Pick a site theme — stored on this device, applied instantly. Also available from the palette icon in the header.",
+          )}
         </p>
         <ThemePicker />
         <div className="mt-4">

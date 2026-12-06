@@ -13,6 +13,7 @@
 import { useEffect, useRef, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { viewTitle, type WidgetView } from "@/lib/chat-widget";
+import { useT } from "@/lib/i18n/areas/common";
 import { useChatWidget } from "./widget-context";
 import { InboxList } from "./inbox-list";
 import { ChatView } from "./chat-view";
@@ -52,6 +53,7 @@ function ViewBody({ view }: { view: WidgetView }) {
 }
 
 export function WidgetPanel({ launcherRef }: { launcherRef: RefObject<HTMLButtonElement | null> }) {
+  const t = useT();
   const { view, stack, pop, close } = useChatWidget();
   const panelRef = useRef<HTMLDivElement | null>(null);
   const closeRef = useRef<HTMLButtonElement | null>(null);
@@ -89,7 +91,7 @@ export function WidgetPanel({ launcherRef }: { launcherRef: RefObject<HTMLButton
         ref={panelRef}
         role="dialog"
         aria-modal="true"
-        aria-label="Messages and support"
+        aria-label={t("Messages and support")}
         className="chat-panel card-pop menu-in fixed inset-x-0 bottom-0 z-[80] flex h-[85dvh] flex-col overflow-hidden rounded-t-2xl sm:inset-x-auto sm:right-4 sm:bottom-20 sm:z-50 sm:h-[min(70vh,34rem)] sm:w-[24rem] sm:rounded-xl"
       >
         <header className="border-osrs-bronze/25 flex shrink-0 items-center gap-2 border-b px-3 py-2">
@@ -97,20 +99,20 @@ export function WidgetPanel({ launcherRef }: { launcherRef: RefObject<HTMLButton
             <button
               type="button"
               onClick={pop}
-              aria-label="Back"
+              aria-label={t("Back")}
               className="text-osrs-parchment-dark/70 hover:text-osrs-gold-bright rounded px-1 text-sm"
             >
               ←
             </button>
           )}
           <h2 className="text-osrs-gold min-w-0 flex-1 truncate text-sm font-semibold">
-            {viewTitle(view)}
+            {viewTitle(view, t)}
           </h2>
           <button
             ref={closeRef}
             type="button"
             onClick={close}
-            aria-label="Close"
+            aria-label={t("Close")}
             className="text-osrs-parchment-dark/70 hover:text-osrs-gold-bright rounded px-1 text-base leading-none"
           >
             ×

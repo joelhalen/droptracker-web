@@ -26,6 +26,8 @@ import {
   unassignEventSignup,
   updateGroupEvent,
 } from "@/app/(site)/(admin)/groups/[id]/events/actions";
+import { useT } from "@/lib/i18n/areas/events";
+import { rich, type Translator } from "@/lib/i18n";
 
 /** Compact inline <select> style for the per-row team assignment (kept small so
  * it doesn't dominate the row); the filter controls use the shared
@@ -101,6 +103,7 @@ const SortableTh = memo(function SortableTh({
   sort: SortState;
   onSort: (key: SortKey) => void;
 }) {
+  const t = useT();
   const active = sort.key === sortKey;
   return (
     <th
@@ -110,7 +113,7 @@ const SortableTh = memo(function SortableTh({
       <button
         type="button"
         onClick={() => onSort(sortKey)}
-        title={title ?? `Sort by ${label.toLowerCase()}`}
+        title={title ?? t("Sort by {column}", { column: label.toLowerCase() })}
         className={`inline-flex items-center gap-1 hover:text-osrs-gold-bright ${
           align === "right" ? "flex-row-reverse" : ""
         } ${active ? "text-osrs-gold-bright" : ""}`}
@@ -141,6 +144,7 @@ const SignupRow = memo(function SignupRow({
   onAssign: (playerId: number, teamId: number | null) => void;
   onRemove: (playerId: number) => void;
 }) {
+  const t = useT();
   const unassigned = row.team_id == null;
   return (
     <tr
@@ -154,7 +158,7 @@ const SignupRow = memo(function SignupRow({
             kind="player"
             id={row.player_id}
             name={row.player_name}
-            seed={{ loot: lootText(row.monthly_loot), periodLabel: "this month" }}
+            seed={{ loot: lootText(row.monthly_loot), periodLabel: t("this month") }}
             className="flex min-w-0 items-center"
           >
             <Link
@@ -167,16 +171,16 @@ const SignupRow = memo(function SignupRow({
           {(row.group_name || row.source !== "web") && (
             <span className="text-osrs-parchment-dark/50 flex min-w-0 items-center gap-1 text-xs">
               {row.group_name && <span className="truncate">{row.group_name}</span>}
-              {row.source === "discord" && <span className="shrink-0">· via Discord</span>}
+              {row.source === "discord" && <span className="shrink-0">· {t("via Discord")}</span>}
               {(row.source === "bulk" || row.source === "manual") && (
-                <span className="shrink-0">· added by a manager</span>
+                <span className="shrink-0">· {t("added by a manager")}</span>
               )}
               {row.guest && (
                 <span
                   className="border-osrs-bronze/40 shrink-0 rounded border px-1 text-[10px] uppercase"
-                  title="Added from outside this event's clans"
+                  title={t("Added from outside this event's clans")}
                 >
-                  guest
+                  {t("guest")}
                 </span>
               )}
             </span>
@@ -187,20 +191,20 @@ const SignupRow = memo(function SignupRow({
       <StatCell value={fmtLevel(row.total_level)} />
       <StatCell value={lootText(row.monthly_loot)} />
       <td className="text-osrs-parchment-dark/60 px-3 py-2 text-right text-xs whitespace-nowrap">
-        {row.signed_up_at ? formatRelativeTime(row.signed_up_at) : "—"}
+        {row.signed_up_at ? formatRelativeTime(row.signed_up_at, t) : "—"}
       </td>
       <td className="px-3 py-2">
         <select
           value={row.team_id ?? ""}
           onChange={(e) => onAssign(row.player_id, e.target.value ? Number(e.target.value) : null)}
           disabled={pending || options.length === 0}
-          aria-label={`Assign ${row.player_name} to a team`}
+          aria-label={t("Assign {name} to a team", { name: row.player_name })}
           className={teamSelectClass}
         >
-          <option value="">Unassigned</option>
-          {options.map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.name}
+          <option value="">{t("Unassigned")}</option>
+          {options.map((team) => (
+            <option key={team.id} value={team.id}>
+              {team.name}
             </option>
           ))}
         </select>
@@ -210,9 +214,9 @@ const SignupRow = memo(function SignupRow({
           onClick={() => onRemove(row.player_id)}
           disabled={pending}
           className="text-osrs-red hover:bg-osrs-red/10 rounded px-2 py-1 text-xs disabled:opacity-50"
-          title="Withdraw this player from the event entirely"
+          title={t("Withdraw this player from the event entirely")}
         >
-          Remove
+          {t("Remove")}
         </button>
       </td>
     </tr>
@@ -220,25 +224,47 @@ const SignupRow = memo(function SignupRow({
 });
 
 /** One line summing up a "Sign up all clan members" run. */
-function signupAllNotice(res: EventSignupAllResult, solo = false): string {
-  const n = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
+function signupAllNotice(res: EventSignupAllResult, t: Translator, solo = false): string {
   let text =
     res.added === 0
-      ? "Everyone in the clan is already signed up."
+      ? t("Everyone in the clan is already signed up.")
       : res.pooled
-        ? `Signed up ${n(res.added, "member")} into the pool.`
+        ? t.plural(
+            res.added,
+            "Signed up {count} member into the pool.",
+            "Signed up {count} members into the pool.",
+          )
         : solo
-          ? `Signed up ${n(res.added, "member")} — each competes on their own.`
-          : `Signed up ${n(res.added, "member")} and placed ${res.placed} on teams.`;
+          ? t.plural(
+              res.added,
+              "Signed up {count} member — each competes on their own.",
+              "Signed up {count} members — each competes on their own.",
+            )
+          : t.plural(
+              res.added,
+              "Signed up {count} member and placed {placed} on teams.",
+              "Signed up {count} members and placed {placed} on teams.",
+              { placed: res.placed },
+            );
   const extra: string[] = [];
-  if (res.added && res.already) extra.push(`${res.already} were already in`);
+  if (res.added && res.already) extra.push(t("{count} were already in", { count: res.already }));
   if (res.skipped_alts)
-    extra.push(`${n(res.skipped_alts, "alt account")} skipped (one per person)`);
+    extra.push(
+      t.plural(
+        res.skipped_alts,
+        "{count} alt account skipped (one per person)",
+        "{count} alt accounts skipped (one per person)",
+      ),
+    );
   if (res.skipped_multi_clan)
-    extra.push(`${res.skipped_multi_clan} in more than one competing clan — add them by hand`);
-  if (res.unplaced) extra.push(`${res.unplaced} had no team for their clan`);
+    extra.push(
+      t("{count} in more than one competing clan — add them by hand", {
+        count: res.skipped_multi_clan,
+      }),
+    );
+  if (res.unplaced) extra.push(t("{count} had no team for their clan", { count: res.unplaced }));
   if (extra.length) text += ` ${extra.join("; ")}.`;
-  if (res.capped) text += " That's the most one run adds — run it again for the rest.";
+  if (res.capped) text += ` ${t("That's the most one run adds — run it again for the rest.")}`;
   return text;
 }
 
@@ -273,6 +299,7 @@ export function EventSignupTools({
    * this clan's own channels. */
   clanScopeId?: number;
 }) {
+  const t = useT();
   const selfSignup =
     event.formation_mode === "self_join" ||
     event.formation_mode === "auto_assign" ||
@@ -306,8 +333,8 @@ export function EventSignupTools({
     if (!isPool) return;
     listEventSignups(groupId, eventId)
       .then(setPool)
-      .catch((err) => setError(getErrorMessage(err, "Couldn't load the sign-up pool.")));
-  }, [groupId, eventId, isPool]);
+      .catch((err) => setError(getErrorMessage(err, t("Couldn't load the sign-up pool."))));
+  }, [groupId, eventId, isPool, t]);
 
   useEffect(() => {
     refresh();
@@ -328,11 +355,11 @@ export function EventSignupTools({
   const teamsByGroup = useMemo(() => {
     if (!clanVsClan) return null;
     const map = new Map<number | null, EventTeam[]>();
-    for (const t of teams) {
-      const key = t.group_id ?? null;
+    for (const team of teams) {
+      const key = team.group_id ?? null;
       const list = map.get(key);
-      if (list) list.push(t);
-      else map.set(key, [t]);
+      if (list) list.push(team);
+      else map.set(key, [team]);
     }
     return map;
   }, [teams, clanVsClan]);
@@ -352,11 +379,11 @@ export function EventSignupTools({
     const seen = new Map<number, string>();
     for (const r of pool ?? []) {
       if (r.group_id != null && !seen.has(r.group_id)) {
-        seen.set(r.group_id, r.group_name ?? `Clan ${r.group_id}`);
+        seen.set(r.group_id, r.group_name ?? t("Clan {id}", { id: r.group_id }));
       }
     }
     return [...seen.entries()].map(([id, name]) => ({ id, name }));
-  }, [pool, clanVsClan]);
+  }, [pool, clanVsClan, t]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -425,13 +452,15 @@ export function EventSignupTools({
           setError(
             getErrorMessage(
               err,
-              teamId == null ? "Couldn't move the player back to the pool." : "Couldn't assign the player.",
+              teamId == null
+                ? t("Couldn't move the player back to the pool.")
+                : t("Couldn't assign the player."),
             ),
           );
         }
       });
     },
-    [groupId, eventId],
+    [groupId, eventId, t],
   );
 
   const onRemove = useCallback(
@@ -442,11 +471,11 @@ export function EventSignupTools({
           await removeEventSignup(groupId, eventId, playerId);
           setPool((prev) => (prev ?? []).filter((r) => r.player_id !== playerId));
         } catch (err) {
-          setError(getErrorMessage(err, "Couldn't withdraw the player."));
+          setError(getErrorMessage(err, t("Couldn't withdraw the player.")));
         }
       });
     },
-    [groupId, eventId],
+    [groupId, eventId, t],
   );
 
   // Manual add: pick a member from search, or paste a list of names.
@@ -468,19 +497,24 @@ export function EventSignupTools({
           if (res.added.length) {
             setNotice(
               res.added[0]?.guest
-                ? `Added ${player.name} to the sign-ups as a guest.`
-                : `Added ${player.name} to the sign-ups.`,
+                ? t("Added {name} to the sign-ups as a guest.", { name: player.name })
+                : t("Added {name} to the sign-ups.", { name: player.name }),
             );
             refresh();
           } else {
-            setError(`Couldn't add ${player.name}: ${res.skipped[0]?.reason ?? "unknown reason"}`);
+            setError(
+              t("Couldn't add {name}: {reason}", {
+                name: player.name,
+                reason: res.skipped[0]?.reason ?? t("unknown reason"),
+              }),
+            );
           }
         } catch (err) {
-          setError(getErrorMessage(err, "Couldn't add the player."));
+          setError(getErrorMessage(err, t("Couldn't add the player.")));
         }
       });
     },
-    [groupId, eventId, clanScopeId, refresh],
+    [groupId, eventId, clanScopeId, refresh, t],
   );
   const onAddPlayers = useCallback(
     async (names: string[]) => {
@@ -501,32 +535,42 @@ export function EventSignupTools({
         const res = await randomizeEventSignups(groupId, eventId, clanScopeId);
         setNotice(
           (clanScopeId != null
-            ? `Added ${res.assigned} player${res.assigned === 1 ? "" : "s"} to the roster`
-            : `Shuffled ${res.assigned} player${res.assigned === 1 ? "" : "s"} into teams`) +
-            (res.unassigned ? ` (${res.unassigned} had no team for their clan)` : "") +
+            ? t.plural(
+                res.assigned,
+                "Added {count} player to the roster",
+                "Added {count} players to the roster",
+              )
+            : t.plural(
+                res.assigned,
+                "Shuffled {count} player into teams",
+                "Shuffled {count} players into teams",
+              )) +
+            (res.unassigned
+              ? ` ${t("({count} had no team for their clan)", { count: res.unassigned })}`
+              : "") +
             ".",
         );
         refresh();
       } catch (err) {
-        setError(getErrorMessage(err, "Couldn't randomize teams."));
+        setError(getErrorMessage(err, t("Couldn't randomize teams.")));
       }
     });
   };
 
   const onSignupAll = () => {
     const what = isPool
-      ? "Sign up every current member of the clan? They'll land in the sign-up pool."
-      : "Sign up every current member of the clan and spread them across the teams?";
-    if (!window.confirm(`${what} Anyone already in the event is left as they are.`)) return;
+      ? t("Sign up every current member of the clan? They'll land in the sign-up pool.")
+      : t("Sign up every current member of the clan and spread them across the teams?");
+    if (!window.confirm(`${what} ${t("Anyone already in the event is left as they are.")}`)) return;
     setError(null);
     setNotice(null);
     startTransition(async () => {
       try {
         const res = await signupAllEventMembers(groupId, eventId, clanScopeId);
-        setNotice(signupAllNotice(res, isSolo));
+        setNotice(signupAllNotice(res, t, isSolo));
         refresh();
       } catch (err) {
-        setError(getErrorMessage(err, "Couldn't sign up the clan's members."));
+        setError(getErrorMessage(err, t("Couldn't sign up the clan's members.")));
       }
     });
   };
@@ -539,11 +583,13 @@ export function EventSignupTools({
         await postEventSignupMessage(groupId, eventId, clanScopeId);
         setNotice(
           clanScopeId != null
-            ? "Posted a Sign up button to your clan's announcements channel."
-            : "Posted a Sign up button to the event's Discord announcements channel.",
+            ? t("Posted a Sign up button to your clan's announcements channel.")
+            : t("Posted a Sign up button to the event's Discord announcements channel."),
         );
       } catch (err) {
-        setError(getErrorMessage(err, "Couldn't post to Discord — is the announcements channel set?"));
+        setError(
+          getErrorMessage(err, t("Couldn't post to Discord — is the announcements channel set?")),
+        );
       }
     });
   };
@@ -562,7 +608,9 @@ export function EventSignupTools({
     if (
       on &&
       !window.confirm(
-        "Keep the roster synced to the clan? Every current clan member is entered now, anyone who joins the clan is added automatically, and anyone who leaves it is taken out. It checks about once a minute.",
+        t(
+          "Keep the roster synced to the clan? Every current clan member is entered now, anyone who joins the clan is added automatically, and anyone who leaves it is taken out. It checks about once a minute.",
+        ),
       )
     )
       return;
@@ -576,19 +624,23 @@ export function EventSignupTools({
         setRosterSync(on);
         setNotice(
           on
-            ? "The roster now follows the clan. Members who join or leave are picked up within a minute or so."
-            : "The roster no longer follows the clan. Everyone already in stays in.",
+            ? t(
+                "The roster now follows the clan. Members who join or leave are picked up within a minute or so.",
+              )
+            : t("The roster no longer follows the clan. Everyone already in stays in."),
         );
         refresh();
       } catch (err) {
-        setError(getErrorMessage(err, "Couldn't change the roster sync."));
+        setError(getErrorMessage(err, t("Couldn't change the roster sync.")));
       }
     });
   };
   const rosterSyncToggle = canRosterSync ? (
     <label
       className="flex cursor-pointer items-start gap-2 text-sm"
-      title="Clan members are entered automatically and anyone who leaves the clan is taken out"
+      title={t(
+        "Clan members are entered automatically and anyone who leaves the clan is taken out",
+      )}
     >
       <input
         type="checkbox"
@@ -598,15 +650,29 @@ export function EventSignupTools({
         className="mt-0.5 size-4"
       />
       <span>
-        Always keep the roster synced to clan members
+        {t("Always keep the roster synced to clan members")}
         <span className="text-osrs-parchment-dark/60 block text-xs">
-          Members who join the clan are entered automatically and anyone who leaves is taken out.
-          Players removed by hand come back while they are still in the clan.
+          {t(
+            "Members who join the clan are entered automatically and anyone who leaves is taken out. Players removed by hand come back while they are still in the clan.",
+          )}
         </span>
       </span>
     </label>
   ) : null;
 
+  const signupAllWho =
+    clanScopeId != null
+      ? t("your clan")
+      : clanVsClan
+        ? t("the event's clans")
+        : t("the event's clan");
+  const signupAllTitle = isPool
+    ? t("Sign up every current member of {who} into the pool", { who: signupAllWho })
+    : isSolo
+      ? t("Sign up every current member of {who} — each competes on their own", {
+          who: signupAllWho,
+        })
+      : t("Sign up every current member of {who}, spread across the teams", { who: signupAllWho });
   const signupAllButtonOnly = canSignupAll ? (
     <Button
       variant="secondary"
@@ -615,16 +681,11 @@ export function EventSignupTools({
       disabled={pending || (!isPool && !isSolo && teams.length === 0)}
       title={
         !isPool && !isSolo && teams.length === 0
-          ? "Add a team first — new players are spread across the teams"
-          : `Sign up every current member of ${clanScopeId != null ? "your clan" : "the event's clan" + (clanVsClan ? "s" : "")}` +
-            (isPool
-              ? " into the pool"
-              : isSolo
-                ? " — each competes on their own"
-                : ", spread across the teams")
+          ? t("Add a team first — new players are spread across the teams")
+          : signupAllTitle
       }
     >
-      Sign up all clan members
+      {t("Sign up all clan members")}
     </Button>
   ) : null;
   const signupAllButton = signupAllButtonOnly ? (
@@ -640,14 +701,15 @@ export function EventSignupTools({
     if (!signupAllButton) return null;
     return (
       <section className="min-w-0">
-        <h3 className="heading-rule text-osrs-gold mb-4 pb-1 text-lg font-semibold">Sign-ups</h3>
+        <h3 className="heading-rule text-osrs-gold mb-4 pb-1 text-lg font-semibold">{t("Sign-ups")}</h3>
         {error && <Alert variant="error">{error}</Alert>}
         {notice && <Alert variant="success">{notice}</Alert>}
         <div className="flex flex-wrap items-center gap-3">
           {signupAllButton}
           <p className="text-osrs-parchment-dark/60 text-sm">
-            Adds every current clan member to the teams, spread evenly. Nobody already in the event
-            is moved.
+            {t(
+              "Adds every current clan member to the teams, spread evenly. Nobody already in the event is moved.",
+            )}
           </p>
         </div>
       </section>
@@ -664,18 +726,20 @@ export function EventSignupTools({
   return (
     <section className="min-w-0">
       <div className="mb-4 flex items-center justify-between">
-        <h3 className="heading-rule text-osrs-gold pb-1 text-lg font-semibold">Sign-ups</h3>
+        <h3 className="heading-rule text-osrs-gold pb-1 text-lg font-semibold">{t("Sign-ups")}</h3>
         <button
           onClick={onPostDiscord}
           disabled={pending || !signupsOpen}
           className="border-osrs-bronze/40 text-osrs-parchment-dark/80 hover:border-osrs-gold hover:text-osrs-gold-bright rounded border px-3 py-1.5 text-sm disabled:opacity-50"
           title={
             signupsOpen
-              ? "Post an interactive Sign up button to this event's Discord announcements channel"
-              : "Sign-ups closed when the event began — turn on “keep sign-ups open” in event settings to post one now"
+              ? t("Post an interactive Sign up button to this event's Discord announcements channel")
+              : t(
+                  "Sign-ups closed when the event began — turn on “keep sign-ups open” in event settings to post one now",
+                )
           }
         >
-          Post sign-up to Discord
+          {t("Post sign-up to Discord")}
         </button>
       </div>
 
@@ -688,17 +752,20 @@ export function EventSignupTools({
           <p className="text-osrs-parchment-dark/60 text-sm">
             {isSolo ? (
               <>
-                Players sign up from the event page or the Discord button, and each one competes
-                on their own — a free-for-all.
+                {t(
+                  "Players sign up from the event page or the Discord button, and each one competes on their own — a free-for-all.",
+                )}
               </>
             ) : (
               <>
-                Players sign up from the event page
                 {event.formation_mode === "self_join"
-                  ? " and pick their own team."
-                  : " and are auto-assigned to a team."}{" "}
-                Switch this event to the <strong>sign-up pool</strong> mode if you&apos;d rather
-                collect sign-ups and build the teams yourself.
+                  ? t("Players sign up from the event page and pick their own team.")
+                  : t("Players sign up from the event page and are auto-assigned to a team.")}{" "}
+                {rich(
+                  t,
+                  "Switch this event to the <strong>sign-up pool</strong> mode if you'd rather collect sign-ups and build the teams yourself.",
+                  { strong: (c) => <strong>{c}</strong> },
+                )}
               </>
             )}
           </p>
@@ -716,36 +783,54 @@ export function EventSignupTools({
               disabled={pending || !(pool && pool.length) || teams.length === 0}
               title={
                 clanScopeId != null
-                  ? "Put everyone who signed up on your roster (only if they all fit)"
-                  : "Randomly distribute everyone in the pool across the teams — re-roll as often as you like"
+                  ? t("Put everyone who signed up on your roster (only if they all fit)")
+                  : t(
+                      "Randomly distribute everyone in the pool across the teams — re-roll as often as you like",
+                    )
               }
             >
-              {clanScopeId != null ? "Add all sign-ups to the roster" : "🎲 Randomize teams"}
+              {clanScopeId != null ? t("Add all sign-ups to the roster") : `🎲 ${t("Randomize teams")}`}
             </Button>
             {signupAllButton}
             {pool == null ? (
-              <span className="text-osrs-parchment-dark/60 text-xs">Loading…</span>
+              <span className="text-osrs-parchment-dark/60 text-xs">{t("Loading…")}</span>
             ) : (
               <div className="text-osrs-parchment-dark/70 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
                 <span>
-                  <strong className="text-osrs-parchment">{stats.total}</strong> signed up
+                  {rich(
+                    t,
+                    "<b>{count}</b> signed up",
+                    { b: (c) => <strong className="text-osrs-parchment">{c}</strong> },
+                    { count: stats.total },
+                  )}
                 </span>
                 <span aria-hidden className="text-osrs-bronze/40">
                   ·
                 </span>
                 <span className={stats.unassigned ? "text-osrs-ember" : ""}>
-                  <strong className={stats.unassigned ? "" : "text-osrs-parchment"}>
-                    {stats.unassigned}
-                  </strong>{" "}
-                  unassigned
+                  {rich(
+                    t,
+                    "<b>{count}</b> unassigned",
+                    {
+                      b: (c) => (
+                        <strong className={stats.unassigned ? "" : "text-osrs-parchment"}>{c}</strong>
+                      ),
+                    },
+                    { count: stats.unassigned },
+                  )}
                 </span>
                 {stats.avgEhb != null && (
                   <>
                     <span aria-hidden className="text-osrs-bronze/40">
                       ·
                     </span>
-                    <span title="Average EHB across signed-up players with a known EHB">
-                      avg <strong className="text-osrs-parchment">{stats.avgEhb.toLocaleString()}</strong> EHB
+                    <span title={t("Average EHB across signed-up players with a known EHB")}>
+                      {rich(
+                        t,
+                        "avg <b>{ehb}</b> EHB",
+                        { b: (c) => <strong className="text-osrs-parchment">{c}</strong> },
+                        { ehb: stats.avgEhb.toLocaleString() },
+                      )}
                     </span>
                   </>
                 )}
@@ -754,23 +839,30 @@ export function EventSignupTools({
                     <span aria-hidden className="text-osrs-bronze/40">
                       ·
                     </span>
-                    <span title="Combined current-month loot of the pool">
-                      <strong className="text-osrs-parchment">{formatGp(stats.poolLoot)}</strong> pool loot
+                    <span title={t("Combined current-month loot of the pool")}>
+                      {rich(
+                        t,
+                        "<b>{gp}</b> pool loot",
+                        { b: (c) => <strong className="text-osrs-parchment">{c}</strong> },
+                        { gp: formatGp(stats.poolLoot) },
+                      )}
                     </span>
                   </>
                 )}
               </div>
             )}
             {teams.length === 0 && (
-              <span className="text-osrs-red/80 text-xs">Create teams first.</span>
+              <span className="text-osrs-red/80 text-xs">{t("Create teams first.")}</span>
             )}
           </div>
 
           <PlayerAddInput
             placeholder={
               groupId == null && clanScopeId == null
-                ? "Add players to the sign-ups: type a name, or paste a list…"
-                : "Add players to the sign-ups: type a name, or paste a list. Anyone outside the clan joins as a guest."
+                ? t("Add players to the sign-ups: type a name, or paste a list…")
+                : t(
+                    "Add players to the sign-ups: type a name, or paste a list. Anyone outside the clan joins as a guest.",
+                  )
             }
             existingIds={(pool ?? []).map((r) => r.player_id)}
             disabled={pending}
@@ -788,18 +880,18 @@ export function EventSignupTools({
                   type="search"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Filter by player or clan…"
-                  aria-label="Filter sign-ups by player or clan name"
+                  placeholder={t("Filter by player or clan…")}
+                  aria-label={t("Filter sign-ups by player or clan name")}
                   className="min-w-40 flex-1"
                 />
                 <Select
                   value={status}
                   onChange={(e) => setStatus(e.target.value as StatusFilter)}
-                  aria-label="Filter by assignment status"
+                  aria-label={t("Filter by assignment status")}
                 >
-                  <option value="all">All players</option>
-                  <option value="unassigned">Unassigned only</option>
-                  <option value="assigned">Assigned only</option>
+                  <option value="all">{t("All players")}</option>
+                  <option value="unassigned">{t("Unassigned only")}</option>
+                  <option value="assigned">{t("Assigned only")}</option>
                 </Select>
                 {clanVsClan && clanOptions.length > 1 && (
                   <Select
@@ -807,9 +899,9 @@ export function EventSignupTools({
                     onChange={(e) =>
                       setClanFilter(e.target.value === "all" ? "all" : Number(e.target.value))
                     }
-                    aria-label="Filter by clan"
+                    aria-label={t("Filter by clan")}
                   >
-                    <option value="all">All clans</option>
+                    <option value="all">{t("All clans")}</option>
                     {clanOptions.map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.name}
@@ -827,41 +919,41 @@ export function EventSignupTools({
                   <table className="w-full min-w-[48rem] border-collapse text-sm">
                     <thead>
                       <tr className="text-osrs-gold/80 border-osrs-bronze/20 border-b">
-                        <SortableTh label="Player" sortKey="name" sort={sort} onSort={toggleSort} />
+                        <SortableTh label={t("Player")} sortKey="name" sort={sort} onSort={toggleSort} />
                         <SortableTh
                           label="EHB"
                           sortKey="ehb"
                           align="right"
-                          title="Efficient Hours Bossed (Wise Old Man) — a proxy for PvM ability"
+                          title={t("Efficient Hours Bossed (Wise Old Man) — a proxy for PvM ability")}
                           sort={sort}
                           onSort={toggleSort}
                         />
                         <SortableTh
-                          label="Total lvl"
+                          label={t("Total lvl")}
                           sortKey="level"
                           align="right"
-                          title="Total skill level"
+                          title={t("Total skill level")}
                           sort={sort}
                           onSort={toggleSort}
                         />
                         <SortableTh
-                          label="Loot (mo)"
+                          label={t("Loot (mo)")}
                           sortKey="loot"
                           align="right"
-                          title="Total loot tracked this month"
+                          title={t("Total loot tracked this month")}
                           sort={sort}
                           onSort={toggleSort}
                         />
                         <SortableTh
-                          label="Signed up"
+                          label={t("Signed up")}
                           sortKey="signup"
                           align="right"
-                          title="When the player signed up"
+                          title={t("When the player signed up")}
                           sort={sort}
                           onSort={toggleSort}
                         />
-                        <SortableTh label="Team" sortKey="team" sort={sort} onSort={toggleSort} />
-                        <th className="px-3 py-2" aria-label="Actions" />
+                        <SortableTh label={t("Team")} sortKey="team" sort={sort} onSort={toggleSort} />
+                        <th className="px-3 py-2" aria-label={t("Actions")} />
                       </tr>
                     </thead>
                     <tbody>
@@ -880,14 +972,14 @@ export function EventSignupTools({
                 </div>
               ) : (
                 <p className="text-osrs-parchment-dark/60 py-3 text-center text-sm">
-                  No players match your filters.
+                  {t("No players match your filters.")}
                   {hasFilter && (
                     <button
                       type="button"
                       onClick={clearFilters}
                       className="text-osrs-gold hover:text-osrs-gold-bright ml-2 underline"
                     >
-                      Clear filters
+                      {t("Clear filters")}
                     </button>
                   )}
                 </p>
@@ -897,8 +989,8 @@ export function EventSignupTools({
 
           {pool && pool.length === 0 && (
             <EmptyState
-              title="No sign-ups yet"
-              hint="Players can sign up from the event page, or post a Sign up button to Discord."
+              title={t("No sign-ups yet")}
+              hint={t("Players can sign up from the event page, or post a Sign up button to Discord.")}
             />
           )}
         </div>

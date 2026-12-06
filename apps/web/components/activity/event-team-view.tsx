@@ -18,6 +18,7 @@ import { isCompetitionKind } from "@/lib/competition";
 import { useActivityAuth } from "@/lib/activity/auth-context";
 import { openExternal } from "@/lib/activity/discord-sdk";
 import { useActivityNav } from "@/lib/activity/nav";
+import { useT } from "@/lib/i18n/areas/activity";
 
 export function ActivityEventTeamView({
   eventId,
@@ -26,6 +27,7 @@ export function ActivityEventTeamView({
   eventId: number;
   teamId: number;
 }) {
+  const t = useT();
   const nav = useActivityNav();
   const { sessionToken } = useActivityAuth();
   const [detail, setDetail] = useState<EventTeamDetail | null>(null);
@@ -76,9 +78,9 @@ export function ActivityEventTeamView({
   if (failed) {
     return (
       <div>
-        <BackBar title="Team" onBack={nav.pop} />
+        <BackBar title={t("Team")} onBack={nav.pop} />
         <ErrorNote>
-          {failed === "missing" ? "This team doesn't exist." : "Couldn't load this team."}
+          {failed === "missing" ? t("This team doesn't exist.") : t("Couldn't load this team.")}
         </ErrorNote>
       </div>
     );
@@ -86,7 +88,7 @@ export function ActivityEventTeamView({
   if (!detail || (isRace && !board)) {
     return (
       <div>
-        <BackBar title="Team" onBack={nav.pop} />
+        <BackBar title={t("Team")} onBack={nav.pop} />
         <LoadingBlock rows={6} />
       </div>
     );

@@ -62,11 +62,13 @@ import { TeamNotificationsButton } from "@/components/event-teams-panel";
 import { EventTeamContributionLog } from "@/components/event-team-contribution-log";
 import { TaskProgressBar, type ProgressCell } from "@/components/event-task-progress";
 import { EventTeamLootboard } from "@/components/event-team-lootboard";
+import { msg, rich } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/events";
 
 /** Why the contribution counter reads lower than the submission log suggests. */
-const CONTRIBUTIONS_HINT =
-  "Times this player moved a task forward. Kill-count, XP and GP tasks count " +
-  "once however many updates they took; each item obtained counts separately.";
+const CONTRIBUTIONS_HINT = msg(
+  "Times this player moved a task forward. Kill-count, XP and GP tasks count once however many updates they took; each item obtained counts separately.",
+);
 
 /** Contribution points, 2-dp max with trailing zeros stripped ("2.5", "12"). */
 function formatContributionPoints(p: number): string {
@@ -110,13 +112,19 @@ function ItemChips({
   items: EventTeamDetail["items"];
   size?: number;
 }) {
+  const t = useT();
   return (
     <div className="flex flex-wrap gap-1.5">
       {items.map((it) => (
         <span
           key={it.name}
           className="bg-osrs-surface-2/40 border-osrs-bronze/15 flex min-w-0 items-center gap-1.5 rounded border px-2 py-1 text-xs"
-          title={`${it.name} — ${it.quantity.toLocaleString()} total across ${it.drops.toLocaleString()} drop${it.drops === 1 ? "" : "s"}`}
+          title={t.plural(
+            it.drops,
+            "{name} — {quantity} total across {count} drop",
+            "{name} — {quantity} total across {count} drops",
+            { name: it.name, quantity: it.quantity.toLocaleString(), count: it.drops.toLocaleString() },
+          )}
         >
           {it.item_id != null ? (
             <ItemDbIcon itemId={it.item_id} size={size} />
@@ -162,10 +170,11 @@ export function EventTeamView({
   openLink?: (url: string) => void;
 }) {
   const { event, team, members, tasks } = detail;
+  const t = useT();
 
   // SSE frames carry the banked score; projected partial points (web169a)
   // come from the page load and are added back on top when folded.
-  const partial = partialPoints(team);
+  const partial = partialPoints(team, t);
   const [banked, setScore] = useState(team.score_banked ?? team.score);
   const score = partial && !partial.separate ? banked + partial.projected : banked;
   // Bumped on every completion frame so the submission log below refetches —
@@ -175,19 +184,19 @@ export function EventTeamView({
   const [progress, setProgress] = useState<Map<number, ProgressCell>>(
     () =>
       new Map(
-        tasks.map((t) => [
-          t.id,
+        tasks.map((task) => [
+          task.id,
           {
-            progress: t.progress,
-            completed: t.completed,
-            completed_at: t.completed_at,
-            ...(typeof t.completions === "number" ? { completions: t.completions } : {}),
+            progress: task.progress,
+            completed: task.completed,
+            completed_at: task.completed_at,
+            ...(typeof task.completions === "number" ? { completions: task.completions } : {}),
           },
         ]),
       ),
   );
 
-  const taskById = useMemo(() => new Map(tasks.map((t) => [t.id, t])), [tasks]);
+  const taskById = useMemo(() => new Map(tasks.map((task) => [task.id, task])), [tasks]);
 
   // Live "last contribution" overlay, keyed by player id. SSE frames name the
   // contributor rather than identifying them, so they're matched back to the
@@ -240,7 +249,7 @@ export function EventTeamView({
           return next;
         });
       } catch (err) {
-        setLeadershipError(getErrorMessage(err, "Couldn't update leadership."));
+        setLeadershipError(getErrorMessage(err, t("Couldn't update leadership.")));
       }
     });
   };
@@ -256,7 +265,7 @@ export function EventTeamView({
           return next;
         });
       } catch (err) {
-        setLeadershipError(getErrorMessage(err, "Couldn't remove that role."));
+        setLeadershipError(getErrorMessage(err, t("Couldn't remove that role.")));
       }
     });
   };
@@ -277,7 +286,7 @@ export function EventTeamView({
           return next;
         });
       } catch (err) {
-        setLeadershipError(getErrorMessage(err, "Couldn't cast your vote."));
+        setLeadershipError(getErrorMessage(err, t("Couldn't cast your vote.")));
       }
     });
   };
@@ -387,8 +396,8 @@ export function EventTeamView({
   });
 
   // A repeatable task below its cap counts once it has a lap behind it.
-  const completedCount = tasks.filter((t) => {
-    const cell = progress.get(t.id);
+  const completedCount = tasks.filter((task) => {
+    const cell = progress.get(task.id);
     return cell?.completed || (cell?.completions ?? 0) > 0;
   }).length;
   const contributors = members.filter((m) => m.completions > 0 || m.points > 0).length;
@@ -459,17 +468,17 @@ export function EventTeamView({
           )}
           {isSelf && (
             <span className="border-osrs-gold/40 text-osrs-gold/90 shrink-0 rounded border px-1.5 py-px text-[10px] font-semibold">
-              You
+              {t("You")}
             </span>
           )}
           {leadership.enabled && role === "leader" && (
             <span className="border-osrs-gold/40 bg-osrs-gold/15 text-osrs-gold shrink-0 rounded border px-1.5 py-px text-[10px] font-semibold">
-              👑 Leader
+              👑 {t("Leader")}
             </span>
           )}
           {leadership.enabled && role === "co_leader" && (
             <span className="border-osrs-bronze/40 bg-osrs-bronze/15 text-osrs-parchment-dark/80 shrink-0 rounded border px-1.5 py-px text-[10px] font-semibold">
-              ⭐ Co-leader
+              ⭐ {t("Co-leader")}
             </span>
           )}
         </div>
@@ -478,27 +487,29 @@ export function EventTeamView({
         <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs tabular-nums">
           <span
             className="text-osrs-gold-bright font-semibold"
-            title="Contribution points — each completed task's points split by this player's share of the work"
+            title={t("Contribution points — each completed task's points split by this player's share of the work")}
           >
-            {formatContributionPoints(m.points)} pts
+            {t("{points} pts", { points: formatContributionPoints(m.points) })}
           </span>
-          <span className="text-osrs-parchment-dark/60" title={CONTRIBUTIONS_HINT}>
-            {m.completions.toLocaleString()} contribution{m.completions === 1 ? "" : "s"}
+          <span className="text-osrs-parchment-dark/60" title={t(CONTRIBUTIONS_HINT)}>
+            {t.plural(m.completions, "{count} contribution", "{count} contributions", {
+              count: m.completions.toLocaleString(),
+            })}
           </span>
           {m.tasks_contributed > 0 && (
             <span
               className="text-osrs-parchment-dark/60"
-              title="Distinct tasks this player has moved forward"
+              title={t("Distinct tasks this player has moved forward")}
             >
-              {m.tasks_contributed} task{m.tasks_contributed === 1 ? "" : "s"}
+              {t.plural(m.tasks_contributed, "{count} task", "{count} tasks")}
             </span>
           )}
           {(m.loot_gp?.value ?? 0) > 0 && (
             <span
               className="text-osrs-gold/90"
-              title="Tracked loot during the event (all sources, not just task-credited drops)"
+              title={t("Tracked loot during the event (all sources, not just task-credited drops)")}
             >
-              {m.loot_gp!.value_formatted} loot
+              {t("{gp} loot", { gp: m.loot_gp!.value_formatted })}
             </span>
           )}
           <EheChip effort={m.effort} className="text-osrs-parchment-dark/70" />
@@ -508,27 +519,32 @@ export function EventTeamView({
         <div className="text-osrs-parchment-dark/60 mt-1.5 text-xs break-words">
           {last ? (
             <>
-              <span className="text-osrs-parchment-dark/40">Last </span>
-              <span className="text-osrs-parchment/90">{contributionSummary(last)}</span>
-              <span className="text-osrs-parchment-dark/40"> on </span>
-              <span className="text-osrs-parchment-dark/80">
-                {last.task_label ??
-                  (detail.tasks_hidden ? "a hidden task" : `task ${last.task_id}`)}
-              </span>
+              {rich(t, "<m>Last</m> <what/> <m>on</m> <task/>", {
+                m: (c) => <span className="text-osrs-parchment-dark/40">{c}</span>,
+                what: () => (
+                  <span className="text-osrs-parchment/90">{contributionSummary(last, t)}</span>
+                ),
+                task: () => (
+                  <span className="text-osrs-parchment-dark/80">
+                    {last.task_label ??
+                      (detail.tasks_hidden
+                        ? t("a hidden task")
+                        : t("task {id}", { id: last.task_id }))}
+                  </span>
+                ),
+              })}
               <span className="text-osrs-parchment-dark/40">
                 {" · "}
-                {formatRelativeTime(last.created_at)}
+                {formatRelativeTime(last.created_at, t)}
               </span>
             </>
           ) : (
             <span className="text-osrs-parchment-dark/40">
-              No contributions yet
-              {m.joined_at ? (
-                <>
-                  {" · joined "}
-                  <LocalTime unix={m.joined_at} mode="date" />
-                </>
-              ) : null}
+              {m.joined_at
+                ? rich(t, "No contributions yet · joined <date/>", {
+                    date: () => <LocalTime unix={m.joined_at} mode="date" />,
+                  })
+                : t("No contributions yet")}
             </span>
           )}
         </div>
@@ -540,7 +556,7 @@ export function EventTeamView({
             aria-expanded={isOpen}
             className="text-osrs-gold-bright/80 hover:text-osrs-gold-bright mt-1.5 text-xs"
           >
-            {isOpen ? "Hide contributions ▴" : "Show contributions ▾"}
+            {isOpen ? t("Hide contributions ▴") : t("Show contributions ▾")}
           </button>
         )}
 
@@ -548,27 +564,27 @@ export function EventTeamView({
           <div className="border-osrs-bronze/15 mt-2 space-y-2 border-t pt-2">
             {(m.tasks?.length ?? 0) > 0 && (
               <ul className="space-y-1">
-                {m.tasks.map((t) => (
-                  <li key={t.task_id} className="min-w-0 text-xs">
+                {m.tasks.map((task) => (
+                  <li key={task.task_id} className="min-w-0 text-xs">
                     <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
                       <span className="min-w-0 break-words">
                         <span className="text-osrs-parchment-dark/40 mr-1.5 text-[10px] uppercase">
-                          {taskTypeLabel(t.task_type)}
+                          {taskTypeLabel(task.task_type, t)}
                         </span>
                         <span className="text-osrs-parchment/90">
-                          {t.task_label ?? `Task ${t.task_id}`}
+                          {task.task_label ?? t("Task {id}", { id: task.task_id })}
                         </span>
                       </span>
                       <span className="text-osrs-parchment-dark/60 shrink-0 tabular-nums">
-                        {taskQuantityLabel(t.task_type, t.quantity)}
+                        {taskQuantityLabel(task.task_type, task.quantity, t)}
                         {/* Metric tasks fold to one contribution, so printing
                             "1 contribution" beside "50 kills" would just read
                             like a bug — the quantity already tells that story.
                             Separate acquisitions are worth spelling out. */}
-                        {!METRIC_TASK_TYPES.has(t.task_type ?? "") && t.contributions > 1 && (
+                        {!METRIC_TASK_TYPES.has(task.task_type ?? "") && task.contributions > 1 && (
                           <span className="text-osrs-parchment-dark/40">
-                            {" over "}
-                            {t.contributions} contributions
+                            {" "}
+                            {t("over {count} contributions", { count: task.contributions })}
                           </span>
                         )}
                       </span>
@@ -581,7 +597,7 @@ export function EventTeamView({
             {(m.effort?.bosses?.length ?? 0) > 0 && (
               <div className="border-osrs-bronze/15 space-y-1 border-t pt-2">
                 <div className="text-osrs-parchment-dark/40 text-[10px] uppercase">
-                  EHE · {effortSummary(m.effort)}
+                  EHE · {effortSummary(m.effort, t)}
                 </div>
                 <ul className="space-y-1">
                   {m.effort!.bosses.map((b) => (
@@ -590,31 +606,31 @@ export function EventTeamView({
                       className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 text-xs"
                     >
                       <span className="min-w-0 break-words">
-                        <span className="text-osrs-parchment/90">{b.name ?? "Unknown"}</span>
+                        <span className="text-osrs-parchment/90">{b.name ?? t("Unknown")}</span>
                         {b.frozen && (
                           <span
                             className="text-osrs-parchment-dark/40 ml-1.5 text-[10px]"
-                            title="Every task this boss counted toward is done, so it stopped accruing"
+                            title={t("Every task this boss counted toward is done, so it stopped accruing")}
                           >
-                            (done)
+                            {t("(done)")}
                           </span>
                         )}
                       </span>
                       <span
                         className="text-osrs-parchment-dark/60 shrink-0 tabular-nums"
-                        title={effortPairNote(b)}
+                        title={effortPairNote(b, t)}
                       >
-                        {effortKillLabel(b)}
+                        {effortKillLabel(b, t)}
                         {isClueEffort(b) && (
                           <span className="text-osrs-parchment-dark/40">
                             {" · "}
-                            {(b.paired ?? 0).toLocaleString()} paired
+                            {t("{n} paired", { n: (b.paired ?? 0).toLocaleString() })}
                           </span>
                         )}
                         {b.ehb_hours > 0 && (
                           <span className="text-osrs-parchment-dark/40">
                             {" · "}
-                            {formatEheHours(b.ehb_hours, b.estimated)}
+                            {formatEheHours(b.ehb_hours, b.estimated, t)}
                           </span>
                         )}
                       </span>
@@ -630,16 +646,16 @@ export function EventTeamView({
           <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
             {showVote &&
               (myVote === m.player_id ? (
-                <span className="text-osrs-gold font-medium">Voted ✓</span>
+                <span className="text-osrs-gold font-medium">{t("Voted ✓")}</span>
               ) : (
                 <button
                   type="button"
                   disabled={leadershipBusy}
                   onClick={() => castVote(m.player_id)}
                   className="text-osrs-gold-bright hover:underline disabled:opacity-50"
-                  title="Vote for this player as team leader"
+                  title={t("Vote for this player as team leader")}
                 >
-                  Vote
+                  {t("Vote")}
                 </button>
               ))}
             {canMakeLeader && (
@@ -649,7 +665,7 @@ export function EventTeamView({
                 onClick={() => assignRole(m.player_id, "leader")}
                 className="text-osrs-parchment-dark/70 hover:text-osrs-gold-bright hover:underline disabled:opacity-50"
               >
-                Make leader
+                {t("Make leader")}
               </button>
             )}
             {canMakeCoLeader && (
@@ -659,7 +675,7 @@ export function EventTeamView({
                 onClick={() => assignRole(m.player_id, "co_leader")}
                 className="text-osrs-parchment-dark/70 hover:text-osrs-gold-bright hover:underline disabled:opacity-50"
               >
-                Make co-leader
+                {t("Make co-leader")}
               </button>
             )}
             {canRemoveRole && (
@@ -669,7 +685,7 @@ export function EventTeamView({
                 onClick={() => removeRole(m.player_id)}
                 className="text-osrs-parchment-dark/50 hover:text-osrs-red hover:underline disabled:opacity-50"
               >
-                {isSelf && !isAdmin ? "Step down" : "Remove role"}
+                {isSelf && !isAdmin ? t("Step down") : t("Remove role")}
               </button>
             )}
           </div>
@@ -716,20 +732,20 @@ export function EventTeamView({
         {/* A grid, not a wrapping inline row: on a phone these used to collide
             and clip. Two across at the narrowest, five on a wide screen. */}
         <div className="mt-2.5 grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-5">
-          <HeaderStat label="Rank" value={`#${team.rank}`} sub={`/ ${team.team_count}`} />
+          <HeaderStat label={t("Rank")} value={`#${team.rank}`} sub={`/ ${team.team_count}`} />
           <HeaderStat
-            label="Score"
+            label={t("Score")}
             value={score.toLocaleString()}
             sub={partial?.separate ? `+${partial.projected.toLocaleString()}` : undefined}
             title={partial?.title}
             valueClass="text-osrs-gold-bright"
           />
-          <HeaderStat label="Tasks" value={`${completedCount}`} sub={`/ ${tasks.length}`} />
+          <HeaderStat label={t("Tasks")} value={`${completedCount}`} sub={`/ ${tasks.length}`} />
           <HeaderStat
-            label="Loot"
+            label={t("Loot")}
             value={team.loot_gp?.value_formatted ?? "0"}
             valueClass="text-osrs-gold"
-            title="Total tracked loot across the roster during the event — all sources, not just task-credited drops"
+            title={t("Total tracked loot across the roster during the event — all sources, not just task-credited drops")}
           />
           <HeaderStat
             label="EHE"
@@ -742,13 +758,13 @@ export function EventTeamView({
             }
           />
           {event.kind === "board_game" ? (
-            <HeaderStat label="Coins" value={`🪙 ${team.coins.toLocaleString()}`} />
+            <HeaderStat label={t("Coins")} value={`🪙 ${team.coins.toLocaleString()}`} />
           ) : (
             <HeaderStat
-              label="Contributors"
+              label={t("Contributors")}
               value={`${contributors}`}
               sub={`/ ${members.length}`}
-              title="Members who have scored at least once"
+              title={t("Members who have scored at least once")}
             />
           )}
         </div>
@@ -765,7 +781,7 @@ export function EventTeamView({
       {/* ── roster (leads the page) ───────────────────────────────────────── */}
       <section className="min-w-0">
         <h2 className="heading-rule text-osrs-gold mb-3 pb-1 text-lg font-semibold">
-          Members
+          {t("Members")}
           <span className="text-osrs-parchment-dark/50 ml-2 text-sm font-normal">
             {members.length}
           </span>
@@ -784,45 +800,47 @@ export function EventTeamView({
             renderRow={renderMember}
           />
         ) : (
-          <EmptyState title="No members yet" />
+          <EmptyState title={t("No members yet")} />
         )}
       </section>
 
       {/* ── per-task progress ─────────────────────────────────────────────── */}
       <section className="min-w-0">
         <h2 className="heading-rule text-osrs-gold mb-3 pb-1 text-lg font-semibold">
-          Task progress
+          {t("Task progress")}
         </h2>
         {tasks.length ? (
           <ul className="divide-osrs-bronze/20 divide-y">
-            {tasks.map((t) => {
-              const cell = progress.get(t.id);
+            {tasks.map((task) => {
+              const cell = progress.get(task.id);
               return (
-                <li key={t.id} className="py-3">
+                <li key={task.id} className="py-3">
                   <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm">
                     <span className="min-w-0 break-words">
                       <span className="text-osrs-parchment-dark/50 mr-2 text-xs uppercase">
-                        {TASK_TYPE_LABELS[t.type]}
+                        {t(TASK_TYPE_LABELS[task.type])}
                       </span>
-                      {t.label}
-                      {taskGoal(t) && (
-                        <span className="text-osrs-parchment-dark/60"> — {taskGoal(t)}</span>
+                      {task.label}
+                      {taskGoal(task, t) && (
+                        <span className="text-osrs-parchment-dark/60"> — {taskGoal(task, t)}</span>
                       )}
                     </span>
                     <span className="flex shrink-0 items-center gap-3 text-xs">
                       {cell?.completed && cell.completed_at ? (
                         <span className="text-osrs-parchment-dark/50">
-                          completed <LocalTime unix={cell.completed_at} mode="date" />
+                          {rich(t, "completed <date/>", {
+                            date: () => <LocalTime unix={cell.completed_at} mode="date" />,
+                          })}
                         </span>
                       ) : null}
-                      {t.points > 0 && (
+                      {task.points > 0 && (
                         <span className="text-osrs-gold-bright text-sm tabular-nums">
-                          {t.points} pts
+                          {t("{points} pts", { points: task.points })}
                         </span>
                       )}
                     </span>
                   </div>
-                  <TaskProgressBar task={t} cell={cell} color={team.color ?? undefined} />
+                  <TaskProgressBar task={task} cell={cell} color={team.color ?? undefined} />
                 </li>
               );
             })}
@@ -830,7 +848,7 @@ export function EventTeamView({
         ) : detail.tasks_hidden ? (
           <HiddenBoardNotice />
         ) : (
-          <EmptyState title="No tasks yet" />
+          <EmptyState title={t("No tasks yet")} />
         )}
       </section>
 
@@ -849,7 +867,7 @@ export function EventTeamView({
         {detail.items.length > 0 && (
           <section className="min-w-0">
             <h2 className="heading-rule text-osrs-gold mb-3 pb-1 text-lg font-semibold">
-              Items earned
+              {t("Items earned")}
               <span className="text-osrs-parchment-dark/50 ml-2 text-sm font-normal">
                 {detail.items.length}
               </span>
@@ -865,10 +883,10 @@ export function EventTeamView({
             keeps acquisitions (with proof) and rolls the ticks up. */}
         <section id="submission-log" className="min-w-0 scroll-mt-24">
           <h2 className="heading-rule text-osrs-gold mb-3 pb-1 text-lg font-semibold">
-            Submission log
+            {t("Submission log")}
           </h2>
           <p className="text-osrs-parchment-dark/60 mb-3 text-sm">
-            Everything this team has banked — who got it, when, and the screenshot.
+            {t("Everything this team has banked — who got it, when, and the screenshot.")}
           </p>
           <EventTeamContributionLog
             eventId={event.id}

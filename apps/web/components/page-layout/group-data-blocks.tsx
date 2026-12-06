@@ -18,6 +18,8 @@ import type {
   StatTileStyle,
 } from "@droptracker/api-types";
 import { api } from "@/lib/api";
+import { msg } from "@/lib/i18n";
+import { getT } from "@/lib/i18n/server";
 import { boardPeriods } from "@/lib/page-layout/catalog";
 import { entityPath } from "@/lib/slug";
 import type { GroupEvents } from "@/lib/group-events";
@@ -63,6 +65,7 @@ export async function GroupStats({
   columns: string;
   tileStyle: StatTileStyle;
 }) {
+  const t = await getT();
   const { group } = ctx;
   const want = new Set(stats);
   const [clanLog, pvp, points, events] = await Promise.all([
@@ -80,17 +83,17 @@ export async function GroupStats({
         return (
           <StatTile
             key={key}
-            label="Members"
+            label={t("Members")}
             value={<CountUp value={group.member_count} formatted={group.member_count.toLocaleString()} />}
           />
         );
       case "rank":
-        return <StatTile key={key} label="Global rank" value={`#${group.global_rank ?? "—"}`} />;
+        return <StatTile key={key} label={t("Global rank")} value={`#${group.global_rank ?? "—"}`} />;
       case "monthly_loot":
         return (
           <StatTile
             key={key}
-            label="Monthly loot"
+            label={t("Monthly loot")}
             value={
               group.monthly_loot ? (
                 <CountUp value={group.monthly_loot.value} formatted={group.monthly_loot.value_formatted} />
@@ -103,7 +106,7 @@ export async function GroupStats({
       case "top_player":
         return (
           <div key={key} className="bg-osrs-surface-2/70 rounded-lg px-4 py-3">
-            <div className="text-osrs-parchment-dark/60 text-xs tracking-wide uppercase">Top player</div>
+            <div className="text-osrs-parchment-dark/60 text-xs tracking-wide uppercase">{t("Top player")}</div>
             {group.top_player ? (
               <EntityHoverCard kind="player" id={group.top_player.id} name={group.top_player.name} className="flex min-w-0">
                 <EntityChip
@@ -121,30 +124,30 @@ export async function GroupStats({
           </div>
         );
       case "top_boss":
-        return <StatTile key={key} label="Top boss this month" value={<Prose>{group.top_bosses?.[0]?.name ?? "—"}</Prose>} />;
+        return <StatTile key={key} label={t("Top boss this month")} value={<Prose>{group.top_bosses?.[0]?.name ?? "—"}</Prose>} />;
       case "records_held":
-        return <StatTile key={key} label="Clan records" value={String(group.records?.length ?? 0)} />;
+        return <StatTile key={key} label={t("Clan records")} value={String(group.records?.length ?? 0)} />;
       case "clan_log":
         return (
           <StatTile
             key={key}
-            label="Clan Log"
+            label={t("Clan Log")}
             value={clanLog ? `${Math.round(clanLog.summary.pct)}%` : "—"}
-            hint={clanLog ? `${clanLog.summary.obtained.toLocaleString()} / ${clanLog.summary.total.toLocaleString()} uniques` : undefined}
+            hint={clanLog ? t("{obtained} / {total} uniques", { obtained: clanLog.summary.obtained.toLocaleString(), total: clanLog.summary.total.toLocaleString() }) : undefined}
           />
         );
       case "pvp_kills":
-        return <StatTile key={key} label="PvP kills this month" value={pvp ? pvp.totals.kills.toLocaleString() : "—"} />;
+        return <StatTile key={key} label={t("PvP kills this month")} value={pvp ? pvp.totals.kills.toLocaleString() : "—"} />;
       case "pvp_loot":
-        return <StatTile key={key} label="PvP loot this month" value={pvp?.totals.loot.value_formatted ?? "—"} />;
+        return <StatTile key={key} label={t("PvP loot this month")} value={pvp?.totals.loot.value_formatted ?? "—"} />;
       case "points_leader": {
         const top = points?.entries[0];
         return (
           <StatTile
             key={key}
-            label="Points leader"
+            label={t("Points leader")}
             value={<Prose>{top?.name ?? "—"}</Prose>}
-            hint={top ? `${top.points.toLocaleString()} points` : undefined}
+            hint={top ? t("{points} points", { points: top.points.toLocaleString() }) : undefined}
           />
         );
       }
@@ -152,19 +155,19 @@ export async function GroupStats({
         return (
           <StatTile
             key={key}
-            label="Clan bank"
+            label={t("Clan bank")}
             value={ctx.bank?.visible ? (ctx.bank.balance?.value_formatted ?? "0") : "—"}
           />
         );
       case "events_running":
-        return <StatTile key={key} label="Events running" value={events ? String(events.length) : "—"} />;
+        return <StatTile key={key} label={t("Events running")} value={events ? String(events.length) : "—"} />;
       default:
         return null;
     }
   };
 
   const tiles = stats.map(tile).filter(Boolean);
-  if (tiles.length === 0) return <BlockEmpty hint="Pick at least one stat." />;
+  if (tiles.length === 0) return <BlockEmpty hint={t("Pick at least one stat.")} />;
   return (
     <div data-pl-stats={tileStyle} className={`stagger-children grid gap-3 ${COLS[columns] ?? autoCols(tiles.length)}`}>
       {tiles}
@@ -184,7 +187,7 @@ function Bar({ pct }: { pct: number }) {
 
 const CATEGORY_LABELS: Record<string, string> = {
   gwd: "God Wars",
-  group_bosses: "Group bosses",
+  group_bosses: msg("Group bosses"),
   desert_treasure: "Desert Treasure",
   tob: "Theatre of Blood",
   cox: "Chambers of Xeric",
@@ -211,8 +214,9 @@ export async function ClanLogBlock({
   recent: number;
   showLink: boolean;
 }) {
+  const t = await getT();
   const log = await api.clanLog(groupId).catch(() => null);
-  if (!log || log.summary.total === 0) return <BlockEmpty hint="Shows once members fill the collection log." />;
+  if (!log || log.summary.total === 0) return <BlockEmpty hint={t("Shows once members fill the collection log.")} />;
   if (view === "board") {
     return <ClanLogBoard board={log} />;
   }
@@ -224,7 +228,10 @@ export async function ClanLogBlock({
         <div className="mb-1.5 flex items-baseline justify-between gap-2">
           <span className="text-osrs-gold-bright text-2xl font-bold">{Math.round(log.summary.pct)}%</span>
           <span className="text-osrs-parchment-dark/70 text-sm">
-            {log.summary.obtained.toLocaleString()} of {log.summary.total.toLocaleString()} uniques
+            {t("{obtained} of {total} uniques", {
+              obtained: log.summary.obtained.toLocaleString(),
+              total: log.summary.total.toLocaleString(),
+            })}
           </span>
         </div>
         <Bar pct={log.summary.pct} />
@@ -234,7 +241,7 @@ export async function ClanLogBlock({
           {cats.map(([name, c]) => (
             <li key={name}>
               <div className="mb-1 flex justify-between text-xs">
-                <span>{categoryLabel(name)}</span>
+                <span>{t(categoryLabel(name))}</span>
                 <span className="text-osrs-parchment-dark/70 tabular-nums">
                   {c.obtained}/{c.total}
                 </span>
@@ -246,13 +253,13 @@ export async function ClanLogBlock({
       )}
       {latest.length > 0 && (
         <div>
-          <div className="text-osrs-parchment-dark/60 mb-1.5 text-xs tracking-wide uppercase">Latest unlocks</div>
+          <div className="text-osrs-parchment-dark/60 mb-1.5 text-xs tracking-wide uppercase">{t("Latest unlocks")}</div>
           <ul className="flex flex-wrap gap-2">
             {latest.map((r) => (
               <li
                 key={`${r.item_id}-${r.at}`}
                 className="border-osrs-bronze/30 flex items-center gap-1.5 rounded border px-2 py-1 text-xs"
-                title={r.by ? `${r.name}, by ${r.by}` : r.name}
+                title={r.by ? t("{item}, by {player}", { item: r.name, player: r.by }) : r.name}
               >
                 <img src={`/img/itemdb/${r.item_id}.png`} alt="" className="size-5 object-contain" loading="lazy" />
                 {r.name}
@@ -263,7 +270,7 @@ export async function ClanLogBlock({
       )}
       {showLink && (
         <Link href={`${base}/log` as Route} className="text-osrs-gold-bright text-sm hover:underline">
-          Full Clan Log →
+          {t("Full Clan Log →")}
         </Link>
       )}
     </div>
@@ -273,11 +280,11 @@ export async function ClanLogBlock({
 /* --- clan points ---------------------------------------------------------------- */
 
 const POINTS_PERIOD_LABELS: Record<PointsPeriod, string> = {
-  all: "All time",
-  season: "This season",
-  month: "This month",
-  week: "This week",
-  day: "Today",
+  all: msg("All time"),
+  season: msg("This season"),
+  month: msg("This month"),
+  week: msg("This week"),
+  day: msg("Today"),
 };
 
 function PointsRows({ rows }: { rows: PointsLeaderboard["entries"] }) {
@@ -313,7 +320,8 @@ export async function PointsBlock({
   periods: readonly PointsPeriod[];
   showLink: boolean;
 }) {
-  if (group.points_enabled === false) return <BlockEmpty hint="Clan points are switched off for this group." />;
+  const t = await getT();
+  if (group.points_enabled === false) return <BlockEmpty hint={t("Clan points are switched off for this group.")} />;
   const wanted = boardPeriods(period, switchable, periods);
   const load = (p: string, n = limit) => api.groupPointsLeaderboard(group.id, { period: p, limit: n }).catch(() => null);
 
@@ -335,11 +343,11 @@ export async function PointsBlock({
   const panels = wanted
     .filter((p) => boards.has(p))
     .map((p) => ({ key: p, rows: boards.get(p)?.entries.slice(0, limit) ?? [] }));
-  if (panels.every((p) => p.rows.length === 0)) return <BlockEmpty hint="Shows once members have clan points." />;
+  if (panels.every((p) => p.rows.length === 0)) return <BlockEmpty hint={t("Shows once members have clan points.")} />;
 
   const link = showLink && (
     <Link href={`${base}/points/leaderboard` as Route} className="text-osrs-gold-bright mt-3 inline-block text-sm hover:underline">
-      Full points board →
+      {t("Full points board →")}
     </Link>
   );
   if (panels.length === 1) {
@@ -356,12 +364,12 @@ export async function PointsBlock({
         initial={period}
         panels={panels.map((p) => ({
           key: p.key,
-          label: p.key === "season" && seasonName ? seasonName : POINTS_PERIOD_LABELS[p.key],
+          label: p.key === "season" && seasonName ? seasonName : t(POINTS_PERIOD_LABELS[p.key]),
           content:
             p.rows.length > 0 ? (
               <PointsRows rows={p.rows} />
             ) : (
-              <PeriodEmpty>No clan points {p.key === "all" ? "yet" : "in this period yet"}.</PeriodEmpty>
+              <PeriodEmpty>{p.key === "all" ? t("No clan points yet.") : t("No clan points in this period yet.")}</PeriodEmpty>
             ),
         }))}
       />
@@ -387,16 +395,17 @@ export async function PvpSummaryBlock({
   showRecent: boolean;
   showLink: boolean;
 }) {
+  const t = await getT();
   const pvp = await api.groupPvp(groupId, period).catch(() => null);
   if (!pvp || (pvp.totals.kills === 0 && pvp.recent.length === 0)) {
-    return <BlockEmpty hint="Shows after a member's first PvP kill in this period." />;
+    return <BlockEmpty hint={t("Shows after a member's first PvP kill in this period.")} />;
   }
   return (
     <div className="space-y-4">
       <div data-pl-stats="auto" className="grid grid-cols-3 gap-3">
-        <StatTile label="Kills" value={pvp.totals.kills.toLocaleString()} />
-        <StatTile label="PvP loot" value={pvp.totals.loot.value_formatted} />
-        <StatTile label="Killers" value={pvp.totals.players.toLocaleString()} />
+        <StatTile label={t("Kills")} value={pvp.totals.kills.toLocaleString()} />
+        <StatTile label={t("PvP loot")} value={pvp.totals.loot.value_formatted} />
+        <StatTile label={t("Killers")} value={pvp.totals.players.toLocaleString()} />
       </div>
       {pvp.top_kills.length > 0 && (
         <ol className="divide-osrs-bronze/20 divide-y">
@@ -408,7 +417,7 @@ export async function PvpSummaryBlock({
                   {r.name}
                 </Link>
               </span>
-              <span className="text-osrs-gold-bright font-semibold tabular-nums">{r.kills} kills</span>
+              <span className="text-osrs-gold-bright font-semibold tabular-nums">{t.plural(r.kills, "{count} kill", "{count} kills")}</span>
             </li>
           ))}
         </ol>
@@ -416,7 +425,7 @@ export async function PvpSummaryBlock({
       {showRecent && pvp.recent.length > 0 && <PvpKillList kills={pvp.recent.slice(0, limit)} />}
       {showLink && (
         <Link href={`${base}/pvp` as Route} className="text-osrs-gold-bright text-sm hover:underline">
-          PvP standings →
+          {t("PvP standings →")}
         </Link>
       )}
     </div>
@@ -425,7 +434,7 @@ export async function PvpSummaryBlock({
 
 /* --- events ------------------------------------------------------------------------- */
 
-export function EventsListBlock({
+export async function EventsListBlock({
   events,
   show,
   limit,
@@ -437,6 +446,7 @@ export function EventsListBlock({
   /** The group's full event list (/events?group=...). */
   allHref: string;
 }) {
+  const t = await getT();
   const rows = [...events.live, ...(show === "active_and_past" ? events.past : [])].slice(0, limit);
   if (rows.length === 0) return null;
   return (
@@ -445,8 +455,8 @@ export function EventsListBlock({
         {rows.map((e) => {
           const live = e.status === "active";
           const counts = [
-            e.team_count ? `${e.team_count} ${e.team_count === 1 ? "team" : "teams"}` : null,
-            e.player_count ? `${e.player_count} ${e.player_count === 1 ? "player" : "players"}` : null,
+            e.team_count ? t.plural(e.team_count, "{count} team", "{count} teams") : null,
+            e.player_count ? t.plural(e.player_count, "{count} player", "{count} players") : null,
           ].filter(Boolean);
           return (
             <li key={e.id}>
@@ -461,11 +471,11 @@ export function EventsListBlock({
                 <span className="flex items-center justify-between gap-3">
                   <span className="min-w-0 truncate font-medium">{e.name}</span>
                   <Badge variant={live ? "gold" : "neutral"} size="sm">
-                    {live ? "⚡ Live" : "Finished"}
+                    {live ? t("⚡ Live") : t("Finished")}
                   </Badge>
                 </span>
                 <span className="text-osrs-parchment-dark/60 mt-0.5 block text-xs">
-                  {eventTypeLabel(e)}
+                  {eventTypeLabel(e, t)}
                   {counts.length > 0 && ` · ${counts.join(", ")}`}
                 </span>
                 <span className="text-osrs-parchment-dark/50 block text-xs">
@@ -477,7 +487,7 @@ export function EventsListBlock({
         })}
       </ul>
       <Link href={allHref as Route} className="text-osrs-gold-bright inline-block text-sm hover:underline">
-        All events →
+        {t("All events →")}
       </Link>
     </div>
   );
@@ -496,9 +506,10 @@ export async function HighlightsBlock({
   types: readonly HighlightType[];
   limit: number;
 }) {
-  if (types.length === 0) return <BlockEmpty hint="Pick at least one kind of highlight." />;
+  const t = await getT();
+  if (types.length === 0) return <BlockEmpty hint={t("Pick at least one kind of highlight.")} />;
   const items = await api.highlights(scope, id, types, limit).catch(() => []);
-  if (items.length === 0) return <BlockEmpty hint="Shows once the chosen kinds of loot come in." />;
+  if (items.length === 0) return <BlockEmpty hint={t("Shows once the chosen kinds of loot come in.")} />;
   return <SubmissionList submissions={items} showPlayer={scope === "group"} />;
 }
 
@@ -514,10 +525,10 @@ function standoutPeriodToken(period: string, now = new Date()): string {
 }
 
 const STANDOUT_PERIOD_LABELS: Record<string, string> = {
-  month: "This month",
-  last_month: "Last month",
-  year: "This year",
-  all: "All time",
+  month: msg("This month"),
+  last_month: msg("Last month"),
+  year: msg("This year"),
+  all: msg("All time"),
 };
 
 function standoutValue(value: number, unit: string): string {
@@ -549,6 +560,7 @@ export async function StandoutsBlock({
   view: "cards" | "list";
   showLink: boolean;
 }) {
+  const t = await getT();
   const token = standoutPeriodToken(period);
   const stats = await api.groupStats(groupId, token).catch(() => null);
   if (!stats) return null;
@@ -556,12 +568,12 @@ export async function StandoutsBlock({
   const picked = categories.map((k) => byKey.get(k)).filter((c): c is NonNullable<typeof c> => Boolean(c));
   if (picked.length === 0) return null;
   const n = Math.max(1, Math.min(3, depth || 3));
-  const name = (pid: number) => stats.names[String(pid)] ?? `Player ${pid}`;
+  const name = (pid: number) => stats.names[String(pid)] ?? t("Player {id}", { id: pid });
   const link = (pid: number) => entityPath("players", pid, stats.names[String(pid)] ?? undefined) as Route;
   return (
     <div className="space-y-3">
       <div className="text-osrs-parchment-dark/60 text-xs tracking-wide uppercase">
-        {STANDOUT_PERIOD_LABELS[period] ?? "This month"}
+        {t(STANDOUT_PERIOD_LABELS[period] ?? "This month")}
       </div>
       {view === "list" ? (
         <ul className="divide-osrs-bronze/15 divide-y">
@@ -611,7 +623,7 @@ export async function StandoutsBlock({
       )}
       {showLink && (
         <Link href={`${base}/stats?period=${token}` as Route} className="text-osrs-gold hover:text-osrs-gold-bright text-sm">
-          See every member&apos;s stats →
+          {t("See every member's stats →")}
         </Link>
       )}
     </div>

@@ -23,6 +23,8 @@ import { formatGp } from "@/lib/format";
 import { EntityHoverCard } from "@/components/entity-hover-card";
 import { COINS_ICON } from "@/components/gp-amount";
 import { toFeedEntry, type FeedEntry } from "@/lib/feed-entries";
+import { rich, type Translator } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/common";
 
 const MAX_ITEMS = 15;
 
@@ -40,20 +42,21 @@ function PlayerRef({ id, name }: { id: number | null; name: string }) {
   );
 }
 
-function teamSizeLabel(teamSize: string | null): string | null {
+function teamSizeLabel(teamSize: string | null, t: Translator): string | null {
   if (!teamSize) return null;
-  return teamSize === "Solo" ? "Solo" : `${teamSize} players`;
+  return teamSize === "Solo" ? t("Solo") : t("{size} players", { size: teamSize });
 }
 
 function TickerEntry({ e }: { e: FeedEntry }) {
+  const t = useT();
   const muted = "text-osrs-parchment-dark/70";
+  const m = (c: React.ReactNode) => <span className={muted}>{c}</span>;
   const inner = (() => {
     switch (e.kind) {
-      case "drop":
-        return (
+      case "drop": {
+        const playerNode = <PlayerRef id={e.playerId} name={e.playerName} />;
+        const itemNode = (
           <>
-            <PlayerRef id={e.playerId} name={e.playerName} />
-            <span className={muted}>received</span>
             {e.iconUrl ? (
               <img src={e.iconUrl} alt="" className="size-5 object-contain" />
             ) : (
@@ -64,42 +67,55 @@ function TickerEntry({ e }: { e: FeedEntry }) {
                 href={entityPath("items", e.itemId, e.itemName)}
                 className="text-osrs-gold-bright font-medium hover:underline"
               >
-                {e.itemName ?? "an item"}
+                {e.itemName ?? t("an item")}
               </Link>
             ) : (
-              <span className="text-osrs-gold-bright font-medium">{e.itemName ?? "an item"}</span>
+              <span className="text-osrs-gold-bright font-medium">{e.itemName ?? t("an item")}</span>
             )}
-            {e.npcName && (
-              <>
-                <span className={muted}>from</span>
-                {e.npcIconUrl && <img src={e.npcIconUrl} alt="" className="size-5 object-contain" />}
-                {e.npcId ? (
-                  <Link
-                    href={entityPath("npcs", e.npcId, e.npcName)}
-                    className={`${muted} hover:text-osrs-gold-bright hover:underline`}
-                  >
-                    {e.npcName}
-                  </Link>
-                ) : (
-                  <span className={muted}>{e.npcName}</span>
-                )}
-              </>
+          </>
+        );
+        const npcNode = (
+          <>
+            {e.npcIconUrl && <img src={e.npcIconUrl} alt="" className="size-5 object-contain" />}
+            {e.npcId ? (
+              <Link
+                href={entityPath("npcs", e.npcId, e.npcName)}
+                className={`${muted} hover:text-osrs-gold-bright hover:underline`}
+              >
+                {e.npcName}
+              </Link>
+            ) : (
+              <span className={muted}>{e.npcName}</span>
             )}
+          </>
+        );
+        return (
+          <>
+            {e.npcName
+              ? rich(t, "<player/> <m>received</m> <item/> <m>from</m> <npc/>", {
+                  player: () => playerNode,
+                  m,
+                  item: () => itemNode,
+                  npc: () => npcNode,
+                })
+              : rich(t, "<player/> <m>received</m> <item/>", {
+                  player: () => playerNode,
+                  m,
+                  item: () => itemNode,
+                })}
             <span className="flex items-center gap-1">
               <img src={COINS_ICON} alt="" aria-hidden className="size-4 object-contain" />
               <span className="text-osrs-green font-semibold">{formatGp(e.value)} gp</span>
             </span>
           </>
         );
+      }
       case "personal_best": {
-        const sizeLabel = teamSizeLabel(e.teamSize);
-        return (
+        const sizeLabel = teamSizeLabel(e.teamSize, t);
+        const playerNode = <PlayerRef id={e.playerId} name={e.playerName} />;
+        const rankNode = <span className="text-osrs-gold-bright font-semibold">#{e.rank}</span>;
+        const npcNode = (
           <>
-            <span aria-hidden>⏱️</span>
-            <PlayerRef id={e.playerId} name={e.playerName} />
-            <span className={muted}>set the</span>
-            <span className="text-osrs-gold-bright font-semibold">#{e.rank}</span>
-            <span className={muted}>time at</span>
             {e.npcIconUrl && <img src={e.npcIconUrl} alt="" className="size-5 object-contain" />}
             {e.npcId ? (
               <Link
@@ -111,17 +127,26 @@ function TickerEntry({ e }: { e: FeedEntry }) {
             ) : (
               <span className="font-medium">{e.npcName}</span>
             )}
+          </>
+        );
+        return (
+          <>
+            <span aria-hidden>⏱️</span>
+            {rich(t, "<player/> <m>set the</m> <rank/> <m>time at</m> <npc/>", {
+              player: () => playerNode,
+              m,
+              rank: () => rankNode,
+              npc: () => npcNode,
+            })}
             {sizeLabel && <span className={muted}>({sizeLabel})</span>}
             <span className="text-osrs-green font-semibold">{e.timeDisplay}</span>
           </>
         );
       }
-      case "pet":
-        return (
+      case "pet": {
+        const playerNode = <PlayerRef id={e.playerId} name={e.playerName} />;
+        const petNode = (
           <>
-            <span aria-hidden>🐾</span>
-            <PlayerRef id={e.playerId} name={e.playerName} />
-            <span className={muted}>just received a pet:</span>
             {e.iconUrl && <img src={e.iconUrl} alt="" className="size-5 object-contain" />}
             {e.itemId ? (
               <Link
@@ -135,53 +160,75 @@ function TickerEntry({ e }: { e: FeedEntry }) {
             )}
           </>
         );
-      case "group_created":
+        return (
+          <>
+            <span aria-hidden>🐾</span>
+            {rich(t, "<player/> <m>just received a pet:</m> <pet/>", {
+              player: () => playerNode,
+              m,
+              pet: () => petNode,
+            })}
+          </>
+        );
+      }
+      case "group_created": {
+        const groupNode = (
+          <EntityHoverCard kind="group" id={e.groupId} name={e.groupName}>
+            <Link
+              href={entityPath("groups", e.groupId, e.groupName)}
+              className="text-osrs-gold-bright font-medium hover:underline"
+            >
+              {e.groupName}
+            </Link>
+          </EntityHoverCard>
+        );
         return (
           <>
             <span aria-hidden>🎉</span>
-            <EntityHoverCard kind="group" id={e.groupId} name={e.groupName}>
-              <Link
-                href={entityPath("groups", e.groupId, e.groupName)}
-                className="text-osrs-gold-bright font-medium hover:underline"
-              >
-                {e.groupName}
-              </Link>
-            </EntityHoverCard>
-            <span className={muted}>just registered their group on DropTracker</span>
+            {rich(t, "<group/> <m>just registered their group on DropTracker</m>", {
+              m,
+              group: () => groupNode,
+            })}
           </>
         );
-      case "new_player":
+      }
+      case "new_player": {
+        const playerNode = <PlayerRef id={e.playerId} name={e.playerName} />;
         return (
           <>
             <span aria-hidden>👋</span>
-            <PlayerRef id={e.playerId} name={e.playerName} />
-            <span className={muted}>started tracking</span>
+            {rich(t, "<player/> <m>started tracking</m>", { player: () => playerNode, m })}
             {e.playerNumber && (
-              <span className={muted}>— player #{e.playerNumber.toLocaleString()}</span>
+              <span className={muted}>
+                {t("— player #{number}", { number: e.playerNumber.toLocaleString() })}
+              </span>
             )}
           </>
         );
-      case "subscription":
+      }
+      case "subscription": {
+        const whoNode =
+          e.scope === "group" && e.groupId ? (
+            <EntityHoverCard kind="group" id={e.groupId} name={e.name}>
+              <Link
+                href={entityPath("groups", e.groupId, e.name)}
+                className="text-osrs-gold-bright font-medium hover:underline"
+              >
+                {e.name}
+              </Link>
+            </EntityHoverCard>
+          ) : (
+            <PlayerRef id={e.playerId} name={e.name} />
+          );
         return (
           <>
             <span aria-hidden>❤️</span>
-            {e.scope === "group" && e.groupId ? (
-              <EntityHoverCard kind="group" id={e.groupId} name={e.name}>
-                <Link
-                  href={entityPath("groups", e.groupId, e.name)}
-                  className="text-osrs-gold-bright font-medium hover:underline"
-                >
-                  {e.name}
-                </Link>
-              </EntityHoverCard>
-            ) : (
-              <PlayerRef id={e.playerId} name={e.name} />
-            )}
-            <span className={muted}>
-              {e.scope === "group" ? "just upgraded to Premium!" : "just became a supporter!"}
-            </span>
+            {e.scope === "group"
+              ? rich(t, "<who/> <m>just upgraded to Premium!</m>", { who: () => whoNode, m })
+              : rich(t, "<who/> <m>just became a supporter!</m>", { who: () => whoNode, m })}
           </>
         );
+      }
     }
   })();
 
@@ -193,6 +240,7 @@ function TickerEntry({ e }: { e: FeedEntry }) {
 }
 
 export function LiveDropTicker({ scope }: { scope?: string } = {}) {
+  const t = useT();
   const [entries, setEntries] = useState<FeedEntry[]>([]);
 
   // Hydrate with recent history on mount so the ticker is never empty on
@@ -235,7 +283,7 @@ export function LiveDropTicker({ scope }: { scope?: string } = {}) {
     return (
       <div className="border-osrs-bronze/40 bg-osrs-surface-1/95 border-b">
         <div className="text-osrs-parchment-dark/50 px-4 py-1.5 text-center text-xs">
-          Live feed — waiting for the next big drop…
+          {t("Live feed — waiting for the next big drop…")}
         </div>
       </div>
     );

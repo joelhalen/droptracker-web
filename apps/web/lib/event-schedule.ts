@@ -23,23 +23,38 @@ import {
   type EventScheduleRule,
   type EventScheduleWindow,
 } from "@droptracker/api-types";
+import { msg, type Translator } from "@/lib/i18n";
+import { makeTranslator } from "@/lib/i18n/core";
+// i18n-area: events
+
+/** English fallback for the helpers below that take an optional translator. */
+const EN = makeTranslator("en", null);
 
 const DAY = 86_400;
 
 /** Weekday labels indexed by the backend's 0 = Monday numbering. */
-export const DOW_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
+export const DOW_NAMES = [
+  msg("Mon"),
+  msg("Tue"),
+  msg("Wed"),
+  msg("Thu"),
+  msg("Fri"),
+  msg("Sat"),
+  msg("Sun"),
+] as const;
 export const DOW_LONG_NAMES = [
-  "Monday",
-  "Tuesday",
-  "Wednesday",
-  "Thursday",
-  "Friday",
-  "Saturday",
-  "Sunday",
+  msg("Monday"),
+  msg("Tuesday"),
+  msg("Wednesday"),
+  msg("Thursday"),
+  msg("Friday"),
+  msg("Saturday"),
+  msg("Sunday"),
 ] as const;
 
-export function dowName(dow: number): string {
-  return DOW_NAMES[dow] ?? "?";
+export function dowName(dow: number, t: Translator = EN): string {
+  const name = DOW_NAMES[dow];
+  return name ? t(name) : "?";
 }
 
 /** UTC midnight of the day `unix` falls in. */
@@ -106,7 +121,7 @@ function weeklyCandidates(
     out.push({ starts_at: start, ends_at: end });
     day += 7 * DAY;
   }
-  throw new ScheduleTooBig("The schedule produces too many windows.");
+  throw new ScheduleTooBig(msg("The schedule produces too many windows."));
 }
 
 class ScheduleTooBig extends Error {}
@@ -134,13 +149,14 @@ export function materializeSchedule(
   rule: EventScheduleRule | null | undefined,
   startsAt: number | null | undefined,
   endsAt: number | null | undefined,
+  t: Translator = EN,
 ): MaterializeResult {
   if (!rule) return { windows: [], error: null };
   if (startsAt == null || endsAt == null) {
-    return { windows: [], error: "A recurring schedule needs both a start and an end date." };
+    return { windows: [], error: t("A recurring schedule needs both a start and an end date.") };
   }
   if (endsAt <= startsAt) {
-    return { windows: [], error: "The event ends before it starts." };
+    return { windows: [], error: t("The event ends before it starts.") };
   }
 
   const raw: EventScheduleWindow[] = [];
@@ -182,7 +198,7 @@ export function materializeSchedule(
       }
     }
   } catch (err) {
-    if (err instanceof ScheduleTooBig) return { windows: [], error: err.message };
+    if (err instanceof ScheduleTooBig) return { windows: [], error: t(err.message) };
     throw err;
   }
 
@@ -196,14 +212,18 @@ export function materializeSchedule(
   if (!windows.length) {
     return {
       windows: [],
-      error:
+      error: t(
         "This schedule never opens between the event's start and end dates — adjust the dates or the schedule.",
+      ),
     };
   }
   if (windows.length > EVENT_SCHEDULE_LIMITS.materializedWindows) {
     return {
       windows,
-      error: `This schedule produces ${windows.length} scoring windows (the limit is ${EVENT_SCHEDULE_LIMITS.materializedWindows}) — simplify it or shorten the event.`,
+      error: t(
+        "This schedule produces {count} scoring windows (the limit is {limit}) — simplify it or shorten the event.",
+        { count: windows.length, limit: EVENT_SCHEDULE_LIMITS.materializedWindows },
+      ),
     };
   }
   return { windows, error: null };
@@ -248,12 +268,14 @@ export function scheduleStatusAt(
   return { open: current != null, current, next };
 }
 
-const ORDINAL_LABELS: Record<number, string> = {
-  1: "first",
-  2: "second",
-  3: "third",
-  4: "fourth",
-  [-1]: "last",
+/** The cadence tail for a month ordinal, as whole phrases so each language
+ * can word "the Nth occurrence" its own way. */
+const ORDINAL_CADENCE: Record<number, string> = {
+  1: msg(", the first occurrence each month"),
+  2: msg(", the second occurrence each month"),
+  3: msg(", the third occurrence each month"),
+  4: msg(", the fourth occurrence each month"),
+  [-1]: msg(", the last occurrence each month"),
 };
 
 /**
@@ -261,32 +283,36 @@ const ORDINAL_LABELS: Record<number, string> = {
  * `describe()` stores on `schedule_summary`, so an unsaved edit previews the
  * wording the event page will end up showing.
  */
-export function describeSchedule(rule: EventScheduleRule | null | undefined): string | null {
+export function describeSchedule(
+  rule: EventScheduleRule | null | undefined,
+  t: Translator = EN,
+): string | null {
   if (!rule) return null;
   if (rule.type === "weekly") {
     const spans = rule.windows
       .map(
         (s) =>
-          `${dowName(s.start_dow)} ${s.start_time} → ${dowName(s.end_dow)} ${s.end_time}`,
+          `${dowName(s.start_dow, t)} ${s.start_time} → ${dowName(s.end_dow, t)} ${s.end_time}`,
       )
       .join(", ");
     const ordinal = rule.month_ordinal ?? null;
     const interval = rule.interval_weeks || 1;
+    const ordinalTail = ordinal != null ? ORDINAL_CADENCE[ordinal] : undefined;
     let cadence = "";
-    if (ordinal != null && ORDINAL_LABELS[ordinal]) {
-      cadence = `, the ${ORDINAL_LABELS[ordinal]} occurrence each month`;
+    if (ordinalTail) {
+      cadence = t(ordinalTail);
     } else if (interval === 2) {
-      cadence = ", every other week";
+      cadence = t(", every other week");
     } else if (interval > 2) {
-      cadence = `, every ${interval} weeks`;
+      cadence = t(", every {n} weeks", { n: interval });
     }
-    return `Weekly: ${spans} UTC${cadence}`;
+    return t("Weekly: {spans} UTC{cadence}", { spans, cadence });
   }
   if (rule.type === "daily") {
-    return `Daily: ${rule.start_time} → ${rule.end_time} UTC`;
+    return t("Daily: {start} → {end} UTC", { start: rule.start_time, end: rule.end_time });
   }
   const n = rule.windows.length;
-  return `${n} custom scoring window${n === 1 ? "" : "s"}`;
+  return t.plural(n, "{count} custom scoring window", "{count} custom scoring windows");
 }
 
 /* --- Presets --------------------------------------------------------------
@@ -315,26 +341,26 @@ const WEEKEND_WINDOW = { start_dow: 5, start_time: "00:00", end_dow: 0, end_time
 export const SCHEDULE_PRESETS: SchedulePreset[] = [
   {
     key: "weekends",
-    label: "Weekends",
-    blurb: "Sat 00:00 → Mon 00:00, every week",
+    label: msg("Weekends"),
+    blurb: msg("Sat 00:00 → Mon 00:00, every week"),
     rule: { type: "weekly", windows: [WEEKEND_WINDOW], interval_weeks: 1, month_ordinal: null },
   },
   {
     key: "alternate_weekends",
-    label: "Every other weekend",
-    blurb: "The same window, one weekend on, one off",
+    label: msg("Every other weekend"),
+    blurb: msg("The same window, one weekend on, one off"),
     rule: { type: "weekly", windows: [WEEKEND_WINDOW], interval_weeks: 2, month_ordinal: null },
   },
   {
     key: "first_weekend",
-    label: "First weekend of each month",
-    blurb: "One weekend a month, the first one",
+    label: msg("First weekend of each month"),
+    blurb: msg("One weekend a month, the first one"),
     rule: { type: "weekly", windows: [WEEKEND_WINDOW], interval_weeks: 1, month_ordinal: 1 },
   },
   {
     key: "weekly_evening",
-    label: "One evening a week",
-    blurb: "18:00 → 23:59 on a day you pick",
+    label: msg("One evening a week"),
+    blurb: msg("18:00 → 23:59 on a day you pick"),
     rule: {
       type: "weekly",
       windows: [{ start_dow: 2, start_time: "18:00", end_dow: 2, end_time: "23:59" }],
@@ -344,14 +370,14 @@ export const SCHEDULE_PRESETS: SchedulePreset[] = [
   },
   {
     key: "prime_time",
-    label: "Prime time daily",
-    blurb: "19:00 → 23:00, every day",
+    label: msg("Prime time daily"),
+    blurb: msg("19:00 → 23:00, every day"),
     rule: { type: "daily", start_time: "19:00", end_time: "23:00" },
   },
   {
     key: "custom",
-    label: "Custom…",
-    blurb: "Build the windows by hand",
+    label: msg("Custom…"),
+    blurb: msg("Build the windows by hand"),
     rule: null,
   },
 ];

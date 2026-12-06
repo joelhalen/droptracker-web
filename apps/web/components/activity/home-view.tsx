@@ -27,15 +27,17 @@ import { ActivitySearch } from "@/components/activity/entity-search";
 import { ALL_SEARCH_KINDS } from "@/lib/search-suggestions";
 import { ActivityClaimRsn } from "@/components/activity/claim-rsn";
 import { HomeNewsCard } from "@/components/activity/news-view";
+import { useT } from "@/lib/i18n/areas/activity";
+import { msg } from "@/lib/i18n";
 
 const SUBMISSION_KIND: Record<Submission["type"], string> = {
-  drop: "Drop",
-  clog: "Collection log",
-  pb: "Personal best",
-  ca: "Combat achievement",
-  pet: "Pet",
-  level: "Level",
-  quest: "Quest",
+  drop: msg("Drop"),
+  clog: msg("Collection log"),
+  pb: msg("Personal best"),
+  ca: msg("Combat achievement"),
+  pet: msg("Pet"),
+  level: msg("Level"),
+  quest: msg("Quest"),
 };
 
 const FEED_LIMIT = 6;
@@ -78,16 +80,18 @@ function NavCard({
  * without a claimed RSN get the claim prompt.
  */
 function PersonalPanel({ my }: { my: MyProfile }) {
+  const t = useT();
   const { sessionToken, user } = useActivityAuth();
   const nav = useActivityNav();
 
   if (!sessionToken) {
     return (
       <Card padding="p-4">
-        <p className="text-osrs-gold font-serif text-[15px] font-semibold">Your profile</p>
+        <p className="text-osrs-gold font-serif text-[15px] font-semibold">{t("Your profile")}</p>
         <p className="text-osrs-parchment-dark/60 mt-1 text-[12px] leading-snug">
-          Approve the Discord sign-in prompt when the activity opens to see your loot, ranks, and
-          achievements here.
+          {t(
+            "Approve the Discord sign-in prompt when the activity opens to see your loot, ranks, and achievements here.",
+          )}
         </p>
       </Card>
     );
@@ -104,14 +108,14 @@ function PersonalPanel({ my }: { my: MyProfile }) {
     return (
       <Card padding="p-4">
         <p className="text-osrs-parchment-dark/60 text-[12px]">
-          Couldn&apos;t load your profile — relaunch the activity.
+          {t("Couldn't load your profile — relaunch the activity.")}
         </p>
       </Card>
     );
   }
 
   const me = my.me;
-  const displayName = me.display_name ?? user?.global_name ?? user?.username ?? "You";
+  const displayName = me.display_name ?? user?.global_name ?? user?.username ?? t("You");
 
   return (
     <div className="space-y-2.5">
@@ -127,7 +131,7 @@ function PersonalPanel({ my }: { my: MyProfile }) {
           <div className="min-w-0 flex-1">
             <p className="text-osrs-gold truncate font-serif text-lg font-semibold">{displayName}</p>
             <p className="text-osrs-parchment-dark/55 text-[11.5px]">
-              {me.players.length} linked account{me.players.length === 1 ? "" : "s"}
+              {t.plural(me.players.length, "{count} linked account", "{count} linked accounts")}
               {me.groups.length > 0 && ` · ${me.groups[0]!.name}`}
             </p>
             {me.is_supporter && (
@@ -140,7 +144,7 @@ function PersonalPanel({ my }: { my: MyProfile }) {
             onClick={() => nav.setRoot({ name: "me" })}
             className="text-osrs-gold-bright border-osrs-bronze/40 shrink-0 rounded-lg border px-2.5 py-1.5 text-[11.5px] font-semibold"
           >
-            Profile
+            {t("Profile")}
           </button>
         </div>
       </Card>
@@ -148,15 +152,15 @@ function PersonalPanel({ my }: { my: MyProfile }) {
       {/* This month's numbers */}
       <div className="grid grid-cols-2 gap-2">
         <StatTile
-          label="Loot (month)"
+          label={t("Loot (month)")}
           value={<CountUp value={my.totalLoot} formatted={formatGp(my.totalLoot)} />}
         />
         <StatTile
-          label="Best rank"
+          label={t("Best rank")}
           value={my.bestRank ? `#${my.bestRank.toLocaleString()}` : "—"}
         />
-        <StatTile label="Badges" value={my.badges.length.toLocaleString()} />
-        <StatTile label="Accounts" value={me.players.length.toLocaleString()} />
+        <StatTile label={t("Badges")} value={my.badges.length.toLocaleString()} />
+        <StatTile label={t("Accounts")} value={me.players.length.toLocaleString()} />
       </div>
 
       {/* Linked accounts */}
@@ -176,8 +180,10 @@ function PersonalPanel({ my }: { my: MyProfile }) {
                   {p.name}
                 </span>
                 <span className="text-osrs-parchment-dark/55 block text-[11px]">
-                  {formatGp(gpAmount(p.total_loot))} this month
-                  {p.global_rank ? ` · global #${p.global_rank.toLocaleString()}` : ""}
+                  {t("{amount} this month", { amount: formatGp(gpAmount(p.total_loot)) })}
+                  {p.global_rank
+                    ? ` · ${t("global #{rank}", { rank: p.global_rank.toLocaleString() })}`
+                    : ""}
                 </span>
               </span>
               <span aria-hidden className="text-osrs-parchment-dark/40">
@@ -193,8 +199,9 @@ function PersonalPanel({ my }: { my: MyProfile }) {
 
 /** One submission thumbnail wrapped in the shared site hover card. */
 function SubmissionThumb({ s }: { s: Submission }) {
+  const t = useT();
   const nav = useActivityNav();
-  const kind = SUBMISSION_KIND[s.type] ?? "Drop";
+  const kind = t(SUBMISSION_KIND[s.type] ?? "Drop");
   const qty = s.quantity != null && s.quantity > 1 ? s.quantity : null;
   const worth = s.value && gpAmount(s.value) > 0 ? gpText(s.value) : null;
   return (
@@ -219,16 +226,16 @@ function SubmissionThumb({ s }: { s: Submission }) {
             </div>
           </div>
           <div className={CARD_SECTION_CLASS}>
-            {s.npc_name && <CardStatLine label="Source" value={s.npc_name} />}
-            {worth && <CardStatLine label="Value" value={<span className="text-osrs-green">{worth}</span>} />}
-            <CardStatLine label="When" value={formatRelativeTime(s.ts)} />
+            {s.npc_name && <CardStatLine label={t("Source")} value={s.npc_name} />}
+            {worth && <CardStatLine label={t("Value")} value={<span className="text-osrs-green">{worth}</span>} />}
+            <CardStatLine label={t("When")} value={formatRelativeTime(s.ts, t)} />
           </div>
           {s.item_id != null && (
             <button
               onClick={() => nav.push({ name: "item", id: s.item_id!, label: s.label })}
               className="text-osrs-gold-bright mt-2.5 text-[11.5px] font-semibold hover:underline"
             >
-              View item
+              {t("View item")}
             </button>
           )}
         </div>
@@ -257,10 +264,11 @@ function SubmissionThumb({ s }: { s: Submission }) {
 
 /** Horizontal strip of the player's newest submissions, each with a hover card. */
 function LatestSubmissions({ recent }: { recent: Submission[] }) {
+  const t = useT();
   if (recent.length === 0) return null;
   return (
     <div>
-      <SectionHeading>Your latest submissions</SectionHeading>
+      <SectionHeading>{t("Your latest submissions")}</SectionHeading>
       <Card padding="p-3">
         <div className="flex items-center gap-2.5 overflow-x-auto pb-0.5">
           {recent.slice(0, 12).map((s, i) => (
@@ -273,6 +281,7 @@ function LatestSubmissions({ recent }: { recent: Submission[] }) {
 }
 
 export function HomeView() {
+  const t = useT();
   const { guildId, group } = useActivityData();
   const { sessionToken } = useActivityAuth();
   const nav = useActivityNav();
@@ -328,7 +337,7 @@ export function HomeView() {
       .then((events) => {
         if (cancelled) return;
         const rows = events
-          .map((e, i) => toActivityFeedRow(e.type, e.data, `h-${i}`))
+          .map((e, i) => toActivityFeedRow(e.type, e.data, `h-${i}`, t))
           .filter((r): r is ActivityFeedRow => r != null)
           .slice(0, FEED_LIMIT);
         setFeed(rows);
@@ -337,10 +346,10 @@ export function HomeView() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [t]);
   const liveSeq = useRef(0);
   useEventStream(["feed"], (event) => {
-    const row = toActivityFeedRow(event.type, event.data as Record<string, unknown>, `l-${liveSeq.current++}`);
+    const row = toActivityFeedRow(event.type, event.data as Record<string, unknown>, `l-${liveSeq.current++}`, t);
     if (row) setFeed((prev) => [row, ...prev].slice(0, FEED_LIMIT));
   });
 
@@ -362,14 +371,14 @@ export function HomeView() {
             )}
             <div className="min-w-0 flex-1">
               <p className="text-osrs-parchment-dark/55 text-[10.5px] tracking-widest uppercase">
-                {group ? "Your clan" : guildId ? "This server" : "DropTracker"}
+                {group ? t("Your clan") : guildId ? t("This server") : "DropTracker"}
               </p>
               <p className="text-osrs-gold truncate font-serif text-[15px] font-semibold">
-                {group?.name ?? (guildId ? "Not linked to a group yet" : "Global tracker")}
+                {group?.name ?? (guildId ? t("Not linked to a group yet") : t("Global tracker"))}
               </p>
               {group?.member_count != null && (
                 <p className="text-osrs-parchment-dark/55 text-[11.5px]">
-                  {group.member_count.toLocaleString()} tracked members
+                  {t("{count} tracked members", { count: group.member_count.toLocaleString() })}
                 </p>
               )}
             </div>
@@ -378,7 +387,7 @@ export function HomeView() {
                 onClick={() => nav.push({ name: "group", id: group.id })}
                 className="text-osrs-gold-bright border-osrs-bronze/40 rounded-lg border px-2.5 py-1.5 text-[11.5px] font-semibold"
               >
-                View
+                {t("View")}
               </button>
             )}
           </div>
@@ -388,17 +397,18 @@ export function HomeView() {
         {!group && canSetupGuild && (
           <Card padding="p-4" className="border-osrs-gold/40">
             <p className="text-osrs-gold font-serif text-[15px] font-semibold">
-              This server isn&apos;t on DropTracker yet
+              {t("This server isn't on DropTracker yet")}
             </p>
             <p className="text-osrs-parchment-dark/60 mt-1 text-[12px] leading-snug">
-              Bring loot tracking, leaderboards, and events to your community — setup takes about
-              two minutes.
+              {t(
+                "Bring loot tracking, leaderboards, and events to your community — setup takes about two minutes.",
+              )}
             </p>
             <button
               onClick={() => nav.push({ name: "group-setup" })}
               className="bg-osrs-bronze text-osrs-parchment hover:bg-osrs-gold hover:text-osrs-brown-dark mt-2.5 rounded-lg px-3 py-1.5 text-[12px] font-semibold"
             >
-              Set it up →
+              {t("Set it up →")}
             </button>
           </Card>
         )}
@@ -410,15 +420,19 @@ export function HomeView() {
             shaping with the site's search so the two can't drift apart. */}
         <ActivitySearch
           kinds={ALL_SEARCH_KINDS}
-          placeholder="Search players, groups, bosses, items…"
+          placeholder={t("Search players, groups, bosses, items…")}
         />
 
         {/* Section cards */}
         <div className="grid grid-cols-2 gap-2.5 pt-2 xl:grid-cols-4">
           <NavCard
-            title="Events"
-            detail={liveEvent ? `${liveEvent.name} — live board & tasks` : "Bingo boards & task races"}
-            live={liveEvent ? "Running now" : undefined}
+            title={t("Events")}
+            detail={
+              liveEvent
+                ? t("{name} — live board & tasks", { name: liveEvent.name })
+                : t("Bingo boards & task races")
+            }
+            live={liveEvent ? t("Running now") : undefined}
             onPress={() => nav.setRoot({ name: "events" })}
             icon={
               <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
@@ -428,8 +442,8 @@ export function HomeView() {
             }
           />
           <NavCard
-            title="Leaderboards"
-            detail="Top players & clans by loot"
+            title={t("Leaderboards")}
+            detail={t("Top players & clans by loot")}
             onPress={() => nav.setRoot({ name: "ranks", tab: "players" })}
             icon={
               <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
@@ -439,8 +453,8 @@ export function HomeView() {
             }
           />
           <NavCard
-            title="Personal bests"
-            detail="Fastest kill times by boss"
+            title={t("Personal bests")}
+            detail={t("Fastest kill times by boss")}
             onPress={() => nav.setRoot({ name: "ranks", tab: "pbs" })}
             icon={
               <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
@@ -450,8 +464,8 @@ export function HomeView() {
             }
           />
           <NavCard
-            title="My profile"
-            detail="Your accounts & achievements"
+            title={t("My profile")}
+            detail={t("Your accounts & achievements")}
             onPress={() => nav.setRoot({ name: "me" })}
             icon={
               <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
@@ -471,7 +485,7 @@ export function HomeView() {
         {/* Live feed */}
         {feed.length > 0 && (
           <div>
-            <SectionHeading>Latest activities</SectionHeading>
+            <SectionHeading>{t("Latest activities")}</SectionHeading>
             <Card padding="p-0">
               {feed.map((row) => (
                 <div

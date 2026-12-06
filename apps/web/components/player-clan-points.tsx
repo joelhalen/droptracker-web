@@ -20,24 +20,27 @@ import { CountUp } from "@/components/count-up";
 import { EntityLink } from "@/components/entity-link";
 import { useEmbedHost } from "@/lib/embed-host";
 import { entityPath } from "@/lib/slug";
+import type { Translator } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/players";
 
 type Featured = NonNullable<PlayerGroupPoints["featured"]>;
 
-function hint(f: Featured): string {
-  const parts = [`#${f.rank.toLocaleString()} of ${f.ranked.toLocaleString()}`];
-  if (f.month_points) parts.push(`${f.month_points.toLocaleString()} this month`);
+function hint(f: Featured, t: Translator): string {
+  const parts = [t("#{rank} of {ranked}", { rank: f.rank.toLocaleString(), ranked: f.ranked.toLocaleString() })];
+  if (f.month_points) parts.push(t("{points} this month", { points: f.month_points.toLocaleString() }));
   return parts.join(" · ");
 }
 
 export function ClanPointsTile({ featured, more }: { featured: Featured; more: number }) {
   const host = useEmbedHost();
+  const t = useT();
   const body = (
     <>
       <div className="text-osrs-parchment-dark/60 flex items-baseline justify-between gap-2 text-xs tracking-wide uppercase">
-        <span>Clan points</span>
+        <span>{t("Clan points")}</span>
         {more > 0 && (
-          <span className="normal-case tracking-normal" title="Other clans this player has points in">
-            +{more} more
+          <span className="normal-case tracking-normal" title={t("Other clans this player has points in")}>
+            {t("+{count} more", { count: more })}
           </span>
         )}
       </div>
@@ -45,7 +48,7 @@ export function ClanPointsTile({ featured, more }: { featured: Featured; more: n
         <CountUp value={featured.points} formatted={featured.points.toLocaleString()} />
       </div>
       <div className="text-osrs-parchment-dark/50 mt-0.5 truncate text-xs">
-        <span className="text-osrs-parchment-dark/80">{featured.group_name}</span> · {hint(featured)}
+        <span className="text-osrs-parchment-dark/80">{featured.group_name}</span> · {hint(featured, t)}
       </div>
     </>
   );
@@ -62,7 +65,7 @@ export function ClanPointsTile({ featured, more }: { featured: Featured; more: n
     <Link
       href={`${entityPath("groups", featured.group_id, featured.group_name)}/points/leaderboard` as Route}
       className={cls}
-      title={`${featured.group_name} points leaderboard`}
+      title={t("{group} points leaderboard", { group: featured.group_name })}
     >
       {body}
     </Link>

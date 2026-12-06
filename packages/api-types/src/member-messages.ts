@@ -82,25 +82,51 @@ function codePointLength(text: string): number {
   return [...text].length;
 }
 
+/**
+ * The web app's translator (apps/web/lib/i18n `Translator`), described
+ * structurally because that module can't be imported here. Pass it to get the
+ * messages below in the reader's language; without it they stay English.
+ */
+type IssueTranslator = {
+  (english: string, vars?: Record<string, string | number>): string;
+  plural(count: number, one: string, other: string, vars?: Record<string, string | number>): string;
+};
+
+/** `t(english, vars)` when given a translator, else the English filled in. */
+function say(t: IssueTranslator | undefined, english: string, vars?: Record<string, string | number>): string {
+  if (t) return t(english, vars);
+  return vars ? english.replace(/\{(\w+)\}/g, (whole, k: string) => (k in vars ? String(vars[k]) : whole)) : english;
+}
+
 /** Why one trimmed message cannot be saved, or null. Same wording as the API. */
 export function memberDeathMessageIssue(
   text: string,
   type: MemberMessageType = "death",
+  t?: IssueTranslator,
 ): string | null {
   if (codePointLength(text) > MEMBER_MESSAGE_MAX_LENGTH) {
-    return `Each message can be at most ${MEMBER_MESSAGE_MAX_LENGTH} characters.`;
+    return say(t, "Each message can be at most {max} characters.", { max: MEMBER_MESSAGE_MAX_LENGTH });
   }
-  if (CONTROL_RE.test(text)) return "Each message has to be a single line of text.";
+  if (CONTROL_RE.test(text)) return say(t, "Each message has to be a single line of text.");
   if (DISCORD_ENTITY_RE.test(text)) {
-    return "Messages can't mention people, roles or channels, or use custom emoji.";
+    return say(t, "Messages can't mention people, roles or channels, or use custom emoji.");
   }
-  if (LINK_RE.test(text)) return "Messages can't contain links.";
-  if (BLOCK_MARKDOWN_RE.test(text)) return "Messages can't start with a heading or a quote.";
+  if (LINK_RE.test(text)) return say(t, "Messages can't contain links.");
+  if (BLOCK_MARKDOWN_RE.test(text)) return say(t, "Messages can't start with a heading or a quote.");
   const allowed = allowedTokens(type);
   const unknown = [
     ...new Set((text.match(TOKEN_RE) ?? []).filter((t) => !allowed.has(t.toLowerCase()))),
   ].sort();
   if (unknown.length > 0) {
+    const vars = { list: unknown.join(", "), tokens: MEMBER_MESSAGE_TOKENS[type].join(", ") };
+    if (t) {
+      return t.plural(
+        unknown.length,
+        "Unknown placeholder {list}. You can use {tokens}.",
+        "Unknown placeholders {list}. You can use {tokens}.",
+        vars,
+      );
+    }
     const plural = unknown.length > 1 ? "s" : "";
     return `Unknown placeholder${plural} ${unknown.join(", ")}. You can use ${MEMBER_MESSAGE_TOKENS[type].join(", ")}.`;
   }
@@ -122,14 +148,15 @@ export function normalizeMemberDeathMessages(messages: readonly string[]): strin
 export function memberDeathMessagesIssue(
   messages: readonly string[],
   type: MemberMessageType = "death",
+  t?: IssueTranslator,
 ): string | null {
   const cleaned = normalizeMemberDeathMessages(messages);
   for (const message of cleaned) {
-    const issue = memberDeathMessageIssue(message, type);
+    const issue = memberDeathMessageIssue(message, type, t);
     if (issue) return issue;
   }
   if (cleaned.length > MEMBER_MESSAGE_MAX_MESSAGES) {
-    return `You can save at most ${MEMBER_MESSAGE_MAX_MESSAGES} messages.`;
+    return say(t, "You can save at most {max} messages.", { max: MEMBER_MESSAGE_MAX_MESSAGES });
   }
   return null;
 }

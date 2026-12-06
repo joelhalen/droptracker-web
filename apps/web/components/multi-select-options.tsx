@@ -13,6 +13,7 @@
  * before the editor ever sees the value.
  */
 import { formatMultiselect, parseMultiselect, type ConfigField } from "@droptracker/api-types";
+import { useT } from "@/lib/i18n/areas/groups";
 
 export function MultiSelectOptions({
   field,
@@ -25,6 +26,7 @@ export function MultiSelectOptions({
   onChange: (v: string) => void;
   disabled?: boolean;
 }) {
+  const t = useT();
   const options = field.options ?? [];
   const chosen = new Set(parseMultiselect(value));
 
@@ -38,12 +40,12 @@ export function MultiSelectOptions({
   return (
     <div
       role="group"
-      aria-label={field.label}
+      aria-label={t(field.label)}
       className="border-osrs-bronze/20 bg-osrs-surface-2/40 rounded-lg border p-3"
     >
       <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="text-osrs-parchment-dark/70 text-xs">
-          {chosen.size === 0 ? "None selected" : `${chosen.size} selected`}
+          {chosen.size === 0 ? t("None selected") : t("{count} selected", { count: chosen.size })}
         </span>
         {chosen.size > 0 && !disabled && (
           <button
@@ -51,7 +53,7 @@ export function MultiSelectOptions({
             onClick={() => onChange("")}
             className="text-osrs-parchment-dark/60 hover:text-osrs-gold-bright text-xs"
           >
-            Clear all
+            {t("Clear all")}
           </button>
         )}
       </div>
@@ -68,7 +70,7 @@ export function MultiSelectOptions({
                   disabled={disabled}
                   className="accent-osrs-gold shrink-0 disabled:cursor-not-allowed"
                 />
-                <span className={checked ? "" : "text-osrs-parchment-dark/80"}>{option.label}</span>
+                <span className={checked ? "" : "text-osrs-parchment-dark/80"}>{t(option.label)}</span>
               </label>
             </li>
           );

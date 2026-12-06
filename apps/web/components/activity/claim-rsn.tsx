@@ -19,8 +19,10 @@ import { openExternal } from "@/lib/activity/discord-sdk";
 import { ClaimRsnFlow } from "@/components/setup/claim-rsn-flow";
 import type { ClaimResult, ClaimRsnClient, SetupEnv } from "@/components/setup/ports";
 import { Button } from "@/components/ui";
+import { useT } from "@/lib/i18n/areas/activity";
 
 export function ActivityClaimRsn({ onClaimed }: { onClaimed?: (res: ClaimResult) => void }) {
+  const t = useT();
   const { sessionToken } = useActivityAuth();
   const { guildId } = useActivityData();
   const [open, setOpen] = useState(false);
@@ -52,9 +54,9 @@ export function ActivityClaimRsn({ onClaimed }: { onClaimed?: (res: ClaimResult)
     <div className="border-osrs-bronze/40 bg-osrs-brown-dark/40 rounded-lg border p-3">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <p className="text-sm font-medium">No OSRS accounts linked yet</p>
+          <p className="text-sm font-medium">{t("No OSRS accounts linked yet")}</p>
           <p className="text-osrs-parchment-dark/60 text-xs">
-            Claim your RuneScape name to see your loot, ranks, and badges here.
+            {t("Claim your RuneScape name to see your loot, ranks, and badges here.")}
           </p>
         </div>
         <Button
@@ -63,7 +65,7 @@ export function ActivityClaimRsn({ onClaimed }: { onClaimed?: (res: ClaimResult)
           className="shrink-0"
           onClick={() => setOpen((o) => !o)}
         >
-          {open ? "Hide" : "Claim your RSN"}
+          {open ? t("Hide") : t("Claim your RSN")}
         </Button>
       </div>
       {open && (

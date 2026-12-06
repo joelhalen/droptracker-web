@@ -5,8 +5,13 @@ import { api } from "@/lib/api";
 import { getUser, requireGroupAdminPage } from "@/lib/auth";
 import { FeatureGate } from "@/components/feature-gate";
 import { HofLayoutEditor } from "@/components/hof-layout-editor";
+import { rich } from "@/lib/i18n";
+import { getT } from "@/lib/i18n/server";
 
-export const metadata: Metadata = { title: "Hall of Fame layout" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Hall of Fame layout") };
+}
 
 type Params = Promise<{ id: string }>;
 
@@ -17,6 +22,7 @@ export default async function GroupHallOfFamePage({ params }: { params: Params }
   const groupId = Number(id);
   if (!Number.isFinite(groupId)) notFound();
   await requireGroupAdminPage(groupId);
+  const t = await getT();
 
   const [subscription, tiers, user, layout, meta] = await Promise.all([
     api.groupSubscription(groupId).catch(() => null),
@@ -29,16 +35,19 @@ export default async function GroupHallOfFamePage({ params }: { params: Params }
   return (
     <div className="space-y-4">
       <div>
-        <h2 className="text-osrs-gold text-lg font-semibold">Hall of Fame layout</h2>
+        <h2 className="text-osrs-gold text-lg font-semibold">{t("Hall of Fame layout")}</h2>
         <p className="text-osrs-parchment-dark/70 mt-1 text-sm">
-          Design the message the bot keeps for each boss in your Hall of Fame channel: who has the
-          highest kill count, who has looted the most, the fastest personal bests, and anything else
-          you want to say, with boss and coin icons. Which bosses appear, the channel and the number
-          of personal bests are set in{" "}
-          <Link href={`/groups/${groupId}/settings`} className="text-osrs-gold-bright underline">
-            Settings
-          </Link>
-          .
+          {rich(
+            t,
+            "Design the message the bot keeps for each boss in your Hall of Fame channel: who has the highest kill count, who has looted the most, the fastest personal bests, and anything else you want to say, with boss and coin icons. Which bosses appear, the channel and the number of personal bests are set in <a>Settings</a>.",
+            {
+              a: (c) => (
+                <Link href={`/groups/${groupId}/settings`} className="text-osrs-gold-bright underline">
+                  {c}
+                </Link>
+              ),
+            },
+          )}
         </p>
       </div>
       <FeatureGate
@@ -52,7 +61,7 @@ export default async function GroupHallOfFamePage({ params }: { params: Params }
           <HofLayoutEditor groupId={groupId} initial={layout} meta={meta} />
         ) : (
           <p className="text-osrs-parchment-dark/70 text-sm">
-            The Hall of Fame layout editor is unavailable right now. Try again shortly.
+            {t("The Hall of Fame layout editor is unavailable right now. Try again shortly.")}
           </p>
         )}
       </FeatureGate>

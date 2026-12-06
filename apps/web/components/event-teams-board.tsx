@@ -1,3 +1,5 @@
+"use client";
+
 /**
  * Enhanced team standings for the Teams tab, driven by the self-sufficient
  * GET /events/{id}/teams rollup: a card per team with rank medal, accent
@@ -17,18 +19,19 @@ import { Card, EmptyState, NameTile, RankMedal, StatTile } from "@/components/ui
 import { ItemDbIcon } from "@/components/item-db-icon";
 import { formatEheHours, partialPoints, teamColorMap } from "@/lib/events";
 import { PagedCardList } from "@/components/paged-card-list";
-import { teamNoun } from "@/lib/event-scale";
+import { useT } from "@/lib/i18n/areas/events";
 
 const num = (n: number) => n.toLocaleString();
 const fmtPoints = (p: number) => (Math.round(p * 100) / 100).toLocaleString();
 const gp = (m?: { value: number; value_formatted: string } | null) => m?.value_formatted ?? "0";
 
 function TasksMeter({ done, total, color }: { done: number; total: number; color: string }) {
+  const t = useT();
   const pct = total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0;
   return (
     <div>
       <div className="text-osrs-parchment-dark/60 mb-1 flex justify-between text-xs">
-        <span>Tasks completed</span>
+        <span>{t("Tasks completed")}</span>
         <span className="tabular-nums">
           {num(done)} / {num(total)}
         </span>
@@ -45,12 +48,13 @@ function TasksMeter({ done, total, color }: { done: number; total: number; color
 
 /** Top task-credited items as an icon strip with ×qty badges. */
 function TeamItemStrip({ items }: { items: EventTeamsRow["items"] }) {
+  const t = useT();
   const withIcons = items.filter((i) => i.item_id != null);
   if (!withIcons.length) return null;
   return (
     <div className="mt-3 pl-2">
       <div className="text-osrs-parchment-dark/50 mb-1 text-[10px] font-semibold uppercase tracking-wide">
-        Items earned
+        {t("Items earned")}
       </div>
       <div className="flex flex-wrap items-center gap-1">
         {withIcons.map((it) => (
@@ -103,13 +107,17 @@ export function EventTeamsBoard({
    * per-team player count and "top contributors" (just themselves) go. */
   solo?: boolean;
 }) {
-  const noun = teamNoun(solo);
+  const t = useT();
   const teams = data?.teams ?? [];
   if (!teams.length) {
     return (
       <EmptyState
-        title={`No ${noun.many} yet`}
-        hint={`${noun.Many} will appear here once the event has them.`}
+        title={solo ? t("No players yet") : t("No teams yet")}
+        hint={
+          solo
+            ? t("Players will appear here once the event has them.")
+            : t("Teams will appear here once the event has them.")
+        }
       />
     );
   }
@@ -117,26 +125,26 @@ export function EventTeamsBoard({
   // Stable per-team accent: assign the fallback palette in id order so a rank
   // change never recolors a team (matches the board/bingo palette behavior).
   const colorFor = teamColorMap([...teams].sort((a, b) => a.id - b.id));
-  const hasEhe = teams.some((t) => t.ehb_hours !== undefined);
+  const hasEhe = teams.some((team) => team.ehb_hours !== undefined);
   const byEhe = !showPoints && hasEhe;
   // The server ranks by score; with no points in play every team ties on 0,
   // so rank by effort instead.
   const ranked = byEhe
     ? [...teams]
         .sort((a, b) => (b.ehb_hours ?? 0) - (a.ehb_hours ?? 0))
-        .map((t, i) => ({ ...t, rank: i + 1 }))
+        .map((team, i) => ({ ...team, rank: i + 1 }))
     : [...teams].sort((a, b) => a.rank - b.rank);
   const totals = data?.totals;
   const isBoardGame = kind === "board_game";
-  const totalEhe = teams.reduce((sum, t) => sum + (t.ehb_hours ?? 0), 0);
-  const totalEheEstimated = teams.some((t) => (t.ehb_estimated_hours ?? 0) > 0);
-  const eheText = (t: EventTeamsRow) =>
-    formatEheHours(t.ehb_hours, (t.ehb_estimated_hours ?? 0) > 0);
+  const totalEhe = teams.reduce((sum, team) => sum + (team.ehb_hours ?? 0), 0);
+  const totalEheEstimated = teams.some((team) => (team.ehb_estimated_hours ?? 0) > 0);
+  const eheText = (team: EventTeamsRow) =>
+    formatEheHours(team.ehb_hours, (team.ehb_estimated_hours ?? 0) > 0, t);
   const leaderHint = ranked[0]
     ? byEhe
-      ? `${eheText(ranked[0])} EHE`
+      ? t("{hours} EHE", { hours: eheText(ranked[0]) })
       : showPoints
-        ? `${num(ranked[0].score)} pts`
+        ? t("{points} pts", { points: num(ranked[0].score) })
         : undefined
     : undefined;
 
@@ -145,18 +153,22 @@ export function EventTeamsBoard({
       <div
         className={`grid grid-cols-2 gap-3 ${hasEhe ? "sm:grid-cols-3 lg:grid-cols-5" : "sm:grid-cols-4"}`}
       >
-        {!solo && <StatTile label="Teams" value={totals?.teams ?? teams.length} />}
-        <StatTile label="Players" value={num(totals?.players ?? 0)} />
-        <StatTile label="Loot tracked" value={gp(totals?.loot_gp)} hint="all sources, this event" />
+        {!solo && <StatTile label={t("Teams")} value={totals?.teams ?? teams.length} />}
+        <StatTile label={t("Players")} value={num(totals?.players ?? 0)} />
+        <StatTile
+          label={t("Loot tracked")}
+          value={gp(totals?.loot_gp)}
+          hint={t("all sources, this event")}
+        />
         {hasEhe && (
           <StatTile
-            label="Total EHE"
-            value={formatEheHours(totalEhe, totalEheEstimated)}
-            hint={`all ${noun.many} combined`}
+            label={t("Total EHE")}
+            value={formatEheHours(totalEhe, totalEheEstimated, t)}
+            hint={solo ? t("all players combined") : t("all teams combined")}
           />
         )}
         <StatTile
-          label="Leader"
+          label={t("Leader")}
           value={<span className="truncate">{ranked[0]?.name ?? "—"}</span>}
           hint={leaderHint}
         />
@@ -164,9 +176,9 @@ export function EventTeamsBoard({
 
       <PagedCardList
         className="grid gap-4 lg:grid-cols-2"
-        noun={noun.many}
+        noun={solo ? t("players") : t("teams")}
         pinKey={viewerTeamId}
-        searchPlaceholder={`Find a ${noun.one}${solo ? "" : " or player"}…`}
+        searchPlaceholder={solo ? t("Find a player…") : t("Find a team or player…")}
         cards={ranked.map((team) => {
           const color = colorFor.get(team.id) ?? "#9aa3b0";
           const pot = potEnabled ? team.pot_total : undefined;
@@ -199,7 +211,7 @@ export function EventTeamsBoard({
                         <span className="truncate">{team.name}</span>
                         {isViewer && (
                           <span className="bg-osrs-gold/20 text-osrs-gold-bright shrink-0 rounded px-1.5 text-[10px] font-bold uppercase">
-                            {solo ? "You" : "Your team"}
+                            {solo ? t("You") : t("Your team")}
                           </span>
                         )}
                       </>
@@ -222,8 +234,8 @@ export function EventTeamsBoard({
                     );
                   })()}
                   <div className="text-osrs-parchment-dark/60 mt-0.5 text-xs">
-                    {!solo && <>{num(team.member_count)} players</>}
-                    {isBoardGame && <> · 🪙 {num(team.coins)} coins</>}
+                    {!solo && <>{t("{count} players", { count: num(team.member_count) })}</>}
+                    {isBoardGame && <> · 🪙 {t("{count} coins", { count: num(team.coins) })}</>}
                     {pot && pot.value > 0 && <> · 💰 {pot.value_formatted}</>}
                   </div>
                 </div>
@@ -232,14 +244,16 @@ export function EventTeamsBoard({
                     <>
                       <div
                         className="text-osrs-gold-bright text-xl font-bold tabular-nums"
-                        title={partialPoints(team)?.title}
+                        title={partialPoints(team, t)?.title}
                       >
                         {num(team.score)}
                       </div>
                       <div className="text-osrs-parchment-dark/40 text-[10px] uppercase">
-                        {partialPoints(team)?.separate
-                          ? `points +${num(partialPoints(team)!.projected)} partial`
-                          : "points"}
+                        {partialPoints(team, t)?.separate
+                          ? t("points +{partial} partial", {
+                              partial: num(partialPoints(team, t)!.projected),
+                            })
+                          : t("points")}
                       </div>
                     </>
                   )}
@@ -260,7 +274,7 @@ export function EventTeamsBoard({
                   <div className="text-osrs-gold mt-0.5 text-xs font-semibold tabular-nums">
                     {gp(team.loot_gp)}
                   </div>
-                  <div className="text-osrs-parchment-dark/40 text-[10px] uppercase">loot</div>
+                  <div className="text-osrs-parchment-dark/40 text-[10px] uppercase">{t("loot")}</div>
                 </div>
               </div>
 
@@ -275,7 +289,7 @@ export function EventTeamsBoard({
               {!solo && team.top_contributors.length > 0 && (
                 <div className="mt-3 pl-2">
                   <div className="text-osrs-parchment-dark/50 mb-1 text-[10px] font-semibold uppercase tracking-wide">
-                    Top contributors
+                    {t("Top contributors")}
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     {team.top_contributors.map((c, ci) =>
@@ -286,7 +300,7 @@ export function EventTeamsBoard({
                             type="button"
                             onClick={() => onOpenPlayer(c.player_id!)}
                             className="bg-osrs-surface-2/50 hover:bg-osrs-bronze/20 flex items-center gap-1.5 rounded-full py-0.5 pl-0.5 pr-2 text-xs"
-                            title={`${c.player_name} · ${fmtPoints(c.points)} pts`}
+                            title={`${c.player_name} · ${t("{points} pts", { points: fmtPoints(c.points) })}`}
                           >
                             <NameTile
                               name={c.player_name}
@@ -305,7 +319,7 @@ export function EventTeamsBoard({
                             key={c.player_id}
                             href={`/players/${c.player_id}` as Route}
                             className="bg-osrs-surface-2/50 hover:bg-osrs-bronze/20 flex items-center gap-1.5 rounded-full py-0.5 pl-0.5 pr-2 text-xs"
-                            title={`${c.player_name} · ${fmtPoints(c.points)} pts`}
+                            title={`${c.player_name} · ${t("{points} pts", { points: fmtPoints(c.points) })}`}
                           >
                             <NameTile
                               name={c.player_name}
@@ -351,14 +365,14 @@ export function EventTeamsBoard({
                       onClick={() => onOpenTeam(team.id)}
                       className="text-osrs-parchment-dark/60 hover:text-osrs-gold-bright"
                     >
-                      {solo ? "View details" : "View team detail"} →
+                      {solo ? t("View details →") : t("View team detail →")}
                     </button>
                     <button
                       type="button"
                       onClick={() => onOpenTeam(team.id)}
                       className="text-osrs-parchment-dark/60 hover:text-osrs-gold-bright"
                     >
-                      Submission log →
+                      {t("Submission log →")}
                     </button>
                   </>
                 ) : (
@@ -367,13 +381,13 @@ export function EventTeamsBoard({
                       href={`/events/${eventId}/teams/${team.id}` as Route}
                       className="text-osrs-parchment-dark/60 hover:text-osrs-gold-bright"
                     >
-                      {solo ? "View details" : "View team detail"} →
+                      {solo ? t("View details →") : t("View team detail →")}
                     </Link>
                     <Link
                       href={`/events/${eventId}/teams/${team.id}#submission-log` as Route}
                       className="text-osrs-parchment-dark/60 hover:text-osrs-gold-bright"
                     >
-                      Submission log →
+                      {t("Submission log →")}
                     </Link>
                   </>
                 )}

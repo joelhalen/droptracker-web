@@ -18,7 +18,7 @@ const read = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
 
 test("the page is indexable and listed where the Data API is", () => {
   const page = read("../app/(site)/(public)/docs/wom-api/page.tsx");
-  assert.match(page, /export default function WomApiPage/);
+  assert.match(page, /export default (async )?function WomApiPage/);
   assert.ok(!/robots:/.test(page));
   assert.ok(read("../components/docs-sidebar.tsx").includes("/docs/wom-api"));
   assert.ok(read("../app/(site)/(public)/docs/page.tsx").includes("/docs/wom-api"));

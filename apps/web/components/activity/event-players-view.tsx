@@ -15,8 +15,10 @@ import { isCompetitionKind } from "@/lib/competition";
 import { eventPlayerDetail, eventPlayers } from "@/lib/activity/api";
 import { useActivityAuth } from "@/lib/activity/auth-context";
 import { useActivityNav } from "@/lib/activity/nav";
+import { useT } from "@/lib/i18n/areas/activity";
 
 export function ActivityEventPlayersView({ eventId }: { eventId: number }) {
+  const t = useT();
   const nav = useActivityNav();
   const { sessionToken } = useActivityAuth();
   const [data, setData] = useState<EventPlayersResponse | null>(null);
@@ -50,9 +52,9 @@ export function ActivityEventPlayersView({ eventId }: { eventId: number }) {
   if (failed) {
     return (
       <div>
-        <BackBar title="Players" onBack={nav.pop} />
+        <BackBar title={t("Players")} onBack={nav.pop} />
         <ErrorNote>
-          {failed === "missing" ? "This event doesn't exist." : "Couldn't load the players."}
+          {failed === "missing" ? t("This event doesn't exist.") : t("Couldn't load the players.")}
         </ErrorNote>
       </div>
     );
@@ -60,7 +62,7 @@ export function ActivityEventPlayersView({ eventId }: { eventId: number }) {
   if (!data) {
     return (
       <div>
-        <BackBar title="Players" onBack={nav.pop} />
+        <BackBar title={t("Players")} onBack={nav.pop} />
         <LoadingBlock rows={6} />
       </div>
     );
@@ -70,7 +72,7 @@ export function ActivityEventPlayersView({ eventId }: { eventId: number }) {
     // SOTW/BOTW: the race standings ARE the players view (as on the site).
     return (
       <div>
-        <BackBar title={`Players — ${data.event.name}`} onBack={nav.pop} />
+        <BackBar title={t("Players — {name}", { name: data.event.name })} onBack={nav.pop} />
         <ActivityCompetitionBoard
           eventId={eventId}
           live={data.event.status === "active"}
@@ -82,7 +84,7 @@ export function ActivityEventPlayersView({ eventId }: { eventId: number }) {
 
   return (
     <div>
-      <BackBar title={`Players — ${data.event.name}`} onBack={nav.pop} />
+      <BackBar title={t("Players — {name}", { name: data.event.name })} onBack={nav.pop} />
       <EventPlayersView
         data={data}
         eventId={eventId}

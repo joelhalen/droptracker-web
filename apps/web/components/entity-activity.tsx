@@ -1,3 +1,5 @@
+"use client";
+
 /**
  * Shared list blocks for the NPC and item pages: all-time top players/receivers
  * and the latest tracked drops. Server-renderable (links + hover cards only);
@@ -8,6 +10,7 @@ import { EntityHoverCard } from "@/components/entity-hover-card";
 import { EntityLink } from "@/components/entity-link";
 import { EmptyState, RankMedal } from "@/components/ui";
 import { formatRelativeTime } from "@/lib/format";
+import { useT } from "@/lib/i18n/areas/players";
 
 export type TopPlayerRow = {
   rank: number;
@@ -19,8 +22,9 @@ export type TopPlayerRow = {
 };
 
 export function TopPlayersList({ rows }: { rows: TopPlayerRow[] }) {
+  const t = useT();
   if (rows.length === 0) {
-    return <EmptyState title="No tracked players yet" />;
+    return <EmptyState title={t("No tracked players yet")} />;
   }
   return (
     <ol className="space-y-1">
@@ -52,7 +56,7 @@ export function TopPlayersList({ rows }: { rows: TopPlayerRow[] }) {
               {p.loot.value_formatted}
             </span>
             <span className="text-osrs-parchment-dark/50 block text-[11px]">
-              {p.drop_count.toLocaleString()} drops
+              {t.plural(p.drop_count, "{n} drop", "{n} drops", { n: p.drop_count.toLocaleString() })}
             </span>
           </span>
         </li>
@@ -76,8 +80,9 @@ export type RecentDropRow = {
 };
 
 export function RecentDropsList({ rows }: { rows: RecentDropRow[] }) {
+  const t = useT();
   if (rows.length === 0) {
-    return <EmptyState title="No tracked drops yet" />;
+    return <EmptyState title={t("No tracked drops yet")} />;
   }
   return (
     <ul className="divide-osrs-bronze/15 divide-y">
@@ -120,10 +125,10 @@ export function RecentDropsList({ rows }: { rows: RecentDropRow[] }) {
                   {d.context_name}
                 </EntityLink>
               ) : (
-                (d.context_name ?? "Unknown")
+                (d.context_name ?? t("Unknown"))
               )}
               {" · "}
-              {formatRelativeTime(d.ts)}
+              {formatRelativeTime(d.ts, t)}
             </span>
           </span>
           <span className="text-osrs-green shrink-0 text-sm font-semibold tabular-nums">

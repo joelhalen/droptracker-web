@@ -10,6 +10,15 @@
  * surface for this subsystem, not its definition.
  */
 import type { ChatMessage, ChatPartyRef, ChatThread } from "@droptracker/api-types";
+import { msg, type Translator } from "@/lib/i18n";
+import { interpolate, type Vars } from "@/lib/i18n/core";
+
+// i18n-area: common
+
+/** Translate when a translator is given; otherwise the English, filled in. */
+function say(t: Translator | undefined, english: string, vars?: Vars): string {
+  return t ? t(english, vars) : interpolate(english, vars);
+}
 
 /** Which side of the conversation a message belongs to, from the viewer's seat. */
 export type MessageSide = "mine" | "theirs" | "system";
@@ -25,14 +34,14 @@ export function messageSide(message: ChatMessage, myParties: ChatPartyRef[]): Me
 /** Display name for whoever spoke, preferring the party (the clan) over the
  * individual — in an inter-clan negotiation "Iron Wolves" is the useful
  * attribution and the person is secondary. */
-export function speakerLabel(message: ChatMessage, thread: ChatThread): string {
+export function speakerLabel(message: ChatMessage, thread: ChatThread, t?: Translator): string {
   const party = thread.participants.find(
     (p) => p.party_type === message.party_type && p.party_id === message.party_id,
   );
   const partyName = party?.name;
   const author = message.author_name;
   if (partyName && author) return `${partyName} · ${author}`;
-  return partyName ?? author ?? "Unknown";
+  return partyName ?? author ?? say(t, msg("Unknown"));
 }
 
 /** The other side(s) of the thread — who the viewer is talking to. */
@@ -45,9 +54,9 @@ export function counterparties(thread: ChatThread): ChatPartyRef[] {
   );
 }
 
-export function counterpartyLabel(thread: ChatThread): string {
+export function counterpartyLabel(thread: ChatThread, t?: Translator): string {
   const others = counterparties(thread);
-  if (!others.length) return thread.title ?? "Conversation";
+  if (!others.length) return thread.title ?? say(t, msg("Conversation"));
   return others.map((p) => p.name ?? `#${p.party_id}`).join(", ");
 }
 
@@ -55,45 +64,61 @@ export function counterpartyLabel(thread: ChatThread): string {
  * Human wording for a system entry. The backend stores only a code plus the
  * nouns, so rephrasing any of these never touches a stored row.
  */
-export function systemText(message: ChatMessage): string {
+export function systemText(message: ChatMessage, t?: Translator): string {
   const data = (message.system_data ?? {}) as Record<string, unknown>;
-  const host = str(data.host_group_name) ?? "The host clan";
-  const invited = str(data.invited_group_name) ?? "the invited clan";
-  const event = str(data.event_name) ?? "the event";
+  const host = str(data.host_group_name) ?? say(t, msg("The host clan"));
+  const invited = str(data.invited_group_name) ?? say(t, msg("the invited clan"));
+  const event = str(data.event_name) ?? say(t, msg("the event"));
+  const v = { host, invited, event };
 
   switch (message.system_code) {
     case "invite_sent":
-      return `${host} invited ${invited} to ${event}.`;
+      return say(t, msg("{host} invited {invited} to {event}."), v);
     case "invite_accepted":
-      return `${invited} accepted the challenge.`;
+      return say(t, msg("{invited} accepted the challenge."), v);
     case "invite_declined":
-      return `${invited} declined the challenge.`;
+      return say(t, msg("{invited} declined the challenge."), v);
     case "invite_withdrawn":
-      return `${invited} was removed from ${event}.`;
+      return say(t, msg("{invited} was removed from {event}."), v);
     // web119a: staff-hosted clan-vs-clan.
     case "clan_withdrew":
-      return `${invited} withdrew from ${event}.`;
+      return say(t, msg("{invited} withdrew from {event}."), v);
     case "roster_below_min": {
       const count = num(data.roster_count);
       const min = num(data.roster_min);
       return count != null && min != null
-        ? `${invited} has ${count} of the ${min} players needed for ${event}. Pick more before the start or the clan will be left out.`
-        : `${invited} doesn't have enough players for ${event} yet.`;
+        ? say(
+            t,
+            msg(
+              "{invited} has {count} of the {min} players needed for {event}. Pick more before the start or the clan will be left out.",
+            ),
+            { ...v, count, min },
+          )
+        : say(t, msg("{invited} doesn't have enough players for {event} yet."), v);
     }
     case "clan_dropped": {
       const count = num(data.roster_count);
       const min = num(data.roster_min);
       return count != null && min != null
-        ? `${event} started, and ${invited} had ${count} of the ${min} players needed, so the clan was left out.`
-        : `${event} started without ${invited}: the roster was under the minimum.`;
+        ? say(
+            t,
+            msg(
+              "{event} started, and {invited} had {count} of the {min} players needed, so the clan was left out.",
+            ),
+            { ...v, count, min },
+          )
+        : say(t, msg("{event} started without {invited}: the roster was under the minimum."), v);
     }
     case "event_activated":
-      return `${event} is now live.`;
+      return say(t, msg("{event} is now live."), v);
     case "event_ended":
-      return `${event} has ended.`;
+      return say(t, msg("{event} has ended."), v);
     // web102a: staff DMs + group notices.
     case "staff_dm_opened":
-      return "DropTracker staff opened this conversation. Replies here reach the staff team.";
+      return say(
+        t,
+        msg("DropTracker staff opened this conversation. Replies here reach the staff team."),
+      );
     /**
      * Discord refused to deliver the DM (recipient has DMs closed, or blocked
      * the bot). Both sides of a staff_dm see this exact line, so it has to
@@ -104,19 +129,24 @@ export function systemText(message: ChatMessage): string {
      * all of the meaning.
      */
     case "dm_bounced":
-      return "Discord wouldn't deliver a DM for this conversation — DMs are closed to the DropTracker bot. This page is the only channel now: messages posted here still arrive, but nothing more will show up in Discord.";
+      return say(
+        t,
+        msg(
+          "Discord wouldn't deliver a DM for this conversation — DMs are closed to the DropTracker bot. This page is the only channel now: messages posted here still arrive, but nothing more will show up in Discord.",
+        ),
+      );
     case "notice_raised": {
       const title = str(data.title);
       const body = str(data.body);
       if (title && body) return `${title} — ${body}`;
-      return title ?? body ?? "The bot flagged an issue with this group's setup.";
+      return title ?? body ?? say(t, msg("The bot flagged an issue with this group's setup."));
     }
     case "notice_recurred":
-      return "This issue happened again.";
+      return say(t, msg("This issue happened again."));
     case "notice_resolved":
-      return "This looks fixed now.";
+      return say(t, msg("This looks fixed now."));
     default:
-      return "Something changed on this event.";
+      return say(t, msg("Something changed on this event."));
   }
 }
 
@@ -198,18 +228,22 @@ export function totalUnread(threads: ChatThread[]): number {
 }
 
 /** Whether the composer should be enabled, and why not when it shouldn't be. */
-export function composerState(thread: ChatThread): {
+export function composerState(
+  thread: ChatThread,
+  t?: Translator,
+): {
   enabled: boolean;
   reason: string | null;
 } {
   if (!thread.my_parties.length) {
+    // Staff-only state: stays English.
     return { enabled: false, reason: "You're viewing this conversation as staff." };
   }
   if (thread.status === "archived") {
-    return { enabled: false, reason: "This conversation has been archived." };
+    return { enabled: false, reason: say(t, msg("This conversation has been archived.")) };
   }
   if (!thread.can_post) {
-    return { enabled: false, reason: "This conversation is closed to new messages." };
+    return { enabled: false, reason: say(t, msg("This conversation is closed to new messages.")) };
   }
   return { enabled: true, reason: null };
 }

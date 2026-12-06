@@ -10,6 +10,7 @@
  */
 import { useMemo, useState, type ReactNode } from "react";
 import { rsnIncludes } from "@/lib/rsn";
+import { useT } from "@/lib/i18n/areas/events";
 
 type BaseMember = { player_id: number; player_name: string };
 
@@ -23,6 +24,7 @@ export function SearchInput({
   onChange: (v: string) => void;
   placeholder: string;
 }) {
+  const t = useT();
   return (
     <div className="relative">
       <svg
@@ -48,7 +50,7 @@ export function SearchInput({
         <button
           type="button"
           onClick={() => onChange("")}
-          aria-label="Clear search"
+          aria-label={t("Clear search")}
           className="text-osrs-parchment-dark/50 hover:text-osrs-gold absolute top-1/2 right-2 -translate-y-1/2"
         >
           ✕
@@ -70,6 +72,7 @@ function Pager({
   onPage: (p: number) => void;
   summary: string;
 }) {
+  const t = useT();
   return (
     <div className="flex flex-wrap items-center justify-between gap-2">
       <span className="text-osrs-parchment-dark/50 text-xs">{summary}</span>
@@ -81,10 +84,10 @@ function Pager({
             disabled={page <= 1}
             className="text-osrs-gold-bright disabled:text-osrs-parchment-dark/30 hover:underline"
           >
-            ← Prev
+            {t("← Prev")}
           </button>
           <span className="text-osrs-parchment-dark/60">
-            Page {page} of {totalPages}
+            {t("Page {page} of {totalPages}", { page, totalPages })}
           </span>
           <button
             type="button"
@@ -92,7 +95,7 @@ function Pager({
             disabled={page >= totalPages}
             className="text-osrs-gold-bright disabled:text-osrs-parchment-dark/30 hover:underline"
           >
-            Next →
+            {t("Next →")}
           </button>
         </div>
       )}
@@ -105,9 +108,9 @@ export function EventMemberList<M extends BaseMember>({
   renderRow,
   pageSize = 8,
   listClassName = "space-y-2",
-  searchPlaceholder = "Search players…",
+  searchPlaceholder,
   unit = "player",
-  emptyLabel = "No members yet.",
+  emptyLabel,
 }: {
   members: M[];
   /** Row renderer; must return an `<li>` with a stable `key`. */
@@ -120,6 +123,7 @@ export function EventMemberList<M extends BaseMember>({
   unit?: string;
   emptyLabel?: string;
 }) {
+  const t = useT();
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
   const q = query.trim();
@@ -135,7 +139,7 @@ export function EventMemberList<M extends BaseMember>({
   const showSearch = members.length > pageSize;
 
   if (!members.length) {
-    return <p className="text-osrs-parchment-dark/50 text-sm">{emptyLabel}</p>;
+    return <p className="text-osrs-parchment-dark/50 text-sm">{emptyLabel ?? t("No members yet.")}</p>;
   }
 
   const changeQuery = (v: string) => {
@@ -143,18 +147,25 @@ export function EventMemberList<M extends BaseMember>({
     setPage(1);
   };
 
-  const plural = (n: number) => `${n} ${unit}${n === 1 ? "" : "s"}`;
-  const summary = q ? `${filtered.length} of ${plural(members.length)}` : plural(members.length);
+  const plural = (n: number) =>
+    unit === "member"
+      ? t.plural(n, "{count} member", "{count} members")
+      : unit === "player"
+        ? t.plural(n, "{count} player", "{count} players")
+        : `${n} ${unit}${n === 1 ? "" : "s"}`;
+  const summary = q
+    ? t("{shown} of {total}", { shown: filtered.length, total: plural(members.length) })
+    : plural(members.length);
 
   return (
     <div className="space-y-2">
       {showSearch && (
-        <SearchInput value={query} onChange={changeQuery} placeholder={searchPlaceholder} />
+        <SearchInput value={query} onChange={changeQuery} placeholder={searchPlaceholder ?? t("Search players…")} />
       )}
       {rows.length ? (
         <ul className={listClassName}>{rows.map((m) => renderRow(m))}</ul>
       ) : (
-        <p className="text-osrs-parchment-dark/50 text-sm">No players match “{query}”.</p>
+        <p className="text-osrs-parchment-dark/50 text-sm">{t("No players match “{query}”.", { query })}</p>
       )}
       {(showSearch || totalPages > 1) && (
         <Pager page={current} totalPages={totalPages} onPage={setPage} summary={summary} />

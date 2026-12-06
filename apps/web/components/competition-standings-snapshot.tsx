@@ -12,6 +12,7 @@ import {
   scoreText,
   teamScoreText,
 } from "@/lib/competition";
+import { getT } from "@/lib/i18n/server";
 
 const medals = ["🥇", "🥈", "🥉"];
 
@@ -23,7 +24,8 @@ function Place({ rank }: { rank: number }) {
   );
 }
 
-export function CompetitionStandingsSnapshot({ board }: { board: EventCompetitionBoard }) {
+export async function CompetitionStandingsSnapshot({ board }: { board: EventCompetitionBoard }) {
+  const t = await getT();
   const { competition, standings, totals } = board;
   const metricKind = competition.metric.kind;
   const mode = competition.ranking.mode;
@@ -32,7 +34,7 @@ export function CompetitionStandingsSnapshot({ board }: { board: EventCompetitio
   const teams = isTeamRace(competition) ? (board.teams ?? []) : [];
   // A team race leads with its teams; the player list below it is shorter.
   const top = standings.slice(0, teams.length ? 5 : 10);
-  const summary = metricSummary(competition);
+  const summary = metricSummary(competition, t);
 
   return (
     <div className="border-osrs-bronze/40 bg-osrs-brown-dark/40 rounded border p-4">
@@ -42,33 +44,33 @@ export function CompetitionStandingsSnapshot({ board }: { board: EventCompetitio
           <thead>
             <tr className="border-osrs-bronze/30 text-osrs-parchment-dark/60 border-b text-left text-xs">
               <th className="w-10 px-2 py-1.5 font-normal">#</th>
-              <th className="px-2 py-1.5 font-normal">Team</th>
-              <th className="px-2 py-1.5 text-right font-normal">Score</th>
-              <th className="px-2 py-1.5 text-right font-normal">Top player</th>
+              <th className="px-2 py-1.5 font-normal">{t("Team")}</th>
+              <th className="px-2 py-1.5 text-right font-normal">{t("Score")}</th>
+              <th className="px-2 py-1.5 text-right font-normal">{t("Top player")}</th>
             </tr>
           </thead>
           <tbody>
-            {teams.slice(0, 8).map((t) => (
-              <tr key={t.team_id} className="border-osrs-bronze/15 border-b last:border-b-0">
+            {teams.slice(0, 8).map((team) => (
+              <tr key={team.team_id} className="border-osrs-bronze/15 border-b last:border-b-0">
                 <td className="px-2 py-1.5">
-                  <Place rank={t.rank} />
+                  <Place rank={team.rank} />
                 </td>
                 <td className="text-osrs-parchment px-2 py-1.5 font-medium">
-                  {t.color && (
+                  {team.color && (
                     <span
                       aria-hidden
                       className="mr-1.5 inline-block h-2.5 w-2.5 rounded-full align-middle"
-                      style={{ backgroundColor: t.color }}
+                      style={{ backgroundColor: team.color }}
                     />
                   )}
-                  {t.name}
+                  {team.name}
                 </td>
                 <td className="text-osrs-gold-bright px-2 py-1.5 text-right font-medium tabular-nums">
-                  {t.score_text ?? teamScoreText(t.score, competition)}
+                  {team.score_text ?? teamScoreText(team.score, competition, t)}
                 </td>
                 <td className="text-osrs-parchment-dark/80 px-2 py-1.5 text-right">
-                  {t.top_player
-                    ? `${t.top_player.player_name} (${scoreText(t.top_player.value, mode, metricKind)})`
+                  {team.top_player
+                    ? `${team.top_player.player_name} (${scoreText(team.top_player.value, mode, metricKind, t)})`
                     : "—"}
                 </td>
               </tr>
@@ -80,12 +82,12 @@ export function CompetitionStandingsSnapshot({ board }: { board: EventCompetitio
         <thead>
           <tr className="border-osrs-bronze/30 text-osrs-parchment-dark/60 border-b text-left text-xs">
             <th className="w-10 px-2 py-1.5 font-normal">#</th>
-            <th className="px-2 py-1.5 font-normal">Player</th>
+            <th className="px-2 py-1.5 font-normal">{t("Player")}</th>
             <th className="px-2 py-1.5 text-right font-normal">
-              {metricKind === "skill" ? "XP gained" : "KC gained"}
+              {metricKind === "skill" ? t("XP gained") : t("KC gained")}
             </th>
-            {hasBonuses && <th className="px-2 py-1.5 text-right font-normal">Bonus</th>}
-            {pointsMode && <th className="px-2 py-1.5 text-right font-normal">Points</th>}
+            {hasBonuses && <th className="px-2 py-1.5 text-right font-normal">{t("Bonus")}</th>}
+            {pointsMode && <th className="px-2 py-1.5 text-right font-normal">{t("Points")}</th>}
           </tr>
         </thead>
         <tbody>
@@ -106,7 +108,7 @@ export function CompetitionStandingsSnapshot({ board }: { board: EventCompetitio
                 )}
               </td>
               <td className="text-osrs-parchment px-2 py-1.5 text-right tabular-nums">
-                {formatGained(row.gained, metricKind)}
+                {formatGained(row.gained, metricKind, t)}
               </td>
               {hasBonuses && (
                 <td className="text-osrs-parchment-dark/80 px-2 py-1.5 text-right tabular-nums">
@@ -123,10 +125,12 @@ export function CompetitionStandingsSnapshot({ board }: { board: EventCompetitio
         </tbody>
       </table>
       <p className="text-osrs-parchment-dark/50 mt-2 text-xs">
-        {totals.participants} player{totals.participants === 1 ? "" : "s"} ·{" "}
-        {formatGained(totals.gained, metricKind)} gained
-        {standings.length > top.length ? ` · +${standings.length - top.length} more on the site` : ""}
-        {competition.wom ? " · via WiseOldMan" : ""}
+        {t.plural(totals.participants, "{count} player", "{count} players")} ·{" "}
+        {t("{amount} gained", { amount: formatGained(totals.gained, metricKind, t) })}
+        {standings.length > top.length
+          ? ` · ${t("+{count} more on the site", { count: standings.length - top.length })}`
+          : ""}
+        {competition.wom ? ` · ${t("via WiseOldMan")}` : ""}
       </p>
     </div>
   );

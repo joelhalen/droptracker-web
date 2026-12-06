@@ -12,8 +12,10 @@ import type { Route } from "next";
 import { PageBlockSchema, type PageBlock, type PageLayout, type PageTheme } from "@droptracker/api-types";
 import type { api } from "@/lib/api";
 import { BLOCK_DEF } from "@/lib/page-layout/catalog";
+import { msg, type Translator } from "@/lib/i18n";
+import { getT } from "@/lib/i18n/server";
 import { entityPath } from "@/lib/slug";
-import { SOON_BADGE, SOON_TITLE, STATE_SYNC_RELEASED } from "@/lib/plugin-features";
+import { SOON_BADGE, soonTitle, STATE_SYNC_RELEASED } from "@/lib/plugin-features";
 import { momDelta, percentileHint } from "@/lib/player-profile";
 import { SITE_IMG_BASE, caTierIcon } from "@/lib/player-progress";
 import { AccountTypeBadge } from "@/components/account-type-badge";
@@ -43,7 +45,8 @@ export type PlayerPageContext = {
   overview?: Awaited<ReturnType<Api["playerOverview"]>> | null;
 };
 
-function PlayerHeader({ ctx, theme }: { ctx: PlayerPageContext; theme: PageTheme }) {
+async function PlayerHeader({ ctx, theme }: { ctx: PlayerPageContext; theme: PageTheme }) {
+  const t = await getT();
   const { player } = ctx;
   const centered = theme.header_style === "centered";
   const banner = theme.header_style === "banner";
@@ -58,13 +61,13 @@ function PlayerHeader({ ctx, theme }: { ctx: PlayerPageContext; theme: PageTheme
       {player.name}
       <AccountTypeBadge type={player.account_type} />
       {player.is_supporter && (
-        <Badge variant="gold" title="This player supports DropTracker">
+        <Badge variant="gold" title={t("This player supports DropTracker")}>
           ★ Supporter
         </Badge>
       )}
     </h1>
   );
-  const facts = playerFacts(ctx);
+  const facts = playerFacts(ctx, t);
   const subtitle = theme.show_description ? (
     facts.length > 0 ? (
       // What you would glance at on an account in game: levels, combat
@@ -85,7 +88,7 @@ function PlayerHeader({ ctx, theme }: { ctx: PlayerPageContext; theme: PageTheme
         ))}
       </ul>
     ) : (
-      <p className={`text-sm ${banner ? "text-white/85" : "text-osrs-parchment-dark/80"}`}>Old School RuneScape player</p>
+      <p className={`text-sm ${banner ? "text-white/85" : "text-osrs-parchment-dark/80"}`}>{t("Old School RuneScape player")}</p>
     )
   ) : null;
 
@@ -116,16 +119,16 @@ function PlayerHeader({ ctx, theme }: { ctx: PlayerPageContext; theme: PageTheme
 type PlayerFact = { label: string; value: string; icon: string; title?: string };
 
 /** The header's one-line summary, from whatever the account has synced. */
-function playerFacts(ctx: PlayerPageContext): PlayerFact[] {
+function playerFacts(ctx: PlayerPageContext, t: Translator): PlayerFact[] {
   const out: PlayerFact[] = [];
   const skills = ctx.overview?.skills;
   const combatLevel = skills?.combat_level ?? ctx.achievements?.combat_level;
   if (combatLevel != null) {
-    out.push({ label: "combat", value: String(combatLevel), icon: `${SITE_IMG_BASE}/metrics/attack.png` });
+    out.push({ label: t("combat"), value: String(combatLevel), icon: `${SITE_IMG_BASE}/metrics/attack.png` });
   }
   if (skills?.has_data && skills.total_level != null) {
     out.push({
-      label: "total level",
+      label: t("total level"),
       value: skills.total_level.toLocaleString("en-US"),
       icon: `${SITE_IMG_BASE}/metrics/overall.png`,
     });
@@ -133,17 +136,17 @@ function playerFacts(ctx: PlayerPageContext): PlayerFact[] {
   const ca = ctx.achievements?.combat_achievements;
   if (ca?.points != null && ca.points > 0) {
     out.push({
-      label: ca.tier ? `${ca.tier} combat achievements` : "combat achievement points",
+      label: ca.tier ? t("{tier} combat achievements", { tier: ca.tier }) : t("combat achievement points"),
       value: ca.points.toLocaleString("en-US"),
       icon: caTierIcon(ca.tier) ?? "/osrs/ca.png",
-      title: `${ca.points.toLocaleString("en-US")} combat achievement points`,
+      title: t("{points} combat achievement points", { points: ca.points.toLocaleString("en-US") }),
     });
   }
   const clog = ctx.collectionLog;
   const slots = clog?.has_synced ? (clog.slots ?? clog.obtained_unique) : null;
   if (slots != null && slots > 0) {
     out.push({
-      label: "collection log slots",
+      label: t("collection log slots"),
       value: slots.toLocaleString("en-US"),
       icon: `${SITE_IMG_BASE}/itemdb/22711.png`,
     });
@@ -151,35 +154,35 @@ function playerFacts(ctx: PlayerPageContext): PlayerFact[] {
   return out;
 }
 
-function playerLinks(ctx: PlayerPageContext, keys: readonly string[]): LinkItem[] {
+function playerLinks(ctx: PlayerPageContext, keys: readonly string[], t: Translator): LinkItem[] {
   const { player, collectionLog, achievements } = ctx;
   const soon = (synced?: boolean) =>
     !STATE_SYNC_RELEASED && !synced ? (
-      <Badge variant="neutral" size="sm" title={SOON_TITLE}>
-        {SOON_BADGE}
+      <Badge variant="neutral" size="sm" title={soonTitle(t)}>
+        {t(SOON_BADGE)}
       </Badge>
     ) : undefined;
   const all: Record<string, LinkItem> = {
     collection_log: {
       key: "collection_log",
-      label: "Collection log",
+      label: t("Collection log"),
       href: `/players/${player.id}/collection-log`,
       badge: soon(collectionLog?.has_synced),
     },
     achievements: {
       key: "achievements",
-      label: "Achievements",
+      label: t("Achievements"),
       href: `/players/${player.id}/achievements`,
       badge: soon(achievements?.has_synced),
     },
     // The recap is generated on first view, so this link is the only way
     // most players will ever discover they have one.
-    recap: { key: "recap", label: "Monthly recap", href: `/players/${player.id}/recap` },
+    recap: { key: "recap", label: t("Monthly recap"), href: `/players/${player.id}/recap` },
   };
   return keys.map((k) => all[k]).filter((x): x is LinkItem => x != null);
 }
 
-function PlayerStatTiles({
+async function PlayerStatTiles({
   ctx,
   stats,
   stacked,
@@ -192,17 +195,18 @@ function PlayerStatTiles({
   columns?: string;
   tileStyle?: string;
 }) {
+  const t = await getT();
   const { collectionLog: clog, achievements: ach, pvp } = ctx;
   const { player } = ctx;
-  const pctHint = percentileHint(player.global_rank, player.ranked_players);
-  const delta = momDelta(player.total_loot?.value, player.previous_month_loot?.value);
+  const pctHint = percentileHint(player.global_rank, player.ranked_players, t);
+  const delta = momDelta(player.total_loot?.value, player.previous_month_loot?.value, t);
   const tiles = stats.map((key) => {
     switch (key) {
       case "monthly_loot":
         return (
           <StatTile
             key={key}
-            label="Monthly loot"
+            label={t("Monthly loot")}
             value={
               player.total_loot ? (
                 <CountUp value={player.total_loot.value} formatted={player.total_loot.value_formatted} />
@@ -217,7 +221,7 @@ function PlayerStatTiles({
         return (
           <StatTile
             key={key}
-            label="Global rank"
+            label={t("Global rank")}
             value={player.global_rank != null ? `#${player.global_rank}` : "—"}
             hint={pctHint}
           />
@@ -226,7 +230,7 @@ function PlayerStatTiles({
         // Renders nothing for players outside a clan that runs points.
         return <SitePlayerClanPoints key={key} playerId={player.id} />;
       case "last_month_loot":
-        return <StatTile key={key} label="Last month" value={player.previous_month_loot?.value_formatted ?? "—"} />;
+        return <StatTile key={key} label={t("Last month")} value={player.previous_month_loot?.value_formatted ?? "—"} />;
       case "clog_slots": {
         // The game's own slot count when the log has been synced, else what
         // we've recorded (see the obtained/obtained_unique note in memory).
@@ -235,9 +239,9 @@ function PlayerStatTiles({
         return (
           <StatTile
             key={key}
-            label="Collection log"
+            label={t("Collection log")}
             value={have != null && clog?.has_synced ? have.toLocaleString() : "—"}
-            hint={have != null && of && clog?.has_synced ? `of ${of.toLocaleString()} slots` : undefined}
+            hint={have != null && of && clog?.has_synced ? t("of {total} slots", { total: of.toLocaleString() }) : undefined}
           />
         );
       }
@@ -246,9 +250,9 @@ function PlayerStatTiles({
         return (
           <StatTile
             key={key}
-            label="Combat achievements"
+            label={t("Combat achievements")}
             value={ca?.tasks_completed != null ? ca.tasks_completed.toLocaleString() : "—"}
-            hint={ca?.total ? `of ${ca.total.toLocaleString()} tasks` : undefined}
+            hint={ca?.total ? t("of {total} tasks", { total: ca.total.toLocaleString() }) : undefined}
           />
         );
       }
@@ -258,25 +262,25 @@ function PlayerStatTiles({
         return (
           <StatTile
             key={key}
-            label="Quests"
+            label={t("Quests")}
             value={q && ach?.has_synced ? q.finished.toLocaleString() : "—"}
-            hint={q && total ? `of ${total} done` : undefined}
+            hint={q && total ? t("of {total} done", { total }) : undefined}
           />
         );
       }
       case "combat_level":
-        return <StatTile key={key} label="Combat level" value={ach?.combat_level != null ? String(ach.combat_level) : "—"} />;
+        return <StatTile key={key} label={t("Combat level")} value={ach?.combat_level != null ? String(ach.combat_level) : "—"} />;
       case "pbs_count":
-        return <StatTile key={key} label="Personal bests" value={String(player.personal_bests?.length ?? 0)} />;
+        return <StatTile key={key} label={t("Personal bests")} value={String(player.personal_bests?.length ?? 0)} />;
       case "badges_count":
-        return <StatTile key={key} label="Badges" value={String(player.badges?.length ?? 0)} />;
+        return <StatTile key={key} label={t("Badges")} value={String(player.badges?.length ?? 0)} />;
       case "pvp_kills":
-        return <StatTile key={key} label="PvP kills this month" value={pvp ? String(pvp.stats.kills ?? 0) : "—"} />;
+        return <StatTile key={key} label={t("PvP kills this month")} value={pvp ? String(pvp.stats.kills ?? 0) : "—"} />;
       case "top_npc":
         return (
           <StatTile
             key={key}
-            label="Top NPC"
+            label={t("Top NPC")}
             // A boss name is prose, not a figure.
             value={<span className="text-lg leading-snug font-semibold">{player.top_npc ?? "—"}</span>}
           />
@@ -296,21 +300,22 @@ function PlayerStatTiles({
   return <div data-pl-stats={tileStyle} className={`grid gap-3 ${cols}`}>{tiles}</div>;
 }
 
-function ProgressList({
+async function ProgressList({
   rows,
   headline,
 }: {
   rows: { name: string; done: number; total: number }[];
   headline?: { done: number; total: number };
 }) {
-  const pct = (d: number, t: number) => (t > 0 ? Math.min(100, (d / t) * 100) : 0);
+  const t = await getT();
+  const pct = (d: number, total: number) => (total > 0 ? Math.min(100, (d / total) * 100) : 0);
   return (
     <div className="space-y-3">
       {headline && (
         <div className="flex items-baseline justify-between">
           <span className="text-osrs-gold-bright text-2xl font-bold">{Math.round(pct(headline.done, headline.total))}%</span>
           <span className="text-osrs-parchment-dark/70 text-sm">
-            {headline.done.toLocaleString()} of {headline.total.toLocaleString()}
+            {t("{done} of {total}", { done: headline.done.toLocaleString(), total: headline.total.toLocaleString() })}
           </span>
         </div>
       )}
@@ -335,13 +340,13 @@ function ProgressList({
   );
 }
 
-function renderPlayerBlock(block: PageBlock, ctx: PlayerPageContext, light: boolean): ReactNode | null {
+function renderPlayerBlock(block: PageBlock, ctx: PlayerPageContext, light: boolean, t: Translator): ReactNode | null {
   const shared = renderSharedBlock(block, { light });
   if (shared !== undefined) return shared;
   const { player } = ctx;
   switch (block.type) {
     case "player_links":
-      return <LinkRow items={playerLinks(ctx, block.items)} style={block.style} align={block.align} />;
+      return <LinkRow items={playerLinks(ctx, block.items, t)} style={block.style} align={block.align} />;
     case "player_showcase":
       // Character beside the account tabs: collection log, combat
       // achievements and diaries in one place.
@@ -365,7 +370,7 @@ function renderPlayerBlock(block: PageBlock, ctx: PlayerPageContext, light: bool
       const clog = ctx.collectionLog;
       if (!clog?.has_synced || clog.tabs.length === 0) return null;
       if (block.view === "browser") return <CollectionLogBrowser tabs={clog.tabs} details={clog.details} />;
-      return <ProgressList rows={clog.tabs.map((t) => ({ name: t.name, done: t.obtained, total: t.total }))} />;
+      return <ProgressList rows={clog.tabs.map((tab) => ({ name: tab.name, done: tab.obtained, total: tab.total }))} />;
     }
     case "player_ca": {
       const ca = ctx.achievements?.combat_achievements;
@@ -373,7 +378,7 @@ function renderPlayerBlock(block: PageBlock, ctx: PlayerPageContext, light: bool
       if (block.view === "browser") return <CombatAchievementsBrowser combat={ca} />;
       return (
         <ProgressList
-          rows={(ca.tiers ?? []).map((t) => ({ name: t.tier, done: t.completed, total: t.total }))}
+          rows={(ca.tiers ?? []).map((tier) => ({ name: tier.tier, done: tier.completed, total: tier.total }))}
           headline={ca.tasks_completed != null && ca.total ? { done: ca.tasks_completed, total: ca.total } : undefined}
         />
       );
@@ -383,20 +388,20 @@ function renderPlayerBlock(block: PageBlock, ctx: PlayerPageContext, light: bool
       if (!a?.has_synced) return null;
       const q = a.quests;
       const totals = [0, 1, 2, 3].map((tier) =>
-        a.diaries.reduce((sum, area) => sum + (area.tiers.find((t) => t.tier === tier)?.completed ?? 0), 0),
+        a.diaries.reduce((sum, area) => sum + (area.tiers.find((row) => row.tier === tier)?.completed ?? 0), 0),
       );
       return (
         <div className="space-y-4">
           {q && (
             <div className="grid grid-cols-3 gap-3">
-              <StatTile label="Finished" value={String(q.finished)} />
-              <StatTile label="In progress" value={String(q.in_progress)} />
-              <StatTile label="Not started" value={String(q.not_started)} />
+              <StatTile label={t("Finished")} value={String(q.finished)} />
+              <StatTile label={t("In progress")} value={String(q.in_progress)} />
+              <StatTile label={t("Not started")} value={String(q.not_started)} />
             </div>
           )}
           {a.diaries.length > 0 && (
             <div>
-              <div className="text-osrs-parchment-dark/60 mb-1.5 text-xs tracking-wide uppercase">Diary tasks done</div>
+              <div className="text-osrs-parchment-dark/60 mb-1.5 text-xs tracking-wide uppercase">{t("Diary tasks done")}</div>
               <div className="grid grid-cols-4 gap-3">
                 {["Easy", "Medium", "Hard", "Elite"].map((name, i) => (
                   <StatTile key={name} label={name} value={String(totals[i] ?? 0)} />
@@ -413,7 +418,7 @@ function renderPlayerBlock(block: PageBlock, ctx: PlayerPageContext, light: bool
       return (player.personal_bests?.length ?? 0) > 0 ? (
         <div>
           <div className="mb-2 flex justify-end">
-            <Badge variant="sky">{player.personal_bests!.length} bosses</Badge>
+            <Badge variant="sky">{t.plural(player.personal_bests!.length, "{count} boss", "{count} bosses")}</Badge>
           </div>
           <PersonalBestsGrid pbs={player.personal_bests!} initial={block.limit} />
         </div>
@@ -457,22 +462,22 @@ function renderPlayerBlock(block: PageBlock, ctx: PlayerPageContext, light: bool
 }
 
 const EMPTY_HINT: Partial<Record<string, string>> = {
-  personal_bests: "Shows once the player sets a personal best.",
-  top_bosses: "Shows once loot comes in this month.",
-  player_groups: "Shows when the player is in a clan.",
-  player_pvp: "Shows after a first PvP kill or death.",
-  player_recent_drops: "Shows once the player submits loot.",
-  player_badges: "Shows once the player earns a badge.",
-  player_clog: "Shows once the collection log syncs from the plugin.",
-  player_ca: "Shows once combat achievements sync from the plugin.",
-  player_quests: "Shows once quests and diaries sync from the plugin.",
-  player_highlights: "Shows once the player gets the chosen kinds of loot.",
-  markdown: "Write something in the settings.",
-  image: "Add an image address in the settings.",
-  buttons: "Add a button in the settings.",
+  personal_bests: msg("Shows once the player sets a personal best."),
+  top_bosses: msg("Shows once loot comes in this month."),
+  player_groups: msg("Shows when the player is in a clan."),
+  player_pvp: msg("Shows after a first PvP kill or death."),
+  player_recent_drops: msg("Shows once the player submits loot."),
+  player_badges: msg("Shows once the player earns a badge."),
+  player_clog: msg("Shows once the collection log syncs from the plugin."),
+  player_ca: msg("Shows once combat achievements sync from the plugin."),
+  player_quests: msg("Shows once quests and diaries sync from the plugin."),
+  player_highlights: msg("Shows once the player gets the chosen kinds of loot."),
+  markdown: msg("Write something in the settings."),
+  image: msg("Add an image address in the settings."),
+  buttons: msg("Add a button in the settings."),
 };
 
-export function PlayerPageView({
+export async function PlayerPageView({
   layout,
   ctx,
   preview = false,
@@ -481,6 +486,7 @@ export function PlayerPageView({
   ctx: PlayerPageContext;
   preview?: boolean;
 }) {
+  const t = await getT();
   const blocks: ReactNode[] = [];
   for (const raw of layout.blocks) {
     const parsed = PageBlockSchema.safeParse(raw);
@@ -489,19 +495,19 @@ export function PlayerPageView({
     const def = BLOCK_DEF[block.type];
     if (!def || def.scope === "group") continue;
     const light = LIGHT_SURFACES.has(block.surface);
-    let content = renderPlayerBlock(block, ctx, light);
+    let content = renderPlayerBlock(block, ctx, light, t);
     if (content == null) {
       if (!preview) continue;
-      content = <PreviewPlaceholder label={def.label} hint={EMPTY_HINT[block.type] ?? "Nothing to show yet."} />;
+      content = <PreviewPlaceholder label={t(def.label)} hint={t(EMPTY_HINT[block.type] ?? "Nothing to show yet.")} />;
     }
     blocks.push(
       <BlockSlot
         key={block.id}
         id={block.id}
-        label={def.label}
+        label={t(def.label)}
         width={block.width}
         surface={block.surface}
-        title={block.title}
+        title={block.title ? t(block.title) : block.title}
         hideOn={block.hide_on}
         preview={preview}
       >

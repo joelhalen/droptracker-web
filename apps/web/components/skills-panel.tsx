@@ -8,6 +8,7 @@
  */
 import type { PlayerOverview, XpGains } from "@droptracker/api-types";
 import { SKILL_ORDER, compactNumber, skillLabel } from "@/lib/player-progress";
+import { useT } from "@/lib/i18n/areas/players";
 
 type Skills = PlayerOverview["skills"];
 
@@ -21,6 +22,7 @@ export function SkillsPanel({
   gains?: XpGains | null;
   imgBase: string;
 }) {
+  const t = useT();
   const bySkill = new Map(skills.skills.map((s) => [s.skill, s]));
   return (
     <div>
@@ -79,7 +81,7 @@ export function SkillsPanel({
       </div>
       <div className="font-osrs text-osrs-parchment-dark/80 mt-2 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-1 text-sm">
         <span>
-          Total level{" "}
+          {t("Total level")}{" "}
           <span className="text-osrs-gold-bright">
             {skills.total_level?.toLocaleString("en-US") ?? "—"}
           </span>
@@ -90,7 +92,7 @@ export function SkillsPanel({
           </span>
         )}
         <span>
-          Total XP{" "}
+          {t("Total XP")}{" "}
           <span className="text-osrs-gold-bright">
             {skills.total_xp != null ? compactNumber(skills.total_xp) : "—"}
           </span>

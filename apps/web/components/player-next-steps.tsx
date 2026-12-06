@@ -1,6 +1,7 @@
 import type { Route } from "next";
 import Link from "next/link";
 import { Card } from "@/components/ui";
+import { getT } from "@/lib/i18n/server";
 
 /** Global group id: every player is in it, so it doesn't count as a clan. */
 const GLOBAL_GROUP_ID = 2;
@@ -11,7 +12,7 @@ type Step = { title: string; hint: string; done: boolean; href: string; cta: str
  * First-run checklist on the dashboard: what a new player should do, in
  * order. Hidden once they have a linked account and a clan.
  */
-export function PlayerNextSteps({
+export async function PlayerNextSteps({
   players,
   groups,
 }: {
@@ -21,56 +22,57 @@ export function PlayerNextSteps({
   const hasAccount = players.length > 0;
   const hasClan = groups.some((g) => g.id !== GLOBAL_GROUP_ID);
   if (hasAccount && hasClan) return null;
+  const t = await getT();
 
   const steps: Step[] = [
     {
-      title: "Install the RuneLite plugin",
-      hint: "Search DropTracker in the Plugin Hub. Tracking starts as soon as it's on.",
+      title: t("Install the RuneLite plugin"),
+      hint: t("Search DropTracker in the Plugin Hub. Tracking starts as soon as it's on."),
       done: hasAccount,
       href: "/runelite",
-      cta: "Get the plugin",
+      cta: t("Get the plugin"),
       external: true,
     },
     {
-      title: "Optional: turn on Use API",
-      hint: "In the plugin's settings, under Advanced. Adds live boards, lookups and in-game event updates.",
+      title: t("Optional: turn on Use API"),
+      hint: t("In the plugin's settings, under Advanced. Adds live boards, lookups and in-game event updates."),
       done: false,
       href: "/docs/runelite-plugin#api-connections-recommended",
-      cta: "How",
+      cta: t("How"),
     },
     {
-      title: "Claim your RuneScape name",
-      hint: "Links your drops to you, so they ping you and show on your profile.",
+      title: t("Claim your RuneScape name"),
+      hint: t("Links your drops to you, so they ping you and show on your profile."),
       done: hasAccount,
       href: "#claim",
-      cta: "Claim below",
+      cta: t("Claim below"),
     },
     {
-      title: "Make your profile yours",
-      hint: "Pick the blocks, colours and banner on your public profile.",
+      title: t("Make your profile yours"),
+      hint: t("Pick the blocks, colours and banner on your public profile."),
       done: false,
       href: hasAccount ? `/profile-builder/${players[0]!.id}` : "/docs/link-account",
-      cta: hasAccount ? "Customize" : "Learn more",
+      cta: hasAccount ? t("Customize") : t("Learn more"),
     },
     {
-      title: "Choose your pings and privacy",
-      hint: "Decide when the bot pings you and where your drops are shown.",
+      title: t("Choose your pings and privacy"),
+      hint: t("Decide when the bot pings you and where your drops are shown."),
       done: false,
       href: "/settings",
-      cta: "Settings",
+      cta: t("Settings"),
     },
     {
-      title: hasClan ? "You're in a clan" : "Join or start a clan",
-      hint: "Clan members share a lootboard, points, events and Discord posts. Clans add you from their Wise Old Man group.",
+      title: hasClan ? t("You're in a clan") : t("Join or start a clan"),
+      hint: t("Clan members share a lootboard, points, events and Discord posts. Clans add you from their Wise Old Man group."),
       done: hasClan,
       href: "/groups/new",
-      cta: "Start a clan",
+      cta: t("Start a clan"),
     },
   ];
 
   return (
     <Card>
-      <h2 className="text-osrs-gold mb-3 text-lg font-semibold">Next steps</h2>
+      <h2 className="text-osrs-gold mb-3 text-lg font-semibold">{t("Next steps")}</h2>
       <ol className="divide-osrs-bronze/20 divide-y">
         {steps.map((s, i) => (
           <li key={s.title} className="flex flex-wrap items-start gap-3 py-2.5">

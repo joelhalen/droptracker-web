@@ -11,8 +11,10 @@ import { recapView, type RecapView } from "@/lib/activity/api";
 import { SITE_ORIGIN } from "@/lib/activity/external-url";
 import { useActivityNav } from "@/lib/activity/nav";
 import { BackBar, EmptyNote, ErrorNote, ExternalButton, LoadingBlock } from "@/components/activity/bits";
+import { useT } from "@/lib/i18n/areas/activity";
 
 export function RecapPanel({ scope, id }: { scope: "group" | "player"; id: number }) {
+  const t = useT();
   const [period, setPeriod] = useState<string | undefined>(undefined);
   const [view, setView] = useState<RecapView | null>(null);
   const [failed, setFailed] = useState(false);
@@ -65,19 +67,23 @@ export function RecapPanel({ scope, id }: { scope: "group" | "player"; id: numbe
         </div>
       )}
       {failed ? (
-        <ErrorNote>Couldn&apos;t load this recap.</ErrorNote>
+        <ErrorNote>{t("Couldn't load this recap.")}</ErrorNote>
       ) : !view ? (
         <LoadingBlock rows={6} />
       ) : !view.recap ? (
         <EmptyNote>
           {scope === "group"
-            ? "No recaps yet. A clan's card is made at the end of each month once it has tracked loot."
-            : "Not enough tracked activity for a recap this month yet."}
+            ? t(
+                "No recaps yet. A clan's card is made at the end of each month once it has tracked loot.",
+              )
+            : t("Not enough tracked activity for a recap this month yet.")}
         </EmptyNote>
       ) : (
         <>
           <RecapCard recap={view.recap} fluid />
-          {shown && <ExternalButton href={sitePath}>Open this recap on droptracker.io</ExternalButton>}
+          {shown && (
+            <ExternalButton href={sitePath}>{t("Open this recap on droptracker.io")}</ExternalButton>
+          )}
         </>
       )}
     </div>
@@ -86,10 +92,11 @@ export function RecapPanel({ scope, id }: { scope: "group" | "player"; id: numbe
 
 /** Pushed view: a player's recap (from their profile). */
 export function PlayerRecapView({ id, name }: { id: number; name?: string }) {
+  const t = useT();
   const nav = useActivityNav();
   return (
     <div>
-      <BackBar title={name ? `${name}'s recap` : "Recap"} onBack={nav.pop} />
+      <BackBar title={name ? t("{name}'s recap", { name }) : t("Recap")} onBack={nav.pop} />
       <RecapPanel scope="player" id={id} />
     </div>
   );

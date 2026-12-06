@@ -34,6 +34,7 @@ import {
 } from "@droptracker/api-types";
 import { api } from "@/lib/api";
 import { getUser } from "@/lib/auth";
+import { getT } from "@/lib/i18n/server";
 
 /**
  * Cheap "is there a session?" gate. Deliberately NOT `requireUser`, which
@@ -43,7 +44,7 @@ import { getUser } from "@/lib/auth";
  */
 async function assertSignedIn() {
   const user = await getUser();
-  if (!user) throw new Error("Sign in to use support.");
+  if (!user) throw new Error((await getT())("Sign in to use support."));
   return user;
 }
 

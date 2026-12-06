@@ -1,6 +1,7 @@
 import type { Route } from "next";
 import Link from "next/link";
 import { ACCOUNT_TYPE_FILTERS, type AccountTypeFilter } from "@/lib/account-types";
+import type { Translator } from "@/lib/i18n";
 
 /**
  * "All players · Regular · All irons · Ironman · …" pill row for player
@@ -17,6 +18,7 @@ export function AccountTypeFilterBar({
   options = ACCOUNT_TYPE_FILTERS,
   size = "md",
   className = "",
+  t,
 }: {
   active: string | null;
   hrefFor?: (key: string | null) => string;
@@ -25,14 +27,16 @@ export function AccountTypeFilterBar({
   options?: readonly AccountTypeFilter[];
   size?: "sm" | "md";
   className?: string;
+  /** The caller's translator (server `getT` or a client `useT`); English without it. */
+  t?: Translator;
 }) {
   const items: Array<{ key: string | null; label: string; icon?: string }> = [
-    { key: null, label: "All players" },
-    ...options,
+    { key: null, label: t ? t("All players") : "All players" },
+    ...options.map((o) => ({ ...o, label: t ? t(o.label) : o.label })),
   ];
   const pad = size === "sm" ? "px-2.5 py-1 text-xs" : "px-3 py-1.5 text-sm";
   return (
-    <div role="group" aria-label="Account type" className={`flex flex-wrap items-center gap-1 ${className}`}>
+    <div role="group" aria-label={t ? t("Account type") : "Account type"} className={`flex flex-wrap items-center gap-1 ${className}`}>
       {items.map((it) => {
         const on = it.key === active;
         const cls = `inline-flex items-center gap-1.5 rounded ${pad} transition-colors ${

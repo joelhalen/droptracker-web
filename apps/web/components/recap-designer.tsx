@@ -38,6 +38,8 @@ import {
 } from "@droptracker/api-types";
 import { Alert, Badge, Button, Card, Input, Select, Textarea, ToggleChip, cn } from "@/components/ui";
 import { RecapCard, formatPeriod } from "@/components/recap-card";
+import { msg, rich } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/groups";
 import {
   bodySections,
   cardAvailability,
@@ -68,18 +70,32 @@ import {
 type Scope = "default" | "month";
 
 const COUNT_LABELS: Record<RecapCountKey, string> = {
-  gallery: "Loot gallery items",
-  members: "Top members",
-  sources: "Top sources",
-  skills: "Skills",
-  bosses: "Boss kills",
-  pets: "New pets",
+  gallery: msg("Loot gallery items"),
+  members: msg("Top members"),
+  sources: msg("Top sources"),
+  skills: msg("Skills"),
+  bosses: msg("Boss kills"),
+  pets: msg("New pets"),
 };
 
 const REVIEW_OPTIONS = [
-  { value: "off", label: "Post automatically", hint: "The card goes out on the 1st at your post time." },
-  { value: "notify", label: "Message admins first", hint: "Admins get a Discord DM with a link here when the card is ready, then it posts on time." },
-  { value: "approve", label: "Wait for approval", hint: "Admins get a DM, and nothing is posted until one of you approves it." },
+  {
+    value: "off",
+    label: msg("Post automatically"),
+    hint: msg("The card goes out on the 1st at your post time."),
+  },
+  {
+    value: "notify",
+    label: msg("Message admins first"),
+    hint: msg(
+      "Admins get a Discord DM with a link here when the card is ready, then it posts on time.",
+    ),
+  },
+  {
+    value: "approve",
+    label: msg("Wait for approval"),
+    hint: msg("Admins get a DM, and nothing is posted until one of you approves it."),
+  },
 ] as const;
 
 function fmtWhen(iso: string | null | undefined): string | null {
@@ -146,6 +162,7 @@ export function RecapDesigner({
   monthState: RecapDesignAdmin;
   defaultState: RecapDesignAdmin;
 }) {
+  const t = useT();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
 
@@ -168,19 +185,22 @@ export function RecapDesigner({
   const dirty = !designsEqual(draft, baseline);
   const avail = useMemo(() => cardAvailability(recap), [recap]);
   const posted = monthState.post?.posted ?? false;
-  const monthLabel = formatPeriod(period);
+  const monthLabel = formatPeriod(period, t);
   const update = (fn: (d: RecapDesign) => RecapDesign) => setDraft((d) => fn(d));
 
   // What the month will actually use once saved: editing the default only
   // shows on this month's card when the month has no design of its own.
   const effectiveNote =
     scope === "default" && hasMonth
-      ? `${monthLabel} has its own design, so these defaults apply to other months. Switch to "Only ${monthLabel}" to edit it.`
+      ? t(
+          '{month} has its own design, so these defaults apply to other months. Switch to "Only {month}" to edit it.',
+          { month: monthLabel },
+        )
       : null;
 
   function switchScope(next: Scope) {
     if (next === scope) return;
-    if (dirty && !window.confirm("You have unsaved changes. Discard them?")) return;
+    if (dirty && !window.confirm(t("You have unsaved changes. Discard them?"))) return;
     setScope(next);
     // Starting a month design from scratch copies what the month shows now.
     setDraft(next === "month" ? (hasMonth ? saved.month : saved.default) : saved.default);
@@ -203,8 +223,10 @@ export function RecapDesigner({
       setMessage({
         kind: "success",
         text: posted
-          ? "Saved. The card on the site updates within a minute. Use “Update the Discord post” to change the message too."
-          : "Saved. The card on the site updates within a minute.",
+          ? t(
+              "Saved. The card on the site updates within a minute. Use “Update the Discord post” to change the message too.",
+            )
+          : t("Saved. The card on the site updates within a minute."),
       });
       router.refresh();
     });
@@ -212,8 +234,11 @@ export function RecapDesigner({
 
   function reset() {
     const target = scope === "month" ? period : "";
-    const what = scope === "month" ? `${monthLabel}'s own design (it will use your clan default)` : "your clan default (back to the standard card)";
-    if (!window.confirm(`Remove ${what}?`)) return;
+    const question =
+      scope === "month"
+        ? t("Remove {month}'s own design (it will use your clan default)?", { month: monthLabel })
+        : t("Remove your clan default (back to the standard card)?");
+    if (!window.confirm(question)) return;
     startTransition(async () => {
       const res = await resetRecapDesign(groupId, target, previewPeriod ?? period);
       if (!res.ok) {
@@ -229,7 +254,7 @@ export function RecapDesigner({
         setSaved((s) => ({ default: design, month: hasMonth ? s.month : design }));
       }
       setDraft(design);
-      setMessage({ kind: "info", text: "Removed." });
+      setMessage({ kind: "info", text: t("Removed.") });
       router.refresh();
     });
   }
@@ -237,7 +262,7 @@ export function RecapDesigner({
   function act(fn: () => Promise<{ ok: boolean; error?: string }>, success: string, after?: () => void) {
     startTransition(async () => {
       const res = await fn();
-      if (!res.ok) setMessage({ kind: "error", text: res.error ?? "Something went wrong" });
+      if (!res.ok) setMessage({ kind: "error", text: res.error ?? t("Something went wrong") });
       else {
         setMessage({ kind: "success", text: success });
         after?.();
@@ -278,26 +303,30 @@ export function RecapDesigner({
           !section.enabled && "opacity-70",
         )}
       >
-        <span className="text-osrs-parchment-dark/40 cursor-grab px-1 select-none" aria-hidden title="Drag to move">
+        <span className="text-osrs-parchment-dark/40 cursor-grab px-1 select-none" aria-hidden title={t("Drag to move")}>
           ⋮⋮
         </span>
-        <Switch checked={section.enabled} onChange={(v) => update((d) => toggleSection(d, key, v))} label={`Show ${meta.label}`} />
+        <Switch checked={section.enabled} onChange={(v) => update((d) => toggleSection(d, key, v))} label={t("Show {panel}", { panel: t(meta.label) })} />
         <div className="min-w-0 flex-1">
           <div className="text-osrs-parchment flex items-center gap-2 text-sm font-medium">
-            {meta.label}
+            {t(meta.label)}
             {noData && section.enabled && (
-              <Badge size="sm" variant="neutral" title="This month's card has nothing for this panel, so it is left out.">
-                no data this month
+              <Badge
+                size="sm"
+                variant="neutral"
+                title={t("This month's card has nothing for this panel, so it is left out.")}
+              >
+                {t("no data this month")}
               </Badge>
             )}
           </div>
-          <div className="text-osrs-parchment-dark/55 truncate text-xs">{meta.help}</div>
+          <div className="text-osrs-parchment-dark/55 truncate text-xs">{t(meta.help)}</div>
         </div>
         <div className="flex shrink-0 items-center gap-0.5">
-          <Button size="icon" variant="link" aria-label="Move up" onClick={() => update((d) => moveSection(d, key, -1, scopeMove))}>
+          <Button size="icon" variant="link" aria-label={t("Move up")} onClick={() => update((d) => moveSection(d, key, -1, scopeMove))}>
             ▲
           </Button>
-          <Button size="icon" variant="link" aria-label="Move down" onClick={() => update((d) => moveSection(d, key, 1, scopeMove))}>
+          <Button size="icon" variant="link" aria-label={t("Move down")} onClick={() => update((d) => moveSection(d, key, 1, scopeMove))}>
             ▼
           </Button>
           {twoColumns && (
@@ -305,9 +334,9 @@ export function RecapDesigner({
               size="xs"
               variant="ghost"
               onClick={() => update((d) => setColumn(d, key, column === "main" ? "side" : "main"))}
-              title={column === "main" ? "Move to the side column" : "Move to the main column"}
+              title={column === "main" ? t("Move to the side column") : t("Move to the main column")}
             >
-              {column === "main" ? "→ side" : "← main"}
+              {column === "main" ? t("→ side") : t("← main")}
             </Button>
           )}
         </div>
@@ -321,7 +350,7 @@ export function RecapDesigner({
         .filter((m) => (m.name ?? "").toLowerCase().includes(memberQuery.trim().toLowerCase()))
         .slice(0, 8)
     : [];
-  const nameOf = (pid: number) => members.find((m) => m.player_id === pid)?.name ?? `Player ${pid}`;
+  const nameOf = (pid: number) => members.find((m) => m.player_id === pid)?.name ?? t("Player {id}", { id: pid });
 
   return (
     <div className="space-y-4 pb-24">
@@ -329,24 +358,24 @@ export function RecapDesigner({
       <Card padding="p-4" className="space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h2 className="text-osrs-gold text-xl font-bold">Recap designer</h2>
+            <h2 className="text-osrs-gold text-xl font-bold">{t("Recap designer")}</h2>
             <p className="text-osrs-parchment-dark/70 text-sm">
-              Choose what your monthly recap card shows. The preview is the real card.
+              {t("Choose what your monthly recap card shows. The preview is the real card.")}
             </p>
           </div>
           <label className="text-osrs-parchment-dark/80 flex items-center gap-2 text-sm">
-            Month
+            {t("Month")}
             <Select
               fieldSize="sm"
               value={period}
               onChange={(e) => {
-                if (dirty && !window.confirm("You have unsaved changes. Discard them?")) return;
+                if (dirty && !window.confirm(t("You have unsaved changes. Discard them?"))) return;
                 router.push(`/groups/${groupId}/recaps?period=${e.target.value}` as Route);
               }}
             >
               {months.map((m) => (
                 <option key={m} value={m}>
-                  {formatPeriod(m)}
+                  {formatPeriod(m, t)}
                 </option>
               ))}
             </Select>
@@ -354,13 +383,14 @@ export function RecapDesigner({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-osrs-parchment-dark/70 text-sm">Apply to:</span>
+          <span className="text-osrs-parchment-dark/70 text-sm">{t("Apply to:")}</span>
           <ToggleChip shape="tab" active={scope === "default"} onClick={() => switchScope("default")}>
-            Every month{hasDefault ? "" : " (standard card)"}
+            {t("Every month")}
+            {hasDefault ? "" : ` ${t("(standard card)")}`}
           </ToggleChip>
           <ToggleChip shape="tab" active={scope === "month"} onClick={() => switchScope("month")}>
-            Only {monthLabel}
-            {hasMonth ? " (customised)" : ""}
+            {t("Only {month}", { month: monthLabel })}
+            {hasMonth ? ` ${t("(customised)")}` : ""}
           </ToggleChip>
         </div>
         {effectiveNote && <Alert variant="info">{effectiveNote}</Alert>}
@@ -369,15 +399,24 @@ export function RecapDesigner({
           <div className="space-y-1 text-sm">
             {!monthState.recaps_enabled ? (
               <p className="text-osrs-parchment-dark/80">
-                Monthly recaps are off for this clan, so nothing is posted to Discord. The card is still on your clan page.{" "}
-                <Link href={`/groups/${groupId}/settings` as Route} className="text-osrs-gold hover:text-osrs-gold-bright underline">
-                  Turn them on in Settings
-                </Link>
-                .
+                {rich(
+                  t,
+                  "Monthly recaps are off for this clan, so nothing is posted to Discord. The card is still on your clan page. <a>Turn them on in Settings</a>.",
+                  {
+                    a: (c) => (
+                      <Link
+                        href={`/groups/${groupId}/settings` as Route}
+                        className="text-osrs-gold hover:text-osrs-gold-bright underline"
+                      >
+                        {c}
+                      </Link>
+                    ),
+                  },
+                )}
               </p>
             ) : posted ? (
               <p className="text-osrs-parchment">
-                Posted to Discord {fmtWhen(monthState.post?.sent_at) ?? ""}.
+                {t("Posted to Discord {when}.", { when: fmtWhen(monthState.post?.sent_at) ?? "" })}
                 {monthState.guild_id && monthState.post?.channel_id && monthState.post?.message_id && (
                   <>
                     {" "}
@@ -387,20 +426,22 @@ export function RecapDesigner({
                       target="_blank"
                       rel="noreferrer"
                     >
-                      Open the post
+                      {t("Open the post")}
                     </a>
                   </>
                 )}
               </p>
             ) : (
               <p className="text-osrs-parchment">
-                {monthState.post_due_at ? `Posts ${fmtWhen(monthState.post_due_at)}` : "Not posted yet"}
-                {monthState.channel_id ? "" : ". No recap channel is set, so it can't be posted"}
-                {reviewMode === "approve" && !approvedAt ? ", once an admin approves it." : "."}
+                {monthState.post_due_at
+                  ? t("Posts {when}", { when: fmtWhen(monthState.post_due_at) })
+                  : t("Not posted yet")}
+                {monthState.channel_id ? "" : t(". No recap channel is set, so it can't be posted")}
+                {reviewMode === "approve" && !approvedAt ? t(", once an admin approves it.") : "."}
               </p>
             )}
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-osrs-parchment-dark/70">Before posting:</span>
+              <span className="text-osrs-parchment-dark/70">{t("Before posting:")}</span>
               <Select
                 fieldSize="sm"
                 value={reviewMode}
@@ -408,17 +449,17 @@ export function RecapDesigner({
                 onChange={(e) => {
                   const mode = e.target.value as typeof reviewMode;
                   setReviewMode(mode);
-                  act(() => setRecapReviewMode(groupId, mode), "Saved.");
+                  act(() => setRecapReviewMode(groupId, mode), t("Saved."));
                 }}
               >
                 {REVIEW_OPTIONS.map((o) => (
                   <option key={o.value} value={o.value}>
-                    {o.label}
+                    {t(o.label)}
                   </option>
                 ))}
               </Select>
               <span className="text-osrs-parchment-dark/55 text-xs">
-                {REVIEW_OPTIONS.find((o) => o.value === reviewMode)?.hint}
+                {t(REVIEW_OPTIONS.find((o) => o.value === reviewMode)?.hint ?? "")}
               </span>
             </div>
           </div>
@@ -429,25 +470,25 @@ export function RecapDesigner({
                   size="sm"
                   variant="ghost"
                   disabled={pending}
-                  onClick={() => act(() => approveRecap(groupId, period, false), "Approval withdrawn. It won't be posted until approved again.", () => setApprovedAt(null))}
+                  onClick={() => act(() => approveRecap(groupId, period, false), t("Approval withdrawn. It won't be posted until approved again."), () => setApprovedAt(null))}
                 >
-                  ✓ Approved · withdraw
+                  {t("✓ Approved · withdraw")}
                 </Button>
               ) : (
                 <Button
                   size="sm"
                   variant="success"
                   disabled={pending || dirty}
-                  title={dirty ? "Save your changes first" : undefined}
+                  title={dirty ? t("Save your changes first") : undefined}
                   onClick={() =>
                     act(
                       () => approveRecap(groupId, period, true),
-                      "Approved. It posts at the scheduled time, or within 15 minutes if that has passed.",
+                      t("Approved. It posts at the scheduled time, or within 15 minutes if that has passed."),
                       () => setApprovedAt(new Date().toISOString()),
                     )
                   }
                 >
-                  Approve for posting
+                  {t("Approve for posting")}
                 </Button>
               )
             )}
@@ -456,10 +497,17 @@ export function RecapDesigner({
                 size="sm"
                 variant="gold-subtle"
                 disabled={pending || dirty}
-                title={dirty ? "Save your changes first" : "Re-draw the card and edit the Discord message"}
-                onClick={() => act(() => refreshRecapPost(groupId, period), "Queued. The Discord post updates within a minute.")}
+                title={
+                  dirty ? t("Save your changes first") : t("Re-draw the card and edit the Discord message")
+                }
+                onClick={() =>
+                  act(
+                    () => refreshRecapPost(groupId, period),
+                    t("Queued. The Discord post updates within a minute."),
+                  )
+                }
               >
-                Update the Discord post
+                {t("Update the Discord post")}
               </Button>
             )}
           </div>
@@ -469,24 +517,30 @@ export function RecapDesigner({
           <Alert variant="info">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <span>
-                This card was made before ranked standouts, skills, boss kills and new pets existed. Rebuild it to add them.
-                The numbers are recounted from today&apos;s data.
+                {t(
+                  "This card was made before ranked standouts, skills, boss kills and new pets existed. Rebuild it to add them. The numbers are recounted from today's data.",
+                )}
               </span>
               <Button
                 size="xs"
                 variant="secondary"
                 disabled={pending}
-                onClick={() => act(() => regenerateRecap(groupId, period), "Rebuilt. Refreshing the preview…", () => router.refresh())}
+                onClick={() => act(() => regenerateRecap(groupId, period), t("Rebuilt. Refreshing the preview…"), () => router.refresh())}
               >
-                Rebuild this card
+                {t("Rebuild this card")}
               </Button>
             </div>
           </Alert>
         )}
         {!recap && (
           <Alert variant="info">
-            There is no card for {monthLabel} yet (cards are made on the 1st, for clans with enough activity).
-            {previewPeriod ? ` The preview shows ${formatPeriod(previewPeriod)}.` : " You can still set up a design for future months."}
+            {t(
+              "There is no card for {month} yet (cards are made on the 1st, for clans with enough activity).",
+              { month: monthLabel },
+            )}{" "}
+            {previewPeriod
+              ? t("The preview shows {period}.", { period: formatPeriod(previewPeriod, t) })
+              : t("You can still set up a design for future months.")}
           </Alert>
         )}
         {message && <Alert variant={message.kind}>{message.text}</Alert>}
@@ -495,11 +549,11 @@ export function RecapDesigner({
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(340px,440px)_1fr]">
         {/* ── controls ───────────────────────────────────────────────── */}
         <div className="space-y-4">
-          <Section title="Look">
+          <Section title={t("Look")}>
             <div className="flex flex-wrap gap-2">
               {RECAP_LAYOUTS.map((l) => (
                 <ToggleChip key={l.value} shape="tab" active={draft.layout === l.value} onClick={() => update((d) => ({ ...d, layout: l.value }))}>
-                  {l.label}
+                  {t(l.label)}
                 </ToggleChip>
               ))}
             </div>
@@ -519,7 +573,7 @@ export function RecapDesigner({
                       className={cn("h-8 w-8 rounded-full border-2", active ? "border-osrs-parchment" : "border-transparent")}
                       style={{ background: `linear-gradient(135deg, ${a.gold}, ${a.bronze})` }}
                     />
-                    <span className={active ? "text-osrs-parchment" : "text-osrs-parchment-dark/60"}>{a.label}</span>
+                    <span className={active ? "text-osrs-parchment" : "text-osrs-parchment-dark/60"}>{t(a.label)}</span>
                   </button>
                 );
               })}
@@ -527,15 +581,19 @@ export function RecapDesigner({
           </Section>
 
           <Section
-            title="Panels"
-            hint={twoColumns ? "Switch panels on or off, drag to reorder, or move them between columns." : "Switch panels on or off and drag to reorder."}
+            title={t("Panels")}
+            hint={
+              twoColumns
+                ? t("Switch panels on or off, drag to reorder, or move them between columns.")
+                : t("Switch panels on or off and drag to reorder.")
+            }
           >
             {twoColumns ? (
               <div className="space-y-3">
                 {(["main", "side"] as RecapColumn[]).map((column) => (
                   <div key={column}>
                     <div className="text-osrs-parchment-dark/70 mb-1 text-xs font-semibold uppercase">
-                      {column === "main" ? "Main column" : "Side column"}
+                      {column === "main" ? t("Main column") : t("Side column")}
                     </div>
                     <ul
                       className="min-h-10 space-y-1.5"
@@ -556,15 +614,15 @@ export function RecapDesigner({
               <Switch
                 checked={draft.sections.find((s) => s.key === "drop")?.enabled ?? true}
                 onChange={(v) => update((d) => toggleSection(d, "drop", v))}
-                label="Show the drop of the month"
+                label={t("Show the drop of the month")}
               />
-              Drop of the month strip, under the panels
+              {t("Drop of the month strip, under the panels")}
             </label>
           </Section>
 
-          <Section title="Headline">
+          <Section title={t("Headline")}>
             <label className="block space-y-1 text-sm">
-              <span className="text-osrs-parchment-dark/80 block">Title</span>
+              <span className="text-osrs-parchment-dark/80 block">{t("Title")}</span>
               <Input
                 className="w-full"
                 value={draft.title}
@@ -574,27 +632,30 @@ export function RecapDesigner({
               />
             </label>
             <label className="block space-y-1 text-sm">
-              <span className="text-osrs-parchment-dark/80 block">Line under the month</span>
+              <span className="text-osrs-parchment-dark/80 block">{t("Line under the month")}</span>
               <Input
                 className="w-full"
                 value={draft.headline}
                 maxLength={RECAP_HEADLINE_MAX}
-                placeholder="e.g. Our biggest month yet"
+                placeholder={t("e.g. Our biggest month yet")}
                 onChange={(e) => update((d) => ({ ...d, headline: e.target.value }))}
               />
             </label>
           </Section>
 
           <Section
-            title="Stat plaques"
-            hint={`The small tiles beside the loot total. Pick up to ${RECAP_MAX_HERO_STATS}, or leave them automatic.`}
+            title={t("Stat plaques")}
+            hint={t(
+              "The small tiles beside the loot total. Pick up to {max}, or leave them automatic.",
+              { max: RECAP_MAX_HERO_STATS },
+            )}
             aside={
               draft.hero_stats.length > 0 ? (
                 <Button size="xs" variant="link" onClick={() => update((d) => ({ ...d, hero_stats: [] }))}>
-                  Automatic
+                  {t("Automatic")}
                 </Button>
               ) : (
-                <Badge size="sm">Automatic</Badge>
+                <Badge size="sm">{t("Automatic")}</Badge>
               )
             }
           >
@@ -609,7 +670,7 @@ export function RecapDesigner({
                     onClick={() => update((d) => toggleHeroStat(d, h.key))}
                   >
                     {i >= 0 ? `${i + 1}. ` : ""}
-                    {h.label}
+                    {t(h.label)}
                   </ToggleChip>
                 );
               })}
@@ -617,17 +678,20 @@ export function RecapDesigner({
           </Section>
 
           <Section
-            title="Standouts"
-            hint={`The member who led each category. Pick up to ${RECAP_MAX_STANDOUTS}, in the order you want them.`}
+            title={t("Standouts")}
+            hint={t(
+              "The member who led each category. Pick up to {max}, in the order you want them.",
+              { max: RECAP_MAX_STANDOUTS },
+            )}
           >
             <div className="flex flex-wrap items-center gap-2 text-sm">
-              <span className="text-osrs-parchment-dark/80">Show the top</span>
+              <span className="text-osrs-parchment-dark/80">{t("Show the top")}</span>
               {[1, 2, 3].map((n) => (
                 <ToggleChip key={n} active={draft.standouts_depth === n} onClick={() => update((d) => ({ ...d, standouts_depth: n }))}>
                   {n}
                 </ToggleChip>
               ))}
-              <span className="text-osrs-parchment-dark/80">in each</span>
+              <span className="text-osrs-parchment-dark/80">{t("in each")}</span>
             </div>
             {draft.standouts.length > 0 && (
               <ol className="space-y-1">
@@ -637,15 +701,15 @@ export function RecapDesigner({
                   return (
                     <li key={key} className="border-osrs-bronze/30 flex items-center gap-2 rounded border px-2 py-1 text-sm">
                       <span className="text-osrs-parchment-dark/50 w-5 text-right">{i + 1}.</span>
-                      <span className="text-osrs-parchment flex-1">{meta?.label ?? key}</span>
-                      {!has && recap && <span className="text-osrs-parchment-dark/45 text-xs">nobody this month</span>}
-                      <Button size="icon" variant="link" aria-label="Up" onClick={() => update((d) => moveStandout(d, key, -1))}>
+                      <span className="text-osrs-parchment flex-1">{meta ? t(meta.label) : key}</span>
+                      {!has && recap && <span className="text-osrs-parchment-dark/45 text-xs">{t("nobody this month")}</span>}
+                      <Button size="icon" variant="link" aria-label={t("Up")} onClick={() => update((d) => moveStandout(d, key, -1))}>
                         ▲
                       </Button>
-                      <Button size="icon" variant="link" aria-label="Down" onClick={() => update((d) => moveStandout(d, key, 1))}>
+                      <Button size="icon" variant="link" aria-label={t("Down")} onClick={() => update((d) => moveStandout(d, key, 1))}>
                         ▼
                       </Button>
-                      <Button size="icon" variant="link" aria-label="Remove" onClick={() => update((d) => toggleStandout(d, key))}>
+                      <Button size="icon" variant="link" aria-label={t("Remove")} onClick={() => update((d) => toggleStandout(d, key))}>
                         ✕
                       </Button>
                     </li>
@@ -661,23 +725,23 @@ export function RecapDesigner({
                   onClick={() => update((d) => toggleStandout(d, s.key))}
                   className={!avail.standouts.has(s.key) && recap ? "opacity-60" : undefined}
                 >
-                  + {s.label}
+                  + {t(s.label)}
                 </ToggleChip>
               ))}
             </div>
             {!isEnabledPanel(draft, "standouts") && (
-              <p className="text-osrs-parchment-dark/60 text-xs">The Standouts panel is switched off above.</p>
+              <p className="text-osrs-parchment-dark/60 text-xs">{t("The Standouts panel is switched off above.")}</p>
             )}
           </Section>
 
-          <Section title="List sizes">
+          <Section title={t("List sizes")}>
             <div className="space-y-2">
               {(Object.keys(RECAP_COUNTS) as RecapCountKey[]).map((key) => {
                 const [lo, hi] = RECAP_COUNTS[key];
                 const value = countValue(draft, key);
                 return (
                   <label key={key} className="grid grid-cols-[1fr_auto] items-center gap-x-3 text-sm">
-                    <span className="text-osrs-parchment-dark/80">{COUNT_LABELS[key]}</span>
+                    <span className="text-osrs-parchment-dark/80">{t(COUNT_LABELS[key])}</span>
                     <span className="text-osrs-gold w-6 text-right font-semibold tabular-nums">{value}</span>
                     <input
                       type="range"
@@ -693,12 +757,15 @@ export function RecapDesigner({
             </div>
           </Section>
 
-          <Section title="Message from the clan" hint="Shout-outs, upcoming events, news. Shown as its own panel.">
+          <Section
+            title={t("Message from the clan")}
+            hint={t("Shout-outs, upcoming events, news. Shown as its own panel.")}
+          >
             <Input
               className="w-full"
               value={draft.note.title}
               maxLength={RECAP_NOTE_TITLE_MAX}
-              placeholder="Title (default: From the clan)"
+              placeholder={t("Title (default: From the clan)")}
               onChange={(e) => update((d) => setNote(d, { title: e.target.value }))}
             />
             <Textarea
@@ -706,7 +773,9 @@ export function RecapDesigner({
               rows={4}
               value={draft.note.body}
               maxLength={RECAP_NOTE_BODY_MAX}
-              placeholder="e.g. Congrats to everyone who got their first infernal cape! Bingo starts on the 15th."
+              placeholder={t(
+                "e.g. Congrats to everyone who got their first infernal cape! Bingo starts on the 15th.",
+              )}
               onChange={(e) => update((d) => setNote(d, { body: e.target.value }))}
             />
             <div className="text-osrs-parchment-dark/50 text-right text-xs">
@@ -715,10 +784,12 @@ export function RecapDesigner({
           </Section>
 
           <Section
-            title="Hide members"
-            hint="Leave alts or staff accounts out of the rankings, standouts and names on the card. Their loot still counts toward clan totals."
+            title={t("Hide members")}
+            hint={t(
+              "Leave alts or staff accounts out of the rankings, standouts and names on the card. Their loot still counts toward clan totals.",
+            )}
           >
-            <Input className="w-full" value={memberQuery} placeholder="Search members" onChange={(e) => setMemberQuery(e.target.value)} />
+            <Input className="w-full" value={memberQuery} placeholder={t("Search members")} onChange={(e) => setMemberQuery(e.target.value)} />
             {memberMatches.length > 0 && (
               <div className="flex flex-wrap gap-1.5">
                 {memberMatches.map((m) => {
@@ -735,13 +806,13 @@ export function RecapDesigner({
             {draft.hidden_players.length > 0 ? (
               <div className="flex flex-wrap gap-1.5">
                 {draft.hidden_players.map((pid) => (
-                  <ToggleChip key={pid} active onClick={() => update((d) => toggleHidden(d, pid))} title="Show again">
+                  <ToggleChip key={pid} active onClick={() => update((d) => toggleHidden(d, pid))} title={t("Show again")}>
                     {nameOf(pid)} ✕
                   </ToggleChip>
                 ))}
               </div>
             ) : (
-              <p className="text-osrs-parchment-dark/50 text-xs">Nobody is hidden.</p>
+              <p className="text-osrs-parchment-dark/50 text-xs">{t("Nobody is hidden.")}</p>
             )}
           </Section>
         </div>
@@ -752,20 +823,20 @@ export function RecapDesigner({
             <div className="space-y-2">
               <div className="text-osrs-parchment-dark/60 flex items-center justify-between text-xs">
                 <span>
-                  Preview · {formatPeriod(recap.period)}
-                  {dirty ? " · unsaved" : ""}
+                  {t("Preview · {period}", { period: formatPeriod(recap.period, t) })}
+                  {dirty ? ` · ${t("unsaved")}` : ""}
                 </span>
                 <Link href={`/groups/${groupId}/recap/${recap.period}` as Route} className="hover:text-osrs-gold-bright" target="_blank">
-                  Open the card ↗
+                  {t("Open the card ↗")}
                 </Link>
               </div>
               <div className="max-h-[calc(100vh-6rem)] overflow-auto rounded-lg">
-                <RecapCard recap={recap} fluid design={draft} />
+                <RecapCard recap={recap} fluid design={draft} t={t} />
               </div>
             </div>
           ) : (
             <Card>
-              <p className="text-osrs-parchment-dark/70 text-sm">No card to preview yet.</p>
+              <p className="text-osrs-parchment-dark/70 text-sm">{t("No card to preview yet.")}</p>
             </Card>
           )}
         </div>
@@ -775,20 +846,30 @@ export function RecapDesigner({
       <div className="save-bar glass border-osrs-bronze/40 fixed inset-x-0 bottom-0 z-30 border-t">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3">
           <span className="text-osrs-parchment-dark/80 text-sm">
-            {dirty ? "Unsaved changes" : "All changes saved"} · editing{" "}
-            <b className="text-osrs-parchment">{scope === "month" ? `${monthLabel} only` : "every month"}</b>
+            {dirty ? t("Unsaved changes") : t("All changes saved")} ·{" "}
+            {rich(
+              t,
+              "editing <b>{scope}</b>",
+              { b: (c) => <b className="text-osrs-parchment">{c}</b> },
+              {
+                scope:
+                  scope === "month" ? t("{month} only", { month: monthLabel }) : t("every month"),
+              },
+            )}
           </span>
           <div className="flex items-center gap-2">
             {(scope === "month" ? hasMonth : hasDefault) && (
               <Button size="sm" variant="link" disabled={pending} onClick={reset}>
-                {scope === "month" ? `Remove ${monthLabel}'s design` : "Back to the standard card"}
+                {scope === "month"
+                  ? t("Remove {month}'s design", { month: monthLabel })
+                  : t("Back to the standard card")}
               </Button>
             )}
             <Button size="sm" variant="ghost" disabled={pending || !dirty} onClick={() => setDraft(baseline)}>
-              Discard
+              {t("Discard")}
             </Button>
-            <Button size="sm" disabled={pending || !dirty} loading={pending} loadingLabel="Saving…" onClick={save}>
-              Save
+            <Button size="sm" disabled={pending || !dirty} loading={pending} loadingLabel={t("Saving…")} onClick={save}>
+              {t("Save")}
             </Button>
           </div>
         </div>

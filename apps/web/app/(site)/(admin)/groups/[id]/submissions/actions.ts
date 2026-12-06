@@ -3,12 +3,14 @@
 import { revalidatePath } from "next/cache";
 import { api } from "@/lib/api";
 import { getUser, canAdminGroup } from "@/lib/auth";
+import { getT } from "@/lib/i18n/server";
 
 async function assertAdmin(groupId: number) {
   const user = await getUser();
-  if (!user) throw new Error("Forbidden: sign in required.");
+  const t = await getT();
+  if (!user) throw new Error(t("Forbidden: sign in required."));
   if (!canAdminGroup(user, groupId)) {
-    throw new Error("Forbidden: you do not administer this group.");
+    throw new Error(t("Forbidden: you do not administer this group."));
   }
 }
 

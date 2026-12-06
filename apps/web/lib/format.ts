@@ -1,13 +1,19 @@
 /** Client-safe display formatters. */
+// i18n-area: common
 import type { SubscriptionTier } from "@droptracker/api-types";
+import { intlLocale, type Translator } from "@/lib/i18n";
 
-export function formatPrice(tier: Pick<SubscriptionTier, "price_cents" | "currency" | "interval">): string {
-  if (tier.price_cents === 0) return "Free";
+export function formatPrice(
+  tier: Pick<SubscriptionTier, "price_cents" | "currency" | "interval">,
+  t?: Translator,
+): string {
+  if (tier.price_cents === 0) return t ? t("Free") : "Free";
   const amount = (tier.price_cents / 100).toLocaleString(undefined, {
     style: "currency",
     currency: tier.currency || "USD",
     minimumFractionDigits: tier.price_cents % 100 === 0 ? 0 : 2,
   });
+  if (t) return tier.interval === "year" ? t("{amount}/yr", { amount }) : t("{amount}/mo", { amount });
   return `${amount}/${tier.interval === "year" ? "yr" : "mo"}`;
 }
 
@@ -46,9 +52,9 @@ export function formatBytes(bytes: number): string {
   return `${value >= 100 ? Math.round(value) : value.toFixed(1)} ${units[i]}`;
 }
 
-export function formatDate(unixSeconds: number | null): string {
+export function formatDate(unixSeconds: number | null, t?: Translator): string {
   if (!unixSeconds) return "—";
-  return new Date(unixSeconds * 1000).toLocaleDateString(undefined, {
+  return new Date(unixSeconds * 1000).toLocaleDateString(t ? intlLocale(t.locale) : undefined, {
     year: "numeric",
     month: "short",
     day: "numeric",
@@ -56,9 +62,16 @@ export function formatDate(unixSeconds: number | null): string {
 }
 
 /** "3m ago" / "2h ago" style relative time, falling back to a date past ~2 days. */
-export function formatRelativeTime(unixSeconds: number | null): string {
+export function formatRelativeTime(unixSeconds: number | null, t?: Translator): string {
   if (!unixSeconds) return "—";
   const diffSec = Math.floor(Date.now() / 1000) - unixSeconds;
+  if (t) {
+    if (diffSec < 60) return t("just now");
+    if (diffSec < 3600) return t("{n}m ago", { n: Math.floor(diffSec / 60) });
+    if (diffSec < 86400) return t("{n}h ago", { n: Math.floor(diffSec / 3600) });
+    if (diffSec < 172800) return t("{n}d ago", { n: Math.floor(diffSec / 86400) });
+    return formatDate(unixSeconds, t);
+  }
   if (diffSec < 60) return "just now";
   if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m ago`;
   if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h ago`;
@@ -70,8 +83,8 @@ export function formatRelativeTime(unixSeconds: number | null): string {
  * Wiki drop rarity (probability in [0,1]) → OSRS-style display: "Always" for
  * guaranteed rows, otherwise a reduced "1/N" fraction ("1/512", "1/5,000").
  */
-export function formatRarity(rarity: number): string {
-  if (rarity >= 1) return "Always";
+export function formatRarity(rarity: number, t?: Translator): string {
+  if (rarity >= 1) return t ? t("Always") : "Always";
   if (rarity <= 0) return "—";
   const denominator = 1 / rarity;
   const rounded = denominator >= 100 ? Math.round(denominator) : Math.round(denominator * 10) / 10;

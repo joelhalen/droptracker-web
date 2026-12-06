@@ -1,3 +1,5 @@
+"use client";
+
 /**
  * Shared access-denied surface (web57a). One presentational card for every
  * "you can't see this" state — replacing the old behavior of silent
@@ -12,19 +14,21 @@ import Link from "next/link";
 import type { Route } from "next";
 import { buttonVariants } from "@droptracker/ui";
 import { DiscordIcon } from "@/components/icons";
+import { useT } from "@/lib/i18n/areas/common";
 
 /** Sign-in button that returns to `returnTo` after the Discord OAuth dance.
  *  `prefetch={false}`: /api/auth/login is a mutating GET (it issues the OAuth
  *  state cookie), so it must not be fired by Link prefetch. */
 export function SignInButton({
   returnTo,
-  label = "Sign in with Discord",
+  label,
   className = "",
 }: {
   returnTo: string;
   label?: string;
   className?: string;
 }) {
+  const t = useT();
   return (
     <Link
       href={`/api/auth/login?redirect=${encodeURIComponent(returnTo)}` as Route}
@@ -32,7 +36,7 @@ export function SignInButton({
       className={buttonVariants({ variant: "secondary", className: `rounded-lg ${className}` })}
     >
       <DiscordIcon className="size-4 shrink-0" />
-      {label}
+      {label ?? t("Sign in with Discord")}
     </Link>
   );
 }
@@ -54,6 +58,7 @@ export function AccessDenied({
   back?: { href: string; label: string };
   children?: React.ReactNode;
 }) {
+  const t = useT();
   return (
     <div className="mx-auto max-w-md py-20 text-center">
       <div className="text-4xl" aria-hidden>
@@ -68,7 +73,7 @@ export function AccessDenied({
           href={(back?.href ?? "/") as Route}
           className="text-osrs-gold-bright text-sm hover:underline"
         >
-          ← {back?.label ?? "Back to leaderboards"}
+          ← {back?.label ?? t("Back to leaderboards")}
         </Link>
       </div>
     </div>

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { api, ApiError, apiErrorCode } from "@/lib/api";
 import { getUser } from "@/lib/auth";
+import { getT } from "@/lib/i18n/server";
 import { AccessDenied } from "@/components/access-denied";
 import { CompetitionTeamView } from "@/components/competition-team-view";
 import { EventTeamView } from "@/components/event-team-view";
@@ -13,19 +14,24 @@ type Params = Promise<{ id: string; teamId: string }>;
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { id, teamId } = await params;
+  const t = await getT();
   try {
     const detail = await api.eventTeam(Number(id), Number(teamId));
     return {
       title: `${detail.team.name} — ${detail.event.name}`,
-      description: `Team progress, roster and activity for ${detail.team.name} in ${detail.event.name}.`,
+      description: t("Team progress, roster and activity for {team} in {event}.", {
+        team: detail.team.name,
+        event: detail.event.name,
+      }),
     };
   } catch {
-    return { title: "Team" };
+    return { title: t("Team") };
   }
 }
 
 export default async function EventTeamPage({ params }: { params: Params }) {
   const { id, teamId } = await params;
+  const t = await getT();
   const eventId = Number(id);
   const teamIdNum = Number(teamId);
   if (!Number.isFinite(eventId) || !Number.isFinite(teamIdNum)) notFound();
@@ -44,19 +50,23 @@ export default async function EventTeamPage({ params }: { params: Params }) {
     if (code === "event_draft" || code === "event_private") {
       return (
         <AccessDenied
-          title={code === "event_draft" ? "This event isn't live yet" : "This event is private"}
-          message="This team belongs to an event that's only visible to event admins and members of participating clans. If your clan is taking part, ask a clan admin to add you to the group on DropTracker."
-          back={{ href: "/events", label: "Browse events" }}
+          title={code === "event_draft" ? t("This event isn't live yet") : t("This event is private")}
+          message={t(
+            "This team belongs to an event that's only visible to event admins and members of participating clans. If your clan is taking part, ask a clan admin to add you to the group on DropTracker.",
+          )}
+          back={{ href: "/events", label: t("Browse events") }}
         />
       );
     }
     if (err instanceof ApiError && err.status === 404 && !user) {
       return (
         <AccessDenied
-          title="Team not available"
-          message="This team doesn't exist — or its event is restricted to participants. If someone shared this link with you, sign in with Discord and we'll bring you back here to check your access."
+          title={t("Team not available")}
+          message={t(
+            "This team doesn't exist — or its event is restricted to participants. If someone shared this link with you, sign in with Discord and we'll bring you back here to check your access.",
+          )}
           signInReturnTo={`/events/${eventId}/teams/${teamIdNum}`}
-          back={{ href: "/events", label: "Browse events" }}
+          back={{ href: "/events", label: t("Browse events") }}
         />
       );
     }

@@ -5,6 +5,7 @@ import { api } from "@/lib/api";
 import { resolveRef } from "@/lib/entity-ref";
 import { RecapCard, formatPeriod } from "@/components/recap-card";
 import { Card } from "@/components/ui";
+import { getT } from "@/lib/i18n/server";
 
 /**
  * A clan's recap for one period — the permanent artifact a Discord post links
@@ -23,16 +24,20 @@ type Params = Promise<{ id: string; period: string }>;
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { id, period } = await params;
+  const t = await getT();
   const ref = await resolveRef("group", id).catch(() => null);
-  if (!ref || ref.ambiguous) return { title: "Recap" };
+  if (!ref || ref.ambiguous) return { title: t("Recap") };
   const recap = await api.recap("group", ref.id, period);
-  if (!recap) return { title: "Recap" };
+  if (!recap) return { title: t("Recap") };
 
-  const name = recap.subject?.name ?? "Clan";
-  const title = `${name} — ${formatPeriod(period)} recap`;
+  const name = recap.subject?.name ?? t("Clan");
+  const title = t("{name} — {period} recap", { name, period: formatPeriod(period, t) });
   return {
     title,
-    description: `What ${name} looted in ${formatPeriod(period)}, tracked by DropTracker.`,
+    description: t("What {name} looted in {period}, tracked by DropTracker.", {
+      name,
+      period: formatPeriod(period, t),
+    }),
     openGraph: { title, type: "article" },
   };
 }
@@ -53,6 +58,7 @@ export default async function GroupRecapPage({ params }: { params: Params }) {
 
   // Newest first, and the current period dropped from its own switcher.
   const others = (index?.periods ?? []).filter((p) => p.period !== period).slice(0, 12);
+  const t = await getT();
 
   return (
     <div className="mx-auto max-w-[1140px] px-4 py-8">
@@ -60,12 +66,12 @@ export default async function GroupRecapPage({ params }: { params: Params }) {
           site chrome is what made this read as a web page rather than the image
           a Discord post links to. `fluid` scales the identical composition down
           to the container, so the page and the PNG are the same artifact. */}
-      <RecapCard recap={recap} fluid design={design && design.source !== "builtin" ? design.design : null} />
+      <RecapCard t={t} recap={recap} fluid design={design && design.source !== "builtin" ? design.design : null} />
 
       {others.length > 0 && (
         <Card className="mt-4">
           <h2 className="text-osrs-parchment/80 mb-3 text-sm font-semibold tracking-wide uppercase">
-            Other periods
+            {t("Other periods")}
           </h2>
           <div className="flex flex-wrap gap-2">
             {others.map((p) => (
@@ -74,7 +80,7 @@ export default async function GroupRecapPage({ params }: { params: Params }) {
                 href={`/groups/${ref.id}/recap/${p.period}` as Route}
                 className="border-osrs-bronze/40 hover:border-osrs-gold text-osrs-parchment-dark hover:text-osrs-gold-bright rounded-lg border px-3 py-1.5 text-sm transition-colors"
               >
-                {formatPeriod(p.period)}
+                {formatPeriod(p.period, t)}
               </Link>
             ))}
           </div>
@@ -83,7 +89,9 @@ export default async function GroupRecapPage({ params }: { params: Params }) {
 
       <div className="text-osrs-parchment-dark/50 mt-4 text-center text-xs">
         <Link href={`/groups/${ref.id}`} className="hover:text-osrs-gold-bright">
-          Back to {recap.subject?.name ?? "the clan"}
+          {recap.subject?.name
+            ? t("Back to {name}", { name: recap.subject.name })
+            : t("Back to the clan")}
         </Link>
       </div>
     </div>

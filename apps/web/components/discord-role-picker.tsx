@@ -7,12 +7,13 @@
  * via `listEventDiscordRoles`) and the selected-id state.
  */
 import type { DiscordRole } from "@droptracker/api-types";
+import { useT } from "@/lib/i18n/areas/groups";
 
 export function DiscordRolePicker({
   roles,
   selected,
   onToggle,
-  emptyHint = "No roles found — the bot may still be syncing this server (try again shortly).",
+  emptyHint,
 }: {
   /** `null` while loading. */
   roles: DiscordRole[] | null;
@@ -20,6 +21,7 @@ export function DiscordRolePicker({
   onToggle: (roleId: string) => void;
   emptyHint?: string;
 }) {
+  const t = useT();
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       {(roles ?? []).map((r) => {
@@ -40,9 +42,11 @@ export function DiscordRolePicker({
           </button>
         );
       })}
-      {roles === null && <span className="text-osrs-parchment-dark/50 text-xs">Loading roles…</span>}
+      {roles === null && <span className="text-osrs-parchment-dark/50 text-xs">{t("Loading roles…")}</span>}
       {roles !== null && roles.length === 0 && (
-        <span className="text-osrs-parchment-dark/50 text-xs">{emptyHint}</span>
+        <span className="text-osrs-parchment-dark/50 text-xs">
+          {emptyHint ?? t("No roles found — the bot may still be syncing this server (try again shortly).")}
+        </span>
       )}
     </div>
   );

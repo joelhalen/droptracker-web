@@ -3,8 +3,12 @@ import { requireGroupAdminPage } from "@/lib/auth";
 import { notFound } from "next/navigation";
 import { api } from "@/lib/api";
 import { SubscriptionManager } from "@/components/subscription-manager";
+import { getT } from "@/lib/i18n/server";
 
-export const metadata: Metadata = { title: "Subscription" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Subscription") };
+}
 
 type Params = Promise<{ id: string }>;
 type SearchParams = Promise<{ tier?: string | string[] }>;
@@ -23,6 +27,7 @@ export default async function GroupSubscriptionPage({
   const groupId = Number(id);
   await requireGroupAdminPage(groupId); // web64a: event managers only reach Events
   if (!Number.isFinite(groupId)) notFound();
+  const t = await getT();
 
   const [tiers, subscription] = await Promise.all([
     api.subscriptionTiers(),
@@ -32,7 +37,7 @@ export default async function GroupSubscriptionPage({
   return (
     <div>
       <p className="text-osrs-parchment-dark/70 mb-6 text-sm">
-        Manage this group&apos;s recurring subscription. Billing is handled by our payment provider.
+        {t("Manage this group's recurring subscription. Billing is handled by our payment provider.")}
       </p>
       <SubscriptionManager
         groupId={groupId}

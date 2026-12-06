@@ -22,6 +22,8 @@ import {
 import { CARD_SECTION_CLASS, CardStatLine, HoverCard } from "@/components/hover-card";
 import { Button, Card, EmptyState, Input, ToggleChip } from "@/components/ui";
 import { formatGp, formatRelativeTime } from "@/lib/format";
+import { intlLocale, msg, type Translator } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/players";
 
 const IMG_BASE = "https://www.droptracker.io/img";
 const INITIAL_BOXES = 12;
@@ -38,10 +40,10 @@ const SITE_EMBED: LootTrackerEmbed = { imgBase: IMG_BASE, links: true };
 /** How the boxes can be ordered (suggestion #248). */
 type LootSort = "value" | "kills" | "recent" | "name";
 const SORT_LABELS: Record<LootSort, string> = {
-  value: "Most GP",
-  kills: "Most kills",
-  recent: "Most recent",
-  name: "A to Z",
+  value: msg("Most GP"),
+  kills: msg("Most kills"),
+  recent: msg("Most recent"),
+  name: msg("A to Z"),
 };
 
 /**
@@ -52,12 +54,12 @@ const SORT_LABELS: Record<LootSort, string> = {
  */
 type LootFilter = "all" | "raids" | "bosses" | "slayer" | "wilderness" | "other";
 const FILTER_LABELS: Record<LootFilter, string> = {
-  all: "All",
-  raids: "Raids",
-  bosses: "Bosses",
-  slayer: "Slayer bosses",
-  wilderness: "Wilderness",
-  other: "Other",
+  all: msg("All"),
+  raids: msg("Raids"),
+  bosses: msg("Bosses"),
+  slayer: msg("Slayer bosses"),
+  wilderness: msg("Wilderness"),
+  other: msg("Other"),
 };
 const FILTER_ORDER: LootFilter[] = ["all", "raids", "bosses", "slayer", "wilderness", "other"];
 
@@ -132,14 +134,14 @@ function shiftPartition(partition: number, delta: 1 | -1): number {
   return year * 100 + month;
 }
 
-function partitionLabel(partition: number): string {
+function partitionLabel(partition: number, t: Translator): string {
   const date = new Date(Math.floor(partition / 100), (partition % 100) - 1, 1);
-  return date.toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+  return date.toLocaleDateString(t.locale === "nl" ? intlLocale(t.locale) : "en-GB", { month: "long", year: "numeric" });
 }
 
 /** What the header reads for whichever period is on screen. */
-function periodLabel(data: PlayerLootTracker): string {
-  return data.all_time ? "All time" : partitionLabel(data.partition);
+function periodLabel(data: PlayerLootTracker, t: Translator): string {
+  return data.all_time ? t("All time") : partitionLabel(data.partition, t);
 }
 
 /** Rich item tooltip: share of the NPC's period, avg per drop, first/last seen —
@@ -153,6 +155,7 @@ function ItemCardContent({
   npc: LootTrackerNpc;
   embed: LootTrackerEmbed;
 }) {
+  const t = useT();
   const unit = item.quantity > 1 ? Math.floor(item.loot.value / item.quantity) : null;
   const share = npc.loot.value > 0 ? (item.loot.value / npc.loot.value) * 100 : null;
   return (
@@ -176,37 +179,37 @@ function ItemCardContent({
           ) : (
             <span className="block truncate font-semibold">{item.name}</span>
           )}
-          <div className="text-osrs-parchment-dark/60 text-xs">from {npc.name}</div>
+          <div className="text-osrs-parchment-dark/60 text-xs">{t("from {npc}", { npc: npc.name })}</div>
         </div>
       </div>
       <div className={`${CARD_SECTION_CLASS} space-y-1`}>
-        <CardStatLine label="Quantity" value={`× ${item.quantity.toLocaleString()}`} />
+        <CardStatLine label={t("Quantity")} value={`× ${item.quantity.toLocaleString()}`} />
         <CardStatLine
-          label="Total value"
+          label={t("Total value")}
           value={
             <span className="text-osrs-gold-bright">{item.loot.value_formatted} gp</span>
           }
         />
         {unit != null && unit > 0 && (
-          <CardStatLine label="Avg. per item" value={`${formatGp(unit)} gp`} />
+          <CardStatLine label={t("Avg. per item")} value={`${formatGp(unit)} gp`} />
         )}
         {item.drops != null && item.drops > 0 && (
           <CardStatLine
-            label="Received in"
-            value={`${item.drops.toLocaleString()} drop${item.drops === 1 ? "" : "s"}`}
+            label={t("Received in")}
+            value={t.plural(item.drops, "{count} drop", "{count} drops", { count: item.drops.toLocaleString() })}
           />
         )}
         {share != null && share >= 1 && (
-          <CardStatLine label={`Share of ${npc.name}`} value={`${Math.round(share)}%`} />
+          <CardStatLine label={t("Share of {npc}", { npc: npc.name })} value={`${Math.round(share)}%`} />
         )}
       </div>
       {(item.first_ts != null || item.last_ts != null) && (
         <div className={`${CARD_SECTION_CLASS} space-y-1`}>
           {item.first_ts != null && (
-            <CardStatLine label="First received" value={formatRelativeTime(item.first_ts)} />
+            <CardStatLine label={t("First received")} value={formatRelativeTime(item.first_ts, t)} />
           )}
           {item.last_ts != null && (
-            <CardStatLine label="Last received" value={formatRelativeTime(item.last_ts)} />
+            <CardStatLine label={t("Last received")} value={formatRelativeTime(item.last_ts, t)} />
           )}
         </div>
       )}
@@ -272,6 +275,7 @@ export function LootTracker({
   initial: PlayerLootTracker;
   embed?: LootTrackerEmbed;
 }) {
+  const t = useT();
   const [data, setData] = useState(initial);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -307,17 +311,17 @@ export function LootTracker({
         // when an account has too much history to summarise at once.
         throw new Error(
           res.status === 503
-            ? "That’s too much loot to total up right now — browse it a month at a time."
+            ? t("That’s too much loot to total up right now — browse it a month at a time.")
             : target === LOOT_ALL_TIME
-              ? "Couldn’t load all-time loot — try again."
-              : "Couldn’t load that month — try again.",
+              ? t("Couldn’t load all-time loot — try again.")
+              : t("Couldn’t load that month — try again."),
         );
       }
       const payload = (await res.json()) as PlayerLootTracker;
       cache.current.set(target, payload);
       setData(payload);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn’t load that — try again.");
+      setError(err instanceof Error ? err.message : t("Couldn’t load that — try again."));
     } finally {
       setLoading(false);
     }
@@ -346,19 +350,19 @@ export function LootTracker({
             type="button"
             onClick={() => load(shiftPartition(data.partition, -1))}
             disabled={loading || allTime || atOldest}
-            aria-label="Previous month"
+            aria-label={t("Previous month")}
             className="hover:bg-osrs-bronze/30 px-2.5 py-1 text-sm disabled:cursor-not-allowed disabled:opacity-30"
           >
             ‹
           </button>
           <span className="border-osrs-bronze/40 min-w-32 border-x px-3 py-1 text-center text-sm font-medium">
-            {periodLabel(data)}
+            {periodLabel(data, t)}
           </span>
           <button
             type="button"
             onClick={() => load(shiftPartition(data.partition, 1))}
             disabled={loading || allTime || atNewest}
-            aria-label="Next month"
+            aria-label={t("Next month")}
             className="hover:bg-osrs-bronze/30 px-2.5 py-1 text-sm disabled:cursor-not-allowed disabled:opacity-30"
           >
             ›
@@ -373,20 +377,20 @@ export function LootTracker({
             allTime ? "bg-osrs-bronze/30 text-osrs-gold-bright" : ""
           }`}
         >
-          {allTime ? "Show a month" : "Show all-time"}
+          {allTime ? t("Show a month") : t("Show all-time")}
         </button>
         {data.npcs.length > 0 && (
           <span className="text-osrs-parchment-dark/60 text-sm">
-            {data.npcs.length.toLocaleString()} NPCs •{" "}
+            {t("{count} NPCs", { count: data.npcs.length.toLocaleString() })} •{" "}
             <span className="text-osrs-gold-bright font-semibold">{formatGp(periodTotal)} gp</span>
-            {allTime && <> • since {partitionLabel(data.earliest_partition)}</>}
+            {allTime && <> • {t("since {date}", { date: partitionLabel(data.earliest_partition, t) })}</>}
           </span>
         )}
         {loading && (
           <span className="text-osrs-parchment-dark/60 text-sm" role="status">
             {/* Building an account's first all-time view reads every month it
                 has — seconds on a long-lived account, instant afterwards. */}
-            {loadingAllTime ? "Adding up every month…" : "Loading…"}
+            {loadingAllTime ? t("Adding up every month…") : t("Loading…")}
           </span>
         )}
         {error && <span className="text-sm text-red-400">{error}</span>}
@@ -398,37 +402,37 @@ export function LootTracker({
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search NPCs or items…"
-            aria-label="Search loot by NPC or item"
+            placeholder={t("Search NPCs or items…")}
+            aria-label={t("Search loot by NPC or item")}
             className="w-full sm:w-56"
           />
           <label className="flex items-center gap-1.5 text-xs">
-            <span className="text-osrs-parchment-dark/60">Sort</span>
+            <span className="text-osrs-parchment-dark/60">{t("Sort")}</span>
             <select
               value={sort}
               onChange={(e) => setSort(e.target.value as LootSort)}
               className={toolbarField}
-              aria-label="Sort loot boxes"
+              aria-label={t("Sort loot boxes")}
             >
               {(Object.keys(SORT_LABELS) as LootSort[]).map((key) => (
                 <option key={key} value={key}>
-                  {SORT_LABELS[key]}
+                  {t(SORT_LABELS[key])}
                 </option>
               ))}
             </select>
           </label>
           {filters.length > 2 && (
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter loot by content">
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("Filter loot by content")}>
               {filters.map((key) => (
                 <ToggleChip key={key} active={filter === key} onClick={() => setFilter(key)}>
-                  {FILTER_LABELS[key]}
+                  {t(FILTER_LABELS[key])}
                 </ToggleChip>
               ))}
             </div>
           )}
           {narrowed && (
             <span className="text-osrs-parchment-dark/60 text-xs">
-              {arranged.length.toLocaleString()} of {data.npcs.length.toLocaleString()} NPCs
+              {t("{shown} of {total} NPCs", { shown: arranged.length.toLocaleString(), total: data.npcs.length.toLocaleString() })}
             </span>
           )}
         </div>
@@ -436,13 +440,13 @@ export function LootTracker({
 
       {data.npcs.length === 0 ? (
         <EmptyState
-          title={allTime ? "No tracked loot yet" : `No tracked loot in ${partitionLabel(data.partition)}`}
-          hint="Drops submitted with the DropTracker plugin will appear here."
+          title={allTime ? t("No tracked loot yet") : t("No tracked loot in {month}", { month: partitionLabel(data.partition, t) })}
+          hint={t("Drops submitted with the DropTracker plugin will appear here.")}
         />
       ) : arranged.length === 0 ? (
         <EmptyState
-          title="Nothing matches"
-          hint="Try another search, or clear the filter."
+          title={t("Nothing matches")}
+          hint={t("Try another search, or clear the filter.")}
         />
       ) : (
         <>
@@ -461,7 +465,7 @@ export function LootTracker({
               onClick={() => setShowAll((v) => !v)}
               className="mt-4"
             >
-              {showAll ? "Show fewer" : `Show all ${arranged.length.toLocaleString()} NPCs`}
+              {showAll ? t("Show fewer") : t("Show all {count} NPCs", { count: arranged.length.toLocaleString() })}
             </Button>
           )}
         </>

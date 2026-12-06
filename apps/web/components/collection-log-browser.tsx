@@ -25,6 +25,7 @@ import { HoverCard } from "@/components/hover-card";
 import { OsrsItemSlot, completionTone } from "@/components/osrs-panel";
 import { slotStatus } from "@/lib/collection-log";
 import { formatDate } from "@/lib/format";
+import { useT } from "@/lib/i18n/areas/players";
 
 /** Wide enough for a 16:9 screenshot to read as one rather than as a smudge. */
 const CARD_WIDTH = 300;
@@ -41,8 +42,9 @@ export function CollectionLogBrowser({
    * anchor does nothing inside its iframe. */
   onOpenScreenshot?: (url: string) => void;
 }) {
+  const t = useT();
   const [tabName, setTabName] = useState(tabs[0]?.name ?? "");
-  const tab = useMemo(() => tabs.find((t) => t.name === tabName) ?? tabs[0], [tabs, tabName]);
+  const tab = useMemo(() => tabs.find((tb) => tb.name === tabName) ?? tabs[0], [tabs, tabName]);
   const [pageName, setPageName] = useState<string | null>(null);
 
   const page = useMemo(() => {
@@ -56,24 +58,24 @@ export function CollectionLogBrowser({
     <div>
       {/* Tab strip */}
       <div className="border-osrs-bronze/40 flex flex-wrap gap-1 border-b px-2 pt-2">
-        {tabs.map((t) => (
+        {tabs.map((tb) => (
           <button
-            key={t.name}
+            key={tb.name}
             type="button"
             onClick={() => {
-              setTabName(t.name);
+              setTabName(tb.name);
               setPageName(null);
             }}
-            aria-current={t.name === tab.name}
+            aria-current={tb.name === tab.name}
             className={`font-osrs rounded-t px-3 py-1.5 text-sm transition-colors ${
-              t.name === tab.name
+              tb.name === tab.name
                 ? "bg-osrs-bronze/30 text-osrs-gold-bright"
                 : "text-osrs-parchment-dark/70 hover:bg-osrs-bronze/15"
             }`}
           >
-            {t.name}
-            <span className={`ml-2 text-xs ${completionTone(t.obtained, t.total)}`}>
-              {t.obtained}/{t.total}
+            {tb.name}
+            <span className={`ml-2 text-xs ${completionTone(tb.obtained, tb.total)}`}>
+              {tb.obtained}/{tb.total}
             </span>
           </button>
         ))}
@@ -110,7 +112,7 @@ export function CollectionLogBrowser({
               <div className="mb-3 flex items-baseline justify-between gap-3">
                 <h3 className="font-osrs text-osrs-gold-bright text-base">{page.name}</h3>
                 <span className={`font-osrs text-sm ${completionTone(page.obtained, page.total)}`}>
-                  Obtained: {page.obtained}/{page.total}
+                  {t("Obtained: {obtained}/{total}", { obtained: page.obtained, total: page.total })}
                 </span>
               </div>
               <div className="grid grid-cols-[repeat(auto-fill,minmax(46px,1fr))] gap-1.5">
@@ -169,6 +171,7 @@ function SlotCard({
   detail?: CollectionLogDetail;
   onOpenScreenshot?: (url: string) => void;
 }) {
+  const t = useT();
   return (
     <div className="p-3">
       <div className="flex items-center gap-2.5">
@@ -181,13 +184,13 @@ function SlotCard({
         </span>
         <div className="min-w-0">
           <div className="font-osrs text-osrs-gold-bright truncate text-sm">{item.name}</div>
-          <div className="text-osrs-parchment-dark/60 text-xs">{slotStatus(item, detail)}</div>
+          <div className="text-osrs-parchment-dark/60 text-xs">{slotStatus(item, detail, t)}</div>
         </div>
       </div>
 
       {detail?.ts != null && (
         <div className="border-osrs-bronze/25 text-osrs-parchment/90 mt-2.5 border-t pt-2.5 text-xs">
-          Received {formatDate(detail.ts)}
+          {t("Received {date}", { date: formatDate(detail.ts, t) })}
         </div>
       )}
 
@@ -220,6 +223,7 @@ function SlotScreenshot({
   name: string;
   onOpen?: (url: string) => void;
 }) {
+  const t = useT();
   const [broken, setBroken] = useState(false);
   if (broken) return null;
   const className =
@@ -227,7 +231,7 @@ function SlotScreenshot({
   const img = (
     <img
       src={url}
-      alt={`Screenshot of ${name} being unlocked`}
+      alt={t("Screenshot of {name} being unlocked", { name })}
       loading="lazy"
       decoding="async"
       className="block h-auto w-full"
@@ -240,7 +244,7 @@ function SlotScreenshot({
         type="button"
         onClick={() => onOpen(url)}
         className={className}
-        title="Open the full screenshot"
+        title={t("Open the full screenshot")}
       >
         {img}
       </button>
@@ -252,7 +256,7 @@ function SlotScreenshot({
       target="_blank"
       rel="noreferrer"
       className={className}
-      title="Open the full screenshot"
+      title={t("Open the full screenshot")}
     >
       {img}
     </a>

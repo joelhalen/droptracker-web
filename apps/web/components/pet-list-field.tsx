@@ -9,6 +9,7 @@ import { useEffect, useMemo, useState } from "react";
 import { formatPetList, parsePetList, type EventPetCategory } from "@droptracker/api-types";
 import { fetchGroupPetCatalog } from "@/app/(site)/(admin)/groups/[id]/settings/actions";
 import { groupPetCatalog, PetPicker } from "@/components/pet-picker";
+import { useT } from "@/lib/i18n/areas/groups";
 
 export function PetListField({
   groupId,
@@ -21,6 +22,7 @@ export function PetListField({
   onChange: (v: string) => void;
   disabled?: boolean;
 }) {
+  const t = useT();
   const [catalog, setCatalog] = useState<EventPetCategory[] | null>(null);
   useEffect(() => {
     let cancelled = false;
@@ -53,7 +55,7 @@ export function PetListField({
       }
       disabled={disabled}
       summary={(picked, total) =>
-        `${picked} of ${total ?? "…"} pets announced on duplicates`
+        t("{picked} of {total} pets announced on duplicates", { picked, total: total ?? "…" })
       }
     />
   );

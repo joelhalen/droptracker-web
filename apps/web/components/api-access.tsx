@@ -31,6 +31,8 @@ import { getErrorMessage, unwrapActionResult } from "@/lib/errors";
 import { formatRelativeTime } from "@/lib/format";
 import { Alert, Button, Card, fieldInputClass } from "@/components/ui";
 import { DISCORD_INVITE_URL } from "@/components/discord-join-nudge";
+import { rich } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/account";
 
 
 function isoToUnix(iso: string | null): number | null {
@@ -51,6 +53,7 @@ function RequestCard({
   discordMember: boolean | null;
   onChange: (r: ApiKeyRequest) => void;
 }) {
+  const t = useT();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   return (
@@ -58,22 +61,27 @@ function RequestCard({
       <div className="space-y-3 text-sm">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="text-osrs-gold text-base font-semibold">
-            {req.status === "pending" ? "Request sent" : "Your key is ready"}
+            {req.status === "pending" ? t("Request sent") : t("Your key is ready")}
             {req.label ? ` · ${req.label}` : ""}
           </h2>
           <span className="text-osrs-parchment-dark/60 text-xs">
-            asked {formatRelativeTime(req.created_at)}
+            {t("asked {when}", { when: formatRelativeTime(req.created_at, t) })}
           </span>
         </div>
-        <p className="text-osrs-parchment-dark/90">{requestStatusText(req)}</p>
+        <p className="text-osrs-parchment-dark/90">{requestStatusText(req, t)}</p>
         {req.status === "pending" && discordMember === false && (
           <p className="text-osrs-parchment-dark/70">
-            You&apos;re not in the DropTracker Discord, so the conversation happens in the ticket
-            on this site.{" "}
-            <a href={DISCORD_INVITE_URL} className="text-osrs-gold underline">
-              Join the Discord
-            </a>{" "}
-            and the ticket channel opens for you there too.
+            {rich(
+              t,
+              "You're not in the DropTracker Discord, so the conversation happens in the ticket on this site. <a>Join the Discord</a> and the ticket channel opens for you there too.",
+              {
+                a: (c) => (
+                  <a href={DISCORD_INVITE_URL} className="text-osrs-gold underline">
+                    {c}
+                  </a>
+                ),
+              },
+            )}
           </p>
         )}
         <div className="flex flex-wrap items-center gap-3">
@@ -84,12 +92,12 @@ function RequestCard({
               href={req.claim_url}
               className="bg-osrs-gold text-osrs-brown-dark rounded px-4 py-2 text-sm font-semibold hover:opacity-90"
             >
-              Collect your key
+              {t("Collect your key")}
             </a>
           )}
           {req.ticket_id != null && (
             <Link href={`/tickets/${req.ticket_id}` as Route} className="text-osrs-gold underline">
-              Open ticket #{req.ticket_id}
+              {t("Open ticket #{id}", { id: req.ticket_id })}
             </Link>
           )}
           {req.status === "pending" && (
@@ -108,14 +116,15 @@ function RequestCard({
               }
               className="border-osrs-bronze/40 rounded border px-3 py-1 text-xs disabled:opacity-50"
             >
-              {pending ? "Withdrawing…" : "Withdraw request"}
+              {pending ? t("Withdrawing…") : t("Withdraw request")}
             </button>
           )}
         </div>
         {req.claim_url && (
           <p className="text-osrs-parchment-dark/60 text-xs">
-            The link works once, only for you, and expires a week after approval. Have somewhere
-            safe to paste the key before you open it.
+            {t(
+              "The link works once, only for you, and expires a week after approval. Have somewhere safe to paste the key before you open it.",
+            )}
           </p>
         )}
         {error && <Alert variant="error">{error}</Alert>}
@@ -133,11 +142,12 @@ function RequestForm({
   subject: string;
   onSent: (r: ApiKeyRequest) => void;
 }) {
+  const t = useT();
   const [label, setLabel] = useState("");
   const [purpose, setPurpose] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
-  const problem = purposeProblem(purpose);
+  const problem = purposeProblem(purpose, t);
 
   function send() {
     if (problem) {
@@ -151,7 +161,7 @@ function RequestForm({
         setLabel("");
         setPurpose("");
       } catch (err) {
-        setError(getErrorMessage(err, "Couldn't send the request. Please try again."));
+        setError(getErrorMessage(err, t("Couldn't send the request. Please try again.")));
       }
     });
   }
@@ -166,32 +176,39 @@ function RequestForm({
         }}
       >
         <div>
-          <h2 className="text-osrs-gold text-base font-semibold">Request a key</h2>
+          <h2 className="text-osrs-gold text-base font-semibold">{t("Request a key")}</h2>
           <p className="text-osrs-parchment-dark/70 mt-1">
-            Keys are free. Tell us what you&apos;re building and staff will review it in a support
-            ticket. A key for {subject} can read{" "}
-            {groupId == null ? "the accounts you have claimed" : "this group's members"}, and
-            nothing else.
+            {groupId == null
+              ? t(
+                  "Keys are free. Tell us what you're building and staff will review it in a support ticket. A key for {subject} can read the accounts you have claimed, and nothing else.",
+                  { subject },
+                )
+              : t(
+                  "Keys are free. Tell us what you're building and staff will review it in a support ticket. A key for {subject} can read this group's members, and nothing else.",
+                  { subject },
+                )}
           </p>
         </div>
         <label className="block">
-          <span className="text-osrs-parchment-dark/80">Project name</span>
+          <span className="text-osrs-parchment-dark/80">{t("Project name")}</span>
           <input
             value={label}
             onChange={(e) => setLabel(e.target.value)}
             maxLength={LABEL_MAX}
-            placeholder="Clan website, Discord bot…"
+            placeholder={t("Clan website, Discord bot…")}
             className={`${fieldInputClass} mt-1 block w-full`}
           />
         </label>
         <label className="block">
-          <span className="text-osrs-parchment-dark/80">What will it do with the data?</span>
+          <span className="text-osrs-parchment-dark/80">{t("What will it do with the data?")}</span>
           <textarea
             value={purpose}
             onChange={(e) => setPurpose(e.target.value)}
             maxLength={PURPOSE_MAX}
             rows={4}
-            placeholder="What you're building, where the data will be shown, and roughly how often it will call the API."
+            placeholder={t(
+              "What you're building, where the data will be shown, and roughly how often it will call the API.",
+            )}
             className={`${fieldInputClass} mt-1 block w-full`}
           />
           <span className="text-osrs-parchment-dark/50 mt-1 block text-xs">
@@ -200,7 +217,7 @@ function RequestForm({
         </label>
         {error && <Alert variant="error">{error}</Alert>}
         <Button type="submit" variant="primary" disabled={pending}>
-          {pending ? "Sending…" : "Send request"}
+          {pending ? t("Sending…") : t("Send request")}
         </Button>
       </form>
     </Card>
@@ -216,6 +233,7 @@ function KeyRow({
   groupId?: number;
   onRevoked: (id: number) => void;
 }) {
+  const t = useT();
   const [confirming, setConfirming] = useState(false);
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -226,7 +244,7 @@ function KeyRow({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <div className="font-medium">
-            {apiKey.label || "Unnamed key"}{" "}
+            {apiKey.label || t("Unnamed key")}{" "}
             {!active && (
               <span className="text-osrs-parchment-dark/50 text-xs font-normal">
                 ({apiKey.state})
@@ -234,15 +252,15 @@ function KeyRow({
             )}
           </div>
           <div className="text-osrs-parchment-dark/60 text-xs">
-            <code>{apiKey.display}</code> · {apiKey.tier} tier ·{" "}
-            {lastUsed ? `last used ${formatRelativeTime(lastUsed)}` : "never used"}
-            {apiKey.can_submit ? " · can submit" : ""}
+            <code>{apiKey.display}</code> · {t("{tier} tier", { tier: apiKey.tier })} ·{" "}
+            {lastUsed ? t("last used {when}", { when: formatRelativeTime(lastUsed, t) }) : t("never used")}
+            {apiKey.can_submit ? ` · ${t("can submit")}` : ""}
           </div>
         </div>
         {active &&
           (confirming ? (
             <span className="flex items-center gap-2 text-xs">
-              <span className="text-osrs-parchment-dark/70">Stop this key working?</span>
+              <span className="text-osrs-parchment-dark/70">{t("Stop this key working?")}</span>
               <button
                 type="button"
                 disabled={pending}
@@ -259,14 +277,14 @@ function KeyRow({
                 }
                 className="rounded border border-red-500/40 px-3 py-1 text-red-300 hover:bg-red-500/10 disabled:opacity-50"
               >
-                {pending ? "Revoking…" : "Revoke"}
+                {pending ? t("Revoking…") : t("Revoke")}
               </button>
               <button
                 type="button"
                 onClick={() => setConfirming(false)}
                 className="border-osrs-bronze/40 rounded border px-3 py-1"
               >
-                Keep
+                {t("Keep")}
               </button>
             </span>
           ) : (
@@ -275,7 +293,7 @@ function KeyRow({
               onClick={() => setConfirming(true)}
               className="border-osrs-bronze/40 rounded border px-3 py-1 text-xs"
             >
-              Revoke
+              {t("Revoke")}
             </button>
           ))}
       </div>
@@ -299,6 +317,7 @@ export function ApiAccessPanel({
   initialRequests: ApiKeyRequest[];
   discordMember: boolean | null;
 }) {
+  const t = useT();
   const [keys, setKeys] = useState(initialKeys);
   const [requests, setRequests] = useState(initialRequests);
   const put = (r: ApiKeyRequest) =>
@@ -312,15 +331,15 @@ export function ApiAccessPanel({
       <Card>
         <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
           <p className="text-osrs-parchment-dark/80 max-w-xl">
-            The Data API lets your own site or bot read DropTracker data: loot, collection logs,
-            personal bests, combat achievements and more. The reference shows every endpoint with
-            real example responses, so you can see what you&apos;d be working with before asking.
+            {t(
+              "The Data API lets your own site or bot read DropTracker data: loot, collection logs, personal bests, combat achievements and more. The reference shows every endpoint with real example responses, so you can see what you'd be working with before asking.",
+            )}
           </p>
           <Link
             href={"/docs/api" as Route}
             className="border-osrs-gold/50 text-osrs-gold rounded border px-4 py-2 font-medium hover:opacity-80"
           >
-            Read the API docs
+            {t("Read the API docs")}
           </Link>
         </div>
       </Card>
@@ -336,21 +355,30 @@ export function ApiAccessPanel({
 
       {!headline && lastDenied && (
         <Alert variant="info">
-          Your last request was declined.{" "}
-          {lastDenied.ticket_id != null && (
-            <Link href={`/tickets/${lastDenied.ticket_id}` as Route} className="underline">
-              Ticket #{lastDenied.ticket_id}
-            </Link>
-          )}{" "}
-          has the reason. You can ask again below.
+          {lastDenied.ticket_id != null
+            ? rich(
+                t,
+                "Your last request was declined. <a>Ticket #{id}</a> has the reason. You can ask again below.",
+                {
+                  a: (c) => (
+                    <Link href={`/tickets/${lastDenied.ticket_id}` as Route} className="underline">
+                      {c}
+                    </Link>
+                  ),
+                },
+                { id: lastDenied.ticket_id },
+              )
+            : t("Your last request was declined. You can ask again below.")}
         </Alert>
       )}
 
       <section>
-        <h2 className="heading-rule text-osrs-gold mb-2 pb-1 text-lg font-semibold">Keys</h2>
+        <h2 className="heading-rule text-osrs-gold mb-2 pb-1 text-lg font-semibold">{t("Keys")}</h2>
         {shown.length === 0 ? (
           <p className="text-osrs-parchment-dark/60 text-sm">
-            No keys yet. {canAsk(requests) ? "Request one below." : "Your request is with staff."}
+            {canAsk(requests)
+              ? t("No keys yet. Request one below.")
+              : t("No keys yet. Your request is with staff.")}
           </p>
         ) : (
           <ul className="divide-osrs-bronze/20 divide-y text-sm">
@@ -369,8 +397,9 @@ export function ApiAccessPanel({
           </ul>
         )}
         <p className="text-osrs-parchment-dark/50 mt-2 text-xs">
-          A key is shown once, when it is collected. If one is lost or leaked, revoke it and
-          request another. Need higher limits or submission access? Ask in a support ticket.
+          {t(
+            "A key is shown once, when it is collected. If one is lost or leaked, revoke it and request another. Need higher limits or submission access? Ask in a support ticket.",
+          )}
         </p>
       </section>
 

@@ -11,12 +11,14 @@
  */
 import Link from "next/link";
 import type { TopBoss, Submission } from "@droptracker/api-types";
+import { getT } from "@/lib/i18n/server";
 import { entityPath } from "@/lib/slug";
 import { ModelViews } from "./model-views";
 import { itemModel, npcStage } from "./site-models";
 import "./f5.css";
 
-export function BossShowcase({ bosses }: { bosses: TopBoss[] }) {
+export async function BossShowcase({ bosses }: { bosses: TopBoss[] }) {
+  const t = await getT();
   const max = Math.max(...bosses.map((b) => b.loot.value), 1);
   const rows = bosses.map((b) => ({ boss: b, file: npcStage(b.npc_id, b.name)?.spec.forms[0] ?? null }));
   return (
@@ -37,7 +39,7 @@ export function BossShowcase({ bosses }: { bosses: TopBoss[] }) {
               <div className="f5-bosslist-track" aria-hidden>
                 <i className="bar-grow" style={{ width: `${Math.max(2, (boss.loot.value / max) * 100)}%` }} />
               </div>
-              <span>{boss.drops.toLocaleString("en-US")} drops</span>
+              <span>{t("{count} drops", { count: boss.drops.toLocaleString("en-US") })}</span>
             </div>
           </li>
         ))}

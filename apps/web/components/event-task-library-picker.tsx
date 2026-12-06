@@ -33,6 +33,7 @@ import {
 } from "@droptracker/api-types";
 import { TASK_DIFFICULTY_LABELS, TASK_TYPE_LABELS } from "@/lib/events";
 import { getErrorMessage } from "@/lib/errors";
+import { useT } from "@/lib/i18n/areas/events";
 import { QuantityInput } from "@/components/quantity-input";
 import {
   addEventTask,
@@ -66,15 +67,17 @@ function StockByDifficulty({
   onChange: (tier: EventTaskDifficulty, value: number) => void;
   onSubmit: () => void;
 }) {
+  const t = useT();
   const total = EVENT_TASK_DIFFICULTIES.reduce((sum, d) => sum + (counts[d] ?? 0), 0);
   const over = total > MAX_BULK;
   return (
     <div className="border-osrs-bronze/25 bg-osrs-brown-dark/40 grid gap-2 rounded p-3">
       <div>
-        <h5 className="text-osrs-gold text-xs font-semibold">Stock the difficulty pools</h5>
+        <h5 className="text-osrs-gold text-xs font-semibold">{t("Stock the difficulty pools")}</h5>
         <p className="text-osrs-parchment-dark/60 mt-0.5 text-[11px]">
-          Board tiles roll a random task from their tier&apos;s pool, so each tier wants several
-          tasks. Presets already in this event are skipped, so you can top a pool up later.
+          {t(
+            "Board tiles roll a random task from their tier's pool, so each tier wants several tasks. Presets already in this event are skipped, so you can top a pool up later.",
+          )}
         </p>
       </div>
       <div className="flex flex-wrap items-end gap-3">
@@ -83,8 +86,8 @@ function StockByDifficulty({
           return (
             <label key={d} className="block text-sm">
               <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
-                {TASK_DIFFICULTY_LABELS[d]}
-                <span className="text-osrs-parchment-dark/40"> · {have} available</span>
+                {t(TASK_DIFFICULTY_LABELS[d])}
+                <span className="text-osrs-parchment-dark/40"> · {t("{count} available", { count: have })}</span>
               </span>
               <QuantityInput
                 min={0}
@@ -94,7 +97,7 @@ function StockByDifficulty({
                 disabled={have === 0}
                 onChange={(n) => onChange(d, n)}
                 placeholder="0"
-                aria-label={`${TASK_DIFFICULTY_LABELS[d]} tasks to add`}
+                aria-label={t("{difficulty} tasks to add", { difficulty: t(TASK_DIFFICULTY_LABELS[d]) })}
                 className={`${field} w-20 text-right disabled:opacity-40`}
               />
             </label>
@@ -106,12 +109,12 @@ function StockByDifficulty({
           disabled={busy || total === 0 || over}
           className="bg-osrs-bronze text-osrs-parchment hover:bg-osrs-gold hover:text-osrs-brown-dark rounded px-3 py-2 text-sm font-medium disabled:opacity-50"
         >
-          {busy ? "Adding…" : total > 0 ? `Add ${total} task${total === 1 ? "" : "s"}` : "Add tasks"}
+          {busy ? t("Adding…") : total > 0 ? t.plural(total, "Add {count} task", "Add {count} tasks") : t("Add tasks")}
         </button>
       </div>
       {over && (
         <p className="text-osrs-red text-xs">
-          At most {MAX_BULK} tasks can be added at once — currently {total}.
+          {t("At most {max} tasks can be added at once — currently {total}.", { max: MAX_BULK, total })}
         </p>
       )}
     </div>
@@ -137,6 +140,7 @@ export function EventTaskLibraryPicker({
   onBulkAdded?: (tasks: EventTask[]) => void;
   onClose: () => void;
 }) {
+  const t = useT();
   const [query, setQuery] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
@@ -155,8 +159,8 @@ export function EventTaskLibraryPicker({
 
   // Debounce the search box so typing filters live without a request per key.
   useEffect(() => {
-    const t = setTimeout(() => setDebouncedQuery(query.trim()), 250);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setDebouncedQuery(query.trim()), 250);
+    return () => clearTimeout(timer);
   }, [query]);
 
   const load = useCallback(
@@ -177,12 +181,12 @@ export function EventTaskLibraryPicker({
         // known set so switching the tier filter doesn't blank the panel.
         if (!difficultyFilter) setTierCounts(found.difficulty_counts as TierCounts);
       } catch (err) {
-        setError(getErrorMessage(err, "Couldn't load the task library. Please try again."));
+        setError(getErrorMessage(err, t("Couldn't load the task library. Please try again.")));
       } finally {
         setLoading(false);
       }
     },
-    [groupId, debouncedQuery, typeFilter, difficultyFilter],
+    [groupId, debouncedQuery, typeFilter, difficultyFilter, t],
   );
 
   // List everything on open, and re-list from page 1 whenever a filter changes.
@@ -199,11 +203,15 @@ export function EventTaskLibraryPicker({
   );
 
   const reportBulk = (created: number, skipped: string[]) => {
-    const parts = [`Added ${created} task${created === 1 ? "" : "s"}.`];
+    const parts = [t.plural(created, "Added {count} task.", "Added {count} tasks.")];
     if (skipped.length) {
       parts.push(
-        `Skipped ${skipped.length} already in this event or no longer valid` +
-          (skipped.length <= 4 ? `: ${skipped.join(", ")}.` : "."),
+        skipped.length <= 4
+          ? t("Skipped {count} already in this event or no longer valid: {names}.", {
+              count: skipped.length,
+              names: skipped.join(", "),
+            })
+          : t("Skipped {count} already in this event or no longer valid.", { count: skipped.length }),
       );
     }
     setNotice(parts.join(" "));
@@ -246,7 +254,7 @@ export function EventTaskLibraryPicker({
           requires_confirmation: false,
         });
       } catch (err) {
-        setError(getErrorMessage(err, "Couldn't add the task. Please try again."));
+        setError(getErrorMessage(err, t("Couldn't add the task. Please try again.")));
       }
     });
   };
@@ -316,17 +324,17 @@ export function EventTaskLibraryPicker({
   return (
     <div className="border-osrs-bronze/25 bg-osrs-brown-dark/30 grid gap-3 rounded-lg border p-4">
       <div className="flex items-center justify-between">
-        <h4 className="text-osrs-gold text-sm font-semibold">Add tasks from the library</h4>
+        <h4 className="text-osrs-gold text-sm font-semibold">{t("Add tasks from the library")}</h4>
         <button
           type="button"
           onClick={onClose}
           className="text-osrs-parchment-dark/60 hover:text-osrs-gold-bright text-sm"
         >
-          Close
+          {t("Close")}
         </button>
       </div>
       <p className="text-osrs-parchment-dark/60 text-xs">
-        Curated presets, tasks other clans shared publicly, and your clan&apos;s private saves.
+        {t("Curated presets, tasks other clans shared publicly, and your clan's private saves.")}
       </p>
 
       {error && <p className="text-osrs-red text-xs">{error}</p>}
@@ -346,7 +354,7 @@ export function EventTaskLibraryPicker({
           onClick={() => setShowStock(true)}
           className="border-osrs-bronze/40 text-osrs-parchment-dark/80 hover:border-osrs-gold hover:text-osrs-gold-bright self-start rounded border px-3 py-1.5 text-xs"
         >
-          Stock by difficulty instead…
+          {t("Stock by difficulty instead…")}
         </button>
       )}
 
@@ -354,33 +362,33 @@ export function EventTaskLibraryPicker({
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Filter by name…"
-          aria-label="Filter tasks by name"
+          placeholder={t("Filter by name…")}
+          aria-label={t("Filter tasks by name")}
           className={`${field} min-w-40 flex-1`}
         />
         <select
           value={typeFilter}
           onChange={(e) => setTypeFilter(e.target.value)}
-          aria-label="Filter tasks by type"
+          aria-label={t("Filter tasks by type")}
           className={field}
         >
-          <option value="">All types</option>
-          {EVENT_TASK_TYPES.map((t) => (
-            <option key={t} value={t}>
-              {TASK_TYPE_LABELS[t]}
+          <option value="">{t("All types")}</option>
+          {EVENT_TASK_TYPES.map((type) => (
+            <option key={type} value={type}>
+              {t(TASK_TYPE_LABELS[type])}
             </option>
           ))}
         </select>
         <select
           value={difficultyFilter}
           onChange={(e) => setDifficultyFilter(e.target.value)}
-          aria-label="Filter tasks by difficulty"
+          aria-label={t("Filter tasks by difficulty")}
           className={field}
         >
-          <option value="">All difficulties</option>
+          <option value="">{t("All difficulties")}</option>
           {EVENT_TASK_DIFFICULTIES.map((d) => (
             <option key={d} value={d}>
-              {TASK_DIFFICULTY_LABELS[d]}
+              {t(TASK_DIFFICULTY_LABELS[d])}
               {tierCounts[d] != null ? ` (${tierCounts[d]})` : ""}
             </option>
           ))}
@@ -396,7 +404,7 @@ export function EventTaskLibraryPicker({
               onChange={toggleAllShown}
               className="size-3.5"
             />
-            Select all {items.length} shown
+            {t("Select all {count} shown", { count: items.length })}
           </label>
           <button
             type="button"
@@ -405,8 +413,10 @@ export function EventTaskLibraryPicker({
             className="bg-osrs-bronze text-osrs-parchment hover:bg-osrs-gold hover:text-osrs-brown-dark rounded px-3 py-1 text-xs font-medium disabled:opacity-40"
           >
             {pending
-              ? "Adding…"
-              : `Add ${selected.size || ""} selected`.replace("  ", " ").trim()}
+              ? t("Adding…")
+              : selected.size
+                ? t("Add {count} selected", { count: selected.size })
+                : t("Add selected")}
           </button>
           {selected.size > 0 && (
             <button
@@ -414,14 +424,14 @@ export function EventTaskLibraryPicker({
               onClick={() => setSelected(new Set())}
               className="text-osrs-parchment-dark/60 hover:text-osrs-gold-bright text-xs"
             >
-              Clear
+              {t("Clear")}
             </button>
           )}
         </div>
       )}
 
       {items === null ? (
-        <p className="text-osrs-parchment-dark/50 px-1 py-2 text-xs">Loading the task library…</p>
+        <p className="text-osrs-parchment-dark/50 px-1 py-2 text-xs">{t("Loading the task library…")}</p>
       ) : (
         <ul className="border-osrs-bronze/20 max-h-72 overflow-y-auto rounded border">
           {items.length ? (
@@ -436,26 +446,26 @@ export function EventTaskLibraryPicker({
                     checked={selected.has(item.id)}
                     onChange={() => toggle(item.id)}
                     className="size-3.5 shrink-0"
-                    aria-label={`Select ${item.name}`}
+                    aria-label={t("Select {name}", { name: item.name })}
                   />
                   <span className="min-w-0">
                     {item.name}
                     <span className="text-osrs-parchment-dark/50 ml-2 text-xs uppercase">
-                      {TASK_TYPE_LABELS[item.type]}
+                      {t(TASK_TYPE_LABELS[item.type])}
                     </span>
                     {/* The board-game tier: which difficulty pool a tile rolls
                         this task from. */}
                     {item.difficulty && (
                       <span className="border-osrs-bronze/40 text-osrs-parchment-dark/70 ml-2 rounded border px-1 text-[10px] uppercase">
-                        {TASK_DIFFICULTY_LABELS[item.difficulty]}
+                        {t(TASK_DIFFICULTY_LABELS[item.difficulty])}
                       </span>
                     )}
                     {item.visibility === "private" && (
                       <span
                         className="border-osrs-bronze/40 text-osrs-parchment-dark/70 ml-2 rounded border px-1 text-[10px] uppercase"
-                        title="Saved privately by your clan — other clans can't see it"
+                        title={t("Saved privately by your clan — other clans can't see it")}
                       >
-                        private
+                        {t("private")}
                       </span>
                     )}
                     {item.description && (
@@ -467,7 +477,7 @@ export function EventTaskLibraryPicker({
                 </label>
                 <span className="flex shrink-0 items-center gap-2">
                   <span className="text-osrs-parchment-dark/60 text-xs">
-                    {item.default_points} pts
+                    {t("{points} pts", { points: item.default_points })}
                   </span>
                   <button
                     type="button"
@@ -475,14 +485,14 @@ export function EventTaskLibraryPicker({
                     disabled={pending}
                     className="bg-osrs-bronze text-osrs-parchment hover:bg-osrs-gold hover:text-osrs-brown-dark rounded px-2 py-1 text-xs font-medium disabled:opacity-50"
                   >
-                    Add
+                    {t("Add")}
                   </button>
                 </span>
               </li>
             ))
           ) : (
             <li className="text-osrs-parchment-dark/50 px-3 py-2 text-xs">
-              {loading ? "Loading…" : "No tasks match your filters."}
+              {loading ? t("Loading…") : t("No tasks match your filters.")}
             </li>
           )}
         </ul>
@@ -495,7 +505,7 @@ export function EventTaskLibraryPicker({
           disabled={loading}
           className="border-osrs-bronze/40 text-osrs-parchment-dark/80 hover:border-osrs-gold hover:text-osrs-gold-bright self-start rounded border px-3 py-1.5 text-xs disabled:opacity-50"
         >
-          {loading ? "Loading…" : "Load more"}
+          {loading ? t("Loading…") : t("Load more")}
         </button>
       )}
     </div>

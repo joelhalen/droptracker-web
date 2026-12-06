@@ -1,4 +1,7 @@
 /** Map a friendly period key to a concrete partition (FRONTEND_PLAN.md §6.5). */
+// i18n-area: common
+import { msg } from "@/lib/i18n";
+
 export type PeriodKey = "all" | "month" | "week" | "day";
 
 /** Monthly is the primary view — the tracking system works month-to-month, so
@@ -6,10 +9,10 @@ export type PeriodKey = "all" | "month" | "week" | "day";
 export const DEFAULT_PERIOD: PeriodKey = "month";
 
 export const PERIOD_OPTIONS: { key: PeriodKey; label: string }[] = [
-  { key: "month", label: "Monthly" },
-  { key: "week", label: "Weekly" },
-  { key: "day", label: "Daily" },
-  { key: "all", label: "All-time" },
+  { key: "month", label: msg("Monthly") },
+  { key: "week", label: msg("Weekly") },
+  { key: "day", label: msg("Daily") },
+  { key: "all", label: msg("All-time") },
 ];
 
 export function resolvePeriod(key: string | undefined): string {

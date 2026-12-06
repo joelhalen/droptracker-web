@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useT } from "@/lib/i18n/areas/common";
 
 /**
  * A copyable code sample.
@@ -11,6 +12,7 @@ import { useState } from "react";
  * onto their clipboard without selecting it by hand, so that is what this does.
  */
 export function CodeBlock({ code, label }: { code: string; label?: string }) {
+  const t = useT();
   const [copied, setCopied] = useState(false);
 
   async function copy() {
@@ -36,11 +38,11 @@ export function CodeBlock({ code, label }: { code: string; label?: string }) {
       <button
         type="button"
         onClick={copy}
-        aria-label={copied ? "Copied to clipboard" : "Copy to clipboard"}
+        aria-label={copied ? t("Copied to clipboard") : t("Copy to clipboard")}
         className="absolute right-2 top-2 rounded border border-white/15 bg-white/10 px-2 py-1 text-xs font-medium text-white/80 transition hover:bg-white/20"
         style={label ? { top: "2.4rem" } : undefined}
       >
-        {copied ? "Copied" : "Copy"}
+        {copied ? t("Copied") : t("Copy")}
       </button>
       <pre className="overflow-x-auto px-3 py-3 pr-20 text-[13px] leading-relaxed text-emerald-100">
         <code>{code}</code>

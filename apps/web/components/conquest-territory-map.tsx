@@ -32,6 +32,7 @@ import {
 import { createPortal } from "react-dom";
 import type { CanvasRegion, CanvasTile } from "@/components/conquest-map";
 import { NEUTRAL_COLOR, REGION_COLORS, regionStanding } from "@/lib/conquest";
+import { useT } from "@/lib/i18n/areas/events";
 
 /** Badge metrics in map units: keep in sync with disc
  * scripts/conquest_map/geo.py BADGE (the generator kept this much room). */
@@ -105,6 +106,7 @@ export function ConquestTerritoryMap({
   controls?: boolean;
   className?: string;
 }) {
+  const t = useT();
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
   const { width: W, height: H } = space;
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -132,7 +134,7 @@ export function ConquestTerritoryMap({
     const r = regions[regionIndex.get(key) ?? -1];
     return r?.color ?? REGION_COLORS[(regionIndex.get(key) ?? 0) % REGION_COLORS.length]!;
   };
-  const hoveredTile = hoverKey ? tiles.find((t) => t.key === hoverKey) : undefined;
+  const hoveredTile = hoverKey ? tiles.find((tile) => tile.key === hoverKey) : undefined;
   const litRegion = hoveredTile?.region_key ?? highlightRegionKey;
 
   // Hover: a territory and its badge behave as one target.
@@ -241,14 +243,14 @@ export function ConquestTerritoryMap({
     };
   };
 
-  const shaped = tiles.filter((t) => t.shape);
-  const tileByKeyMap = new Map(tiles.map((t) => [t.key, t]));
+  const shaped = tiles.filter((tile) => tile.shape);
+  const tileByKeyMap = new Map(tiles.map((tile) => [tile.key, tile]));
   const tilesByRegion = new Map<string, CanvasTile[]>();
-  for (const t of tiles) {
-    if (!t.region_key) continue;
-    const list = tilesByRegion.get(t.region_key) ?? [];
-    list.push(t);
-    tilesByRegion.set(t.region_key, list);
+  for (const tile of tiles) {
+    if (!tile.region_key) continue;
+    const list = tilesByRegion.get(tile.region_key) ?? [];
+    list.push(tile);
+    tilesByRegion.set(tile.region_key, list);
   }
   const interactive = !editable && !!renderCard && !coarse;
   const hoverable = !editable;
@@ -269,7 +271,7 @@ export function ConquestTerritoryMap({
         <div className="absolute right-2 top-2 z-40 flex overflow-hidden rounded border border-black/50 bg-black/70 text-sm text-white shadow">
           <button
             type="button"
-            aria-label="Zoom out"
+            aria-label={t("Zoom out")}
             disabled={zoomIdx === 0}
             onClick={() => setZoom(zoomIdx - 1)}
             className="px-2.5 py-1 hover:bg-white/10 disabled:opacity-40"
@@ -279,7 +281,7 @@ export function ConquestTerritoryMap({
           <span className="border-x border-white/15 px-2 py-1 tabular-nums">{zoom}×</span>
           <button
             type="button"
-            aria-label="Zoom in"
+            aria-label={t("Zoom in")}
             disabled={zoomIdx === ZOOMS.length - 1}
             onClick={() => setZoom(zoomIdx + 1)}
             className="px-2.5 py-1 hover:bg-white/10 disabled:opacity-40"
@@ -326,9 +328,9 @@ export function ConquestTerritoryMap({
             onPointerLeave={() => interactive && leave()}
           >
             <defs>
-              {shaped.map((t) => (
-                <clipPath key={t.key} id={`${uid}-t-${t.key}`}>
-                  <path d={t.shape!} />
+              {shaped.map((tile) => (
+                <clipPath key={tile.key} id={`${uid}-t-${tile.key}`}>
+                  <path d={tile.shape!} />
                 </clipPath>
               ))}
               {regions
@@ -344,42 +346,42 @@ export function ConquestTerritoryMap({
             </defs>
 
             {/* Territory fills: the hover / click targets. */}
-            {shaped.map((t) => {
-              const owner = t.owner_team_id != null ? colors.get(t.owner_team_id) : undefined;
-              const lit = hoverKey === t.key || selectedKey === t.key;
+            {shaped.map((tile) => {
+              const owner = tile.owner_team_id != null ? colors.get(tile.owner_team_id) : undefined;
+              const lit = hoverKey === tile.key || selectedKey === tile.key;
               return (
                 <path
-                  key={t.key}
-                  d={t.shape!}
-                  fill={owner ?? regionColor(t.region_key)}
+                  key={tile.key}
+                  d={tile.shape!}
+                  fill={owner ?? regionColor(tile.region_key)}
                   fillOpacity={(owner ? 0.5 : 0.28) + (lit ? 0.14 : 0)}
                   className={onSelect || interactive ? "cursor-pointer" : undefined}
-                  {...pathHandlers(t.key)}
+                  {...pathHandlers(tile.key)}
                 />
               );
             })}
 
             <g pointerEvents="none">
               {/* An owned territory is edged inside in its team's colour. */}
-              {shaped.map((t) => {
-                const owner = t.owner_team_id != null ? colors.get(t.owner_team_id) : undefined;
+              {shaped.map((tile) => {
+                const owner = tile.owner_team_id != null ? colors.get(tile.owner_team_id) : undefined;
                 if (!owner) return null;
                 return (
                   <path
-                    key={t.key}
-                    d={t.shape!}
+                    key={tile.key}
+                    d={tile.shape!}
                     fill="none"
                     stroke={owner}
                     strokeWidth={12}
                     strokeOpacity={0.85}
-                    clipPath={`url(#${uid}-t-${t.key})`}
+                    clipPath={`url(#${uid}-t-${tile.key})`}
                   />
                 );
               })}
-              {shaped.map((t) => (
+              {shaped.map((tile) => (
                 <path
-                  key={`b-${t.key}`}
-                  d={t.shape!}
+                  key={`b-${tile.key}`}
+                  d={tile.shape!}
                   fill="none"
                   stroke={INK}
                   strokeWidth={2}
@@ -456,11 +458,11 @@ export function ConquestTerritoryMap({
                 />
               )}
               {shaped
-                .filter((t) => flashKeys?.has(t.key))
-                .map((t) => (
+                .filter((tile) => flashKeys?.has(tile.key))
+                .map((tile) => (
                   <path
-                    key={`f-${t.key}`}
-                    d={t.shape!}
+                    key={`f-${tile.key}`}
+                    d={tile.shape!}
                     fill="#fff6d8"
                     fillOpacity={0.35}
                     stroke="#fff6d8"
@@ -471,9 +473,9 @@ export function ConquestTerritoryMap({
 
               {/* Out of reach for the team being viewed: darkened. */}
               {shaped
-                .filter((t) => dimKeys?.has(t.key))
-                .map((t) => (
-                  <path key={`d-${t.key}`} d={t.shape!} fill="#0b0906" fillOpacity={0.42} />
+                .filter((tile) => dimKeys?.has(tile.key))
+                .map((tile) => (
+                  <path key={`d-${tile.key}`} d={tile.shape!} fill="#0b0906" fillOpacity={0.42} />
                 ))}
               {showEdges &&
                 edges.map(([a, b]) => {
@@ -509,42 +511,42 @@ export function ConquestTerritoryMap({
             </g>
           </svg>
 
-          {tiles.map((t) => (
+          {tiles.map((tile) => (
             <Badge
-              key={t.key}
-              tile={t}
+              key={tile.key}
+              tile={tile}
               colors={colors}
-              mine={viewerTeamId != null && t.owner_team_id === viewerTeamId}
-              selected={selectedKey === t.key}
-              lit={hoverKey === t.key}
-              flash={!!flashKeys?.has(t.key)}
-              dim={!!dimKeys?.has(t.key)}
+              mine={viewerTeamId != null && tile.owner_team_id === viewerTeamId}
+              selected={selectedKey === tile.key}
+              lit={hoverKey === tile.key}
+              flash={!!flashKeys?.has(tile.key)}
+              dim={!!dimKeys?.has(tile.key)}
               editable={editable}
               onPointerDown={(e) => {
                 if (!editable) return;
                 (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-                drag.current = { key: t.key, moved: false };
+                drag.current = { key: tile.key, moved: false };
               }}
               onPointerMove={(e) => {
                 if (editable) {
-                  if (!drag.current || drag.current.key !== t.key) return;
+                  if (!drag.current || drag.current.key !== tile.key) return;
                   const at = positionFor(e.clientX, e.clientY);
                   if (!at) return;
                   drag.current.moved = true;
-                  onMove?.(t.key, at.x, at.y);
+                  onMove?.(tile.key, at.x, at.y);
                 } else if (interactive) {
-                  point(t.key, e);
+                  point(tile.key, e);
                 }
               }}
-              onPointerEnter={(e) => interactive && point(t.key, e)}
+              onPointerEnter={(e) => interactive && point(tile.key, e)}
               onPointerLeave={() => interactive && leave()}
               onPointerUp={() => {
                 if (!editable) return;
                 const d = drag.current;
                 drag.current = null;
-                if (d && !d.moved) onSelect?.(t.key);
+                if (d && !d.moved) onSelect?.(tile.key);
               }}
-              onClick={() => !editable && select(t.key)}
+              onClick={() => !editable && select(tile.key)}
             />
           ))}
         </div>
@@ -841,12 +843,13 @@ function Badge({
 }
 
 function Shield({ color, defense }: { color: string; defense: number }) {
+  const t = useT();
   return (
     <svg
       className="pointer-events-none absolute"
       viewBox="-9 -10 18 21"
       style={{ left: u(27.6 - 12), top: u(22.8 - 14), width: u(24), height: u(28) }}
-      aria-label={`Defense ${defense}`}
+      aria-label={t("Defense {defense}", { defense })}
     >
       <path
         d="M0 -8 L7 -5.5 V0 C7 5 3.5 7.5 0 9 C-3.5 7.5 -7 5 -7 0 V-5.5Z"

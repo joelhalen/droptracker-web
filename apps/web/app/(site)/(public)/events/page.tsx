@@ -4,6 +4,8 @@ import Link from "next/link";
 import type { EventSummary } from "@droptracker/api-types";
 import { api } from "@/lib/api";
 import { getUser } from "@/lib/auth";
+import { rich, type Translator } from "@/lib/i18n";
+import { getT } from "@/lib/i18n/server";
 import { resolveIdOrRedirect } from "@/lib/entity-ref";
 import { orNotFound } from "@/lib/fetch";
 import { groupFilterParam } from "@/lib/group-events";
@@ -21,10 +23,13 @@ import {
 
 export const revalidate = 30;
 
-export const metadata: Metadata = {
-  title: "Events",
-  description: "Active and past DropTracker clan events, bingos, and competitions.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return {
+    title: t("Events"),
+    description: t("Active and past DropTracker clan events, bingos, and competitions."),
+  };
+}
 
 type SearchParams = Promise<{ view?: string | string[]; group?: string | string[] }>;
 
@@ -37,6 +42,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Searc
   // Timeline is the default; the List view (the sectioned grid below) stays
   // one click away and the choice sticks via a cookie.
   const view = resolveEventsView(viewParam, jar.get(EVENTS_VIEW_COOKIE)?.value);
+  const t = await getT();
   const user = await getUser().catch(() => null);
   const [active, past, upcoming, recruiting, mine] = await Promise.all([
     api.events({ status: "active" }),
@@ -63,17 +69,21 @@ export default async function EventsPage({ searchParams }: { searchParams: Searc
     <div className="space-y-10">
       <header>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-osrs-gold text-2xl font-bold">Events & Competitions</h1>
+          <h1 className="text-osrs-gold text-2xl font-bold">{t("Events & Competitions")}</h1>
           <EventsViewSwitch current={view} />
         </div>
         <p className="text-osrs-parchment-dark/70 mt-2 max-w-3xl text-sm">
-          Bingo boards, team races and task lists run by DropTracker groups, built from real
-          in-game goals. Progress tracks itself through the RuneLite plugin and updates live here
-          and in the group&apos;s Discord. Any group can host events for free, and a{" "}
-          <Link href="/premium" className="text-osrs-gold-bright hover:underline">
-            subscription
-          </Link>{" "}
-          lets you run more of them.
+          {rich(
+            t,
+            "Bingo boards, team races and task lists run by DropTracker groups, built from real in-game goals. Progress tracks itself through the RuneLite plugin and updates live here and in the group's Discord. Any group can host events for free, and a <a>subscription</a> lets you run more of them.",
+            {
+              a: (c) => (
+                <Link href="/premium" className="text-osrs-gold-bright hover:underline">
+                  {c}
+                </Link>
+              ),
+            },
+          )}
         </p>
       </header>
       {recruiting.length > 0 && <EventRecruitingBanner items={recruiting} />}
@@ -91,6 +101,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Searc
           upcoming={otherUpcoming}
           active={otherActive}
           past={pastSorted}
+          t={t}
         />
       )}
     </div>
@@ -103,6 +114,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Searc
  * viewer-wide "Your events" and recruiting sections. */
 async function GroupEventsPage({ groupRef, view }: { groupRef: string; view: EventsView }) {
   const groupId = await resolveIdOrRedirect("group", "groups", groupRef);
+  const t = await getT();
   const [group, user] = await Promise.all([
     orNotFound(api.group(groupId)),
     getUser().catch(() => null),
@@ -120,7 +132,7 @@ async function GroupEventsPage({ groupRef, view }: { groupRef: string; view: Eve
     <div className="space-y-10">
       <header>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-osrs-gold text-2xl font-bold">Events by {group.name}</h1>
+          <h1 className="text-osrs-gold text-2xl font-bold">{t("Events by {name}", { name: group.name })}</h1>
           <EventsViewSwitch current={view} group={groupRef} />
         </div>
         <p className="text-osrs-parchment-dark/70 mt-2 text-sm">
@@ -129,7 +141,7 @@ async function GroupEventsPage({ groupRef, view }: { groupRef: string; view: Eve
           </Link>
           <span className="mx-2 opacity-50">·</span>
           <Link href="/events" className="text-osrs-gold-bright hover:underline">
-            Events from every group
+            {t("Events from every group")}
           </Link>
         </p>
       </header>
@@ -146,6 +158,7 @@ async function GroupEventsPage({ groupRef, view }: { groupRef: string; view: Eve
           upcoming={sortEventsChronologically(upcoming)}
           active={sortEventsChronologically(active)}
           past={sortEventsChronologically(past)}
+          t={t}
         />
       )}
     </div>
@@ -159,22 +172,29 @@ function ListView({
   upcoming: otherUpcoming,
   active: otherActive,
   past: pastSorted,
+  t,
 }: {
   yourEvents: EventSummary[];
   upcoming: EventSummary[];
   active: EventSummary[];
   past: EventSummary[];
+  t: Translator;
 }) {
   return (
     <>
       {yourEvents.length > 0 && (
-        <EventSection title="Your events" events={yourEvents} empty="" glowLive />
+        <EventSection title={t("Your events")} events={yourEvents} empty="" glowLive t={t} />
       )}
       {otherUpcoming.length > 0 && (
-        <EventSection title="Upcoming" events={otherUpcoming} empty="" />
+        <EventSection title={t("Upcoming")} events={otherUpcoming} empty="" t={t} />
       )}
-      <EventSection title="Active" events={otherActive} empty="No active events right now." />
-      <EventSection title="Past" events={pastSorted} empty="No past events yet." />
+      <EventSection
+        title={t("Active")}
+        events={otherActive}
+        empty={t("No active events right now.")}
+        t={t}
+      />
+      <EventSection title={t("Past")} events={pastSorted} empty={t("No past events yet.")} t={t} />
     </>
   );
 }
@@ -184,12 +204,14 @@ function EventSection({
   events,
   empty,
   glowLive = false,
+  t,
 }: {
   title: string;
   events: EventSummary[];
   empty: string;
   /** "Your events" only: live cards get the gold glow + a Live chip. */
   glowLive?: boolean;
+  t: Translator;
 }) {
   return (
     <section>
@@ -210,12 +232,12 @@ function EventSection({
                   <span className="text-osrs-gold-bright font-medium">{e.name}</span>
                   {glowLive && e.status === "active" && (
                     <span className="bg-osrs-gold/20 text-osrs-gold rounded px-1.5 py-0.5 text-xs">
-                      ⚡ Live
+                      ⚡ {t("Live")}
                     </span>
                   )}
                   {e.status === "draft" && (
                     <span className="bg-osrs-green/15 text-osrs-green rounded px-1.5 py-0.5 text-xs">
-                      Upcoming
+                      {t("Upcoming")}
                     </span>
                   )}
                   {e.has_bingo && (
@@ -232,7 +254,7 @@ function EventSection({
                       className="bg-osrs-bronze/25 text-osrs-parchment-dark/80 rounded px-1.5 py-0.5 text-xs"
                       title={e.schedule_summary ?? undefined}
                     >
-                      ⏱ Scheduled
+                      ⏱ {t("Scheduled")}
                     </span>
                   )}
                 </div>
@@ -255,7 +277,7 @@ function EventSection({
                 )}
                 {e.schedule_summary && (
                   <p className="text-osrs-parchment-dark/50 mt-0.5 text-xs">
-                    ⏱ Scores in windows · {e.schedule_summary}
+                    ⏱ {t("Scores in windows")} · {e.schedule_summary}
                   </p>
                 )}
               </Link>

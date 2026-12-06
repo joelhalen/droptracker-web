@@ -25,6 +25,8 @@ import { BLOCK_DEF, SURFACE_LABELS } from "@/lib/page-layout/catalog";
 import { Input, Select, Textarea } from "@/components/ui";
 import { PbBossSelect, type PbSelection } from "@/components/site-builder/pb-boss-select";
 import { searchNpcs } from "@/lib/page-layout/builder-client";
+import { msg, type Translator } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/groups";
 
 export type Block = Record<string, unknown> & { id: string; type: string };
 
@@ -150,6 +152,7 @@ function KeyList({
   /** Most items that can be on at once. */
   max?: number;
 }) {
+  const t = useT();
   const full = max != null && value.length >= max;
   const ordered = [...value, ...all.filter((k) => !value.includes(k))];
   const move = (key: string, dir: -1 | 1) => {
@@ -175,15 +178,15 @@ function KeyList({
               disabled={!on && full}
               className="accent-osrs-gold"
               onChange={() => onChange(on ? value.filter((k) => k !== key) : [...value, key])}
-              aria-label={`Show ${labels[key] ?? key}`}
+              aria-label={t("Show {item}", { item: labels[key] ? t(labels[key]) : key })}
             />
-            <span className="flex-1">{labels[key] ?? key}</span>
+            <span className="flex-1">{labels[key] ? t(labels[key]) : key}</span>
             {on && (
               <span className="flex gap-0.5">
-                <button type="button" className="hover:text-osrs-gold-bright px-1" onClick={() => move(key, -1)} aria-label="Move up">
+                <button type="button" className="hover:text-osrs-gold-bright px-1" onClick={() => move(key, -1)} aria-label={t("Move up")}>
                   ↑
                 </button>
-                <button type="button" className="hover:text-osrs-gold-bright px-1" onClick={() => move(key, 1)} aria-label="Move down">
+                <button type="button" className="hover:text-osrs-gold-bright px-1" onClick={() => move(key, 1)} aria-label={t("Move down")}>
                   ↓
                 </button>
               </span>
@@ -204,6 +207,7 @@ function NpcTypeahead({
   npcName: string;
   onChange: (id: number | null, name: string) => void;
 }) {
+  const t = useT();
   const [q, setQ] = useState("");
   const [results, setResults] = useState<{ id: number; name: string }[]>([]);
   const seq = useRef(0);
@@ -214,26 +218,26 @@ function NpcTypeahead({
       return;
     }
     const mine = ++seq.current;
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       searchNpcs(query)
         .then((r) => mine === seq.current && setResults(r.slice(0, 8)))
         .catch(() => mine === seq.current && setResults([]));
     }, 250);
-    return () => clearTimeout(t);
+    return () => clearTimeout(timer);
   }, [q]);
   return (
     <div className="space-y-2">
       {npcId ? (
         <div className="border-osrs-bronze/40 flex items-center gap-2 rounded border px-2 py-1.5 text-sm">
           <img src={`/img/npcdb/${npcId}.png`} alt="" className="size-5 object-contain" />
-          <span className="flex-1">{npcName || `NPC #${npcId}`}</span>
+          <span className="flex-1">{npcName || t("NPC #{id}", { id: npcId })}</span>
           <button type="button" className="text-osrs-parchment-dark/70 hover:text-osrs-red text-xs" onClick={() => onChange(null, "")}>
-            Change
+            {t("Change")}
           </button>
         </div>
       ) : (
         <>
-          <Input placeholder="Search for a boss…" value={q} onChange={(e) => setQ(e.target.value)} />
+          <Input placeholder={t("Search for a boss…")} value={q} onChange={(e) => setQ(e.target.value)} />
           {results.length > 0 && (
             <ul className="border-osrs-bronze/40 max-h-56 overflow-y-auto rounded border">
               {results.map((r) => (
@@ -266,6 +270,7 @@ function ButtonItems({
   items: { label: string; href: string }[];
   onChange: (next: { label: string; href: string }[]) => void;
 }) {
+  const t = useT();
   const set = (i: number, patch: Partial<{ label: string; href: string }>) =>
     onChange(items.map((it, n) => (n === i ? { ...it, ...patch } : it)));
   return (
@@ -273,12 +278,12 @@ function ButtonItems({
       {items.map((it, i) => (
         <div key={i} className="border-osrs-bronze/30 space-y-1.5 rounded border p-2">
           <div className="flex gap-1.5">
-            <Input placeholder="Label" value={it.label} maxLength={40} onChange={(e) => set(i, { label: e.target.value })} />
+            <Input placeholder={t("Label")} value={it.label} maxLength={40} onChange={(e) => set(i, { label: e.target.value })} />
             <button
               type="button"
               className="text-osrs-parchment-dark/60 hover:text-osrs-red px-1.5"
               onClick={() => onChange(items.filter((_, n) => n !== i))}
-              aria-label="Remove button"
+              aria-label={t("Remove button")}
             >
               ✕
             </button>
@@ -292,7 +297,7 @@ function ButtonItems({
           className="border-osrs-bronze/50 hover:border-osrs-gold w-full rounded border border-dashed py-1.5 text-sm"
           onClick={() => onChange([...items, { label: "", href: "https://" }])}
         >
-          + Add a button
+          {t("+ Add a button")}
         </button>
       )}
     </div>
@@ -302,63 +307,63 @@ function ButtonItems({
 /* --- labels -------------------------------------------------------------------- */
 
 const GROUP_LINK_LABELS: Record<string, string> = {
-  lootboard: "Lootboard",
-  clan_log: "Clan Log",
-  personal_bests: "Personal bests",
-  stats: "Clan stats",
-  pvp: "PvP",
-  points: "Points (when enabled)",
-  recaps: "Recaps (once there is one)",
-  events: "Events",
-  discord: "Join Discord (when set)",
+  lootboard: msg("Lootboard"),
+  clan_log: msg("Clan Log"),
+  personal_bests: msg("Personal bests"),
+  stats: msg("Clan stats"),
+  pvp: msg("PvP"),
+  points: msg("Points (when enabled)"),
+  recaps: msg("Recaps (once there is one)"),
+  events: msg("Events"),
+  discord: msg("Join Discord (when set)"),
 };
 const PLAYER_LINK_LABELS: Record<string, string> = {
-  collection_log: "Collection log",
-  achievements: "Achievements",
-  recap: "Monthly recap",
+  collection_log: msg("Collection log"),
+  achievements: msg("Achievements"),
+  recap: msg("Monthly recap"),
 };
 const GROUP_STAT_LABELS: Record<string, string> = {
-  members: "Members",
-  rank: "Global rank",
-  monthly_loot: "Monthly loot",
-  top_player: "Top player",
-  top_boss: "Top boss this month",
-  records_held: "Clan records held",
-  clan_log: "Clan Log completion",
-  pvp_kills: "PvP kills this month",
-  pvp_loot: "PvP loot this month",
-  points_leader: "Points leader",
-  bank_balance: "Clan bank balance",
-  events_running: "Events running",
+  members: msg("Members"),
+  rank: msg("Global rank"),
+  monthly_loot: msg("Monthly loot"),
+  top_player: msg("Top player"),
+  top_boss: msg("Top boss this month"),
+  records_held: msg("Clan records held"),
+  clan_log: msg("Clan Log completion"),
+  pvp_kills: msg("PvP kills this month"),
+  pvp_loot: msg("PvP loot this month"),
+  points_leader: msg("Points leader"),
+  bank_balance: msg("Clan bank balance"),
+  events_running: msg("Events running"),
 };
 const PLAYER_STAT_LABELS: Record<string, string> = {
-  monthly_loot: "Monthly loot",
-  rank: "Global rank",
-  clan_points: "Clan points",
-  top_npc: "Top NPC",
-  last_month_loot: "Last month's loot",
-  clog_slots: "Collection log slots",
-  ca_tasks: "Combat achievements",
-  quests: "Quests done",
-  combat_level: "Combat level",
-  pbs_count: "Personal bests set",
-  badges_count: "Badges",
-  pvp_kills: "PvP kills this month",
+  monthly_loot: msg("Monthly loot"),
+  rank: msg("Global rank"),
+  clan_points: msg("Clan points"),
+  top_npc: msg("Top NPC"),
+  last_month_loot: msg("Last month's loot"),
+  clog_slots: msg("Collection log slots"),
+  ca_tasks: msg("Combat achievements"),
+  quests: msg("Quests done"),
+  combat_level: msg("Combat level"),
+  pbs_count: msg("Personal bests set"),
+  badges_count: msg("Badges"),
+  pvp_kills: msg("PvP kills this month"),
 };
 const STANDOUT_LABELS: Record<string, string> = Object.fromEntries(RECAP_STANDOUTS.map((s) => [s.key, s.label]));
 const HIGHLIGHT_LABELS: Record<string, string> = {
-  drop: "Big drops",
-  pet: "Pets",
-  clog: "Collection log slots",
-  pb: "Personal bests",
+  drop: msg("Big drops"),
+  pet: msg("Pets"),
+  clog: msg("Collection log slots"),
+  pb: msg("Personal bests"),
 };
 const TILE_STYLE_OPTS = [
-  { value: "auto", label: "Auto", title: "Filled, but outlined on parchment and the scroll" },
-  { value: "filled", label: "Filled" },
-  { value: "outline", label: "Outline" },
+  { value: "auto", label: msg("Auto"), title: msg("Filled, but outlined on parchment and the scroll") },
+  { value: "filled", label: msg("Filled") },
+  { value: "outline", label: msg("Outline") },
 ] as const;
-const LOOT_PERIOD_LABELS: Record<string, string> = { month: "This month", week: "This week", day: "Today", all: "All time" };
-const POINTS_PERIOD_LABELS: Record<string, string> = { ...LOOT_PERIOD_LABELS, season: "Current season" };
+const LOOT_PERIOD_LABELS: Record<string, string> = { month: msg("This month"), week: msg("This week"), day: msg("Today"), all: msg("All time") };
+const POINTS_PERIOD_LABELS: Record<string, string> = { ...LOOT_PERIOD_LABELS, season: msg("Current season") };
 
 /** A board's time frame, plus the optional buttons visitors switch with. */
 function TimeFrames({
@@ -372,12 +377,13 @@ function TimeFrames({
   all: readonly string[];
   labels: Record<string, string>;
 }) {
+  const t = useT();
   const period = typeof block.period === "string" ? block.period : "month";
   const switchable = block.switchable === true;
   const periods = Array.isArray(block.periods) ? (block.periods as string[]) : ["month", "all"];
   return (
     <>
-      <Row label={switchable ? "Opens on" : "Time frame"}>
+      <Row label={switchable ? t("Opens on") : t("Time frame")}>
         <Select
           value={period}
           onChange={(e) => {
@@ -388,18 +394,18 @@ function TimeFrames({
         >
           {all.map((p) => (
             <option key={p} value={p}>
-              {labels[p] ?? p}
+              {labels[p] ? t(labels[p]) : p}
             </option>
           ))}
         </Select>
       </Row>
       <Toggle
-        label="Let visitors switch time frames"
+        label={t("Let visitors switch time frames")}
         checked={switchable}
         onChange={(on) => set(on && !periods.includes(period) ? { switchable: on, periods: [period, ...periods] } : { switchable: on })}
       />
       {switchable && (
-        <Row label="Buttons" hint="Tick the time frames to offer; the arrows set the order.">
+        <Row label={t("Buttons")} hint={t("Tick the time frames to offer; the arrows set the order.")}>
           <KeyList
             all={all}
             labels={labels}
@@ -413,28 +419,36 @@ function TimeFrames({
 }
 
 const COLUMN_OPTS = [
-  { value: "auto", label: "Auto" },
+  { value: "auto", label: msg("Auto") },
   { value: "2", label: "2" },
   { value: "3", label: "3" },
   { value: "4", label: "4" },
 ] as const;
 
 const LINK_STYLE_OPTS = [
-  { value: "outline", label: "Outline" },
-  { value: "solid", label: "Solid" },
-  { value: "osrs", label: "OSRS" },
+  { value: "outline", label: msg("Outline") },
+  { value: "solid", label: msg("Solid") },
+  { value: "osrs", label: msg("OSRS") },
 ] as const;
 const ALIGN_OPTS = [
-  { value: "left", label: "Left" },
-  { value: "center", label: "Centre" },
-  { value: "right", label: "Right" },
+  { value: "left", label: msg("Left") },
+  { value: "center", label: msg("Centre") },
+  { value: "right", label: msg("Right") },
 ] as const;
 const PERIOD_OPTS = [
-  { value: "month", label: "Month" },
-  { value: "week", label: "Week" },
-  { value: "day", label: "Day" },
-  { value: "all", label: "All time" },
+  { value: "month", label: msg("Month") },
+  { value: "week", label: msg("Week") },
+  { value: "day", label: msg("Day") },
+  { value: "all", label: msg("All time") },
 ] as const;
+
+/** Option lists defined above, with their labels translated. */
+function tOpts<T extends string>(
+  t: Translator,
+  opts: readonly { readonly value: T; readonly label: string; readonly title?: string }[],
+): { value: T; label: string; title?: string }[] {
+  return opts.map((o) => ({ value: o.value, label: t(o.label), title: o.title ? t(o.title) : undefined }));
+}
 
 /** Blocks that are too dense to sit in a narrow column. */
 const WIDE_ONLY = new Set(["records", "lootboard", "member_roster", "player_showcase", "personal_bests"]);
@@ -444,9 +458,10 @@ const WIDE_VIEWS: Record<string, string> = { clan_log: "board", player_clog: "br
 /* --- block inspector ------------------------------------------------------------- */
 
 function ContentFields({ block, set, groupId }: { block: Block; set: (patch: Record<string, unknown>) => void; groupId?: number }) {
+  const t = useT();
   const str = (k: string) => (typeof block[k] === "string" ? (block[k] as string) : "");
   const num = (k: string, d: number) => (typeof block[k] === "number" ? (block[k] as number) : d);
-  const how = (k = "limit", d = 10, min = 1, max = 25, label = "How many to show") => (
+  const how = (k = "limit", d = 10, min = 1, max = 25, label = t("How many to show")) => (
     <Row label={label}>
       <NumberField value={num(k, d)} min={min} max={max} onChange={(v) => set({ [k]: v })} />
     </Row>
@@ -455,49 +470,49 @@ function ContentFields({ block, set, groupId }: { block: Block; set: (patch: Rec
     case "markdown":
       return (
         <>
-          <Row label="Text" hint="Markdown: ## for a heading, **bold**, - for a list, [link](https://…).">
+          <Row label={t("Text")} hint={t("Markdown: ## for a heading, **bold**, - for a list, [link](https://…).")}>
             <Textarea rows={9} value={str("body")} maxLength={8000} onChange={(e) => set({ body: e.target.value })} />
           </Row>
-          <Row label="Alignment">
-            <Segmented value={(str("align") || "left") as "left"} options={[...ALIGN_OPTS]} onChange={(align) => set({ align })} />
+          <Row label={t("Alignment")}>
+            <Segmented value={(str("align") || "left") as "left"} options={tOpts(t, ALIGN_OPTS)} onChange={(align) => set({ align })} />
           </Row>
         </>
       );
     case "image":
       return (
         <>
-          <Row label="Image address" hint="A direct https:// link to a .png, .jpg or .gif.">
+          <Row label={t("Image address")} hint={t("A direct https:// link to a .png, .jpg or .gif.")}>
             <Input value={str("url")} placeholder="https://…" maxLength={300} onChange={(e) => set({ url: e.target.value || null })} />
           </Row>
-          <Row label="Description" hint="Read out by screen readers.">
+          <Row label={t("Description")} hint={t("Read out by screen readers.")}>
             <Input value={str("alt")} maxLength={200} onChange={(e) => set({ alt: e.target.value })} />
           </Row>
-          <Row label="Caption">
+          <Row label={t("Caption")}>
             <Input value={str("caption")} maxLength={300} onChange={(e) => set({ caption: e.target.value })} />
           </Row>
-          <Row label="Height">
+          <Row label={t("Height")}>
             <Segmented
               value={(str("height") || "md") as "md"}
               options={[
-                { value: "sm", label: "Short" },
-                { value: "md", label: "Medium" },
-                { value: "lg", label: "Tall" },
-                { value: "auto", label: "Natural" },
+                { value: "sm", label: t("Short") },
+                { value: "md", label: t("Medium") },
+                { value: "lg", label: t("Tall") },
+                { value: "auto", label: t("Natural") },
               ]}
               onChange={(height) => set({ height })}
             />
           </Row>
-          <Row label="Fit">
+          <Row label={t("Fit")}>
             <Segmented
               value={(str("fit") || "cover") as "cover"}
               options={[
-                { value: "cover", label: "Fill" },
-                { value: "contain", label: "Whole image" },
+                { value: "cover", label: t("Fill") },
+                { value: "contain", label: t("Whole image") },
               ]}
               onChange={(fit) => set({ fit })}
             />
           </Row>
-          <Row label="Link (optional)">
+          <Row label={t("Link (optional)")}>
             <Input value={str("link")} placeholder="https://…" maxLength={300} onChange={(e) => set({ link: e.target.value || null })} />
           </Row>
         </>
@@ -509,29 +524,29 @@ function ContentFields({ block, set, groupId }: { block: Block; set: (patch: Rec
             items={(block.items as { label: string; href: string }[]) ?? []}
             onChange={(items) => set({ items })}
           />
-          <Row label="Style">
-            <Segmented value={(str("style") || "solid") as "solid"} options={[...LINK_STYLE_OPTS]} onChange={(style) => set({ style })} />
+          <Row label={t("Style")}>
+            <Segmented value={(str("style") || "solid") as "solid"} options={tOpts(t, LINK_STYLE_OPTS)} onChange={(style) => set({ style })} />
           </Row>
-          <Row label="Alignment">
-            <Segmented value={(str("align") || "left") as "left"} options={[...ALIGN_OPTS]} onChange={(align) => set({ align })} />
+          <Row label={t("Alignment")}>
+            <Segmented value={(str("align") || "left") as "left"} options={tOpts(t, ALIGN_OPTS)} onChange={(align) => set({ align })} />
           </Row>
         </>
       );
     case "divider":
       return (
         <>
-          <Row label="Space">
+          <Row label={t("Space")}>
             <Segmented
               value={(str("size") || "md") as "md"}
               options={[
-                { value: "sm", label: "Small" },
-                { value: "md", label: "Medium" },
-                { value: "lg", label: "Large" },
+                { value: "sm", label: t("Small") },
+                { value: "md", label: t("Medium") },
+                { value: "lg", label: t("Large") },
               ]}
               onChange={(size) => set({ size })}
             />
           </Row>
-          <Toggle label="Draw a line" checked={block.rule !== false} onChange={(rule) => set({ rule })} />
+          <Toggle label={t("Draw a line")} checked={block.rule !== false} onChange={(rule) => set({ rule })} />
         </>
       );
     case "group_links":
@@ -539,7 +554,7 @@ function ContentFields({ block, set, groupId }: { block: Block; set: (patch: Rec
       const isGroup = block.type === "group_links";
       return (
         <>
-          <Row label="Links" hint="Links only appear when they apply (e.g. Discord once an invite is set).">
+          <Row label={t("Links")} hint={t("Links only appear when they apply (e.g. Discord once an invite is set).")}>
             <KeyList
               all={isGroup ? GROUP_LINK_KEYS : PLAYER_LINK_KEYS}
               labels={isGroup ? GROUP_LINK_LABELS : PLAYER_LINK_LABELS}
@@ -547,11 +562,11 @@ function ContentFields({ block, set, groupId }: { block: Block; set: (patch: Rec
               onChange={(items) => set({ items })}
             />
           </Row>
-          <Row label="Style">
-            <Segmented value={(str("style") || "outline") as "outline"} options={[...LINK_STYLE_OPTS]} onChange={(style) => set({ style })} />
+          <Row label={t("Style")}>
+            <Segmented value={(str("style") || "outline") as "outline"} options={tOpts(t, LINK_STYLE_OPTS)} onChange={(style) => set({ style })} />
           </Row>
-          <Row label="Alignment">
-            <Segmented value={(str("align") || "left") as "left"} options={[...ALIGN_OPTS]} onChange={(align) => set({ align })} />
+          <Row label={t("Alignment")}>
+            <Segmented value={(str("align") || "left") as "left"} options={tOpts(t, ALIGN_OPTS)} onChange={(align) => set({ align })} />
           </Row>
         </>
       );
@@ -561,7 +576,7 @@ function ContentFields({ block, set, groupId }: { block: Block; set: (patch: Rec
       const isGroup = block.type === "stats_row";
       return (
         <>
-          <Row label={`Stats (up to ${MAX_STATS})`} hint="Tick what to show; the arrows set the order.">
+          <Row label={t("Stats (up to {max})", { max: MAX_STATS })} hint={t("Tick what to show; the arrows set the order.")}>
             <KeyList
               all={isGroup ? GROUP_STATS : PLAYER_STATS}
               labels={isGroup ? GROUP_STAT_LABELS : PLAYER_STAT_LABELS}
@@ -570,17 +585,17 @@ function ContentFields({ block, set, groupId }: { block: Block; set: (patch: Rec
               max={MAX_STATS}
             />
           </Row>
-          <Row label="Tiles per row" hint="Phones always show two.">
-            <Segmented value={(str("columns") || "auto") as "auto"} options={[...COLUMN_OPTS]} onChange={(columns) => set({ columns })} />
+          <Row label={t("Tiles per row")} hint={t("Phones always show two.")}>
+            <Segmented value={(str("columns") || "auto") as "auto"} options={tOpts(t, COLUMN_OPTS)} onChange={(columns) => set({ columns })} />
           </Row>
-          <Row label="Tile style" hint="Auto drops the fill on parchment and the scroll.">
-            <Segmented value={(str("tile_style") || "auto") as "auto"} options={[...TILE_STYLE_OPTS]} onChange={(tile_style) => set({ tile_style })} />
+          <Row label={t("Tile style")} hint={t("Auto drops the fill on parchment and the scroll.")}>
+            <Segmented value={(str("tile_style") || "auto") as "auto"} options={tOpts(t, TILE_STYLE_OPTS)} onChange={(tile_style) => set({ tile_style })} />
           </Row>
         </>
       );
     }
     case "records":
-      return how("limit", 8, 1, 24, "Records to show");
+      return how("limit", 8, 1, 24, t("Records to show"));
     case "top_players":
     case "boss_activity":
     case "recent_drops":
@@ -589,40 +604,40 @@ function ContentFields({ block, set, groupId }: { block: Block; set: (patch: Rec
     case "player_recent_drops":
       return how();
     case "personal_bests":
-      return how("limit", 12, 1, 60, "Shown before “Show all”");
+      return how("limit", 12, 1, 60, t("Shown before “Show all”"));
     case "leaderboard":
       return (
         <>
           <TimeFrames block={block} set={set} all={LOOT_PERIODS} labels={LOOT_PERIOD_LABELS} />
-          {how("limit", 10, 3, 50, "Players to show")}
+          {how("limit", 10, 3, 50, t("Players to show"))}
         </>
       );
     case "points_leaderboard":
       return (
         <>
           <TimeFrames block={block} set={set} all={POINTS_PERIODS} labels={POINTS_PERIOD_LABELS} />
-          {how("limit", 10, 3, 50, "Members to show")}
-          <Toggle label="Link to the full points board" checked={block.show_link !== false} onChange={(show_link) => set({ show_link })} />
+          {how("limit", 10, 3, 50, t("Members to show"))}
+          <Toggle label={t("Link to the full points board")} checked={block.show_link !== false} onChange={(show_link) => set({ show_link })} />
         </>
       );
     case "clan_log":
       return (
         <>
-          <Row label="Show">
+          <Row label={t("Show")}>
             <Segmented
               value={(str("view") || "summary") as "summary"}
               options={[
-                { value: "summary", label: "Progress" },
-                { value: "board", label: "Full log" },
+                { value: "summary", label: t("Progress") },
+                { value: "board", label: t("Full log") },
               ]}
               onChange={(view) => set({ view })}
             />
           </Row>
           {str("view") !== "board" && (
             <>
-              <Toggle label="Progress per category" checked={block.show_categories !== false} onChange={(show_categories) => set({ show_categories })} />
-              {how("recent", 6, 0, 20, "Latest unlocks to show")}
-              <Toggle label="Link to the full Clan Log" checked={block.show_link !== false} onChange={(show_link) => set({ show_link })} />
+              <Toggle label={t("Progress per category")} checked={block.show_categories !== false} onChange={(show_categories) => set({ show_categories })} />
+              {how("recent", 6, 0, 20, t("Latest unlocks to show"))}
+              <Toggle label={t("Link to the full Clan Log")} checked={block.show_link !== false} onChange={(show_link) => set({ show_link })} />
             </>
           )}
         </>
@@ -630,111 +645,113 @@ function ContentFields({ block, set, groupId }: { block: Block; set: (patch: Rec
     case "standouts":
       return (
         <>
-          <Row label="Period">
+          <Row label={t("Period")}>
             <Segmented
               value={(str("period") || "month") as "month"}
               options={[
-                { value: "month", label: "This month" },
-                { value: "last_month", label: "Last month" },
-                { value: "year", label: "This year" },
-                { value: "all", label: "All time" },
+                { value: "month", label: t("This month") },
+                { value: "last_month", label: t("Last month") },
+                { value: "year", label: t("This year") },
+                { value: "all", label: t("All time") },
               ]}
               onChange={(period) => set({ period })}
             />
           </Row>
-          <Row label="Show">
+          <Row label={t("Show")}>
             <Segmented
               value={(str("view") || "cards") as "cards"}
               options={[
-                { value: "cards", label: "Cards" },
-                { value: "list", label: "List" },
+                { value: "cards", label: t("Cards") },
+                { value: "list", label: t("List") },
               ]}
               onChange={(view) => set({ view })}
             />
           </Row>
-          {how("depth", 3, 1, 3, "Members per category")}
-          <Row label="Categories">
+          {how("depth", 3, 1, 3, t("Members per category"))}
+          <Row label={t("Categories")}>
             <KeyList all={STANDOUT_BLOCK_KEYS} labels={STANDOUT_LABELS} value={(block.categories as string[]) ?? []} onChange={(categories) => set({ categories })} max={12} />
           </Row>
-          <p className="text-osrs-parchment-dark/55 text-xs">XP, levels, kills, EHB and EHP need your clan's Wise Old Man group. Categories nobody scored in are left out.</p>
-          <Toggle label="Link to the full clan stats" checked={block.show_link !== false} onChange={(show_link) => set({ show_link })} />
+          <p className="text-osrs-parchment-dark/55 text-xs">
+            {t("XP, levels, kills, EHB and EHP need your clan's Wise Old Man group. Categories nobody scored in are left out.")}
+          </p>
+          <Toggle label={t("Link to the full clan stats")} checked={block.show_link !== false} onChange={(show_link) => set({ show_link })} />
         </>
       );
     case "pvp_summary":
       return (
         <>
-          <Row label="Period">
+          <Row label={t("Period")}>
             <Segmented
               value={(str("period") || "month") as "month"}
               options={[
-                { value: "month", label: "This month" },
-                { value: "all", label: "All time" },
+                { value: "month", label: t("This month") },
+                { value: "all", label: t("All time") },
               ]}
               onChange={(period) => set({ period })}
             />
           </Row>
-          {how("limit", 5, 3, 25, "Killers and kills to show")}
-          <Toggle label="Show recent kills" checked={block.show_recent !== false} onChange={(show_recent) => set({ show_recent })} />
-          <Toggle label="Link to PvP standings" checked={block.show_link !== false} onChange={(show_link) => set({ show_link })} />
+          {how("limit", 5, 3, 25, t("Killers and kills to show"))}
+          <Toggle label={t("Show recent kills")} checked={block.show_recent !== false} onChange={(show_recent) => set({ show_recent })} />
+          <Toggle label={t("Link to PvP standings")} checked={block.show_link !== false} onChange={(show_link) => set({ show_link })} />
         </>
       );
     case "events_list":
       return (
         <>
-          <Row label="Show">
+          <Row label={t("Show")}>
             <Segmented
               value={(str("show") || "active_and_past") as "active"}
               options={[
-                { value: "active", label: "Running now" },
-                { value: "active_and_past", label: "Running and finished" },
+                { value: "active", label: t("Running now") },
+                { value: "active_and_past", label: t("Running and finished") },
               ]}
               onChange={(show) => set({ show })}
             />
           </Row>
-          {how("limit", 4, 1, 10, "Events to show")}
-          <p className="text-osrs-parchment-dark/55 text-xs">Private events are never listed.</p>
+          {how("limit", 4, 1, 10, t("Events to show"))}
+          <p className="text-osrs-parchment-dark/55 text-xs">{t("Private events are never listed.")}</p>
         </>
       );
     case "highlights":
     case "player_highlights":
       return (
         <>
-          <Row label="Include">
+          <Row label={t("Include")}>
             <KeyList all={HIGHLIGHT_TYPES} labels={HIGHLIGHT_LABELS} value={(block.types as string[]) ?? []} onChange={(types) => set({ types })} />
           </Row>
-          {how("limit", 8, 1, 25, "How many to show")}
+          {how("limit", 8, 1, 25, t("How many to show"))}
         </>
       );
     case "player_clog":
     case "player_ca":
       return (
-        <Row label="Show">
+        <Row label={t("Show")}>
           <Segmented
             value={(str("view") || "summary") as "summary"}
             options={[
-              { value: "summary", label: "Progress" },
-              { value: "browser", label: block.type === "player_clog" ? "Browsable log" : "Every task" },
+              { value: "summary", label: t("Progress") },
+              { value: "browser", label: block.type === "player_clog" ? t("Browsable log") : t("Every task") },
             ]}
             onChange={(view) => set({ view })}
           />
         </Row>
       );
     case "announcements":
-      return how("limit", 3, 1, 10, "Posts to show");
+      return how("limit", 3, 1, 10, t("Posts to show"));
     case "lootboard":
       return (
-        <Row label="Period">
-          <Segmented value={(str("period") || "month") as "month"} options={[...PERIOD_OPTS]} onChange={(period) => set({ period })} />
+        <Row label={t("Period")}>
+          <Segmented value={(str("period") || "month") as "month"} options={tOpts(t, PERIOD_OPTS)} onChange={(period) => set({ period })} />
         </Row>
       );
     case "recap":
       return (
-        <Row label="Which recap">
+        <Row label={t("Which recap")}>
           <Segmented
             value={(str("period") || "month") as "month"}
             options={[
-              { value: "month", label: "Latest month" },
-              { value: "year", label: "Latest year" },
+              { value: "month", label: t("Latest month") },
+              { value: "year", label: t("Latest year") },
             ]}
             onChange={(period) => set({ period })}
           />
@@ -743,11 +760,11 @@ function ContentFields({ block, set, groupId }: { block: Block; set: (patch: Rec
     case "pb_board":
       return groupId ? (
         <>
-        {how("rows", 5, 1, 50, "Players per board")}
-        <Row label="Team sizes per boss" hint="For bosses where you haven't picked sizes.">
+        {how("rows", 5, 1, 50, t("Players per board"))}
+        <Row label={t("Team sizes per boss")} hint={t("For bosses where you haven't picked sizes.")}>
           <NumberField value={num("max_sizes", 3)} min={1} max={8} onChange={(max_sizes) => set({ max_sizes })} />
         </Row>
-        <Row label="Bosses" hint="Pick up to 8. Leave empty to show your most contested boss.">
+        <Row label={t("Bosses")} hint={t("Pick up to 8. Leave empty to show your most contested boss.")}>
           <PbBossSelect
             groupId={groupId}
             value={(block.bosses as PbSelection[]) ?? []}
@@ -759,7 +776,7 @@ function ContentFields({ block, set, groupId }: { block: Block; set: (patch: Rec
     case "npc_board":
       return (
         <>
-          <Row label="Boss">
+          <Row label={t("Boss")}>
             <NpcTypeahead
               npcId={(block.npc_id as number | null) ?? null}
               npcName={str("npc_name")}
@@ -767,15 +784,15 @@ function ContentFields({ block, set, groupId }: { block: Block; set: (patch: Rec
             />
           </Row>
           <TimeFrames block={block} set={set} all={LOOT_PERIODS} labels={LOOT_PERIOD_LABELS} />
-          {how("limit", 10, 3, 50, "Players to show")}
+          {how("limit", 10, 3, 50, t("Players to show"))}
         </>
       );
     case "event_standings":
       return (
-        <Row label="Event" hint="Leave empty to follow whichever event is running.">
+        <Row label={t("Event")} hint={t("Leave empty to follow whichever event is running.")}>
           <Input
             type="number"
-            placeholder="Event id"
+            placeholder={t("Event id")}
             value={block.event_id ? String(block.event_id) : ""}
             onChange={(e) => set({ event_id: Number(e.target.value) || null })}
           />
@@ -784,49 +801,51 @@ function ContentFields({ block, set, groupId }: { block: Block; set: (patch: Rec
     case "member_roster":
       return (
         <>
-          {how("limit", 50, 5, 200, "Members to show")}
-          <Row label="Order">
+          {how("limit", 50, 5, 200, t("Members to show"))}
+          <Row label={t("Order")}>
             <Segmented
               value={(str("sort") || "monthly") as "monthly"}
               options={[
-                { value: "monthly", label: "This month" },
-                { value: "all_time", label: "All time" },
-                { value: "name", label: "A to Z" },
+                { value: "monthly", label: t("This month") },
+                { value: "all_time", label: t("All time") },
+                { value: "name", label: t("A to Z") },
               ]}
               onChange={(sort) => set({ sort })}
             />
           </Row>
-          <Row label="Layout">
+          <Row label={t("Layout")}>
             <Segmented
               value={(str("layout") || "cards") as "cards"}
               options={[
-                { value: "cards", label: "Cards" },
-                { value: "table", label: "Table" },
+                { value: "cards", label: t("Cards") },
+                { value: "table", label: t("Table") },
               ]}
               onChange={(layout) => set({ layout })}
             />
           </Row>
-          <Toggle label="Show rank" checked={block.show_rank !== false} onChange={(show_rank) => set({ show_rank })} />
-          <Toggle label="Visitors can re-sort" checked={block.sortable !== false} onChange={(sortable) => set({ sortable })} />
+          <Toggle label={t("Show rank")} checked={block.show_rank !== false} onChange={(show_rank) => set({ show_rank })} />
+          <Toggle label={t("Visitors can re-sort")} checked={block.sortable !== false} onChange={(sortable) => set({ sortable })} />
           <p className="text-osrs-parchment-dark/55 text-xs">
-            Publishing a page with this block makes your member list public; taking it off makes
-            it private again. Members who hide their profile are never listed.
+            {t(
+              "Publishing a page with this block makes your member list public; taking it off makes it private again. Members who hide their profile are never listed.",
+            )}
           </p>
         </>
       );
     default:
-      return <p className="text-osrs-parchment-dark/60 text-sm">This block has no settings of its own.</p>;
+      return <p className="text-osrs-parchment-dark/60 text-sm">{t("This block has no settings of its own.")}</p>;
   }
 }
 
 function SurfacePicker({ value, onChange }: { value: BlockSurface; onChange: (s: BlockSurface) => void }) {
+  const t = useT();
   return (
     <div className="grid grid-cols-3 gap-1.5">
       {BLOCK_SURFACES.map((s) => (
         <button
           key={s}
           type="button"
-          title={SURFACE_LABELS[s].hint}
+          title={t(SURFACE_LABELS[s].hint)}
           onClick={() => onChange(s)}
           className={`rounded-md border p-1 text-[11px] transition-colors ${
             value === s ? "border-osrs-gold" : "border-osrs-bronze/30 hover:border-osrs-gold/50"
@@ -838,7 +857,7 @@ function SurfacePicker({ value, onChange }: { value: BlockSurface; onChange: (s:
             }`}
             style={s === "scroll" ? { background: "url(/scroll/backdrop_745.gif) center / cover" } : undefined}
           />
-          {SURFACE_LABELS[s].label}
+          {t(SURFACE_LABELS[s].label)}
         </button>
       ))}
     </div>
@@ -860,6 +879,7 @@ export function BlockInspector({
   onClose: () => void;
   groupId?: number;
 }) {
+  const t = useT();
   const def = BLOCK_DEF[block.type];
   const wideOnly = WIDE_ONLY.has(block.type) || (WIDE_VIEWS[block.type] != null && block.view === WIDE_VIEWS[block.type]);
   return (
@@ -867,36 +887,36 @@ export function BlockInspector({
       <div className="border-osrs-bronze/20 flex items-center gap-2 border-b px-4 py-3">
         <span className="text-lg leading-none">{def?.icon}</span>
         <div className="min-w-0 flex-1">
-          <div className="text-osrs-gold-bright truncate font-semibold">{def?.label ?? block.type}</div>
-          <div className="text-osrs-parchment-dark/55 truncate text-xs">{def?.description}</div>
+          <div className="text-osrs-gold-bright truncate font-semibold">{def ? t(def.label) : block.type}</div>
+          <div className="text-osrs-parchment-dark/55 truncate text-xs">{def ? t(def.description) : null}</div>
         </div>
-        <button type="button" onClick={onClose} className="text-osrs-parchment-dark/60 hover:text-osrs-gold-bright px-1" aria-label="Back to page style">
+        <button type="button" onClick={onClose} className="text-osrs-parchment-dark/60 hover:text-osrs-gold-bright px-1" aria-label={t("Back to page style")}>
           ✕
         </button>
       </div>
-      <Section title="Content">
+      <Section title={t("Content")}>
         <ContentFields block={block} set={onChange} groupId={groupId} />
       </Section>
-      <Section title="Look">
-        <Row label="Heading" hint="Optional title above the block.">
+      <Section title={t("Look")}>
+        <Row label={t("Heading")} hint={t("Optional title above the block.")}>
           <Input
             value={typeof block.title === "string" ? block.title : ""}
             maxLength={80}
-            placeholder="No heading"
+            placeholder={t("No heading")}
             onChange={(e) => onChange({ title: e.target.value || null })}
           />
         </Row>
-        <Row label="Width" hint={wideOnly ? "This block needs room, so it stays wide." : "Side-by-side on desktop; phones always stack."}>
+        <Row label={t("Width")} hint={wideOnly ? t("This block needs room, so it stays wide.") : t("Side-by-side on desktop; phones always stack.")}>
           <Segmented
             value={(block.width as "full") ?? "full"}
             options={
               wideOnly
                 ? [
-                    { value: "full", label: "Full" },
+                    { value: "full", label: t("Full") },
                     { value: "two_thirds", label: "⅔" },
                   ]
                 : [
-                    { value: "full", label: "Full" },
+                    { value: "full", label: t("Full") },
                     { value: "two_thirds", label: "⅔" },
                     { value: "half", label: "½" },
                     { value: "third", label: "⅓" },
@@ -905,16 +925,16 @@ export function BlockInspector({
             onChange={(width) => onChange({ width })}
           />
         </Row>
-        <Row label="Background">
+        <Row label={t("Background")}>
           <SurfacePicker value={(block.surface as BlockSurface) ?? "plain"} onChange={(surface) => onChange({ surface })} />
         </Row>
-        <Row label="Show on">
+        <Row label={t("Show on")}>
           <Segmented
             value={(block.hide_on as "none") ?? "none"}
             options={[
-              { value: "none", label: "Everywhere" },
-              { value: "mobile", label: "Desktop only", title: "Hidden on phones" },
-              { value: "desktop", label: "Phone only", title: "Hidden on desktop" },
+              { value: "none", label: t("Everywhere") },
+              { value: "mobile", label: t("Desktop only"), title: t("Hidden on phones") },
+              { value: "desktop", label: t("Phone only"), title: t("Hidden on desktop") },
             ]}
             onChange={(hide_on) => onChange({ hide_on })}
           />
@@ -922,10 +942,10 @@ export function BlockInspector({
       </Section>
       <div className="flex gap-2 px-4 py-4">
         <button type="button" onClick={onDuplicate} className="border-osrs-bronze/50 hover:bg-osrs-bronze/25 flex-1 rounded border py-1.5 text-sm">
-          Duplicate
+          {t("Duplicate")}
         </button>
         <button type="button" onClick={onDelete} className="border-osrs-red/50 text-osrs-red hover:bg-osrs-red/15 flex-1 rounded border py-1.5 text-sm">
-          Delete
+          {t("Delete")}
         </button>
       </div>
     </div>
@@ -935,25 +955,25 @@ export function BlockInspector({
 /* --- page style ------------------------------------------------------------------------ */
 
 const PRESETS: { value: PageTheme["preset"]; label: string; swatch: string[] }[] = [
-  { value: "default", label: "Site default", swatch: ["#15110c", "#ffb83f", "#7a5a32"] },
-  { value: "dusk", label: "Dusk", swatch: ["#15110c", "#ffb83f", "#7a5a32"] },
-  { value: "parchment", label: "Parchment", swatch: ["#ece0c6", "#8a5f04", "#a07b42"] },
-  { value: "wilderness", label: "Wilderness", swatch: ["#0b0b0d", "#ff8a45", "#7a4a3a"] },
+  { value: "default", label: msg("Site default"), swatch: ["#15110c", "#ffb83f", "#7a5a32"] },
+  { value: "dusk", label: msg("Dusk"), swatch: ["#15110c", "#ffb83f", "#7a5a32"] },
+  { value: "parchment", label: msg("Parchment"), swatch: ["#ece0c6", "#8a5f04", "#a07b42"] },
+  { value: "wilderness", label: msg("Wilderness"), swatch: ["#0b0b0d", "#ff8a45", "#7a4a3a"] },
 ];
 
 const BACKGROUNDS: { value: PageTheme["background"]; label: string; cls: string }[] = [
-  { value: "default", label: "None", cls: "border border-dashed border-current/30" },
-  { value: "plain", label: "Panel", cls: "pl-bg-plain !p-0" },
-  { value: "stone", label: "Stone", cls: "pl-bg-stone !p-0" },
-  { value: "parchment", label: "Parchment", cls: "pl-bg-parchment !p-0" },
-  { value: "starry", label: "Night sky", cls: "pl-bg-starry !p-0" },
+  { value: "default", label: msg("None"), cls: "border border-dashed border-current/30" },
+  { value: "plain", label: msg("Panel"), cls: "pl-bg-plain !p-0" },
+  { value: "stone", label: msg("Stone"), cls: "pl-bg-stone !p-0" },
+  { value: "parchment", label: msg("Parchment"), cls: "pl-bg-parchment !p-0" },
+  { value: "starry", label: msg("Night sky"), cls: "pl-bg-starry !p-0" },
 ];
 
 const COLOUR_KEYS: { key: string; label: string }[] = [
-  { key: "--dt-gold", label: "Accent" },
-  { key: "--dt-gold-bright", label: "Highlight" },
-  { key: "--dt-bronze", label: "Borders and buttons" },
-  { key: "--dt-text", label: "Text" },
+  { key: "--dt-gold", label: msg("Accent") },
+  { key: "--dt-gold-bright", label: msg("Highlight") },
+  { key: "--dt-bronze", label: msg("Borders and buttons") },
+  { key: "--dt-text", label: msg("Text") },
 ];
 
 export function PageInspector({
@@ -965,6 +985,7 @@ export function PageInspector({
   onChange: (patch: Partial<PageTheme>) => void;
   kind: "group" | "player";
 }) {
+  const t = useT();
   const palette = theme.palette ?? {};
   const setColour = (key: string, value: string | null) => {
     const next = { ...palette };
@@ -975,24 +996,24 @@ export function PageInspector({
   return (
     <div>
       <div className="border-osrs-bronze/20 border-b px-4 py-3">
-        <div className="text-osrs-gold-bright font-semibold">Page style</div>
-        <div className="text-osrs-parchment-dark/55 text-xs">Click a block in the preview to edit it.</div>
+        <div className="text-osrs-gold-bright font-semibold">{t("Page style")}</div>
+        <div className="text-osrs-parchment-dark/55 text-xs">{t("Click a block in the preview to edit it.")}</div>
       </div>
-      <Section title="Header">
-        <Row label="Layout">
+      <Section title={t("Header")}>
+        <Row label={t("Layout")}>
           <Segmented
             value={theme.header_style}
             options={[
-              { value: "standard", label: "Standard" },
-              { value: "centered", label: "Centred" },
-              { value: "banner", label: "Banner" },
+              { value: "standard", label: t("Standard") },
+              { value: "centered", label: t("Centred") },
+              { value: "banner", label: t("Banner") },
             ]}
             onChange={(header_style) => onChange({ header_style })}
           />
         </Row>
         {theme.header_style === "banner" && (
           <>
-            <Row label="Banner image" hint="https:// link to a wide image. Leave empty for a plain gradient.">
+            <Row label={t("Banner image")} hint={t("https:// link to a wide image. Leave empty for a plain gradient.")}>
               <Input
                 value={theme.banner_url ?? ""}
                 placeholder="https://…"
@@ -1000,13 +1021,13 @@ export function PageInspector({
                 onChange={(e) => onChange({ banner_url: e.target.value || null })}
               />
             </Row>
-            <Row label="Banner height">
+            <Row label={t("Banner height")}>
               <Segmented
                 value={theme.banner_height}
                 options={[
-                  { value: "sm", label: "Short" },
-                  { value: "md", label: "Medium" },
-                  { value: "lg", label: "Tall" },
+                  { value: "sm", label: t("Short") },
+                  { value: "md", label: t("Medium") },
+                  { value: "lg", label: t("Tall") },
                 ]}
                 onChange={(banner_height) => onChange({ banner_height })}
               />
@@ -1014,12 +1035,12 @@ export function PageInspector({
           </>
         )}
         <Toggle
-          label={kind === "group" ? "Show the group description" : "Show the subtitle"}
+          label={kind === "group" ? t("Show the group description") : t("Show the subtitle")}
           checked={theme.show_description}
           onChange={(show_description) => onChange({ show_description })}
         />
       </Section>
-      <Section title="Colours">
+      <Section title={t("Colours")}>
         <div className="grid grid-cols-2 gap-1.5">
           {PRESETS.map((p) => (
             <button
@@ -1035,7 +1056,7 @@ export function PageInspector({
                   <span key={c} className="size-4 rounded-full border border-black/40" style={{ background: c }} />
                 ))}
               </span>
-              {p.label}
+              {t(p.label)}
             </button>
           ))}
         </div>
@@ -1044,24 +1065,24 @@ export function PageInspector({
             <div key={c.key} className="flex items-center gap-2 text-sm">
               <input
                 type="color"
-                aria-label={c.label}
+                aria-label={t(c.label)}
                 value={palette[c.key] ?? "#ffb83f"}
                 onChange={(e) => setColour(c.key, e.target.value)}
                 className={`size-7 cursor-pointer rounded border-0 bg-transparent p-0 ${palette[c.key] ? "" : "opacity-40"}`}
               />
-              <span className="flex-1">{c.label}</span>
+              <span className="flex-1">{t(c.label)}</span>
               {palette[c.key] ? (
                 <button type="button" className="text-osrs-parchment-dark/60 hover:text-osrs-gold-bright text-xs" onClick={() => setColour(c.key, null)}>
-                  Reset
+                  {t("Reset")}
                 </button>
               ) : (
-                <span className="text-osrs-parchment-dark/45 text-xs">Theme</span>
+                <span className="text-osrs-parchment-dark/45 text-xs">{t("Theme")}</span>
               )}
             </div>
           ))}
         </div>
       </Section>
-      <Section title="Background">
+      <Section title={t("Background")}>
         <div className="grid grid-cols-3 gap-1.5">
           {BACKGROUNDS.map((b) => (
             <button
@@ -1073,7 +1094,7 @@ export function PageInspector({
               }`}
             >
               <span className={`mb-1 block h-8 w-full rounded-sm ${b.cls}`} />
-              {b.label}
+              {t(b.label)}
             </button>
           ))}
         </div>

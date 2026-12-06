@@ -21,11 +21,13 @@ import {
   timelineIsEmpty,
   type TimelineBands,
 } from "@/lib/event-timeline";
+import { rich, type Translator } from "@/lib/i18n";
+import { getT } from "@/lib/i18n/server";
 
 /** Past events shown before the rest fold behind "Show more". */
 const PAST_VISIBLE = 6;
 
-export function EventsTimeline({
+export async function EventsTimeline({
   bands,
   yourIds,
   nowSec,
@@ -36,7 +38,8 @@ export function EventsTimeline({
   nowSec: number;
   signedIn: boolean;
 }) {
-  if (timelineIsEmpty(bands)) return <EmptyTimeline signedIn={signedIn} />;
+  const t = await getT();
+  if (timelineIsEmpty(bands)) return <EmptyTimeline signedIn={signedIn} t={t} />;
 
   const { live, upcoming, undated, past } = bands;
   const dated = [...live, ...upcoming, ...past];
@@ -51,55 +54,55 @@ export function EventsTimeline({
 
       {nothingNow && (
         <div className="border-osrs-bronze/25 bg-osrs-surface-1/40 rounded-lg border border-dashed px-4 py-3 text-sm">
-          <p className="text-osrs-parchment">Nothing is live or coming up right now.</p>
+          <p className="text-osrs-parchment">{t("Nothing is live or coming up right now.")}</p>
           <p className="text-osrs-parchment-dark/60 mt-0.5 text-xs">
             {signedIn
-              ? "New events from your clans show up here as soon as they're planned."
-              : "Sign in to also see upcoming events from your clans."}
+              ? t("New events from your clans show up here as soon as they're planned.")
+              : t("Sign in to also see upcoming events from your clans.")}
           </p>
         </div>
       )}
 
       {live.length > 0 && (
-        <TimelineSection title="Live now" count={live.length} tone="live">
+        <TimelineSection title={t("Live now")} count={live.length} tone="live">
           {live.map((e) => (
-            <LiveNode key={e.id} event={e} mine={yourIds.has(e.id)} nowSec={nowSec} />
+            <LiveNode key={e.id} event={e} mine={yourIds.has(e.id)} nowSec={nowSec} t={t} />
           ))}
         </TimelineSection>
       )}
 
       {upcoming.length > 0 && (
-        <TimelineSection title="Coming up" count={upcoming.length} tone="upcoming">
+        <TimelineSection title={t("Coming up")} count={upcoming.length} tone="upcoming">
           {upcoming.map((e, i) => (
-            <UpcomingNode key={e.id} event={e} mine={yourIds.has(e.id)} next={i === 0} />
+            <UpcomingNode key={e.id} event={e} mine={yourIds.has(e.id)} next={i === 0} t={t} />
           ))}
         </TimelineSection>
       )}
 
       {undated.length > 0 && (
         <TimelineSection
-          title="Date not set yet"
+          title={t("Date not set yet")}
           count={undated.length}
           tone="muted"
-          hint="Planned, but without a start date. These won't start on their own."
+          hint={t("Planned, but without a start date. These won't start on their own.")}
         >
           {undated.map((e) => (
-            <UpcomingNode key={e.id} event={e} mine={yourIds.has(e.id)} />
+            <UpcomingNode key={e.id} event={e} mine={yourIds.has(e.id)} t={t} />
           ))}
         </TimelineSection>
       )}
 
       {past.length > 0 && (
-        <TimelineSection title="Past" count={past.length} tone="muted">
-          <PastMonths events={pastShown} at={endOf} yourIds={yourIds} />
+        <TimelineSection title={t("Past")} count={past.length} tone="muted">
+          <PastMonths events={pastShown} at={endOf} yourIds={yourIds} t={t} />
           {pastRest.length > 0 && (
             <li className="list-none">
               <details className="group">
                 <summary className="text-osrs-gold-bright ml-[60px] cursor-pointer py-1 text-sm hover:underline">
-                  Show {pastRest.length} more past event{pastRest.length === 1 ? "" : "s"}
+                  {t.plural(pastRest.length, "Show {count} more past event", "Show {count} more past events")}
                 </summary>
                 <ol className="mt-4 space-y-4">
-                  <PastMonths events={pastRest} at={endOf} yourIds={yourIds} />
+                  <PastMonths events={pastRest} at={endOf} yourIds={yourIds} t={t} />
                 </ol>
               </details>
             </li>
@@ -109,7 +112,9 @@ export function EventsTimeline({
 
       {!signedIn && !nothingNow && (
         <p className="text-osrs-parchment-dark/55 text-center text-xs">
-          <SignInLink /> to also see upcoming events from your clans.
+          {rich(t, "<a>Sign in</a> to also see upcoming events from your clans.", {
+            a: (c) => <SignInLink>{c}</SignInLink>,
+          })}
         </p>
       )}
     </div>
@@ -158,23 +163,23 @@ function TimelineSection({
   );
 }
 
-function Chips({ event: e, mine }: { event: EventSummary; mine: boolean }) {
+function Chips({ event: e, mine, t }: { event: EventSummary; mine: boolean; t: Translator }) {
   const chip = "rounded px-1.5 py-0.5 text-[11px] leading-none";
   return (
     <span className="flex flex-wrap items-center gap-1.5">
       <span className={`${chip} bg-osrs-bronze/25 text-osrs-parchment-dark/85`}>
-        {eventTypeLabel(e)}
+        {eventTypeLabel(e, t)}
       </span>
       {e.mode === "clan_vs_clan" && (
-        <span className={`${chip} bg-osrs-red/20 text-osrs-parchment`}>Clan vs clan</span>
+        <span className={`${chip} bg-osrs-red/20 text-osrs-parchment`}>{t("Clan vs clan")}</span>
       )}
-      {mine && <span className={`${chip} bg-osrs-gold/20 text-osrs-gold`}>★ Your clan</span>}
+      {mine && <span className={`${chip} bg-osrs-gold/20 text-osrs-gold`}>★ {t("Your clan")}</span>}
       {e.has_schedule && (
         <span
           className={`${chip} bg-osrs-bronze/25 text-osrs-parchment-dark/80`}
           title={e.schedule_summary ?? undefined}
         >
-          ⏱ Scoring windows
+          ⏱ {t("Scoring windows")}
         </span>
       )}
     </span>
@@ -187,9 +192,19 @@ function cardClass(extra = ""): string {
 
 // ── Nodes ────────────────────────────────────────────────────────────────────
 
-function LiveNode({ event: e, mine, nowSec }: { event: EventSummary; mine: boolean; nowSec: number }) {
+function LiveNode({
+  event: e,
+  mine,
+  nowSec,
+  t,
+}: {
+  event: EventSummary;
+  mine: boolean;
+  nowSec: number;
+  t: Translator;
+}) {
   const pct = liveProgress(e, nowSec);
-  const day = liveDayLabel(e, nowSec);
+  const day = liveDayLabel(e, nowSec, t);
   return (
     <li className="flex gap-3">
       <span className="border-osrs-gold/70 bg-osrs-brown-dark relative z-10 flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-lg border">
@@ -197,14 +212,14 @@ function LiveNode({ event: e, mine, nowSec }: { event: EventSummary; mine: boole
           <span className="bg-osrs-gold absolute inline-flex h-full w-full rounded-full opacity-60 motion-safe:animate-ping" />
           <span className="bg-osrs-gold relative inline-flex h-2.5 w-2.5 rounded-full" />
         </span>
-        <span className="text-osrs-gold mt-1 text-[10px] font-bold tracking-wider">LIVE</span>
+        <span className="text-osrs-gold mt-1 text-[10px] font-bold tracking-wider">{t("LIVE")}</span>
       </span>
       <Link href={`/events/${e.id}`} className={cardClass("border-osrs-gold/50 event-glow-live")}>
         <span className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-osrs-gold-bright min-w-0 truncate text-base font-semibold">
             {e.name}
           </span>
-          <Chips event={e} mine={mine} />
+          <Chips event={e} mine={mine} t={t} />
         </span>
         {e.description && (
           <span className="text-osrs-parchment-dark/70 mt-1 line-clamp-2 text-sm">
@@ -218,7 +233,7 @@ function LiveNode({ event: e, mine, nowSec }: { event: EventSummary; mine: boole
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={Math.round(pct * 100)}
-            aria-label="Time elapsed"
+            aria-label={t("Time elapsed")}
           >
             <span
               className="from-osrs-gold/70 to-osrs-gold-bright block h-full rounded-full bg-gradient-to-r"
@@ -230,10 +245,13 @@ function LiveNode({ event: e, mine, nowSec }: { event: EventSummary; mine: boole
           {day && <span className="text-osrs-parchment-dark/80">{day}</span>}
           {e.ends_at != null ? (
             <span>
-              Ends <LocalTime unix={e.ends_at} /> <RelativeTime unix={e.ends_at} prefix="·" />
+              {rich(t, "Ends <time/> <rel/>", {
+                time: () => <LocalTime unix={e.ends_at} />,
+                rel: () => <RelativeTime unix={e.ends_at} prefix="·" />,
+              })}
             </span>
           ) : (
-            <span>No end date</span>
+            <span>{t("No end date")}</span>
           )}
         </span>
       </Link>
@@ -245,9 +263,11 @@ function UpcomingNode({
   event: e,
   mine,
   next = false,
+  t,
 }: {
   event: EventSummary;
   mine: boolean;
+  t: Translator;
   /** The soonest upcoming event: gets a "Next up" marker. */
   next?: boolean;
 }) {
@@ -261,12 +281,12 @@ function UpcomingNode({
           <span className="flex min-w-0 items-center gap-2">
             {next && (
               <span className="bg-osrs-green/20 text-osrs-green shrink-0 rounded px-1.5 py-0.5 text-[11px] font-semibold leading-none">
-                Next up
+                {t("Next up")}
               </span>
             )}
             <span className="text-osrs-gold-bright min-w-0 truncate font-semibold">{e.name}</span>
           </span>
-          <Chips event={e} mine={mine} />
+          <Chips event={e} mine={mine} t={t} />
         </span>
         {e.description && (
           <span className="text-osrs-parchment-dark/70 mt-1 line-clamp-1 text-sm">
@@ -276,14 +296,15 @@ function UpcomingNode({
         <span className="text-osrs-parchment-dark/60 mt-1.5 block text-xs">
           {e.starts_at != null && (
             <>
-              <LocalTime unix={e.starts_at} />
-              {e.ends_at != null && (
-                <>
-                  {" to "}
-                  <LocalTime unix={e.ends_at} />
-                </>
+              {e.ends_at != null ? (
+                rich(t, "<start/> to <end/>", {
+                  start: () => <LocalTime unix={e.starts_at} />,
+                  end: () => <LocalTime unix={e.ends_at} />,
+                })
+              ) : (
+                <LocalTime unix={e.starts_at} />
               )}
-              {durationLabel(e) && <span className="opacity-80"> · {durationLabel(e)}</span>}
+              {durationLabel(e, t) && <span className="opacity-80"> · {durationLabel(e, t)}</span>}
             </>
           )}
         </span>
@@ -299,14 +320,16 @@ function PastMonths({
   events,
   at,
   yourIds,
+  t,
 }: {
   events: EventSummary[];
   at: (e: EventSummary) => number | null | undefined;
   yourIds: Set<number>;
+  t: Translator;
 }) {
   return (
     <>
-      {groupByMonth(events, at).map((g) => (
+      {groupByMonth(events, at, t).map((g) => (
         <li key={g.label} className="list-none">
           <p className="text-osrs-parchment-dark/50 mb-2 ml-[60px] text-[11px] font-semibold tracking-wider uppercase">
             {g.label}
@@ -324,16 +347,17 @@ function PastMonths({
                   <span className="min-w-0">
                     <span className="text-osrs-parchment block truncate font-medium">{e.name}</span>
                     <span className="text-osrs-parchment-dark/50 block text-xs">
-                      {e.starts_at != null && (
-                        <>
-                          <LocalTime unix={e.starts_at} mode="date" />
-                          {" to "}
-                        </>
+                      {e.starts_at != null ? (
+                        rich(t, "<start/> to <end/>", {
+                          start: () => <LocalTime unix={e.starts_at} mode="date" />,
+                          end: () => <LocalTime unix={at(e)} mode="date" />,
+                        })
+                      ) : (
+                        <LocalTime unix={at(e)} mode="date" />
                       )}
-                      <LocalTime unix={at(e)} mode="date" />
                     </span>
                   </span>
-                  <Chips event={e} mine={yourIds.has(e.id)} />
+                  <Chips event={e} mine={yourIds.has(e.id)} t={t} />
                 </Link>
               </li>
             ))}
@@ -345,29 +369,29 @@ function PastMonths({
 }
 
 /** "7 days" / "36 hours" for a dated window, or null. */
-function durationLabel(e: EventSummary): string | null {
+function durationLabel(e: EventSummary, t: Translator): string | null {
   if (e.starts_at == null || e.ends_at == null || e.ends_at <= e.starts_at) return null;
   const hours = Math.round((e.ends_at - e.starts_at) / 3600);
-  if (hours < 48) return `${hours} hour${hours === 1 ? "" : "s"}`;
+  if (hours < 48) return t.plural(hours, "{count} hour", "{count} hours");
   const days = Math.round(hours / 24);
-  return `${days} days`;
+  return t("{days} days", { days });
 }
 
-function SignInLink() {
+function SignInLink({ children }: { children: React.ReactNode }) {
   return (
     <Link
       href={`/api/auth/login?redirect=${encodeURIComponent("/events")}` as Route}
       prefetch={false}
       className="text-osrs-gold-bright hover:underline"
     >
-      Sign in
+      {children}
     </Link>
   );
 }
 
 // ── Empty state ──────────────────────────────────────────────────────────────
 
-function EmptyTimeline({ signedIn }: { signedIn: boolean }) {
+function EmptyTimeline({ signedIn, t }: { signedIn: boolean; t: Translator }) {
   return (
     <div className="border-osrs-bronze/25 bg-osrs-surface-1/40 flex flex-col items-center rounded-lg border border-dashed px-6 py-12 text-center">
       {/* A tiny empty timeline: a Now marker and three open slots. */}
@@ -379,25 +403,28 @@ function EmptyTimeline({ signedIn }: { signedIn: boolean }) {
         <line x1="90" y1="8" x2="90" y2="40" className="stroke-osrs-gold" strokeWidth="2" />
         <rect x="74" y="0" width="32" height="13" rx="3" className="fill-osrs-gold" />
         <text x="90" y="10" textAnchor="middle" className="fill-osrs-brown-dark" fontSize="9" fontWeight="700">
-          Now
+          {t("Now")}
         </text>
       </svg>
-      <p className="text-osrs-gold mt-5 text-lg font-semibold">Nothing on the timeline yet</p>
+      <p className="text-osrs-gold mt-5 text-lg font-semibold">{t("Nothing on the timeline yet")}</p>
       {signedIn ? (
         <p className="text-osrs-parchment-dark/70 mt-1 max-w-md text-sm">
-          When a clan you&apos;re in plans an event, it shows up here with its dates.
+          {t("When a clan you're in plans an event, it shows up here with its dates.")}
         </p>
       ) : (
         <p className="text-osrs-parchment-dark/70 mt-1 max-w-md text-sm">
-          <SignInLink /> to see events from your clans, including ones that haven&apos;t
-          started yet.
+          {rich(
+            t,
+            "<a>Sign in</a> to see events from your clans, including ones that haven't started yet.",
+            { a: (c) => <SignInLink>{c}</SignInLink> },
+          )}
         </p>
       )}
       <Link
         href="/docs/events-create"
         className="text-osrs-gold-bright mt-4 text-sm hover:underline"
       >
-        Want to host one? Every group can, for free
+        {t("Want to host one? Every group can, for free")}
       </Link>
     </div>
   );

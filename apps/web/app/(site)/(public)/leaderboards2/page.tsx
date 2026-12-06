@@ -25,25 +25,31 @@ import { GroupCard } from "./cards";
 import { LivePlayers } from "./live-players";
 import { periodPhrase, resetsIn, PAGE_SIZE, type BoardKind } from "./board-data";
 import { fetchBoard } from "./fetch-board";
+import { getT } from "@/lib/i18n/server";
+import { msg, rich } from "@/lib/i18n";
 import "./leaderboards2.css";
 
 export const revalidate = 15;
 
-export const metadata: Metadata = {
-  title: "Leaderboards (preview)",
-  description: "Global Old School RuneScape loot leaderboards for clans and players.",
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return {
+    title: t("Leaderboards (preview)"),
+    description: t("Global Old School RuneScape loot leaderboards for clans and players."),
+    robots: { index: false, follow: false },
+  };
+}
 
 type SearchParams = Promise<{ tab?: string; period?: string; page?: string }>;
 
 const TABS: { key: BoardKind; label: string }[] = [
-  { key: "groups", label: "Clans" },
-  { key: "players", label: "Players" },
+  { key: "groups", label: msg("Clans") },
+  { key: "players", label: msg("Players") },
 ];
 
 export default async function LeaderboardsPreview({ searchParams }: { searchParams: SearchParams }) {
   const sp = await searchParams;
+  const t = await getT();
   const tab: BoardKind = sp.tab === "players" ? "players" : "groups";
   const periodKey = (PERIOD_OPTIONS.some((p) => p.key === sp.period) ? sp.period : DEFAULT_PERIOD) as PeriodKey;
   const period = resolvePeriod(periodKey);
@@ -69,8 +75,8 @@ export default async function LeaderboardsPreview({ searchParams }: { searchPara
       ? (board.entries[0]?.loot.value ?? 0)
       : ((await fetchBoard(tab, period, 1, 1)).entries[0]?.loot.value ?? 0);
 
-  const phrase = periodPhrase(periodKey);
-  const reset = resetsIn(periodKey);
+  const phrase = periodPhrase(periodKey, t);
+  const reset = resetsIn(periodKey, t);
   const withPodium = page === 1;
   const podium = withPodium ? board.entries.slice(0, 3) : [];
   const rest = withPodium ? board.entries.slice(3) : board.entries;
@@ -84,42 +90,46 @@ export default async function LeaderboardsPreview({ searchParams }: { searchPara
   return (
     <div className="lb2-page">
       <header className="lb2-hero">
-        <p className="lb2-kicker">Leaderboards</p>
+        <p className="lb2-kicker">{t("Leaderboards")}</p>
         <h1 className="lb2-title">
-          Top {tab === "groups" ? "clans" : "players"} {phrase}
+          {tab === "groups" ? t("Top clans {phrase}", { phrase }) : t("Top players {phrase}", { phrase })}
         </h1>
         <p className="lb2-lede">
           {tab === "groups"
-            ? "Ranked by the loot their members tracked. Tap a clan to see its members, bosses and records."
-            : "Ranked by the loot they tracked. Totals update live as drops come in."}
+            ? t("Ranked by the loot their members tracked. Tap a clan to see its members, bosses and records.")
+            : t("Ranked by the loot they tracked. Totals update live as drops come in.")}
         </p>
 
         <ul className="lb2-facts">
           <li>
-            <strong>{counts.groups.toLocaleString("en-US")}</strong> clans ranked
+            {rich(t, "<b>{count}</b> clans ranked", { b: (c) => <strong>{c}</strong> }, {
+              count: counts.groups.toLocaleString("en-US"),
+            })}
           </li>
           <li>
-            <strong>{counts.players.toLocaleString("en-US")}</strong> players with loot
+            {rich(t, "<b>{count}</b> players with loot", { b: (c) => <strong>{c}</strong> }, {
+              count: counts.players.toLocaleString("en-US"),
+            })}
           </li>
           {reset && (
             <li>
-              Resets in <strong>{reset}</strong>
+              {rich(t, "Resets in <b>{time}</b>", { b: (c) => <strong>{c}</strong> }, { time: reset })}
             </li>
           )}
         </ul>
       </header>
 
-      <nav className="lb2-controls" aria-label="Leaderboard options">
+      <nav className="lb2-controls" aria-label={t("Leaderboard options")}>
         <div className="lb2-tabs" role="tablist">
-          {TABS.map((t) => (
+          {TABS.map((tabOpt) => (
             <Link
-              key={t.key}
-              href={qs({ tab: t.key, page: 1 })}
+              key={tabOpt.key}
+              href={qs({ tab: tabOpt.key, page: 1 })}
               role="tab"
-              aria-selected={tab === t.key}
+              aria-selected={tab === tabOpt.key}
               className="lb2-tab"
             >
-              {t.label}
+              {t(tabOpt.label)}
             </Link>
           ))}
         </div>
@@ -130,7 +140,7 @@ export default async function LeaderboardsPreview({ searchParams }: { searchPara
               href={qs({ period: p.key, page: 1 })}
               aria-current={periodKey === p.key ? "true" : undefined}
             >
-              {p.label}
+              {t(p.label)}
             </Link>
           ))}
         </div>
@@ -138,15 +148,15 @@ export default async function LeaderboardsPreview({ searchParams }: { searchPara
           <EntitySearch
             key={tab}
             kinds={[tab]}
-            placeholder={tab === "groups" ? "Find a clan…" : "Find a player…"}
+            placeholder={tab === "groups" ? t("Find a clan…") : t("Find a player…")}
           />
         </div>
       </nav>
 
       {board.entries.length === 0 ? (
         <EmptyState
-          title={tab === "players" ? "No ranked players yet" : "No ranked clans yet"}
-          hint="Leaderboards fill up as drops are tracked for this period."
+          title={tab === "players" ? t("No ranked players yet") : t("No ranked clans yet")}
+          hint={t("Leaderboards fill up as drops are tracked for this period.")}
         />
       ) : tab === "players" ? (
         <LivePlayers entries={board.entries} leader={leader} withPodium={withPodium} />
@@ -170,13 +180,14 @@ export default async function LeaderboardsPreview({ searchParams }: { searchPara
       )}
 
       {board.entries.length > 0 && (totalPages > 1 || page > 1) && (
-        <nav className="lb2-pager" aria-label="Pages">
-          {page > 1 ? <Link href={qs({ page: page - 1 })}>Previous</Link> : <span />}
+        <nav className="lb2-pager" aria-label={t("Pages")}>
+          {page > 1 ? <Link href={qs({ page: page - 1 })}>{t("Previous")}</Link> : <span />}
           <span>
-            Page {page}
-            {totalPages ? ` of ${totalPages}` : ""}
+            {totalPages
+              ? t("Page {page} of {total}", { page, total: totalPages })
+              : t("Page {page}", { page })}
           </span>
-          {hasNext ? <Link href={qs({ page: page + 1 })}>Next</Link> : <span />}
+          {hasNext ? <Link href={qs({ page: page + 1 })}>{t("Next")}</Link> : <span />}
         </nav>
       )}
     </div>

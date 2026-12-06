@@ -27,6 +27,7 @@ import { OsrsWindow, completionTone } from "@/components/osrs-panel";
 import { CollectionLogBrowser } from "@/components/collection-log-browser";
 import { SyncSettings } from "@/components/sync-settings";
 import { PLUGIN_SETTINGS, stateSyncEmpty } from "@/lib/plugin-features";
+import { getT } from "@/lib/i18n/server";
 
 export const revalidate = 60;
 
@@ -36,16 +37,17 @@ export async function generateMetadata({
   params: Promise<{ id: string }>;
 }): Promise<Metadata> {
   const { id } = await params;
+  const t = await getT();
   const ref = await resolveRef("player", id);
-  if (!("id" in ref) || ref.id == null) return { title: "Collection log" };
+  if (!("id" in ref) || ref.id == null) return { title: t("Collection log") };
   try {
     const player = await api.player(ref.id);
     return {
-      title: `${player.name} — Collection log`,
-      description: `Collection log progress for ${player.name}.`,
+      title: t("{name} — Collection log", { name: player.name }),
+      description: t("Collection log progress for {name}.", { name: player.name }),
     };
   } catch {
-    return { title: "Collection log" };
+    return { title: t("Collection log") };
   }
 }
 
@@ -57,6 +59,7 @@ export default async function CollectionLogPage({ params }: { params: Promise<{ 
 
   const player = await orNotFound(api.player(playerId));
   const log = await api.playerCollectionLog(playerId).catch(() => null);
+  const t = await getT();
 
   if (!log || !log.has_synced) {
     return (
@@ -65,7 +68,11 @@ export default async function CollectionLogPage({ params }: { params: Promise<{ 
         <EmptyState
           {...stateSyncEmpty(
             "Collection log",
-            `${player.name} has not synced their account progress. It records here from DropTracker plugin v6 once they open the collection log in game, with both of these settings on:`,
+            t(
+              "{name} has not synced their account progress. It records here from DropTracker plugin v6 once they open the collection log in game, with both of these settings on:",
+              { name: player.name },
+            ),
+            t,
           )}
           action={<SyncSettings setting={PLUGIN_SETTINGS.syncProgress} />}
         />
@@ -98,17 +105,18 @@ export default async function CollectionLogPage({ params }: { params: Promise<{ 
       >
         {partial && (
           <p className="border-osrs-bronze/20 text-osrs-parchment-dark/80 border-b px-3 py-2 text-xs">
-            The game reports {filled.toLocaleString()} slots filled, but only{" "}
-            {log.obtained_unique.toLocaleString()} have been recorded here. Opening the collection
-            log in game captures the rest.
+            {t(
+              "The game reports {filled} slots filled, but only {recorded} have been recorded here. Opening the collection log in game captures the rest.",
+              { filled: filled.toLocaleString(), recorded: log.obtained_unique.toLocaleString() },
+            )}
           </p>
         )}
 
         {!log.has_structure ? (
           <div className="p-4">
             <EmptyState
-              title="Collection log structure unavailable"
-              hint="The server has not synced the log's pages yet."
+              title={t("Collection log structure unavailable")}
+              hint={t("The server has not synced the log's pages yet.")}
             />
           </div>
         ) : (
@@ -118,16 +126,19 @@ export default async function CollectionLogPage({ params }: { params: Promise<{ 
 
       {log.unknown_recorded > 0 && (
         <p className="text-osrs-parchment-dark/50 text-xs">
-          {log.unknown_recorded.toLocaleString()} recorded item
-          {log.unknown_recorded === 1 ? " is" : "s are"} not part of any known collection log page —
-          usually a sign the page structure needs re-syncing after a game update.
+          {t.plural(
+            log.unknown_recorded,
+            "{count} recorded item is not part of any known collection log page — usually a sign the page structure needs re-syncing after a game update.",
+            "{count} recorded items are not part of any known collection log page — usually a sign the page structure needs re-syncing after a game update.",
+          )}
         </p>
       )}
     </div>
   );
 }
 
-function Header({ name, playerId }: { name: string; playerId: number }) {
+async function Header({ name, playerId }: { name: string; playerId: number }) {
+  const t = await getT();
   return (
     <div>
       <Link
@@ -136,7 +147,7 @@ function Header({ name, playerId }: { name: string; playerId: number }) {
       >
         ← {name}
       </Link>
-      <h1 className="heading-rule mt-1 text-2xl font-bold">Collection log</h1>
+      <h1 className="heading-rule mt-1 text-2xl font-bold">{t("Collection log")}</h1>
     </div>
   );
 }

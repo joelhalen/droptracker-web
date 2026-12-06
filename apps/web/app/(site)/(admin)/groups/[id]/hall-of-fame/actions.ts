@@ -11,6 +11,8 @@ import {
 import { api, ApiError } from "@/lib/api";
 import { getUser, canAdminGroup } from "@/lib/auth";
 import { hasEntitlement } from "@/lib/entitlements";
+import type { Translator } from "@/lib/i18n";
+import { getT } from "@/lib/i18n/server";
 
 /**
  * Server Actions for the Hall of Fame layout editor.
@@ -23,14 +25,14 @@ import { hasEntitlement } from "@/lib/entitlements";
  */
 export type HofLayoutActionResult<T> = { ok: true; data: T } | { ok: false; error: string };
 
-function errorText(err: unknown): string {
+function errorText(err: unknown, t: Translator): string {
   if (err instanceof ApiError) return err.message;
   if (err instanceof ZodError) {
     const first = err.issues[0];
-    return first ? `${first.path.join(".") || "input"}: ${first.message}` : "Invalid input.";
+    return first ? `${first.path.join(".") || "input"}: ${first.message}` : t("Invalid input.");
   }
   if (err instanceof Error && err.message) return err.message;
-  return "Something went wrong. Please try again.";
+  return t("Something went wrong. Please try again.");
 }
 
 async function assertAdmin(groupId: number) {
@@ -43,13 +45,14 @@ export async function saveHofLayoutAction(
   groupId: number,
   input: HofLayoutInput,
 ): Promise<HofLayoutActionResult<SavedHofLayout>> {
+  const t = await getT();
   try {
     const user = await assertAdmin(groupId);
-    if (!user) return { ok: false, error: "Forbidden: you do not administer this group." };
+    if (!user) return { ok: false, error: t("Forbidden: you do not administer this group.") };
     if (!user.is_superadmin && groupId !== 2) {
       const sub = await api.groupSubscription(groupId);
       if (!hasEntitlement(sub, "hall_of_fame")) {
-        return { ok: false, error: "Customizing the Hall of Fame requires a higher subscription tier." };
+        return { ok: false, error: t("Customizing the Hall of Fame requires a higher subscription tier.") };
       }
     }
     const parsed = HofLayoutInputSchema.parse(input);
@@ -57,22 +60,23 @@ export async function saveHofLayoutAction(
     revalidatePath(`/groups/${groupId}/hall-of-fame`);
     return { ok: true, data: saved };
   } catch (err) {
-    return { ok: false, error: errorText(err) };
+    return { ok: false, error: errorText(err, t) };
   }
 }
 
 export async function resetHofLayoutAction(
   groupId: number,
 ): Promise<HofLayoutActionResult<null>> {
+  const t = await getT();
   try {
     if (!(await assertAdmin(groupId))) {
-      return { ok: false, error: "Forbidden: you do not administer this group." };
+      return { ok: false, error: t("Forbidden: you do not administer this group.") };
     }
     await api.deleteGroupHofLayout(groupId);
     revalidatePath(`/groups/${groupId}/hall-of-fame`);
     return { ok: true, data: null };
   } catch (err) {
-    return { ok: false, error: errorText(err) };
+    return { ok: false, error: errorText(err, t) };
   }
 }
 
@@ -84,13 +88,14 @@ export async function previewHofLayoutAction(
   input: HofLayoutInput,
   boss: string | null,
 ): Promise<HofLayoutActionResult<HofLayoutPreview>> {
+  const t = await getT();
   try {
     if (!(await assertAdmin(groupId))) {
-      return { ok: false, error: "Forbidden: you do not administer this group." };
+      return { ok: false, error: t("Forbidden: you do not administer this group.") };
     }
     const preview = await api.previewGroupHofLayout(groupId, { ...input, boss });
     return { ok: true, data: preview };
   } catch (err) {
-    return { ok: false, error: errorText(err) };
+    return { ok: false, error: errorText(err, t) };
   }
 }

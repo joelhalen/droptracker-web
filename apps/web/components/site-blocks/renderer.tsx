@@ -15,6 +15,8 @@
 import type { GroupProfile } from "@droptracker/api-types";
 import { SiteBlockSchema, type SiteBlock } from "@droptracker/api-types";
 import { api } from "@/lib/api";
+import { intlLocale, msg, type Translator } from "@/lib/i18n";
+import { getT, setRequestLocale } from "@/lib/i18n/server";
 import { formatRelativeTime } from "@/lib/format";
 import { resolveTokens, resolveTokensInHtml } from "@/lib/site-tokens";
 import { SiteRoster } from "@/components/site-roster";
@@ -31,14 +33,15 @@ import { Card, EmptyState, StatTile } from "@/components/ui";
 import { BlockEmpty } from "@/components/page-layout/frame";
 import { PeriodEmpty, PeriodTabs } from "@/components/page-layout/period-tabs";
 
-function StatsRow({ group, stats }: { group: GroupProfile; stats: string[] }) {
+async function StatsRow({ group, stats }: { group: GroupProfile; stats: string[] }) {
+  const t = await getT();
   const tiles = stats.map((key) => {
     switch (key) {
       case "members":
         return (
           <StatTile
             key={key}
-            label="Members"
+            label={t("Members")}
             value={
               <CountUp value={group.member_count} formatted={group.member_count.toLocaleString()} />
             }
@@ -48,7 +51,7 @@ function StatsRow({ group, stats }: { group: GroupProfile; stats: string[] }) {
         return (
           <StatTile
             key={key}
-            label="Monthly loot"
+            label={t("Monthly loot")}
             value={
               group.monthly_loot ? (
                 <CountUp
@@ -62,10 +65,10 @@ function StatsRow({ group, stats }: { group: GroupProfile; stats: string[] }) {
           />
         );
       case "rank":
-        return <StatTile key={key} label="Global rank" value={`#${group.global_rank ?? "—"}`} />;
+        return <StatTile key={key} label={t("Global rank")} value={`#${group.global_rank ?? "—"}`} />;
       case "top_player":
         return (
-          <StatTile key={key} label="Top player" value={group.top_player?.name ?? "—"} />
+          <StatTile key={key} label={t("Top player")} value={group.top_player?.name ?? "—"} />
         );
       default:
         return null;
@@ -132,8 +135,9 @@ const DIVIDER_SPACE = { sm: "py-2", md: "py-5", lg: "py-10" } as const;
    Exported for the page builder's group pages (components/page-layout/). --- */
 
 export async function LootboardBlock({ groupId, period }: { groupId: number; period: string }) {
+  const t = await getT();
   const board = await api.lootboard(groupId, period).catch(() => null);
-  if (!board) return <BlockEmpty hint="Lootboard unavailable" />;
+  if (!board) return <BlockEmpty hint={t("Lootboard unavailable")} />;
   return <LootboardCanvas board={board} />;
 }
 
@@ -151,13 +155,14 @@ export async function PbBoardBlock({
   /** Team-size boards per boss when none were picked (page builder). */
   maxSizes?: number;
 }) {
+  const t = await getT();
   let picks = selections;
   if (picks.length === 0) {
     // Nothing chosen yet: fall back to the group's most-contested boss so the
     // block is never blank on a fresh page.
     const index = await api.pbBosses(groupId).catch(() => null);
     const first = index?.bosses[0]?.npc_id;
-    if (first == null) return <BlockEmpty hint="No personal bests yet" />;
+    if (first == null) return <BlockEmpty hint={t("No personal bests yet")} />;
     picks = [{ npc_id: first, team_sizes: [] }];
   }
 
@@ -175,7 +180,7 @@ export async function PbBoardBlock({
     )
   ).filter((b): b is NonNullable<typeof b> => b != null);
 
-  if (boards.length === 0) return <BlockEmpty hint="No ranked times yet" />;
+  if (boards.length === 0) return <BlockEmpty hint={t("No ranked times yet")} />;
   return (
     <div className="space-y-6">
       {boards.map((board) => (
@@ -194,10 +199,10 @@ export async function PbBoardBlock({
 }
 
 const LOOT_PERIOD_LABELS: Record<string, string> = {
-  month: "This month",
-  week: "This week",
-  day: "Today",
-  all: "All time",
+  month: msg("This month"),
+  week: msg("This week"),
+  day: msg("Today"),
+  all: msg("All time"),
 };
 
 /** A player loot board for one period, or (two or more `periods`) one per
@@ -215,6 +220,7 @@ async function LootBoard({
   limit: number;
   emptyHint: string;
 }) {
+  const t = await getT();
   const want = periods && periods.length > 1 ? periods : [period];
   const pages = await Promise.all(
     want.map((p) => api.playerLeaderboard({ scope, period: p, limit }).catch(() => null)),
@@ -228,12 +234,12 @@ async function LootBoard({
       initial={period}
       panels={want.map((p, i) => ({
         key: p,
-        label: LOOT_PERIOD_LABELS[p] ?? p,
+        label: LOOT_PERIOD_LABELS[p] ? t(LOOT_PERIOD_LABELS[p]) : p,
         content:
           entries[i]!.length > 0 ? (
             <FilterableLeaderboard entries={entries[i]!} scope={scope} period={p} limit={limit} />
           ) : (
-            <PeriodEmpty>No loot ranked {p === "all" ? "yet" : "in this period yet"}.</PeriodEmpty>
+            <PeriodEmpty>{p === "all" ? t("No loot ranked yet.") : t("No loot ranked in this period yet.")}</PeriodEmpty>
           ),
       }))}
     />
@@ -252,28 +258,31 @@ export async function LeaderboardBlock({
   /** Time frames visitors can switch between (page builder). */
   periods?: readonly string[];
 }) {
+  const t = await getT();
   return (
-    <LootBoard scope={`group:${groupId}`} period={period} periods={periods} limit={limit} emptyHint="No ranked players yet" />
+    <LootBoard scope={`group:${groupId}`} period={period} periods={periods} limit={limit} emptyHint={t("No ranked players yet")} />
   );
 }
 
 export async function RecapBlock({ groupId, period }: { groupId: number; period: string }) {
+  const t = await getT();
   // "month"/"year" resolve to the newest frozen card via the recap index.
   const index = await api.recapIndex("group", groupId).catch(() => null);
   const match = index?.periods.find((p) => p.kind === period);
   const recap = match
     ? await api.recap("group", groupId, match.period).catch(() => null)
     : null;
-  if (!recap) return <BlockEmpty hint="No recap yet. Recaps appear after the period ends." />;
+  if (!recap) return <BlockEmpty hint={t("No recap yet. Recaps appear after the period ends.")} />;
   // The clan's own design (web154a), so the block shows the card they posted.
   const design = recap.period.length === 7 ? await api.recapDesign(groupId, recap.period).catch(() => null) : null;
   return <RecapCard recap={recap} fluid design={design && design.source !== "builtin" ? design.design : null} />;
 }
 
 export async function AnnouncementsBlock({ groupId, limit }: { groupId: number; limit: number }) {
+  const t = await getT();
   const page = await api.announcements(`group:${groupId}`).catch(() => null);
   const items = page?.items.slice(0, limit) ?? [];
-  if (items.length === 0) return <BlockEmpty hint="No announcements yet" />;
+  if (items.length === 0) return <BlockEmpty hint={t("No announcements yet")} />;
   return (
     <ul className="space-y-4">
       {items.map((a) => (
@@ -281,7 +290,7 @@ export async function AnnouncementsBlock({ groupId, limit }: { groupId: number; 
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h3 className="text-osrs-gold-bright font-semibold">{a.title}</h3>
             <span className="text-osrs-parchment-dark/60 text-xs">
-              {new Date(a.published_at * 1000).toLocaleDateString()}
+              {new Date(a.published_at * 1000).toLocaleDateString(intlLocale(t.locale))}
             </span>
           </div>
           <div className="mt-1 text-sm">
@@ -308,10 +317,11 @@ export async function MemberRosterBlock({
   showRank: boolean;
   sortable: boolean;
 }) {
+  const t = await getT();
   const roster = await api.siteRoster(groupId, limit, sort).catch(() => null);
   if (!roster || roster.members.length === 0) {
     return (
-      <BlockEmpty hint="The member list goes public when you publish this page." />
+      <BlockEmpty hint={t("The member list goes public when you publish this page.")} />
     );
   }
   return (
@@ -327,6 +337,7 @@ export async function MemberRosterBlock({
 }
 
 export async function EventStandingsBlock({ groupId, eventId }: { groupId: number; eventId?: number }) {
+  const t = await getT();
   let id = eventId;
   let eventName: string | null = null;
   if (id == null) {
@@ -338,7 +349,7 @@ export async function EventStandingsBlock({ groupId, eventId }: { groupId: numbe
   }
   const teams = id != null ? await api.eventTeams(id).catch(() => null) : null;
   if (!teams || teams.teams.length === 0) {
-    return <BlockEmpty hint="No event running. Standings appear during events." />;
+    return <BlockEmpty hint={t("No event running. Standings appear during events.")} />;
   }
   const sorted = [...teams.teams].sort((a, b) => b.score - a.score);
   return (
@@ -347,21 +358,21 @@ export async function EventStandingsBlock({ groupId, eventId }: { groupId: numbe
         <p className="text-osrs-parchment-dark/80 mb-2 text-sm font-medium">{eventName}</p>
       )}
       <ul className="divide-osrs-bronze/20 divide-y">
-        {sorted.map((t, i) => (
-          <li key={t.id} className="flex items-center justify-between gap-3 py-2">
+        {sorted.map((team, i) => (
+          <li key={team.id} className="flex items-center justify-between gap-3 py-2">
             <span className="flex items-center gap-2.5">
               <span className="text-osrs-parchment-dark/60 w-6 text-right text-sm">{i + 1}.</span>
               <span
                 className="size-2.5 rounded-full"
-                style={{ background: t.color ?? "var(--dt-bronze)" }}
+                style={{ background: team.color ?? "var(--dt-bronze)" }}
               />
-              <span className="font-medium">{t.name}</span>
+              <span className="font-medium">{team.name}</span>
               <span className="text-osrs-parchment-dark/50 text-xs">
-                {t.member_count} members
+                {t.plural(team.member_count, "{count} member", "{count} members")}
               </span>
             </span>
             <span className="text-osrs-gold-bright font-semibold">
-              {t.score.toLocaleString()}
+              {team.score.toLocaleString()}
             </span>
           </li>
         ))}
@@ -383,23 +394,25 @@ export async function NpcBoardBlock({
   periods?: readonly string[];
   limit: number;
 }) {
+  const t = await getT();
   return (
     <LootBoard
       scope={`group:${groupId}:npc:${npcId}`}
       period={period}
       periods={periods}
       limit={limit}
-      emptyHint="No tracked kills yet. Drops from this boss will rank here."
+      emptyHint={t("No tracked kills yet. Drops from this boss will rank here.")}
     />
   );
 }
 
 export async function WomAchievementsBlock({ groupId, limit }: { groupId: number; limit: number }) {
+  const t = await getT();
   const payload = await api.womAchievements(groupId, limit).catch(() => null);
   const items = payload?.items ?? [];
   if (items.length === 0) {
     return (
-      <BlockEmpty hint="No recent achievements. Achievements come from Wise Old Man once the group is linked." />
+      <BlockEmpty hint={t("No recent achievements. Achievements come from Wise Old Man once the group is linked.")} />
     );
   }
   return (
@@ -426,7 +439,7 @@ export async function WomAchievementsBlock({ groupId, limit }: { groupId: number
             <span className="text-osrs-parchment-dark/90 ml-2 text-sm">{a.name}</span>
           </span>
           <span className="text-osrs-parchment-dark/60 shrink-0 text-xs">
-            {a.created_at ? formatRelativeTime(new Date(a.created_at).getTime() / 1000) : ""}
+            {a.created_at ? formatRelativeTime(new Date(a.created_at).getTime() / 1000, t) : ""}
           </span>
         </li>
       ))}
@@ -434,7 +447,7 @@ export async function WomAchievementsBlock({ groupId, limit }: { groupId: number
   );
 }
 
-function renderBlock(block: SiteBlock, group: GroupProfile) {
+function renderBlock(block: SiteBlock, group: GroupProfile, t: Translator) {
   switch (block.type) {
     case "hero":
       return <HeroBlock block={block} group={group} />;
@@ -449,40 +462,40 @@ function renderBlock(block: SiteBlock, group: GroupProfile) {
     case "top_players":
       return (
         <Card>
-          <h2 className="text-osrs-gold mb-3 text-lg font-semibold">Top players</h2>
+          <h2 className="text-osrs-gold mb-3 text-lg font-semibold">{t("Top players")}</h2>
           {(group.top_players?.length ?? 0) > 0 ? (
             <TopPlayersList players={(group.top_players ?? []).slice(0, block.limit)} />
           ) : (
-            <EmptyState title="No ranked players yet" />
+            <EmptyState title={t("No ranked players yet")} />
           )}
         </Card>
       );
     case "records":
       return (
         <Card>
-          <h2 className="text-osrs-gold mb-3 text-lg font-semibold">Clan records</h2>
+          <h2 className="text-osrs-gold mb-3 text-lg font-semibold">{t("Clan records")}</h2>
           {(group.records?.length ?? 0) > 0 ? (
             <RecordsShowcase records={group.records ?? []} />
           ) : (
-            <EmptyState title="No records yet" />
+            <EmptyState title={t("No records yet")} />
           )}
         </Card>
       );
     case "boss_activity":
       return (
         <Card>
-          <h2 className="text-osrs-gold mb-3 text-lg font-semibold">Most active bosses</h2>
+          <h2 className="text-osrs-gold mb-3 text-lg font-semibold">{t("Most active bosses")}</h2>
           {(group.top_bosses?.length ?? 0) > 0 ? (
             <BossActivityList bosses={(group.top_bosses ?? []).slice(0, block.limit)} />
           ) : (
-            <EmptyState title="No boss activity yet" />
+            <EmptyState title={t("No boss activity yet")} />
           )}
         </Card>
       );
     case "recent_drops":
       return (
         <Card>
-          <h2 className="text-osrs-gold mb-3 text-lg font-semibold">Recent drops</h2>
+          <h2 className="text-osrs-gold mb-3 text-lg font-semibold">{t("Recent drops")}</h2>
           <SubmissionList
             submissions={group.recent_submissions.slice(0, block.limit)}
             showPlayer
@@ -525,14 +538,14 @@ function renderBlock(block: SiteBlock, group: GroupProfile) {
     case "lootboard":
       return (
         <Card>
-          <h2 className="text-osrs-gold mb-3 text-lg font-semibold">Lootboard</h2>
+          <h2 className="text-osrs-gold mb-3 text-lg font-semibold">{t("Lootboard")}</h2>
           <LootboardBlock groupId={group.id} period={block.period} />
         </Card>
       );
     case "pb_board":
       return (
         <Card>
-          <h2 className="text-osrs-gold mb-3 text-lg font-semibold">Personal bests</h2>
+          <h2 className="text-osrs-gold mb-3 text-lg font-semibold">{t("Personal bests")}</h2>
           <PbBoardBlock
             groupId={group.id}
             selections={
@@ -545,7 +558,7 @@ function renderBlock(block: SiteBlock, group: GroupProfile) {
     case "leaderboard":
       return (
         <Card>
-          <h2 className="text-osrs-gold mb-3 text-lg font-semibold">Monthly leaderboard</h2>
+          <h2 className="text-osrs-gold mb-3 text-lg font-semibold">{t("Monthly leaderboard")}</h2>
           <LeaderboardBlock groupId={group.id} limit={block.limit} />
         </Card>
       );
@@ -554,7 +567,7 @@ function renderBlock(block: SiteBlock, group: GroupProfile) {
     case "announcements":
       return (
         <Card>
-          <h2 className="text-osrs-gold mb-3 text-lg font-semibold">Announcements</h2>
+          <h2 className="text-osrs-gold mb-3 text-lg font-semibold">{t("Announcements")}</h2>
           <AnnouncementsBlock groupId={group.id} limit={block.limit} />
         </Card>
       );
@@ -563,14 +576,14 @@ function renderBlock(block: SiteBlock, group: GroupProfile) {
     case "wom_achievements":
       return (
         <Card>
-          <h2 className="text-osrs-gold mb-3 text-lg font-semibold">Recent achievements</h2>
+          <h2 className="text-osrs-gold mb-3 text-lg font-semibold">{t("Recent achievements")}</h2>
           <WomAchievementsBlock groupId={group.id} limit={block.limit} />
         </Card>
       );
     case "member_roster":
       return (
         <Card>
-          <h2 className="text-osrs-gold mb-3 text-lg font-semibold">Members</h2>
+          <h2 className="text-osrs-gold mb-3 text-lg font-semibold">{t("Members")}</h2>
           <MemberRosterBlock
             groupId={group.id}
             limit={block.limit}
@@ -584,7 +597,7 @@ function renderBlock(block: SiteBlock, group: GroupProfile) {
     case "event_standings":
       return (
         <Card>
-          <h2 className="text-osrs-gold mb-3 text-lg font-semibold">Event standings</h2>
+          <h2 className="text-osrs-gold mb-3 text-lg font-semibold">{t("Event standings")}</h2>
           <EventStandingsBlock groupId={group.id} eventId={block.event_id} />
         </Card>
       );
@@ -594,7 +607,7 @@ function renderBlock(block: SiteBlock, group: GroupProfile) {
           <h2 className="text-osrs-gold mb-3 flex items-center gap-2 text-lg font-semibold">
             {/* Plain <img>: NPC art off the same static tree as everything else. */}
             <img src={`/img/npcdb/${block.npc_id}.png`} alt="" className="size-6" />
-            Boss leaderboard
+            {t("Boss leaderboard")}
           </h2>
           <NpcBoardBlock
             groupId={group.id}
@@ -609,19 +622,23 @@ function renderBlock(block: SiteBlock, group: GroupProfile) {
   }
 }
 
-export function SiteBlockRenderer({
+export async function SiteBlockRenderer({
   blocks,
   group,
 }: {
   blocks: Array<Record<string, unknown>>;
   group: GroupProfile;
 }) {
+  // Tenant hosts have no language switch: pin English so these ISR pages
+  // never read the locale cookie (which would make them dynamic).
+  setRequestLocale("en");
+  const t = await getT();
   return (
     <div className="space-y-6">
       {blocks.map((raw, i) => {
         const parsed = SiteBlockSchema.safeParse(raw);
         if (!parsed.success) return null;
-        return <div key={(raw.id as string) ?? i}>{renderBlock(parsed.data, group)}</div>;
+        return <div key={(raw.id as string) ?? i}>{renderBlock(parsed.data, group, t)}</div>;
       })}
     </div>
   );

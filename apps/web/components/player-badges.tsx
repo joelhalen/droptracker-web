@@ -1,8 +1,12 @@
+"use client";
+
 import type { CompactBadge, PlayerBadge } from "@droptracker/api-types";
 
 import { formatDate, formatGp } from "@/lib/format";
 import { Badge } from "@/components/ui";
 import { HoverCard } from "@/components/hover-card";
+import type { Translator } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/common";
 
 /* -------------------------------------------------------------------------- */
 /* Player badges: labelled pill chips beside names (leaderboards) and the     */
@@ -49,13 +53,14 @@ function formatMonthToken(period: string): string {
 export function badgeDetail(
   key: string,
   context: Record<string, unknown> | null | undefined,
+  t?: Translator,
 ): string | null {
   const ctx = context ?? {};
   if (key === "daily_loot_champion" && typeof ctx.day === "string") {
     return formatDayToken(ctx.day);
   }
   if (key.startsWith("loot_streak") && typeof ctx.days === "number") {
-    return `${ctx.days} days`;
+    return t ? t("{count} days", { count: ctx.days }) : `${ctx.days} days`;
   }
   if (key === "boss_record" && typeof ctx.npc_name === "string") {
     return typeof ctx.team_size === "string" ? `${ctx.npc_name}, ${ctx.team_size}` : ctx.npc_name;
@@ -82,6 +87,7 @@ function ChipIcon({ badge }: { badge: { icon_url?: string | null; emoji?: string
  *  - `sm` and up: icon-only chips (+×count, "+N" overflow).
  * Full labels/details live in the player hover card and on the profile. */
 export function PlayerBadgeIcons({ badges, max = 4 }: { badges: CompactBadge[]; max?: number }) {
+  const t = useT();
   const first = badges[0];
   if (!first) return null;
   const shown = badges.slice(0, max);
@@ -91,7 +97,7 @@ export function PlayerBadgeIcons({ badges, max = 4 }: { badges: CompactBadge[]; 
     <>
       <Badge
         variant={first.tone}
-        title={`${totalAwards} badge${totalAwards === 1 ? "" : "s"} — tap for details`}
+        title={t.plural(totalAwards, "{count} badge — tap for details", "{count} badges — tap for details")}
         className="shrink-0 px-1.5 sm:hidden"
       >
         <ChipIcon badge={first} />
@@ -99,7 +105,7 @@ export function PlayerBadgeIcons({ badges, max = 4 }: { badges: CompactBadge[]; 
       </Badge>
       <span className="hidden shrink-0 items-center gap-1 sm:inline-flex">
         {shown.map((b, i) => {
-          const detail = badgeDetail(b.key, b.context);
+          const detail = badgeDetail(b.key, b.context, t);
           const count = b.count && b.count > 1 ? b.count : null;
           const title = `${b.label}${detail ? ` (${detail})` : ""}${count ? ` ×${count}` : ""}`;
           return (
@@ -110,7 +116,7 @@ export function PlayerBadgeIcons({ badges, max = 4 }: { badges: CompactBadge[]; 
           );
         })}
         {overflow > 0 && (
-          <Badge variant="neutral" title={`${overflow} more badge${overflow === 1 ? "" : "s"}`} className="px-1.5">
+          <Badge variant="neutral" title={t.plural(overflow, "{count} more badge", "{count} more badges")} className="px-1.5">
             +{overflow}
           </Badge>
         )}
@@ -122,11 +128,12 @@ export function PlayerBadgeIcons({ badges, max = 4 }: { badges: CompactBadge[]; 
 /** Full badge rows (icon + label + award specifics + count) for the player
  * hover card — the detail that used to crowd listing rows inline. */
 export function CompactBadgeDetails({ badges }: { badges: CompactBadge[] }) {
+  const t = useT();
   if (!badges.length) return null;
   return (
     <ul className="space-y-1.5">
       {badges.map((b, i) => {
-        const detail = badgeDetail(b.key, b.context);
+        const detail = badgeDetail(b.key, b.context, t);
         const count = b.count && b.count > 1 ? b.count : null;
         return (
           <li key={`${b.key}-${i}`} className="flex items-center gap-2 text-sm">
@@ -147,15 +154,19 @@ export function CompactBadgeDetails({ badges }: { badges: CompactBadge[] }) {
 
 /** Human context line derived from the badge key + award context. Unknown
  * keys simply render no context line. */
-function contextLine(b: PlayerBadge): string | null {
+function contextLine(b: PlayerBadge, t: Translator): string | null {
   const ctx = (b.context ?? {}) as Record<string, unknown>;
   if (b.key === "daily_loot_champion" && typeof ctx.day === "string") {
-    const loot = typeof ctx.loot === "number" ? ` · ${formatGp(ctx.loot)} GP` : "";
-    return `Top looter on ${formatDayToken(ctx.day)}${loot}`;
+    return typeof ctx.loot === "number"
+      ? t("Top looter on {day} · {loot} GP", { day: formatDayToken(ctx.day), loot: formatGp(ctx.loot) })
+      : t("Top looter on {day}", { day: formatDayToken(ctx.day) });
   }
   if (b.key.startsWith("loot_streak") && typeof ctx.days === "number") {
-    const ending = typeof ctx.day === "string" ? `, ending ${formatDayToken(ctx.day)}` : "";
-    return `${ctx.days} days in a row${ending}`;
+    return typeof ctx.day === "string"
+      ? t.plural(ctx.days, "{count} day in a row, ending {day}", "{count} days in a row, ending {day}", {
+          day: formatDayToken(ctx.day),
+        })
+      : t.plural(ctx.days, "{count} day in a row", "{count} days in a row");
   }
   if (b.key === "boss_record" && typeof ctx.npc_name === "string") {
     const team = typeof ctx.team_size === "string" ? ` (${ctx.team_size})` : "";
@@ -163,11 +174,12 @@ function contextLine(b: PlayerBadge): string | null {
     return `${ctx.npc_name}${team}${time}`;
   }
   if (b.key === "global_loot_leader_alltime" && typeof ctx.loot === "number") {
-    return `${formatGp(ctx.loot)} GP tracked all time`;
+    return t("{loot} GP tracked all time", { loot: formatGp(ctx.loot) });
   }
   if (b.key === "global_loot_leader_monthly" && typeof ctx.period === "string") {
-    const loot = typeof ctx.loot === "number" ? ` · ${formatGp(ctx.loot)} GP` : "";
-    return `Top looter in ${formatMonthToken(ctx.period)}${loot}`;
+    return typeof ctx.loot === "number"
+      ? t("Top looter in {month} · {loot} GP", { month: formatMonthToken(ctx.period), loot: formatGp(ctx.loot) })
+      : t("Top looter in {month}", { month: formatMonthToken(ctx.period) });
   }
   if (typeof ctx.note === "string" && ctx.note) {
     return ctx.note;
@@ -178,13 +190,14 @@ function contextLine(b: PlayerBadge): string | null {
 /** Detailed badge rows for the player profile. Lost held badges render dimmed
  * as history ("Held until ..."). */
 export function PlayerBadgeList({ badges }: { badges: PlayerBadge[] }) {
+  const t = useT();
   if (!badges.length) return null;
   return (
     <ul className="space-y-3">
       {badges.map((b) => {
         const lost = b.status === "lost";
-        const line = contextLine(b);
-        const detail = badgeDetail(b.key, b.context as Record<string, unknown> | null);
+        const line = contextLine(b, t);
+        const detail = badgeDetail(b.key, b.context as Record<string, unknown> | null, t);
         return (
           <li key={b.id} className={`flex items-start gap-3 ${lost ? "opacity-50" : ""}`}>
             {b.icon_url ? (
@@ -203,20 +216,20 @@ export function PlayerBadgeList({ badges }: { badges: PlayerBadge[] }) {
                   )}
                 </span>
                 {b.semantic === "held" && !lost && (
-                  <Badge variant="ember" title="Currently held record">
-                    Held
+                  <Badge variant="ember" title={t("Currently held record")}>
+                    {t("Held")}
                   </Badge>
                 )}
                 {lost && (
-                  <Badge variant="neutral" title="A new record holder has taken this badge">
-                    Held until {formatDate(b.lost_at_ts ?? null)}
+                  <Badge variant="neutral" title={t("A new record holder has taken this badge")}>
+                    {t("Held until {date}", { date: formatDate(b.lost_at_ts ?? null, t) })}
                   </Badge>
                 )}
               </div>
               <p className="text-osrs-parchment-dark/70 text-sm">{b.description}</p>
               <p className="text-osrs-parchment-dark/50 text-xs">
                 {line ? `${line} · ` : ""}
-                Earned {formatDate(b.awarded_at_ts)}
+                {t("Earned {date}", { date: formatDate(b.awarded_at_ts, t) })}
               </p>
             </div>
           </li>
@@ -239,13 +252,14 @@ export function PlayerBadgeList({ badges }: { badges: PlayerBadge[] }) {
  * record at all.
  */
 export function ProfileBadgeIcons({ badges }: { badges: PlayerBadge[] }) {
+  const t = useT();
   if (!badges.length) return null;
   return (
     <ul className="flex flex-wrap items-center gap-1.5">
       {badges.map((b) => {
         const lost = b.status === "lost";
-        const line = contextLine(b);
-        const detail = badgeDetail(b.key, b.context as Record<string, unknown> | null);
+        const line = contextLine(b, t);
+        const detail = badgeDetail(b.key, b.context as Record<string, unknown> | null, t);
         return (
           <li key={b.id}>
             <HoverCard
@@ -256,12 +270,12 @@ export function ProfileBadgeIcons({ badges }: { badges: PlayerBadge[] }) {
                     <span className="text-osrs-parchment text-sm font-semibold">{b.name}</span>
                     {b.semantic === "held" && !lost && (
                       <Badge variant="ember" size="sm">
-                        Held
+                        {t("Held")}
                       </Badge>
                     )}
                     {lost && (
                       <Badge variant="neutral" size="sm">
-                        Held until {formatDate(b.lost_at_ts ?? null)}
+                        {t("Held until {date}", { date: formatDate(b.lost_at_ts ?? null, t) })}
                       </Badge>
                     )}
                   </div>
@@ -271,7 +285,7 @@ export function ProfileBadgeIcons({ badges }: { badges: PlayerBadge[] }) {
                   <p className="text-osrs-parchment-dark/80 text-xs">{b.description}</p>
                   <p className="text-osrs-parchment-dark/50 text-xs">
                     {line ? `${line} · ` : ""}
-                    Earned {formatDate(b.awarded_at_ts)}
+                    {t("Earned {date}", { date: formatDate(b.awarded_at_ts, t) })}
                   </p>
                 </div>
               }

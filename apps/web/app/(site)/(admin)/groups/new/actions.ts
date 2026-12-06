@@ -3,6 +3,7 @@
 import { CreateGroupInputSchema, type CreateGroupInput } from "@droptracker/api-types";
 import { ApiError, api } from "@/lib/api";
 import { canAdminGroup, getUser } from "@/lib/auth";
+import { getT } from "@/lib/i18n/server";
 
 /**
  * Every wizard action returns `{ ok: true, ... } | { ok: false, message }`
@@ -14,15 +15,16 @@ import { canAdminGroup, getUser } from "@/lib/auth";
  */
 type Failure = { ok: false; message: string };
 
-function failure(err: unknown): Failure {
+async function failure(err: unknown): Promise<Failure> {
   if (err instanceof ApiError) return { ok: false, message: err.message };
   if (err instanceof Error && err.message) return { ok: false, message: err.message };
-  return { ok: false, message: "Something went wrong. Please try again." };
+  const t = await getT();
+  return { ok: false, message: t("Something went wrong. Please try again.") };
 }
 
 async function assertSignedIn() {
   const user = await getUser();
-  if (!user) throw new Error("You must be signed in to create a group.");
+  if (!user) throw new Error((await getT())("You must be signed in to create a group."));
   return user;
 }
 
@@ -33,7 +35,7 @@ async function assertGroupAdmin(groupId: number) {
     // session's /me snapshot may predate creation: recheck a fresh one.
     const fresh = await getUser();
     if (!fresh || !canAdminGroup(fresh, groupId)) {
-      throw new Error("Forbidden: you do not administer this group.");
+      throw new Error((await getT())("Forbidden: you do not administer this group."));
     }
   }
 }

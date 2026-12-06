@@ -1,3 +1,5 @@
+"use client";
+
 /**
  * Clan-point awards (web114a) — the public card: what an event offers in clan
  * points, and once paid, who got what. Shared by the event page and the
@@ -21,22 +23,25 @@ import {
   placeBadge,
   placementSummary,
 } from "@/lib/clan-points";
+import { useT } from "@/lib/i18n/areas/events";
+import { rich } from "@/lib/i18n";
 
 const ROW_PREVIEW = 8;
 const fmt = (n: number) => n.toLocaleString("en-US");
 
 function RecipientRows({ rows }: { rows: EventClanPointsRow[] }) {
+  const t = useT();
   return (
     <ul className="divide-osrs-bronze/15 divide-y text-sm">
       {rows.map((r, i) => (
         <li key={`${r.player_id ?? "h"}-${i}`} className="flex items-center justify-between gap-3 py-1.5">
           <span className="min-w-0 truncate">
             {r.place ? (
-              <span className="mr-1.5" aria-label={`place ${r.place}`}>
-                {placeBadge(r.place)}
+              <span className="mr-1.5" aria-label={t("place {place}", { place: r.place })}>
+                {placeBadge(r.place, t)}
               </span>
             ) : null}
-            <span className="text-osrs-parchment">{r.player_name ?? "Unknown"}</span>
+            <span className="text-osrs-parchment">{r.player_name ?? t("Unknown")}</span>
             {r.team_name && (
               <span className="text-osrs-parchment-dark/50 ml-1.5 text-xs">{r.team_name}</span>
             )}
@@ -61,10 +66,11 @@ function ScopeBlock({
   eventStatus: string;
   showClan: boolean;
 }) {
-  const offerPlacement = placementSummary(scope.config);
-  const offerParticipation = participationSummary(scope.config, { ehe: !competition });
+  const t = useT();
+  const offerPlacement = placementSummary(scope.config, t);
+  const offerParticipation = participationSummary(scope.config, { ehe: !competition }, t);
   const awarded = scope.status === "awarded" ? scope.awarded : null;
-  const clan = scope.group_name ?? "the clan";
+  const clan = scope.group_name ?? t("the clan");
 
   return (
     <Card className="space-y-3">
@@ -77,11 +83,12 @@ function ScopeBlock({
         <>
           <div>
             <p className="text-osrs-gold-bright text-lg font-bold tabular-nums">
-              {fmt(awarded.total_points)} clan points
+              {t("{points} clan points", { points: fmt(awarded.total_points) })}
             </p>
             <p className="text-osrs-parchment-dark/60 text-xs">
-              paid to {fmt(awarded.players)} {awarded.players === 1 ? "member" : "members"} of{" "}
-              {clan}
+              {awarded.players === 1
+                ? t("paid to {count} member of {clan}", { count: fmt(awarded.players), clan: scope.group_name ?? t("the clan") })
+                : t("paid to {count} members of {clan}", { count: fmt(awarded.players), clan: scope.group_name ?? t("the clan") })}
               {scope.awarded_at != null && (
                 <>
                   {" · "}
@@ -92,9 +99,9 @@ function ScopeBlock({
           </div>
           {awarded.participation_points > 0 && (
             <p className="text-osrs-parchment-dark/80 text-sm">
-              Participation: <span className="text-osrs-gold">+{fmt(awarded.participation_points)}</span>{" "}
-              across {fmt(awarded.participation_players)}{" "}
-              {awarded.participation_players === 1 ? "member" : "members"}
+              {awarded.participation_players === 1
+                ? rich(t, "Participation: <b>+{points}</b> across {count} member", { b: (c) => <span className="text-osrs-gold">{c}</span> }, { points: fmt(awarded.participation_points), count: fmt(awarded.participation_players) })
+                : rich(t, "Participation: <b>+{points}</b> across {count} members", { b: (c) => <span className="text-osrs-gold">{c}</span> }, { points: fmt(awarded.participation_points), count: fmt(awarded.participation_players) })}
             </p>
           )}
           {awarded.rows.length > 0 && (
@@ -103,7 +110,7 @@ function ScopeBlock({
               {awarded.rows.length > ROW_PREVIEW && (
                 <details>
                   <summary className="text-osrs-gold-bright cursor-pointer text-xs hover:underline">
-                    Show all {fmt(awarded.rows.length)}
+                    {t("Show all {count}", { count: fmt(awarded.rows.length) })}
                   </summary>
                   <RecipientRows rows={awarded.rows.slice(ROW_PREVIEW)} />
                 </details>
@@ -114,7 +121,7 @@ function ScopeBlock({
       ) : (
         <>
           <p className="text-osrs-parchment-dark/60 text-xs font-semibold uppercase tracking-wide">
-            Up for grabs
+            {t("Up for grabs")}
           </p>
           {offerPlacement && (
             <div className="flex flex-wrap gap-1.5">
@@ -124,8 +131,8 @@ function ScopeBlock({
                     key={i}
                     className="bg-osrs-surface-2/70 rounded-full px-2.5 py-1 text-sm tabular-nums"
                   >
-                    {placeBadge(i + 1)} <span className="text-osrs-gold-bright font-semibold">+{fmt(amount)}</span>
-                    {competition ? "" : " each"}
+                    {placeBadge(i + 1, t)} <span className="text-osrs-gold-bright font-semibold">+{fmt(amount)}</span>
+                    {competition ? "" : ` ${t("each")}`}
                   </span>
                 ) : null,
               )}
@@ -133,16 +140,17 @@ function ScopeBlock({
           )}
           {offerParticipation && (
             <p className="text-osrs-parchment-dark/80 text-sm">
-              Participation: <span className="text-osrs-gold">{offerParticipation}</span>
+              {rich(t, "Participation: <b>{summary}</b>", {
+                b: (c) => <span className="text-osrs-gold">{c}</span>,
+              }, { summary: offerParticipation })}
             </p>
           )}
           <p className="text-osrs-parchment-dark/50 text-xs">
-            Paid in {clan}&apos;s clan points to members who take part
             {eventStatus === "past"
-              ? " — the organisers are finalising the results."
+              ? t("Paid in {clan}'s clan points to members who take part — the organisers are finalising the results.", { clan })
               : scope.config.award_mode === "review"
-                ? ", once the organisers confirm the results."
-                : ", as soon as the event ends."}
+                ? t("Paid in {clan}'s clan points to members who take part, once the organisers confirm the results.", { clan })
+                : t("Paid in {clan}'s clan points to members who take part, as soon as the event ends.", { clan })}
           </p>
         </>
       )}
@@ -160,13 +168,14 @@ export function EventClanPointsCard({
   competition?: boolean;
   heading?: boolean;
 }) {
+  const t = useT();
   const scopes = (data?.scopes ?? []).filter(isPublicScope);
   if (!data || scopes.length === 0) return null;
   return (
     <div>
       {heading && (
         <h2 className="heading-rule text-osrs-gold mb-3 pb-1 text-lg font-semibold">
-          {"\u{1FA99}"} Clan points
+          {"\u{1FA99}"} {t("Clan points")}
         </h2>
       )}
       <div className="space-y-3">

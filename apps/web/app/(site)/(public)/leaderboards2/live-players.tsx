@@ -11,6 +11,7 @@ import { useEventStream } from "@/lib/use-event-stream";
 import { formatGp } from "@/lib/format";
 import { PlayerCard } from "./cards";
 import type { CardEntry } from "./board-data";
+import { useT } from "@/lib/i18n/areas/players";
 
 const FLASH_MS = 2600;
 
@@ -23,6 +24,7 @@ export function LivePlayers({
   leader: number;
   withPodium: boolean;
 }) {
+  const t = useT();
   const [rows, setRows] = useState(entries);
   const [flashing, setFlashing] = useState<Set<number>>(new Set());
 
@@ -63,7 +65,7 @@ export function LivePlayers({
     <>
       <p className="lb2-live" data-state={state} aria-live="polite">
         <span className="lb2-live-dot" aria-hidden />
-        {state === "open" ? "Live" : state === "connecting" ? "Connecting" : "Offline"}
+        {state === "open" ? t("Live") : state === "connecting" ? t("Connecting") : t("Offline")}
       </p>
       {podium.length > 0 && (
         <div className="lb2-podium">

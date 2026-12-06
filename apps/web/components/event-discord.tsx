@@ -48,6 +48,8 @@ import {
 import type { DiscordChannel, EventDiscordGuild } from "@/lib/api";
 import { getErrorMessage, unwrapActionResult } from "@/lib/errors";
 import { Alert } from "@/components/ui";
+import { msg, rich } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/events";
 import { CollapsibleSection } from "@/components/collapsible-section";
 import { EventLayoutOverrides } from "@/components/event-layout-editor";
 import { ChannelListDelayHint, DiscordChannelPicker } from "@/components/discord-channel-picker";
@@ -73,56 +75,60 @@ import {
 const field =
   "border-osrs-bronze/40 bg-osrs-brown-dark/40 focus:border-osrs-gold rounded border px-3 py-2 text-sm outline-none";
 
-const LEAVE_MESSAGE =
-  "This event's Discord settings have unsaved changes. Leave without saving them?";
-const COPY_MESSAGE =
-  "You have unsaved changes to this event's Discord settings. Copying from another event replaces them. Copy anyway?";
-const SCOPE_SWITCH_MESSAGE =
-  "You have unsaved changes to this scope's Discord settings. Switching clans discards them. Switch anyway?";
+const LEAVE_MESSAGE = msg(
+  "This event's Discord settings have unsaved changes. Leave without saving them?",
+);
+const COPY_MESSAGE = msg(
+  "You have unsaved changes to this event's Discord settings. Copying from another event replaces them. Copy anyway?",
+);
+const SCOPE_SWITCH_MESSAGE = msg(
+  "You have unsaved changes to this scope's Discord settings. Switching clans discards them. Switch anyway?",
+);
 
 const PING_META: Record<EventPingKey, { label: string; hint: string }> = {
   event_created: {
-    label: "Discord event created",
-    hint: "Pinged in Announcements with a link when the scheduled event appears on the server.",
+    label: msg("Discord event created"),
+    hint: msg("Pinged in Announcements with a link when the scheduled event appears on the server."),
   },
   event_started: {
-    label: "Event started",
-    hint: "Pinged on the start announcement.",
+    label: msg("Event started"),
+    hint: msg("Pinged on the start announcement."),
   },
   event_ended: {
-    label: "Event ended",
-    hint: "Pinged on the final-standings announcement.",
+    label: msg("Event ended"),
+    hint: msg("Pinged on the final-standings announcement."),
   },
   event_window_opened: {
-    label: "Scoring window opens",
-    hint: "Pinged each time a scoring window opens on a recurring schedule — the “the weekend is live” nudge. Only fires for events that repeat.",
+    label: msg("Scoring window opens"),
+    hint: msg("Pinged each time a scoring window opens on a recurring schedule — the “the weekend is live” nudge. Only fires for events that repeat."),
   },
 };
 
 const KIND_META: Record<EventChannelKind, { label: string; hint: string }> = {
   announcements: {
-    label: "Announcements",
-    hint: "Event start & end. Also the fallback for every kind below.",
+    label: msg("Announcements"),
+    hint: msg("Event start & end. Also the fallback for every kind below."),
   },
   completions: {
-    label: "Completions",
-    hint: "Task completions, bingo cells, line & blackout bonuses.",
+    label: msg("Completions"),
+    hint: msg("Task completions, bingo cells, line & blackout bonuses."),
   },
   leaderboard: {
-    label: "Leaderboard",
-    hint: "Lead changes with the top-3 standings. A live standings board is posted here when the event starts and kept up to date.",
+    label: msg("Leaderboard"),
+    hint: msg("Lead changes with the top-3 standings. A live standings board is posted here when the event starts and kept up to date."),
   },
   admin: {
-    label: "Admin",
-    hint: "Completions awaiting review (deep-links to the Review queue).",
+    label: msg("Admin"),
+    hint: msg("Completions awaiting review (deep-links to the Review queue)."),
   },
 };
 
 /** Header chip marking a collapsed section that's holding unsaved edits. */
 function UnsavedBadge() {
+  const t = useT();
   return (
     <span className="border-osrs-gold/50 bg-osrs-gold/10 text-osrs-gold-bright rounded border px-1.5 py-px text-[10px] font-semibold tracking-wide uppercase">
-      unsaved
+      {t("unsaved")}
     </span>
   );
 }
@@ -183,40 +189,45 @@ function ToggleGroupLabel({ children }: { children: string }) {
  * The bot writes sync_status back as it works; nothing provisioned yet
  * (null) renders as a dash. */
 function TeamSyncStatus({ team }: { team: TeamDiscordTeamState }) {
+  const t = useT();
   if (team.sync_status === "failed") {
     return (
       <span
         className="border-osrs-red/40 bg-osrs-red/10 text-osrs-red rounded border px-1.5 py-px text-[10px] font-semibold"
-        title={team.last_error ?? "The bot couldn't provision this team — check its permissions and save again."}
+        title={team.last_error ?? t("The bot couldn't provision this team — check its permissions and save again.")}
       >
-        failed
+        {t("failed")}
       </span>
     );
   }
   if (team.sync_status === "pending") {
-    return <span className="text-osrs-parchment-dark/60 text-xs">creating…</span>;
+    return <span className="text-osrs-parchment-dark/60 text-xs">{t("creating…")}</span>;
   }
   if (team.sync_status === "delete_pending") {
-    return <span className="text-osrs-parchment-dark/60 text-xs">removing…</span>;
+    return <span className="text-osrs-parchment-dark/60 text-xs">{t("removing…")}</span>;
   }
   if (team.sync_status === "synced") {
     return (
       <span className="flex flex-wrap items-center gap-x-2 text-xs">
         {team.role_id && (
-          <span className="text-osrs-gold-bright whitespace-nowrap" title={`Role id ${team.role_id}`}>
-            @role ✓
+          <span className="text-osrs-gold-bright whitespace-nowrap" title={t("Role id {id}", { id: team.role_id })}>
+            {t("@role ✓")}
           </span>
         )}
         {team.channel_id && (
           <span
             className="text-osrs-gold-bright whitespace-nowrap"
-            title={`${team.channel_kind === "thread" ? "Thread" : "Channel"} id ${team.channel_id}`}
+            title={
+              team.channel_kind === "thread"
+                ? t("Thread id {id}", { id: team.channel_id })
+                : t("Channel id {id}", { id: team.channel_id })
+            }
           >
-            {team.channel_kind === "thread" ? "🧵 thread ✓" : "#channel ✓"}
+            {team.channel_kind === "thread" ? t("🧵 thread ✓") : t("#channel ✓")}
           </span>
         )}
         {!team.role_id && !team.channel_id && (
-          <span className="text-osrs-gold-bright">synced</span>
+          <span className="text-osrs-gold-bright">{t("synced")}</span>
         )}
       </span>
     );
@@ -248,6 +259,7 @@ export function EventDiscordSettings({
    * with `false` on unmount so a stale flag can't outlive this form. */
   onDirtyChange?: (dirty: boolean) => void;
 }) {
+  const t = useT();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -396,7 +408,7 @@ export function EventDiscordSettings({
         }
       } catch (err) {
         if (!cancelled) {
-          setError(getErrorMessage(err, "Couldn't load the Discord config."));
+          setError(getErrorMessage(err, t("Couldn't load the Discord config.")));
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -405,7 +417,7 @@ export function EventDiscordSettings({
     return () => {
       cancelled = true;
     };
-  }, [groupId, eventId, loadChannels, applyConfig, lockedScope]);
+  }, [groupId, eventId, loadChannels, applyConfig, lockedScope, t]);
 
   useEffect(() => {
     if (groupId == null || lockedScope != null) return;
@@ -438,7 +450,7 @@ export function EventDiscordSettings({
       } catch (err) {
         if (!cancelled) {
           setTeamDiscordError(
-            getErrorMessage(err, "Couldn't load the team channels & roles config."),
+            getErrorMessage(err, t("Couldn't load the team channels & roles config.")),
           );
         }
       }
@@ -446,7 +458,7 @@ export function EventDiscordSettings({
     return () => {
       cancelled = true;
     };
-  }, [groupId, eventId, scope]);
+  }, [groupId, eventId, scope, t]);
 
   const patchTeamDiscord = (patch: Partial<EventTeamDiscordConfig>) => {
     setSaved(false);
@@ -463,7 +475,7 @@ export function EventDiscordSettings({
       prev
         ? {
             ...prev,
-            teams: prev.teams.map((t) => (t.team_id === teamId ? { ...t, [field]: v } : t)),
+            teams: prev.teams.map((tm) => (tm.team_id === teamId ? { ...tm, [field]: v } : tm)),
           }
         : prev,
     );
@@ -488,15 +500,15 @@ export function EventDiscordSettings({
       input.retention = teamDiscord.retention;
     if (teamDiscord.captain_config !== teamDiscordBase.captain_config)
       input.captain_config = teamDiscord.captain_config;
-    const baseTeams = new Map(teamDiscordBase.teams.map((t) => [t.team_id, t]));
+    const baseTeams = new Map(teamDiscordBase.teams.map((tm) => [tm.team_id, tm]));
     const changedTeams: NonNullable<EventTeamDiscordInput["teams"]> = {};
-    for (const t of teamDiscord.teams) {
-      const base = baseTeams.get(t.team_id);
+    for (const tm of teamDiscord.teams) {
+      const base = baseTeams.get(tm.team_id);
       const entry: { role?: boolean; channel?: boolean; voice?: boolean } = {};
-      if (!base || t.role_enabled !== base.role_enabled) entry.role = t.role_enabled;
-      if (!base || t.channel_enabled !== base.channel_enabled) entry.channel = t.channel_enabled;
-      if (!base || t.voice_enabled !== base.voice_enabled) entry.voice = t.voice_enabled;
-      if (Object.keys(entry).length > 0) changedTeams[String(t.team_id)] = entry;
+      if (!base || tm.role_enabled !== base.role_enabled) entry.role = tm.role_enabled;
+      if (!base || tm.channel_enabled !== base.channel_enabled) entry.channel = tm.channel_enabled;
+      if (!base || tm.voice_enabled !== base.voice_enabled) entry.voice = tm.voice_enabled;
+      if (Object.keys(entry).length > 0) changedTeams[String(tm.team_id)] = entry;
     }
     if (Object.keys(changedTeams).length > 0) input.teams = changedTeams;
     if (Object.keys(input).length === 0) return null;
@@ -519,7 +531,7 @@ export function EventDiscordSettings({
 
   // Warn on page unload / in-app link clicks; hand the flag to the manager
   // and wizard so they can guard their own tab and step switches.
-  useUnsavedChanges(dirty, LEAVE_MESSAGE);
+  useUnsavedChanges(dirty, t(LEAVE_MESSAGE));
   const onDirtyChangeRef = useRef(onDirtyChange);
   onDirtyChangeRef.current = onDirtyChange;
   useEffect(() => {
@@ -530,7 +542,7 @@ export function EventDiscordSettings({
   /** Throw the draft away and go back to the last saved copy. */
   const onDiscard = () => {
     if (!serverConfig) return;
-    if (!window.confirm("Discard your unsaved changes to this event's Discord settings?")) return;
+    if (!window.confirm(t("Discard your unsaved changes to this event's Discord settings?"))) return;
     applyConfig(serverConfig);
     setCopyNote(null);
     if (scope === null) setPerGroup(serverConfig.per_group_discord ?? false);
@@ -544,7 +556,7 @@ export function EventDiscordSettings({
   const switchScope = (next: number | null) => {
     if (next === scope) return;
     // Switching refetches and overwrites the form — don't silently bin edits.
-    if (!confirmDiscard(dirty, SCOPE_SWITCH_MESSAGE)) return;
+    if (!confirmDiscard(dirty, t(SCOPE_SWITCH_MESSAGE))) return;
     setError(null);
     setSaved(false);
     startTransition(async () => {
@@ -554,7 +566,7 @@ export function EventDiscordSettings({
         applyConfig(config);
         if (next === null) setPerGroup(config.per_group_discord ?? false);
       } catch (err) {
-        setError(getErrorMessage(err, "Couldn't load that clan's Discord config."));
+        setError(getErrorMessage(err, t("Couldn't load that clan's Discord config.")));
       }
     });
   };
@@ -564,7 +576,7 @@ export function EventDiscordSettings({
   const onCopyFrom = () => {
     const source = copySources?.find((e) => String(e.id) === copyFrom);
     if (!source || groupId == null) return;
-    if (!confirmDiscard(dirty, COPY_MESSAGE)) return;
+    if (!confirmDiscard(dirty, t(COPY_MESSAGE))) return;
     setError(null);
     setSaved(false);
     setCopyNote(null);
@@ -601,10 +613,10 @@ export function EventDiscordSettings({
           );
         }
         setCopyNote(
-          `Copied the settings from "${source.name}". Check them below, then save.`,
+          t("Copied the settings from \"{name}\". Check them below, then save.", { name: source.name }),
         );
       } catch (err) {
-        setError(getErrorMessage(err, "Couldn't load that event's Discord settings."));
+        setError(getErrorMessage(err, t("Couldn't load that event's Discord settings.")));
       }
     });
   };
@@ -745,18 +757,18 @@ export function EventDiscordSettings({
             setTeamDiscordError(
               getErrorMessage(
                 err,
-                "Couldn't save the team channels & roles settings. Please try again.",
+                t("Couldn't save the team channels & roles settings. Please try again."),
               ),
             );
             setError(
-              "The channel config saved, but the team channels & roles section didn't — see the note there.",
+              t("The channel config saved, but the team channels & roles section didn't — see the note there."),
             );
             return;
           }
         }
         setSaved(true);
       } catch (err) {
-        setError(getErrorMessage(err, "Couldn't save the Discord config. Please try again."));
+        setError(getErrorMessage(err, t("Couldn't save the Discord config. Please try again.")));
       }
     });
   };
@@ -766,18 +778,18 @@ export function EventDiscordSettings({
   const hasGuild = Boolean(guildId.trim());
 
   if (loading) {
-    return <p className="text-osrs-parchment-dark/60 text-sm">Loading Discord config…</p>;
+    return <p className="text-osrs-parchment-dark/60 text-sm">{t("Loading Discord config…")}</p>;
   }
 
   const scopePills =
     meta && perGroup
       ? [
-          { id: null as number | null, label: "Shared (host)", configured: true },
+          { id: null as number | null, label: t("Shared (host)"), configured: true },
           ...meta.groups
             .filter((g) => meta.myGroupIds.includes(g.group_id))
             .map((g) => ({
               id: g.group_id as number | null,
-              label: g.name ?? `Clan ${g.group_id}`,
+              label: g.name ?? t("Clan {id}", { id: g.group_id }),
               configured: g.configured,
             })),
         ]
@@ -802,20 +814,17 @@ export function EventDiscordSettings({
                 className="mt-0.5 size-4"
               />
               <span>
-                Each clan configures its own Discord{" "}
+                {t("Each clan configures its own Discord")}{" "}
                 {sectionDirty("scoping") && <UnsavedBadge />}
                 <span className="text-osrs-parchment-dark/60 block text-xs">
-                  Every participating clan&apos;s admins get their own server, channels and
-                  message-verbosity settings for this event — notifications post to every
-                  configured clan. Clans without their own config fall back to the shared
-                  channels below. Saves with the button at the bottom.
+                  {t("Every participating clan's admins get their own server, channels and message-verbosity settings for this event — notifications post to every configured clan. Clans without their own config fall back to the shared channels below. Saves with the button at the bottom.")}
                 </span>
               </span>
             </label>
           )}
           {scopePills && (
             <div className="flex flex-wrap items-center gap-1" role="tablist">
-              <span className="text-osrs-parchment-dark/60 mr-1 text-xs">Configuring:</span>
+              <span className="text-osrs-parchment-dark/60 mr-1 text-xs">{t("Configuring:")}</span>
               {scopePills.map((pill) => (
                 <button
                   key={pill.id ?? "shared"}
@@ -834,7 +843,7 @@ export function EventDiscordSettings({
                   {pill.id !== null && !pill.configured && (
                     <span
                       className="ml-1 opacity-70"
-                      title="No channels configured yet — falls back to the shared config"
+                      title={t("No channels configured yet — falls back to the shared config")}
                     >
                       ○
                     </span>
@@ -845,8 +854,7 @@ export function EventDiscordSettings({
           )}
           {scope !== null && (
             <p className="text-osrs-parchment-dark/60 text-xs">
-              You&apos;re editing this clan&apos;s own destinations and verbosity. Scheduled-event
-              and ping settings stay on the shared (host) scope.
+              {t("You're editing this clan's own destinations and verbosity. Scheduled-event and ping settings stay on the shared (host) scope.")}
             </p>
           )}
         </div>
@@ -857,14 +865,14 @@ export function EventDiscordSettings({
           <div className="flex flex-wrap items-end gap-2">
             <label className="block min-w-0 flex-1 text-sm sm:max-w-md">
               <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
-                Copy from another event
+                {t("Copy from another event")}
               </span>
               <select
                 value={copyFrom}
                 onChange={(e) => setCopyFrom(e.target.value)}
                 className={`${field} w-full`}
               >
-                <option value="">Pick an event</option>
+                <option value="">{t("Pick an event")}</option>
                 {copySources.map((e) => (
                   <option key={e.id} value={e.id}>
                     {e.name} ({e.status})
@@ -878,26 +886,25 @@ export function EventDiscordSettings({
               disabled={!copyFrom || pending}
               className="border-osrs-bronze/40 hover:border-osrs-gold hover:text-osrs-gold-bright rounded border px-3 py-2 text-sm disabled:opacity-50"
             >
-              Copy settings
+              {t("Copy settings")}
             </button>
           </div>
           <p className="text-osrs-parchment-dark/50 text-xs">
-            Fills in the server, channels, pings, message settings and team channel settings from
-            that event. Nothing changes until you save.
+            {t("Fills in the server, channels, pings, message settings and team channel settings from that event. Nothing changes until you save.")}
           </p>
           {copyNote && <p className="text-osrs-gold text-xs">{copyNote}</p>}
         </div>
       )}
 
       <CollapsibleSection
-        title="Server & channels"
-        hint="Post this event's happenings to a Discord server you manage — including a dedicated event server you've added the bot to. Kinds without a channel fall back to Announcements; with nothing set, nothing is posted."
+        title={t("Server & channels")}
+        hint={t("Post this event's happenings to a Discord server you manage — including a dedicated event server you've added the bot to. Kinds without a channel fall back to Announcements; with nothing set, nothing is posted.")}
         defaultOpen
         badge={sectionDirty("channels") ? <UnsavedBadge /> : undefined}
       >
         <div className="space-y-4">
           <label className="block text-sm sm:max-w-md">
-            <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">Server</span>
+            <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">{t("Server")}</span>
             {useManualGuild ? (
               <div className="space-y-1">
                 <input
@@ -907,14 +914,14 @@ export function EventDiscordSettings({
                     setSaved(false);
                   }}
                   onBlur={() => guildIdValid && guildId.trim() && void loadChannels(guildId.trim())}
-                  placeholder="Discord server (guild) id"
+                  placeholder={t("Discord server (guild) id")}
                   className={`${field} w-full`}
                 />
                 <p className="text-osrs-parchment-dark/50 text-xs">
                   {guildsStale
-                    ? "The bot's server list isn't cached yet — enter the server id manually or try again in a minute."
-                    : "Enter a server id you manage (owner / Manage Server). You must have added the bot to it."}{" "}
-                  Recently added the bot to a new server? Sign out and back in to refresh your list.
+                    ? t("The bot's server list isn't cached yet — enter the server id manually or try again in a minute.")
+                    : t("Enter a server id you manage (owner / Manage Server). You must have added the bot to it.")}{" "}
+                  {t("Recently added the bot to a new server? Sign out and back in to refresh your list.")}
                 </p>
                 {guilds.length > 0 && (
                   <button
@@ -922,7 +929,7 @@ export function EventDiscordSettings({
                     onClick={() => setManualGuild(false)}
                     className="text-osrs-parchment-dark/60 hover:text-osrs-gold-bright text-xs"
                   >
-                    Choose from server list instead
+                    {t("Choose from server list instead")}
                   </button>
                 )}
               </div>
@@ -933,7 +940,7 @@ export function EventDiscordSettings({
                   onChange={(e) => onPickGuild(e.target.value)}
                   className={`${field} w-full`}
                 >
-                  <option value="">— no Discord posting —</option>
+                  <option value="">{t("— no Discord posting —")}</option>
                   {guilds.map((g) => (
                     <option key={g.id} value={g.id}>
                       {g.name}
@@ -942,7 +949,9 @@ export function EventDiscordSettings({
                 </select>
                 {guildId && !guilds.some((g) => g.id === guildId) && (
                   <p className="text-osrs-parchment-dark/50 text-xs">
-                    Currently set to {guildName ?? `server ${guildId}`} (not in the cached list).
+                    {t("Currently set to {server} (not in the cached list).", {
+                      server: guildName ?? t("server {id}", { id: guildId }),
+                    })}
                   </p>
                 )}
                 <button
@@ -950,7 +959,7 @@ export function EventDiscordSettings({
                   onClick={() => setManualGuild(true)}
                   className="text-osrs-parchment-dark/60 hover:text-osrs-gold-bright text-xs"
                 >
-                  Enter a server ID manually instead
+                  {t("Enter a server ID manually instead")}
                 </button>
               </div>
             )}
@@ -961,23 +970,22 @@ export function EventDiscordSettings({
               {EVENT_CHANNEL_KINDS.map((kind) => (
                 <label key={kind} className="block text-sm">
                   <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
-                    {KIND_META[kind].label}
+                    {t(KIND_META[kind].label)}
                   </span>
                   <DiscordChannelPicker
                     channels={channelList}
                     value={channels[kind] ?? ""}
                     onChange={(v) => setKind(kind, v)}
-                    placeholder={`${KIND_META[kind].label} channel id`}
+                    placeholder={t("{kind} channel id", { kind: t(KIND_META[kind].label) })}
                   />
                   <span className="text-osrs-parchment-dark/50 mt-1 block text-xs">
-                    {KIND_META[kind].hint}
+                    {t(KIND_META[kind].hint)}
                   </span>
                 </label>
               ))}
               {channelsStale && (
                 <p className="text-osrs-parchment-dark/50 text-xs sm:col-span-2">
-                  This server&apos;s channel list isn&apos;t cached yet (the bot is fetching it) —
-                  paste channel ids manually or re-open this page shortly.
+                  {t("This server's channel list isn't cached yet (the bot is fetching it) — paste channel ids manually or re-open this page shortly.")}
                 </p>
               )}
               <ChannelListDelayHint className="sm:col-span-2" />
@@ -987,8 +995,8 @@ export function EventDiscordSettings({
       </CollapsibleSection>
 
       <CollapsibleSection
-        title="Team channels & roles"
-        hint="Auto-provision a private channel and a mentionable role for every team on this event's server. The bot creates them, keeps them in sync with rosters, and can clean them up after the event. Saves with the button at the bottom."
+        title={t("Team channels & roles")}
+        hint={t("Auto-provision a private channel and a mentionable role for every team on this event's server. The bot creates them, keeps them in sync with rosters, and can clean them up after the event. Saves with the button at the bottom.")}
         badge={teamDirty ? <UnsavedBadge /> : undefined}
       >
         {teamDiscord ? (
@@ -996,27 +1004,26 @@ export function EventDiscordSettings({
             {teamDiscordError && <Alert variant="error">{teamDiscordError}</Alert>}
             {!hasGuild && (
               <p className="text-osrs-gold-bright/80 text-xs">
-                Pick a server under &ldquo;Server &amp; channels&rdquo; first — team roles and
-                channels are created there.
+                {t("Pick a server under “Server & channels” first — team roles and channels are created there.")}
               </p>
             )}
             <ToggleRow
-              label="Create team roles"
-              hint="Auto-creates one mentionable role per team (team name + color); the bot keeps membership in sync with rosters."
+              label={t("Create team roles")}
+              hint={t("Auto-creates one mentionable role per team (team name + color); the bot keeps membership in sync with rosters.")}
               checked={teamDiscord.roles_enabled}
               onChange={(v) => patchTeamDiscord({ roles_enabled: v })}
               disabled={!hasGuild && !teamDiscord.roles_enabled}
             />
             <ToggleRow
-              label="Create team channels"
-              hint="A private text channel per team (visible to the team role) — optionally grouped under a category — or non-private threads inside a forum channel."
+              label={t("Create team channels")}
+              hint={t("A private text channel per team (visible to the team role) — optionally grouped under a category — or non-private threads inside a forum channel.")}
               checked={teamDiscord.channels_enabled}
               onChange={(v) => patchTeamDiscord({ channels_enabled: v })}
               disabled={!hasGuild && !teamDiscord.channels_enabled}
             />
             <ToggleRow
-              label="Create team voice channels"
-              hint="A temporary voice channel per team, restricted to the team role (with roles on) and grouped under the same category as the text channels. Cleaned up under the same after-event rules."
+              label={t("Create team voice channels")}
+              hint={t("A temporary voice channel per team, restricted to the team role (with roles on) and grouped under the same category as the text channels. Cleaned up under the same after-event rules.")}
               checked={teamDiscord.voice_enabled}
               onChange={(v) => patchTeamDiscord({ voice_enabled: v })}
               disabled={!hasGuild && !teamDiscord.voice_enabled}
@@ -1027,19 +1034,17 @@ export function EventDiscordSettings({
                 {/* Category → private, role-restricted channel per team. */}
                 <div className="block">
                   <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
-                    Channel category (recommended — private per team)
+                    {t("Channel category (recommended — private per team)")}
                   </span>
                   <DiscordChannelPicker
                     channels={channelList}
                     mode="category"
                     value={teamDiscord.category_channel_id ?? ""}
                     onChange={(v) => patchTeamDiscord({ category_channel_id: v.trim() || null })}
-                    placeholder="Category id"
+                    placeholder={t("Category id")}
                   />
                   <span className="text-osrs-parchment-dark/50 mt-1 block text-xs">
-                    Each team gets its own text channel inside this category, restricted to that
-                    team&apos;s role — teams can&apos;t see each other&apos;s channels. Needs
-                    &ldquo;Create team roles&rdquo; on for the per-team restriction to apply.
+                    {t("Each team gets its own text channel inside this category, restricted to that team's role — teams can't see each other's channels. Needs “Create team roles” on for the per-team restriction to apply.")}
                   </span>
                   {teamDiscord.category_channel_id && (
                     <button
@@ -1047,7 +1052,7 @@ export function EventDiscordSettings({
                       onClick={() => patchTeamDiscord({ category_channel_id: null })}
                       className="text-osrs-parchment-dark/60 hover:text-osrs-gold-bright mt-1 text-xs"
                     >
-                      Clear
+                      {t("Clear")}
                     </button>
                   )}
                 </div>
@@ -1055,19 +1060,17 @@ export function EventDiscordSettings({
                 {/* Forum → threads. No per-thread permissions: warn loudly. */}
                 <div className="block">
                   <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
-                    Forum channel (threads — not private)
+                    {t("Forum channel (threads — not private)")}
                   </span>
                   <DiscordChannelPicker
                     channels={channelList}
                     mode="forum"
                     value={teamDiscord.forum_channel_id ?? ""}
                     onChange={(v) => patchTeamDiscord({ forum_channel_id: v.trim() || null })}
-                    placeholder="Forum channel id"
+                    placeholder={t("Forum channel id")}
                   />
                   <span className="mt-1 block rounded border border-amber-500/40 bg-amber-500/10 px-2 py-1.5 text-xs text-amber-300/90">
-                    ⚠️ Discord threads have no per-thread permissions — every participant can read
-                    every team&apos;s thread. For private team channels, use a category above
-                    instead. When both are set, the forum wins.
+                    {t("⚠️ Discord threads have no per-thread permissions — every participant can read every team's thread. For private team channels, use a category above instead. When both are set, the forum wins.")}
                   </span>
                   {teamDiscord.forum_channel_id && (
                     <button
@@ -1075,15 +1078,14 @@ export function EventDiscordSettings({
                       onClick={() => patchTeamDiscord({ forum_channel_id: null })}
                       className="text-osrs-parchment-dark/60 hover:text-osrs-gold-bright mt-1 text-xs"
                     >
-                      Clear
+                      {t("Clear")}
                     </button>
                   )}
                 </div>
 
                 {!teamDiscord.category_channel_id && !teamDiscord.forum_channel_id && (
                   <p className="text-osrs-parchment-dark/50 text-xs">
-                    Neither set — the bot creates a private text channel per team at the server
-                    root (still restricted to the team role). Pick a category to keep them tidy.
+                    {t("Neither set — the bot creates a private text channel per team at the server root (still restricted to the team role). Pick a category to keep them tidy.")}
                   </p>
                 )}
               </div>
@@ -1091,7 +1093,7 @@ export function EventDiscordSettings({
 
             <label className="block text-sm sm:max-w-md">
               <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
-                After the event ends
+                {t("After the event ends")}
               </span>
               <select
                 value={teamDiscord.retention}
@@ -1100,18 +1102,17 @@ export function EventDiscordSettings({
                 }
                 className={`${field} w-full`}
               >
-                <option value="delete_48h">Delete after 48 hours (default)</option>
-                <option value="keep">Keep roles &amp; channels</option>
+                <option value="delete_48h">{t("Delete after 48 hours (default)")}</option>
+                <option value="keep">{t("Keep roles & channels")}</option>
               </select>
               <span className="text-osrs-parchment-dark/50 mt-1 block text-xs">
-                With the default, pings stay usable for wrap-up for two days, then the bot cleans
-                everything up.
+                {t("With the default, pings stay usable for wrap-up for two days, then the bot cleans everything up.")}
               </span>
             </label>
 
             <ToggleRow
-              label="Team captains can configure notifications"
-              hint="Leaders and co-leaders can tune which notifications their team's channel receives, from their team page. Only meaningful when the leadership feature is enabled for this event."
+              label={t("Team captains can configure notifications")}
+              hint={t("Leaders and co-leaders can tune which notifications their team's channel receives, from their team page. Only meaningful when the leadership feature is enabled for this event.")}
               checked={teamDiscord.captain_config}
               onChange={(v) => patchTeamDiscord({ captain_config: v })}
             />
@@ -1119,43 +1120,43 @@ export function EventDiscordSettings({
             {teamDiscord.teams.length > 0 && (
               <div className="border-osrs-bronze/20 overflow-hidden rounded border">
                 <div className="text-osrs-parchment-dark/50 border-osrs-bronze/20 grid grid-cols-[minmax(0,1fr)_auto_auto_auto_minmax(5rem,auto)] items-center gap-x-4 border-b px-3 py-1.5 text-[10px] font-medium tracking-wide uppercase">
-                  <span>Team</span>
-                  <span>Role</span>
-                  <span>Channel</span>
-                  <span>Voice</span>
-                  <span>Status</span>
+                  <span>{t("Team")}</span>
+                  <span>{t("Role")}</span>
+                  <span>{t("Channel")}</span>
+                  <span>{t("Voice")}</span>
+                  <span>{t("Status")}</span>
                 </div>
                 <ul className="divide-osrs-bronze/15 divide-y">
-                  {teamDiscord.teams.map((t) => (
+                  {teamDiscord.teams.map((tm) => (
                     <li
-                      key={t.team_id}
+                      key={tm.team_id}
                       className="grid grid-cols-[minmax(0,1fr)_auto_auto_auto_minmax(5rem,auto)] items-center gap-x-4 px-3 py-2 text-sm"
                     >
-                      <span className="truncate">{t.name}</span>
+                      <span className="truncate">{tm.name}</span>
                       <input
                         type="checkbox"
-                        aria-label={`Role for ${t.name}`}
-                        checked={t.role_enabled}
-                        onChange={(e) => setTeamFlag(t.team_id, "role_enabled", e.target.checked)}
+                        aria-label={t("Role for {team}", { team: tm.name })}
+                        checked={tm.role_enabled}
+                        onChange={(e) => setTeamFlag(tm.team_id, "role_enabled", e.target.checked)}
                         className="size-4 justify-self-center"
                       />
                       <input
                         type="checkbox"
-                        aria-label={`Channel for ${t.name}`}
-                        checked={t.channel_enabled}
+                        aria-label={t("Channel for {team}", { team: tm.name })}
+                        checked={tm.channel_enabled}
                         onChange={(e) =>
-                          setTeamFlag(t.team_id, "channel_enabled", e.target.checked)
+                          setTeamFlag(tm.team_id, "channel_enabled", e.target.checked)
                         }
                         className="size-4 justify-self-center"
                       />
                       <input
                         type="checkbox"
-                        aria-label={`Voice channel for ${t.name}`}
-                        checked={t.voice_enabled}
-                        onChange={(e) => setTeamFlag(t.team_id, "voice_enabled", e.target.checked)}
+                        aria-label={t("Voice channel for {team}", { team: tm.name })}
+                        checked={tm.voice_enabled}
+                        onChange={(e) => setTeamFlag(tm.team_id, "voice_enabled", e.target.checked)}
                         className="size-4 justify-self-center"
                       />
-                      <TeamSyncStatus team={t} />
+                      <TeamSyncStatus team={tm} />
                     </li>
                   ))}
                 </ul>
@@ -1163,31 +1164,30 @@ export function EventDiscordSettings({
             )}
             {teamDiscord.teams.length === 0 && (
               <p className="text-osrs-parchment-dark/50 text-xs">
-                No teams yet — per-team switches appear here once the event has teams.
+                {t("No teams yet — per-team switches appear here once the event has teams.")}
               </p>
             )}
             <p className="text-osrs-parchment-dark/60 text-xs">
-              The bot provisions roles and channels within ~30 seconds of saving — reload this page
-              to see linked roles/channels and statuses update.
+              {t("The bot provisions roles and channels within ~30 seconds of saving — reload this page to see linked roles/channels and statuses update.")}
             </p>
           </div>
         ) : teamDiscordError ? (
           <Alert variant="error">{teamDiscordError}</Alert>
         ) : (
-          <p className="text-osrs-parchment-dark/60 text-sm">Loading team channel config…</p>
+          <p className="text-osrs-parchment-dark/60 text-sm">{t("Loading team channel config…")}</p>
         )}
       </CollapsibleSection>
 
       {hasGuild && scope === null && (
         <CollapsibleSection
-          title="Scheduled event"
-          hint="The bot mirrors this event as a native Discord scheduled event on the server."
+          title={t("Scheduled event")}
+          hint={t("The bot mirrors this event as a native Discord scheduled event on the server.")}
           badge={sectionDirty("scheduled") ? <UnsavedBadge /> : undefined}
         >
           <div className="space-y-4">
             <fieldset className="border-osrs-bronze/20 space-y-2 rounded border p-3 sm:max-w-md">
               <legend className="text-osrs-parchment-dark/70 px-1 text-xs">
-                Discord scheduled event
+                {t("Discord scheduled event")}
               </legend>
               <label className="flex items-start gap-2 text-sm">
                 <input
@@ -1201,9 +1201,9 @@ export function EventDiscordSettings({
                   className="mt-0.5"
                 />
                 <span>
-                  Create when the event goes live
+                  {t("Create when the event goes live")}
                   <span className="text-osrs-parchment-dark/50 block text-xs">
-                    Drafts stay invisible on Discord (recommended).
+                    {t("Drafts stay invisible on Discord (recommended).")}
                   </span>
                 </span>
               </label>
@@ -1219,9 +1219,9 @@ export function EventDiscordSettings({
                   className="mt-0.5"
                 />
                 <span>
-                  Create right away
+                  {t("Create right away")}
                   <span className="text-osrs-parchment-dark/50 block text-xs">
-                    The scheduled event appears as soon as this is saved, even for a draft.
+                    {t("The scheduled event appears as soon as this is saved, even for a draft.")}
                   </span>
                 </span>
               </label>
@@ -1232,7 +1232,7 @@ export function EventDiscordSettings({
               guildId.trim() === savedGuildId &&
               policy === "on_activate" && (
                 <p className="text-osrs-parchment-dark/50 text-xs">
-                  The Discord scheduled event will be created when this event goes live.
+                  {t("The Discord scheduled event will be created when this event goes live.")}
                 </p>
               )}
 
@@ -1240,22 +1240,25 @@ export function EventDiscordSettings({
               <>
                 {scheduledEvent.status === "failed" ? (
                   <Alert variant="error">
-                    The Discord scheduled event couldn&apos;t be created or updated in{" "}
-                    {guildName ?? "this server"} — make sure the bot has the{" "}
-                    <strong>Manage Events</strong> permission there, then save again.
+                    {rich(
+                      t,
+                      "The Discord scheduled event couldn't be created or updated in {server} — make sure the bot has the <b>Manage Events</b> permission there, then save again.",
+                      { b: (c) => <strong>{c}</strong> },
+                      { server: guildName ?? t("this server") },
+                    )}
                     {scheduledEvent.last_error && (
                       <span className="mt-1 block text-xs opacity-70">
-                        Last error: {scheduledEvent.last_error}
+                        {t("Last error: {error}", { error: scheduledEvent.last_error })}
                       </span>
                     )}
                   </Alert>
                 ) : (
                   <p className="text-osrs-parchment-dark/50 text-xs">
                     {scheduledEvent.status === "synced"
-                      ? "A Discord scheduled event for this event is live on the server — it tracks name, description and time edits automatically."
+                      ? t("A Discord scheduled event for this event is live on the server — it tracks name, description and time edits automatically.")
                       : scheduledEvent.status === "pending"
-                        ? "The bot will create (or update) this server's Discord scheduled event within a minute — once the event has a start time in the future."
-                        : "This server's Discord scheduled event is being removed."}
+                        ? t("The bot will create (or update) this server's Discord scheduled event within a minute — once the event has a start time in the future.")
+                        : t("This server's Discord scheduled event is being removed.")}
                   </p>
                 )}
               </>
@@ -1263,9 +1266,9 @@ export function EventDiscordSettings({
 
             <div>
               <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
-                {PING_META.event_created.label}
+                {t(PING_META.event_created.label)}
                 <span className="text-osrs-parchment-dark/40 ml-2">
-                  {PING_META.event_created.hint}
+                  {t(PING_META.event_created.hint)}
                 </span>
               </span>
               <DiscordRolePicker
@@ -1280,12 +1283,12 @@ export function EventDiscordSettings({
 
       {hasGuild && scope === null && (
         <CollapsibleSection
-          title="Announcements & pings"
-          hint="Roles mentioned as real pings on the start and final-standings announcements (posted to the Announcements channel)."
+          title={t("Announcements & pings")}
+          hint={t("Roles mentioned as real pings on the start and final-standings announcements (posted to the Announcements channel).")}
           badge={sectionDirty("pings") ? <UnsavedBadge /> : undefined}
         >
           <fieldset className="border-osrs-bronze/20 space-y-3 rounded border p-3">
-            <legend className="text-osrs-parchment-dark/70 px-1 text-xs">Role pings</legend>
+            <legend className="text-osrs-parchment-dark/70 px-1 text-xs">{t("Role pings")}</legend>
             {/* The scoring-window ping only exists for scheduled events
                 (web82a) — offering it on a continuous one would advertise a
                 notification that can never fire. */}
@@ -1295,8 +1298,8 @@ export function EventDiscordSettings({
             ).map((key) => (
               <div key={key}>
                 <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
-                  {PING_META[key].label}
-                  <span className="text-osrs-parchment-dark/40 ml-2">{PING_META[key].hint}</span>
+                  {t(PING_META[key].label)}
+                  <span className="text-osrs-parchment-dark/40 ml-2">{t(PING_META[key].hint)}</span>
                 </span>
                 <DiscordRolePicker
                   roles={roleList}
@@ -1311,32 +1314,32 @@ export function EventDiscordSettings({
 
       {messages && (
         <CollapsibleSection
-          title="Message verbosity"
-          hint="Choose which notifications this event posts. Applies to this event. Messages post to the channels configured above."
+          title={t("Message verbosity")}
+          hint={t("Choose which notifications this event posts. Applies to this event. Messages post to the channels configured above.")}
           badge={sectionDirty("verbosity") ? <UnsavedBadge /> : undefined}
         >
           <div className="space-y-4 sm:max-w-xl">
             <div className="space-y-2">
-              <ToggleGroupLabel>Lifecycle</ToggleGroupLabel>
+              <ToggleGroupLabel>{t("Lifecycle")}</ToggleGroupLabel>
               <ToggleRow
-                label="Event started announcement"
+                label={t("Event started announcement")}
                 checked={messages.toggles.event_started}
                 onChange={(v) => setToggle("event_started", v)}
               />
               <ToggleRow
-                label="Event ended + final standings"
+                label={t("Event ended + final standings")}
                 checked={messages.toggles.event_ended}
                 onChange={(v) => setToggle("event_ended", v)}
               />
               <ToggleRow
-                label="Starting soon reminder"
-                hint="A heads-up shortly before the event starts."
+                label={t("Starting soon reminder")}
+                hint={t("A heads-up shortly before the event starts.")}
                 checked={boardToggle("event_starting_soon", true)}
                 onChange={(v) => setToggle("event_starting_soon", v)}
               />
               <ToggleRow
-                label="Ending soon reminder"
-                hint="A heads-up shortly before the event ends, with the top 3 so far."
+                label={t("Ending soon reminder")}
+                hint={t("A heads-up shortly before the event ends, with the top 3 so far.")}
                 checked={boardToggle("event_ending_soon", true)}
                 onChange={(v) => setToggle("event_ending_soon", v)}
               />
@@ -1344,10 +1347,10 @@ export function EventDiscordSettings({
 
             {(eventKind === "botw" || eventKind === "sotw") && (
               <div className="space-y-2">
-                <ToggleGroupLabel>Competition</ToggleGroupLabel>
+                <ToggleGroupLabel>{t("Competition")}</ToggleGroupLabel>
                 <ToggleRow
-                  label="Bonus awards"
-                  hint="A post whenever a player earns bonus points (a pet, a fast kill, a milestone). Also sends the in-game message to the player who earned it."
+                  label={t("Bonus awards")}
+                  hint={t("A post whenever a player earns bonus points (a pet, a fast kill, a milestone). Also sends the in-game message to the player who earned it.")}
                   checked={boardToggle("event_competition_bonus", true)}
                   onChange={(v) => setToggle("event_competition_bonus", v)}
                 />
@@ -1355,29 +1358,29 @@ export function EventDiscordSettings({
             )}
 
             <div className="space-y-2">
-              <ToggleGroupLabel>Progress</ToggleGroupLabel>
+              <ToggleGroupLabel>{t("Progress")}</ToggleGroupLabel>
               <ToggleRow
-                label="Task completions"
-                hint="One post per completed task, including which bingo tile it marked (Completions channel)."
+                label={t("Task completions")}
+                hint={t("One post per completed task, including which bingo tile it marked (Completions channel).")}
                 checked={messages.toggles.event_completion}
                 onChange={(v) => setToggle("event_completion", v)}
               />
               <ToggleRow
-                label="Item & contribution details"
-                hint="On completion posts, name the item that finished the task and how much of the requirement it filled. Contributors are always listed."
+                label={t("Item & contribution details")}
+                hint={t("On completion posts, name the item that finished the task and how much of the requirement it filled. Contributors are always listed.")}
                 checked={messages.item_details}
                 onChange={setItemDetails}
                 disabled={!messages.toggles.event_completion}
               />
               <ToggleRow
-                label="Task progress updates"
-                hint="Posts while a task is still in progress — pick how often below."
+                label={t("Task progress updates")}
+                hint={t("Posts while a task is still in progress — pick how often below.")}
                 checked={messages.toggles.event_task_progress}
                 onChange={(v) => setToggle("event_task_progress", v)}
               />
               <label className="block pl-4 text-sm sm:max-w-xs">
                 <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
-                  Progress update frequency
+                  {t("Progress update frequency")}
                 </span>
                 <select
                   value={messages.task_progress}
@@ -1385,40 +1388,40 @@ export function EventDiscordSettings({
                   disabled={!messages.toggles.event_task_progress}
                   className={`${field} w-full disabled:opacity-50`}
                 >
-                  <option value="off">Off</option>
-                  <option value="milestones">Milestones (25/50/75%)</option>
-                  <option value="all">Every update</option>
+                  <option value="off">{t("Off")}</option>
+                  <option value="milestones">{t("Milestones (25/50/75%)")}</option>
+                  <option value="all">{t("Every update")}</option>
                 </select>
               </label>
             </div>
 
             <div className="space-y-2">
-              <ToggleGroupLabel>Bingo & board</ToggleGroupLabel>
+              <ToggleGroupLabel>{t("Bingo & board")}</ToggleGroupLabel>
               <ToggleRow
-                label="Line bonuses"
+                label={t("Line bonuses")}
                 checked={messages.toggles.event_line}
                 onChange={(v) => setToggle("event_line", v)}
               />
               <ToggleRow
-                label="Blackout"
+                label={t("Blackout")}
                 checked={messages.toggles.event_blackout}
                 onChange={(v) => setToggle("event_blackout", v)}
               />
               <ToggleRow
-                label="Board: dice rolls"
-                hint="Board-game events: a post whenever a team rolls and moves."
+                label={t("Board: dice rolls")}
+                hint={t("Board-game events: a post whenever a team rolls and moves.")}
                 checked={boardToggle("event_board_turn", true)}
                 onChange={(v) => setToggle("event_board_turn", v)}
               />
               <ToggleRow
-                label="Board: roll prompts"
-                hint="Nudge when a team finishes its task and can roll — off by default here; team channels carry it by default."
+                label={t("Board: roll prompts")}
+                hint={t("Nudge when a team finishes its task and can roll — off by default here; team channels carry it by default.")}
                 checked={boardToggle("event_board_roll_prompt", false)}
                 onChange={(v) => setToggle("event_board_roll_prompt", v)}
               />
               <ToggleRow
-                label="Board: items & attacks"
-                hint="Board-game events: a post whenever a team uses an item, picks a task, or runs out of time on one, naming any new task."
+                label={t("Board: items & attacks")}
+                hint={t("Board-game events: a post whenever a team uses an item, picks a task, or runs out of time on one, naming any new task.")}
                 checked={boardToggle("event_board_action", true)}
                 onChange={(v) => setToggle("event_board_action", v)}
               />
@@ -1426,40 +1429,40 @@ export function EventDiscordSettings({
 
             {eventKind === "conquest" && (
               <div className="space-y-2">
-                <ToggleGroupLabel>Conquest</ToggleGroupLabel>
+                <ToggleGroupLabel>{t("Conquest")}</ToggleGroupLabel>
                 <ToggleRow
-                  label="Tiles taken"
-                  hint="A team claimed an empty tile or captured a rival's."
+                  label={t("Tiles taken")}
+                  hint={t("A team claimed an empty tile or captured a rival's.")}
                   checked={boardToggle("event_conquest_capture", true)}
                   onChange={(v) => setToggle("event_conquest_capture", v)}
                 />
                 <ToggleRow
-                  label="Region control"
-                  hint="A team took (or lost) a whole region."
+                  label={t("Region control")}
+                  hint={t("A team took (or lost) a whole region.")}
                   checked={boardToggle("event_conquest_region", true)}
                   onChange={(v) => setToggle("event_conquest_region", v)}
                 />
                 <ToggleRow
-                  label="Dice battles"
-                  hint="Every attack on a defended tile, with the dice. Off by default: busy events roll a lot."
+                  label={t("Dice battles")}
+                  hint={t("Every attack on a defended tile, with the dice. Off by default: busy events roll a lot.")}
                   checked={boardToggle("event_conquest_battle", false)}
                   onChange={(v) => setToggle("event_conquest_battle", v)}
                 />
                 <ToggleRow
-                  label="Map updates"
-                  hint="The standings post, posted to the Leaderboard channel on the cadence set in the map's rules."
+                  label={t("Map updates")}
+                  hint={t("The standings post, posted to the Leaderboard channel on the cadence set in the map's rules.")}
                   checked={boardToggle("event_conquest_summary", true)}
                   onChange={(v) => setToggle("event_conquest_summary", v)}
                 />
                 <ToggleRow
-                  label="News"
-                  hint="A new phase begins, or a region becomes a hot zone."
+                  label={t("News")}
+                  hint={t("A new phase begins, or a region becomes a hot zone.")}
                   checked={boardToggle("event_conquest_news", true)}
                   onChange={(v) => setToggle("event_conquest_news", v)}
                 />
                 <ToggleRow
-                  label="Attack alerts here too"
-                  hint="Alerts always go to the defending team's own channel. Turn this on to post them in this channel as well."
+                  label={t("Attack alerts here too")}
+                  hint={t("Alerts always go to the defending team's own channel. Turn this on to post them in this channel as well.")}
                   checked={boardToggle("event_conquest_alert", false)}
                   onChange={(v) => setToggle("event_conquest_alert", v)}
                 />
@@ -1467,25 +1470,25 @@ export function EventDiscordSettings({
             )}
 
             <div className="space-y-2">
-              <ToggleGroupLabel>Leaderboard</ToggleGroupLabel>
+              <ToggleGroupLabel>{t("Leaderboard")}</ToggleGroupLabel>
               <ToggleRow
-                label="Lead changes"
-                hint="Posted to the Leaderboard channel when a new team takes first place."
+                label={t("Lead changes")}
+                hint={t("Posted to the Leaderboard channel when a new team takes first place.")}
                 checked={messages.toggles.event_lead_change}
                 onChange={(v) => setToggle("event_lead_change", v)}
               />
             </div>
 
             <div className="space-y-2">
-              <ToggleGroupLabel>Admin</ToggleGroupLabel>
+              <ToggleGroupLabel>{t("Admin")}</ToggleGroupLabel>
               <ToggleRow
-                label="Pending review alerts"
-                hint="Completions awaiting review, posted to the Admin channel."
+                label={t("Pending review alerts")}
+                hint={t("Completions awaiting review, posted to the Admin channel.")}
                 checked={messages.toggles.event_pending}
                 onChange={(v) => setToggle("event_pending", v)}
               />
               <ToggleRow
-                label="Activation failure alerts"
+                label={t("Activation failure alerts")}
                 checked={messages.toggles.event_activation_failed}
                 onChange={(v) => setToggle("event_activation_failed", v)}
               />
@@ -1496,26 +1499,26 @@ export function EventDiscordSettings({
 
       {messages && (
         <CollapsibleSection
-          title="Live leaderboard"
-          hint="A standings board posted to the Leaderboard channel when the event starts and edited in place as scores change."
+          title={t("Live leaderboard")}
+          hint={t("A standings board posted to the Leaderboard channel when the event starts and edited in place as scores change.")}
           badge={sectionDirty("leaderboard") ? <UnsavedBadge /> : undefined}
         >
           <div className="space-y-3 sm:max-w-xl">
             <ToggleRow
-              label="Post a live standings board"
-              hint="Requires a Leaderboard channel above (falls back to Announcements)."
+              label={t("Post a live standings board")}
+              hint={t("Requires a Leaderboard channel above (falls back to Announcements).")}
               checked={messages.leaderboard.live}
               onChange={(v) => patchLeaderboard({ live: v })}
             />
             {messages.leaderboard.live && !channels.leaderboard && (
               <p className="text-osrs-gold-bright/80 text-xs">
                 {channels.announcements
-                  ? "No Leaderboard channel is set — the live board will post to Announcements instead."
-                  : "No Leaderboard (or Announcements) channel is set — the live board has nowhere to post."}
+                  ? t("No Leaderboard channel is set — the live board will post to Announcements instead.")
+                  : t("No Leaderboard (or Announcements) channel is set — the live board has nowhere to post.")}
               </p>
             )}
             <label className="block text-sm sm:max-w-xs">
-              <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">Teams shown</span>
+              <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">{t("Teams shown")}</span>
               <select
                 value={messages.leaderboard.top_n}
                 onChange={(e) => patchLeaderboard({ top_n: Number(e.target.value) })}
@@ -1523,22 +1526,22 @@ export function EventDiscordSettings({
               >
                 {Array.from({ length: 23 }, (_, i) => i + 3).map((n) => (
                   <option key={n} value={n}>
-                    Top {n}
+                    {t("Top {n}", { n })}
                   </option>
                 ))}
               </select>
               <span className="text-osrs-parchment-dark/50 mt-1 block text-xs">
-                How many teams the board lists (default 10).
+                {t("How many teams the board lists (default 10).")}
               </span>
             </label>
             <ToggleRow
-              label="Include task/bingo progress summary"
+              label={t("Include task/bingo progress summary")}
               checked={messages.leaderboard.show_tasks}
               onChange={(v) => patchLeaderboard({ show_tasks: v })}
             />
             <ToggleRow
-              label="Post the event lootboard"
-              hint="An image under the board with every player's loot, KC and EHE for the event. Redrawn about once an hour."
+              label={t("Post the event lootboard")}
+              hint={t("An image under the board with every player's loot, KC and EHE for the event. Redrawn about once an hour.")}
               checked={messages.leaderboard.lootboard}
               onChange={(v) => patchLeaderboard({ lootboard: v })}
             />
@@ -1548,8 +1551,8 @@ export function EventDiscordSettings({
 
       {scope === null && (
         <CollapsibleSection
-          title="Message layouts"
-          hint="Customize how this event's Discord messages look — overrides your group's default layouts for this event only. Saved instantly, separate from the config below."
+          title={t("Message layouts")}
+          hint={t("Customize how this event's Discord messages look — overrides your group's default layouts for this event only. Saved instantly, separate from the config below.")}
         >
           <EventLayoutOverrides groupId={groupId} eventId={eventId} />
         </CollapsibleSection>
@@ -1568,7 +1571,7 @@ export function EventDiscordSettings({
         {error && <Alert variant="error">{error}</Alert>}
         {dirty && (
           <p className="text-osrs-gold-bright text-xs font-medium">
-            You have unsaved changes — they only take effect once you save.
+            {t("You have unsaved changes — they only take effect once you save.")}
           </p>
         )}
         <div className="flex flex-wrap items-center gap-3">
@@ -1581,7 +1584,7 @@ export function EventDiscordSettings({
                 : "bg-osrs-bronze text-osrs-parchment hover:bg-osrs-gold hover:text-osrs-brown-dark"
             }`}
           >
-            {pending ? "Saving…" : dirty ? "Save changes" : "Save Discord config"}
+            {pending ? t("Saving…") : dirty ? t("Save changes") : t("Save Discord config")}
           </button>
           {dirty && !pending && (
             <button
@@ -1589,21 +1592,21 @@ export function EventDiscordSettings({
               onClick={onDiscard}
               className="text-osrs-parchment-dark/70 hover:text-osrs-gold-bright text-sm"
             >
-              Discard changes
+              {t("Discard changes")}
             </button>
           )}
           {!guildIdValid && (
-            <span className="text-osrs-red text-xs">Server id must be numeric.</span>
+            <span className="text-osrs-red text-xs">{t("Server id must be numeric.")}</span>
           )}
           {/* Without a loaded copy the form holds nothing but defaults, and
               saving would PUT a null guild + empty channels over the stored
               config. Reload instead. */}
           {!serverConfig && (
             <span className="text-osrs-red text-xs">
-              The current settings didn&apos;t load — reload the page before saving.
+              {t("The current settings didn't load — reload the page before saving.")}
             </span>
           )}
-          {saved && !dirty && <span className="text-osrs-green text-sm">Saved.</span>}
+          {saved && !dirty && <span className="text-osrs-green text-sm">{t("Saved.")}</span>}
         </div>
       </div>
     </div>

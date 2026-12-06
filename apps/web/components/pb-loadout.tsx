@@ -22,6 +22,7 @@ import { CHARACTER_ASPECT, CharacterViewer } from "@/components/character-viewer
 import { ItemDbIcon } from "@/components/item-db-icon";
 import { HoverCard } from "@/components/hover-card";
 import { EmptyState, Skeleton } from "@/components/ui";
+import { useT } from "@/lib/i18n/areas/players";
 import {
   EQUIPMENT_LAYOUT,
   SLOT,
@@ -194,12 +195,13 @@ const CHARACTER_WIDTH_PX = 150;
  */
 function CharacterPanel({ model }: { model: PersonalBestModel }) {
   // The still is a stored render; under the Activity it must be proxied.
+  const t = useT();
   const imgUrl = useImgUrl();
   const exact = model.source === "kill";
-  const caption = exact ? "As worn for this kill" : "Most recent outfit at the time";
+  const caption = exact ? t("As worn for this kill") : t("Most recent outfit at the time");
   const hint = exact
-    ? "The plugin recorded this outfit at the moment of the kill."
-    : "This client did not send its outfit with the kill, so this is the last outfit the server had received for the player before it.";
+    ? t("The plugin recorded this outfit at the moment of the kill.")
+    : t("This client did not send its outfit with the kill, so this is the last outfit the server had received for the player before it.");
   return (
     <div className="flex flex-col items-center" style={{ width: CHARACTER_WIDTH_PX }}>
       {model.has_model ? (
@@ -212,7 +214,7 @@ function CharacterPanel({ model }: { model: PersonalBestModel }) {
       ) : model.image_url ? (
         <img
           src={imgUrl(model.image_url)}
-          alt="Character as worn for this time"
+          alt={t("Character as worn for this time")}
           className="w-full object-contain"
           style={{ aspectRatio: String(CHARACTER_ASPECT) }}
           loading="lazy"
@@ -267,6 +269,7 @@ function InventoryPanel({ entries }: { entries: LoadoutEntry[] }) {
 }
 
 export function PbLoadout({ pbId }: { pbId: number }) {
+  const t = useT();
   const [data, setData] = useState<PersonalBestLoadout | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
 
@@ -292,15 +295,15 @@ export function PbLoadout({ pbId }: { pbId: number }) {
     return <Skeleton className="h-40 w-full" />;
   }
   if (state === "error") {
-    return <EmptyState title="Could not load the gear for this time." />;
+    return <EmptyState title={t("Could not load the gear for this time.")} />;
   }
   if (!data?.has_loadout) {
     return (
       <EmptyState
-        title="No gear recorded"
+        title={t("No gear recorded")}
         // Worth explaining: most existing personal bests predate the feature,
         // so an empty panel is expected rather than a fault.
-        hint="Gear is captured when a personal best is set, so times set before this feature — or by players who opted out — have none."
+        hint={t("Gear is captured when a personal best is set, so times set before this feature — or by players who opted out — have none.")}
       />
     );
   }
@@ -310,17 +313,17 @@ export function PbLoadout({ pbId }: { pbId: number }) {
       {data.model && (
         <div>
           <h4 className="text-osrs-parchment-dark/60 mb-2 text-xs tracking-wide uppercase">
-            Character
+            {t("Character")}
           </h4>
           <CharacterPanel model={data.model} />
         </div>
       )}
       <div>
-        <h4 className="text-osrs-parchment-dark/60 mb-2 text-xs tracking-wide uppercase">Worn</h4>
+        <h4 className="text-osrs-parchment-dark/60 mb-2 text-xs tracking-wide uppercase">{t("Worn")}</h4>
         <EquipmentPanel entries={data.equipment} />
       </div>
       <div>
-        <h4 className="text-osrs-parchment-dark/60 mb-2 text-xs tracking-wide uppercase">Inventory</h4>
+        <h4 className="text-osrs-parchment-dark/60 mb-2 text-xs tracking-wide uppercase">{t("Inventory")}</h4>
         <InventoryPanel entries={data.inventory} />
       </div>
     </div>

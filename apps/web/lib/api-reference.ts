@@ -17,6 +17,13 @@
  * version did) meant the cheap sections subsidised the expensive ones.
  */
 
+import { msg } from "@/lib/i18n";
+
+// i18n-area: account
+// Only endpoint titles and summaries and the rate-limit budget descriptions are
+// marked for translation; section summaries, parameters and errors are
+// technical reference and stay English.
+
 export const API_BASE = "https://api.droptracker.io/v2";
 
 export type SectionCategory = "Core" | "Progress" | "Loot" | "Feed";
@@ -177,9 +184,9 @@ export const ENDPOINTS: ApiEndpoint[] = [
   {
     method: "GET",
     path: "/v2/groups",
-    title: "Every group",
+    title: msg("Every group"),
     summary:
-      "All groups, cursor-paginated, with each one's visible member count. Requires a global key — the scope issued to third-party integrations.",
+      msg("All groups, cursor-paginated, with each one's visible member count. Requires a global key — the scope issued to third-party integrations."),
     auth: true,
     params: [
       { name: "limit", default: "25", description: "Groups per page. Maximum 100." },
@@ -189,9 +196,9 @@ export const ENDPOINTS: ApiEndpoint[] = [
   {
     method: "GET",
     path: "/v2/players",
-    title: "Every player",
+    title: msg("Every player"),
     summary:
-      "All visible players, cursor-paginated, carrying whichever sections you ask for. Requires a global key; a group key pages its own roster instead.",
+      msg("All visible players, cursor-paginated, carrying whichever sections you ask for. Requires a global key; a group key pages its own roster instead."),
     auth: true,
     params: [
       { name: "include", default: "identity", description: "Comma-separated section list, or `all`." },
@@ -202,32 +209,32 @@ export const ENDPOINTS: ApiEndpoint[] = [
   {
     method: "GET",
     path: "/v2/health",
-    title: "Health",
-    summary: "Liveness check. The only endpoint that does not need a key.",
+    title: msg("Health"),
+    summary: msg("Liveness check. The only endpoint that does not need a key."),
     auth: false,
   },
   {
     method: "GET",
     path: "/v2/meta",
-    title: "About your key",
+    title: msg("About your key"),
     summary:
-      "Your key's id, label, tier, what it is scoped to, and the limits currently applied to it. Read your limits from here at runtime rather than hardcoding them — they change when a key is promoted.",
+      msg("Your key's id, label, tier, what it is scoped to, and the limits currently applied to it. Read your limits from here at runtime rather than hardcoding them — they change when a key is promoted."),
     auth: true,
   },
   {
     method: "GET",
     path: "/v2/sections",
-    title: "Section catalogue",
+    title: msg("Section catalogue"),
     summary:
-      "Every section the running API offers and what each one costs. This is the authoritative version of the table on this page.",
+      msg("Every section the running API offers and what each one costs. This is the authoritative version of the table on this page."),
     auth: true,
   },
   {
     method: "GET",
     path: "/v2/collection-log",
-    title: "Collection log structure",
+    title: msg("Collection log structure"),
     summary:
-      "Every collection log slot — item id and name, grouped into tabs and pages — plus a flat items map of id to name. Read from the game cache and refreshed weekly after the game update, so a new boss's drops are known without anyone editing a file. Game data, not player data: any valid key may read it. Flat cost of 20; updated_at_unix moves only when the structure actually changed, so cache on it. The ids in clog_slots are the keys here.",
+      msg("Every collection log slot — item id and name, grouped into tabs and pages — plus a flat items map of id to name. Read from the game cache and refreshed weekly after the game update, so a new boss's drops are known without anyone editing a file. Game data, not player data: any valid key may read it. Flat cost of 20; updated_at_unix moves only when the structure actually changed, so cache on it. The ids in clog_slots are the keys here."),
     auth: true,
     example: `curl -H "Authorization: Bearer $DT_API_KEY" \\
   "${API_BASE}/collection-log"`,
@@ -235,9 +242,9 @@ export const ENDPOINTS: ApiEndpoint[] = [
   {
     method: "GET",
     path: "/v2/npcs",
-    title: "NPC list",
+    title: msg("NPC list"),
     summary:
-      "Every NPC id DropTracker uses (the npc_id in personal_bests, drops and loot_npcs) with its name and Wise Old Man boss slug. Raids, minigames and other content with no single NPC get DropTracker's own ids from 900000 up, flagged synthetic. Each NPC carries ehb: kills_per_hour (kills worth one efficient hour), kills_per_hour_ironman, and source. source is wom when Wise Old Man publishes a rate for the boss, or droptracker for our own estimate from players' kill times and kill counts (most non-boss monsters, newer bosses, raid entry modes); method and sample_size say how an estimate was measured. ehb is null when nothing prices the NPC, and for boss bodyguards, which the boss's rate already covers. Any valid key may read it. Flat cost of 10 for the full list, 2 when filtered; new ids only appear with new content, so fetch it once and cache it.",
+      msg("Every NPC id DropTracker uses (the npc_id in personal_bests, drops and loot_npcs) with its name and Wise Old Man boss slug. Raids, minigames and other content with no single NPC get DropTracker's own ids from 900000 up, flagged synthetic. Each NPC carries ehb: kills_per_hour (kills worth one efficient hour), kills_per_hour_ironman, and source. source is wom when Wise Old Man publishes a rate for the boss, or droptracker for our own estimate from players' kill times and kill counts (most non-boss monsters, newer bosses, raid entry modes); method and sample_size say how an estimate was measured. ehb is null when nothing prices the NPC, and for boss bodyguards, which the boss's rate already covers. Any valid key may read it. Flat cost of 10 for the full list, 2 when filtered; new ids only appear with new content, so fetch it once and cache it."),
     auth: true,
     params: [
       { name: "name", description: "One boss, in any spelling or as a Wise Old Man slug (`theatre_of_blood`). Can match more than one id." },
@@ -249,9 +256,9 @@ export const ENDPOINTS: ApiEndpoint[] = [
   {
     method: "GET",
     path: "/v2/npcs/{npc_id}",
-    title: "One NPC",
+    title: msg("One NPC"),
     summary:
-      "One NPC's name, icon, wiki link, ehb rate (as in the list) and drop table from the OSRS Wiki (refreshed weekly). Each drop has item_id, item_name, quantity, noted, rarity (chance per roll, null when the wiki gives none) and rolls. Some bosses keep their table on a related entry, such as raid modes; then source is wiki_family and source_npc_id names the entry it came from. Raid rarities are the chance within the unique table, not per completion. Flat cost of 5.",
+      msg("One NPC's name, icon, wiki link, ehb rate (as in the list) and drop table from the OSRS Wiki (refreshed weekly). Each drop has item_id, item_name, quantity, noted, rarity (chance per roll, null when the wiki gives none) and rolls. Some bosses keep their table on a related entry, such as raid modes; then source is wiki_family and source_npc_id names the entry it came from. Raid rarities are the chance within the unique table, not per completion. Flat cost of 5."),
     auth: true,
     example: `curl -H "Authorization: Bearer $DT_API_KEY" \\
   "${API_BASE}/npcs/2042"`,
@@ -259,9 +266,9 @@ export const ENDPOINTS: ApiEndpoint[] = [
   {
     method: "GET",
     path: "/v2/players/{id_or_name}",
-    title: "One player",
+    title: msg("One player"),
     summary:
-      "A single player by numeric id or exact RSN, carrying whichever sections you ask for.",
+      msg("A single player by numeric id or exact RSN, carrying whichever sections you ask for."),
     auth: true,
     params: [
       { name: "include", default: "identity", description: "Comma-separated section list, or `all`." },
@@ -279,9 +286,9 @@ export const ENDPOINTS: ApiEndpoint[] = [
   {
     method: "GET",
     path: "/v2/groups/{group_id}/players",
-    title: "A group's roster",
+    title: msg("A group's roster"),
     summary:
-      "One page of your group's members, each carrying the same sections. Requires a group-scoped key for that group.",
+      msg("One page of your group's members, each carrying the same sections. Requires a group-scoped key for that group."),
     auth: true,
     params: [
       { name: "include", default: "identity", description: "Comma-separated section list, or `all`." },
@@ -301,9 +308,9 @@ export const ENDPOINTS: ApiEndpoint[] = [
   {
     method: "GET",
     path: "/v2/groups/{group_id}/events",
-    title: "A group's events",
+    title: msg("A group's events"),
     summary:
-      "The group's upcoming, active and past events, for showing on another site. Each event has its name, kind, start and end (ISO 8601 UTC plus unix seconds), team and player counts, description, whether players can sign up right now and until when, and a link to its page on droptracker.io. Clan-vs-clan events appear for every clan that accepted them, with the host clan named. Only what the public events list shows is returned: private events never appear, and upcoming means a public event with a start date that has not begun yet. Flat cost of 5; cache it for a minute.",
+      msg("The group's upcoming, active and past events, for showing on another site. Each event has its name, kind, start and end (ISO 8601 UTC plus unix seconds), team and player counts, description, whether players can sign up right now and until when, and a link to its page on droptracker.io. Clan-vs-clan events appear for every clan that accepted them, with the host clan named. Only what the public events list shows is returned: private events never appear, and upcoming means a public event with a start date that has not begun yet. Flat cost of 5; cache it for a minute."),
     auth: true,
     params: [
       { name: "status", default: "upcoming,active,past", description: "Comma-separated list of which lists to return." },
@@ -359,13 +366,13 @@ export interface RateLimitBudget {
 }
 
 export const BUDGETS: RateLimitBudget[] = [
-  { name: "requests_per_min", description: "How many calls you may make in a minute." },
+  { name: "requests_per_min", description: msg("How many calls you may make in a minute.") },
   {
     name: "cost_units_per_min",
-    description: "How much actual work you may cause in a minute — see the cost model below.",
+    description: msg("How much actual work you may cause in a minute — see the cost model below."),
   },
-  { name: "requests_per_day", description: "Sustained daily volume." },
-  { name: "max_concurrency", description: "How many requests you may have in flight at once." },
+  { name: "requests_per_day", description: msg("Sustained daily volume.") },
+  { name: "max_concurrency", description: msg("How many requests you may have in flight at once.") },
 ];
 
 /** Section keys grouped for display, in the page's reading order. */

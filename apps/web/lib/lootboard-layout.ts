@@ -10,6 +10,8 @@
  *   - Recent slots→ disc/data/recent-mapping.csv  (first 12 rows, 6×2 grid)
  *   - Leaderboard/header anchors → generator.draw_leaderboard / draw_headers
  */
+// i18n-area: players
+import type { Translator } from "@/lib/i18n";
 
 export const CANVAS = { width: 1074, height: 795 } as const;
 
@@ -96,7 +98,7 @@ export function valueColor(n: number): string {
  * "(Xd Yh)" / "(Xh Ym)" / "(Xm)" — ported from draw_recent_drops. Accepts the
  * "YYYY-MM-DD HH:MM:SS" (or ISO) strings stored in Redis recent_items.
  */
-export function timeSince(dateStr: string | null | undefined): string {
+export function timeSince(dateStr: string | null | undefined, t?: Translator): string {
   if (!dateStr) return "";
   const iso = dateStr.includes("T") ? dateStr : dateStr.replace(" ", "T");
   const then = new Date(iso).getTime();
@@ -106,6 +108,11 @@ export function timeSince(dateStr: string | null | undefined): string {
   const days = Math.floor(totalMin / 1440);
   const hours = Math.floor((totalMin % 1440) / 60);
   const minutes = totalMin % 60;
+  if (t) {
+    if (days > 0) return t("({days}d {hours}h)", { days, hours });
+    if (hours > 0) return t("({hours}h {minutes}m)", { hours, minutes });
+    return t("({minutes}m)", { minutes });
+  }
   if (days > 0) return `(${days}d ${hours}h)`;
   if (hours > 0) return `(${hours}h ${minutes}m)`;
   return `(${minutes}m)`;

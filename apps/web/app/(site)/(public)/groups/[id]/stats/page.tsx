@@ -8,6 +8,7 @@ import { Alert, EmptyState } from "@/components/ui";
 import { GroupStatsView } from "@/components/group-stats-view";
 import { GroupStatsPeriod } from "@/components/group-stats-period";
 import { periodLabel } from "@/lib/group-stats";
+import { getT } from "@/lib/i18n/server";
 
 export const revalidate = 60;
 
@@ -16,16 +17,20 @@ type SearchParams = Promise<{ period?: string }>;
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { id } = await params;
+  const t = await getT();
   const ref = await resolveRef("group", id).catch(() => null);
-  if (!ref || ref.ambiguous) return { title: "Clan stats" };
+  if (!ref || ref.ambiguous) return { title: t("Clan stats") };
   try {
     const group = await api.group(ref.id);
     return groupSocialMetadata(group, {
-      title: `${group.name} - Clan stats`,
-      description: `Every member's loot, XP, kill counts, collection log slots, pets, PBs and more for ${group.name} on The DropTracker.`,
+      title: t("{name} - Clan stats", { name: group.name }),
+      description: t(
+        "Every member's loot, XP, kill counts, collection log slots, pets, PBs and more for {name} on The DropTracker.",
+        { name: group.name },
+      ),
     });
   } catch {
-    return { title: "Clan stats" };
+    return { title: t("Clan stats") };
   }
 }
 
@@ -46,14 +51,15 @@ export default async function GroupStatsPage({ params, searchParams }: { params:
 
   const [group, stats] = await Promise.all([orNotFound(api.group(groupId)), api.groupStats(groupId, period)]);
   const base = group.canonical_slug ? `/groups/${group.canonical_slug}` : `/groups/${groupId}`;
+  const t = await getT();
 
   const womNote =
     stats?.coverage.wom === "unlinked"
-      ? "XP, levels and kill counts come from Wise Old Man. Link your clan's Wise Old Man group to add them."
+      ? t("XP, levels and kill counts come from Wise Old Man. Link your clan's Wise Old Man group to add them.")
       : stats?.coverage.wom === "missing"
-        ? "Wise Old Man has no XP or kill count data for this clan in this period yet."
+        ? t("Wise Old Man has no XP or kill count data for this clan in this period yet.")
         : stats?.coverage.wom === "partial"
-          ? "XP and kill counts cover only some of these months."
+          ? t("XP and kill counts cover only some of these months.")
           : null;
 
   return (
@@ -63,10 +69,15 @@ export default async function GroupStatsPage({ params, searchParams }: { params:
           <Link href={base as Route} className="text-osrs-parchment-dark/60 hover:text-osrs-gold-bright text-sm">
             ← {group.name}
           </Link>
-          <h1 className="text-osrs-gold mt-1 text-2xl font-bold">Clan stats</h1>
+          <h1 className="text-osrs-gold mt-1 text-2xl font-bold">{t("Clan stats")}</h1>
           <p className="text-osrs-parchment-dark/70 text-sm">
-            {periodLabel(stats?.period ?? period)}
-            {stats?.in_progress && stats.kind !== "all" ? ", so far" : ""}. Click any member to see everything they did.
+            {stats?.in_progress && stats.kind !== "all"
+              ? t("{period}, so far. Click any member to see everything they did.", {
+                  period: periodLabel(stats?.period ?? period, t),
+                })
+              : t("{period}. Click any member to see everything they did.", {
+                  period: periodLabel(stats?.period ?? period, t),
+                })}
           </p>
         </div>
         <GroupStatsPeriod base={base} period={stats?.period ?? period} dataSince={stats?.data_since ?? "2024-10"} />
@@ -75,7 +86,10 @@ export default async function GroupStatsPage({ params, searchParams }: { params:
       {stats ? (
         <GroupStatsView key={stats.period} stats={stats} />
       ) : (
-        <EmptyState title="No stats for that period" hint="Pick a month from the list, or try All time." />
+        <EmptyState
+          title={t("No stats for that period")}
+          hint={t("Pick a month from the list, or try All time.")}
+        />
       )}
     </div>
   );

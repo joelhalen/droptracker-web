@@ -10,7 +10,9 @@
  * Navigation deliberately stays out: a suggestion carries `kind` + `id`, and
  * each surface turns that into whatever "go there" means for it.
  */
+// i18n-area: common
 import type { SearchResults } from "@droptracker/api-types";
+import { msg, type Translator } from "@/lib/i18n";
 
 export type SearchKind = "players" | "groups" | "npcs" | "items";
 
@@ -18,10 +20,10 @@ export const ALL_SEARCH_KINDS: SearchKind[] = ["players", "groups", "npcs", "ite
 
 /** Singular noun for a hit's kind badge. */
 export const SEARCH_KIND_LABELS: Record<SearchKind, string> = {
-  players: "Player",
-  groups: "Clan",
-  npcs: "Boss",
-  items: "Item",
+  players: msg("Player"),
+  groups: msg("Clan"),
+  npcs: msg("Boss"),
+  items: msg("Item"),
 };
 
 /** Per-kind caps when several kinds share one list. */
@@ -47,7 +49,8 @@ export type Suggestion = {
   iconUrl: string | null;
 };
 
-function pluralMembers(n: number): string {
+function pluralMembers(n: number, t?: Translator): string {
+  if (t) return t.plural(n, "{count} member", "{count} members", { count: n.toLocaleString() });
   return `${n.toLocaleString()} member${n === 1 ? "" : "s"}`;
 }
 
@@ -61,6 +64,7 @@ function pluralMembers(n: number): string {
 export function toSuggestions(
   results: SearchResults,
   kinds: readonly SearchKind[] = ALL_SEARCH_KINDS,
+  t?: Translator,
 ): Suggestion[] {
   const cap = (kind: SearchKind) => (kinds.length === 1 ? SCOPED_CAP : COMBINED_CAPS[kind]);
   const out: Suggestion[] = [];
@@ -72,7 +76,12 @@ export function toSuggestions(
         kind: "players",
         id: p.id,
         name: p.name,
-        detail: p.global_rank != null ? `Global rank #${p.global_rank.toLocaleString()}` : null,
+        detail:
+          p.global_rank != null
+            ? t
+              ? t("Global rank #{rank}", { rank: p.global_rank.toLocaleString() })
+              : `Global rank #${p.global_rank.toLocaleString()}`
+            : null,
         iconUrl: null,
       });
     }
@@ -84,7 +93,7 @@ export function toSuggestions(
         kind: "groups",
         id: g.id,
         name: g.name,
-        detail: g.member_count != null ? pluralMembers(g.member_count) : null,
+        detail: g.member_count != null ? pluralMembers(g.member_count, t) : null,
         iconUrl: null,
       });
     }

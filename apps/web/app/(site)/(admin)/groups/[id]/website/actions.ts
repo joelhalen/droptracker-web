@@ -16,28 +16,31 @@ import type { SiteAdmin, SitePageDetail, SitePageSummary } from "@droptracker/ap
 import { api, ApiError } from "@/lib/api";
 import { canAdminGroup, getUser } from "@/lib/auth";
 import { hasEntitlement } from "@/lib/entitlements";
+import type { Translator } from "@/lib/i18n";
+import { getT } from "@/lib/i18n/server";
 
 export type SiteActionResult<T> = { ok: true; data: T } | { ok: false; error: string };
 
-function errorText(err: unknown): string {
+function errorText(err: unknown, t: Translator): string {
   if (err instanceof ApiError) return err.message;
   if (err instanceof ZodError) {
     const first = err.issues[0];
-    return first ? `${first.path.join(".") || "input"}: ${first.message}` : "Invalid input.";
+    return first ? `${first.path.join(".") || "input"}: ${first.message}` : t("Invalid input.");
   }
   if (err instanceof Error && err.message) return err.message;
-  return "Something went wrong. Please try again.";
+  return t("Something went wrong. Please try again.");
 }
 
 async function guard(groupId: number, needEntitlement: boolean): Promise<string | null> {
   const user = await getUser();
+  const t = await getT();
   if (!user || !canAdminGroup(user, groupId)) {
-    return "Forbidden: you do not administer this group.";
+    return t("Forbidden: you do not administer this group.");
   }
   if (needEntitlement && !user.is_superadmin) {
     const sub = await api.groupSubscription(groupId).catch(() => null);
     if (!hasEntitlement(sub, "custom_site")) {
-      return "A custom address needs a higher subscription tier.";
+      return t("A custom address needs a higher subscription tier.");
     }
   }
   return null;
@@ -52,6 +55,7 @@ export async function claimSiteAction(
   groupId: number,
   subdomain: string,
 ): Promise<SiteActionResult<SiteAdmin>> {
+  const t = await getT();
   try {
     // A subscriber perk (custom_site, the $10 tier and up).
     const denied = await guard(groupId, true);
@@ -60,7 +64,7 @@ export async function claimSiteAction(
     revalidateSite(groupId, site.subdomain);
     return { ok: true, data: site };
   } catch (err) {
-    return { ok: false, error: errorText(err) };
+    return { ok: false, error: errorText(err, t) };
   }
 }
 
@@ -76,6 +80,7 @@ export async function updateSiteAction(
     redirect_url?: string;
   },
 ): Promise<SiteActionResult<SiteAdmin>> {
+  const t = await getT();
   try {
     // A subscriber perk (custom_site), like claiming it.
     const denied = await guard(groupId, true);
@@ -84,7 +89,7 @@ export async function updateSiteAction(
     revalidateSite(groupId, site.subdomain);
     return { ok: true, data: site };
   } catch (err) {
-    return { ok: false, error: errorText(err) };
+    return { ok: false, error: errorText(err, t) };
   }
 }
 
@@ -93,6 +98,7 @@ export async function createSitePageAction(
   slug: string,
   title: string,
 ): Promise<SiteActionResult<SitePageSummary>> {
+  const t = await getT();
   try {
     const denied = await guard(groupId, true);
     if (denied) return { ok: false, error: denied };
@@ -100,7 +106,7 @@ export async function createSitePageAction(
     revalidateSite(groupId);
     return { ok: true, data: page };
   } catch (err) {
-    return { ok: false, error: errorText(err) };
+    return { ok: false, error: errorText(err, t) };
   }
 }
 
@@ -108,12 +114,13 @@ export async function loadSitePageAction(
   groupId: number,
   pageId: number,
 ): Promise<SiteActionResult<SitePageDetail>> {
+  const t = await getT();
   try {
     const denied = await guard(groupId, false);
     if (denied) return { ok: false, error: denied };
     return { ok: true, data: await api.getSitePage(groupId, pageId) };
   } catch (err) {
-    return { ok: false, error: errorText(err) };
+    return { ok: false, error: errorText(err, t) };
   }
 }
 
@@ -126,6 +133,7 @@ export async function saveSitePageAction(
     custom_css_source?: string;
   },
 ): Promise<SiteActionResult<SitePageDetail>> {
+  const t = await getT();
   try {
     const denied = await guard(groupId, true);
     if (denied) return { ok: false, error: denied };
@@ -133,7 +141,7 @@ export async function saveSitePageAction(
     revalidateSite(groupId);
     return { ok: true, data: page };
   } catch (err) {
-    return { ok: false, error: errorText(err) };
+    return { ok: false, error: errorText(err, t) };
   }
 }
 
@@ -143,6 +151,7 @@ export async function publishSitePageAction(
   publish: boolean,
   subdomain: string,
 ): Promise<SiteActionResult<SitePageSummary>> {
+  const t = await getT();
   try {
     const denied = await guard(groupId, true);
     if (denied) return { ok: false, error: denied };
@@ -150,7 +159,7 @@ export async function publishSitePageAction(
     revalidateSite(groupId, subdomain);
     return { ok: true, data: page };
   } catch (err) {
-    return { ok: false, error: errorText(err) };
+    return { ok: false, error: errorText(err, t) };
   }
 }
 
@@ -158,6 +167,7 @@ export async function publishSiteAction(
   groupId: number,
   publish: boolean,
 ): Promise<SiteActionResult<SiteAdmin>> {
+  const t = await getT();
   try {
     const denied = await guard(groupId, true);
     if (denied) return { ok: false, error: denied };
@@ -165,7 +175,7 @@ export async function publishSiteAction(
     revalidateSite(groupId, site.subdomain);
     return { ok: true, data: site };
   } catch (err) {
-    return { ok: false, error: errorText(err) };
+    return { ok: false, error: errorText(err, t) };
   }
 }
 
@@ -174,6 +184,7 @@ export async function deleteSitePageAction(
   pageId: number,
   subdomain: string,
 ): Promise<SiteActionResult<null>> {
+  const t = await getT();
   try {
     // No entitlement: downgraded groups can clean up (embeds DELETE precedent).
     const denied = await guard(groupId, false);
@@ -182,7 +193,7 @@ export async function deleteSitePageAction(
     revalidateSite(groupId, subdomain);
     return { ok: true, data: null };
   } catch (err) {
-    return { ok: false, error: errorText(err) };
+    return { ok: false, error: errorText(err, t) };
   }
 }
 
@@ -190,6 +201,7 @@ export async function deleteSiteAction(
   groupId: number,
   subdomain: string,
 ): Promise<SiteActionResult<null>> {
+  const t = await getT();
   try {
     const denied = await guard(groupId, false);
     if (denied) return { ok: false, error: denied };
@@ -197,18 +209,19 @@ export async function deleteSiteAction(
     revalidateSite(groupId, subdomain);
     return { ok: true, data: null };
   } catch (err) {
-    return { ok: false, error: errorText(err) };
+    return { ok: false, error: errorText(err, t) };
   }
 }
 
 export async function sitePreviewTokenAction(
   groupId: number,
 ): Promise<SiteActionResult<{ token: string; site_url: string }>> {
+  const t = await getT();
   try {
     const denied = await guard(groupId, true);
     if (denied) return { ok: false, error: denied };
     return { ok: true, data: await api.sitePreviewToken(groupId) };
   } catch (err) {
-    return { ok: false, error: errorText(err) };
+    return { ok: false, error: errorText(err, t) };
   }
 }

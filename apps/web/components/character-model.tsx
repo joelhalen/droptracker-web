@@ -14,6 +14,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { frameCharacter } from "@/lib/character-framing";
+import { useT } from "@/lib/i18n/areas/players";
 
 /** Space between the player and their pet, as a fraction of the player's height. */
 const PET_GAP = 0.1;
@@ -65,6 +66,7 @@ export function CharacterModel({
   spin = false,
   signalReady = false,
 }: CharacterModelProps) {
+  const t = useT();
   const mountRef = useRef<HTMLDivElement | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -296,7 +298,7 @@ export function CharacterModel({
         style={boxStyle}
         className="text-osrs-parchment-dark/50 flex items-center justify-center text-xs"
       >
-        Model unavailable
+        {t("Model unavailable")}
       </div>
     );
   }

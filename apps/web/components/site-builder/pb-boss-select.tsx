@@ -11,6 +11,7 @@
  */
 import { useEffect, useMemo, useState } from "react";
 import type { PbBossSummary } from "@droptracker/api-types";
+import { useT } from "@/lib/i18n/areas/groups";
 
 export type PbSelection = { npc_id: number; name?: string; team_sizes: string[] };
 
@@ -25,6 +26,7 @@ export function PbBossSelect({
   onChange: (next: PbSelection[]) => void;
   max?: number;
 }) {
+  const t = useT();
   const [index, setIndex] = useState<PbBossSummary[] | null>(null);
   const [query, setQuery] = useState("");
   const [error, setError] = useState(false);
@@ -74,7 +76,7 @@ export function PbBossSelect({
   if (error) {
     return (
       <p className="text-osrs-parchment-dark/70 text-xs">
-        Couldn&apos;t load your clan&apos;s boss list. Save and reopen to retry.
+        {t("Couldn't load your clan's boss list. Save and reopen to retry.")}
       </p>
     );
   }
@@ -83,11 +85,11 @@ export function PbBossSelect({
     <div className="space-y-3">
       <div>
         <span className="text-osrs-parchment-dark/80 mb-1 block text-sm">
-          Bosses to show ({value.length}/{max})
+          {t("Bosses to show ({count}/{max})", { count: value.length, max })}
         </span>
         {value.length === 0 && (
           <p className="text-osrs-parchment-dark/60 mb-2 text-xs">
-            None chosen — the block falls back to your most-contested boss.
+            {t("None chosen — the block falls back to your most-contested boss.")}
           </p>
         )}
         <ul className="space-y-2">
@@ -111,7 +113,7 @@ export function PbBossSelect({
                 {sizes.length > 0 && (
                   <div className="mt-1.5">
                     <span className="text-osrs-parchment-dark/60 mb-1 block text-[11px]">
-                      Team sizes {sel.team_sizes.length === 0 && "(all)"}
+                      {sel.team_sizes.length === 0 ? t("Team sizes (all)") : t("Team sizes")}
                     </span>
                     <div className="flex flex-wrap gap-1">
                       {sizes.map((size) => {
@@ -144,7 +146,7 @@ export function PbBossSelect({
         <div>
           <input
             className="border-osrs-bronze/50 bg-osrs-surface-2 text-osrs-parchment w-full rounded border px-2 py-1.5 text-sm"
-            placeholder={index ? "Search your clan's bosses…" : "Loading bosses…"}
+            placeholder={index ? t("Search your clan's bosses…") : t("Loading bosses…")}
             value={query}
             disabled={!index}
             onChange={(e) => setQuery(e.target.value)}
@@ -160,7 +162,7 @@ export function PbBossSelect({
                   >
                     <span>{b.name}</span>
                     <span className="text-osrs-parchment-dark/50">
-                      {b.player_count} player{b.player_count === 1 ? "" : "s"}
+                      {t.plural(b.player_count, "{count} player", "{count} players")}
                     </span>
                   </button>
                 </li>
@@ -169,7 +171,7 @@ export function PbBossSelect({
           )}
           {index && query && matches.length === 0 && (
             <p className="text-osrs-parchment-dark/60 mt-1 text-xs">
-              No matching boss with recorded times.
+              {t("No matching boss with recorded times.")}
             </p>
           )}
         </div>

@@ -20,8 +20,10 @@ import { isCompetitionKind, isTeamRace } from "@/lib/competition";
 import { eventDetail, eventTeams } from "@/lib/activity/api";
 import { useActivityAuth } from "@/lib/activity/auth-context";
 import { useActivityNav } from "@/lib/activity/nav";
+import { useT } from "@/lib/i18n/areas/activity";
 
 export function ActivityEventTeamsView({ eventId }: { eventId: number }) {
+  const t = useT();
   const nav = useActivityNav();
   const { sessionToken } = useActivityAuth();
   const [loaded, setLoaded] = useState<{ teams: EventTeamsResponse; event: EventDetail } | null>(
@@ -57,9 +59,9 @@ export function ActivityEventTeamsView({ eventId }: { eventId: number }) {
   if (failed) {
     return (
       <div>
-        <BackBar title="Teams" onBack={nav.pop} />
+        <BackBar title={t("Teams")} onBack={nav.pop} />
         <ErrorNote>
-          {failed === "missing" ? "This event doesn't exist." : "Couldn't load the teams."}
+          {failed === "missing" ? t("This event doesn't exist.") : t("Couldn't load the teams.")}
         </ErrorNote>
       </div>
     );
@@ -67,7 +69,7 @@ export function ActivityEventTeamsView({ eventId }: { eventId: number }) {
   if (!loaded) {
     return (
       <div>
-        <BackBar title="Teams" onBack={nav.pop} />
+        <BackBar title={t("Teams")} onBack={nav.pop} />
         <LoadingBlock rows={4} />
       </div>
     );
@@ -79,7 +81,7 @@ export function ActivityEventTeamsView({ eventId }: { eventId: number }) {
   if (isCompetitionKind(event.kind)) {
     return (
       <div>
-        <BackBar title={`Teams — ${event.name}`} onBack={nav.pop} />
+        <BackBar title={t("Teams — {name}", { name: event.name })} onBack={nav.pop} />
         {isTeamRace(event.competition) ? (
           <ActivityCompetitionBoard
             eventId={eventId}
@@ -89,14 +91,14 @@ export function ActivityEventTeamsView({ eventId }: { eventId: number }) {
             showRules={false}
           />
         ) : (
-          <ErrorNote>This race is every player for themselves — there are no teams.</ErrorNote>
+          <ErrorNote>{t("This race is every player for themselves — there are no teams.")}</ErrorNote>
         )}
       </div>
     );
   }
   return (
     <div>
-      <BackBar title={`Teams — ${event.name}`} onBack={nav.pop} />
+      <BackBar title={t("Teams — {name}", { name: event.name })} onBack={nav.pop} />
       <EventTeamsBoard
         eventId={eventId}
         kind={event.kind}

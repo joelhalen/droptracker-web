@@ -4,7 +4,9 @@
  * client-safe (no `lib/auth`, which pulls in server-only modules), so the
  * boundary can call it from a client component and tests can call it directly.
  */
+// i18n-area: common
 import type { Me } from "@droptracker/api-types";
+import { msg } from "@/lib/i18n";
 
 export type ForbiddenCopy = {
   title: string;
@@ -15,9 +17,10 @@ export type ForbiddenCopy = {
 export function forbiddenCopy(pathname: string, me?: Me | null): ForbiddenCopy {
   if (pathname.startsWith("/admin")) {
     return {
-      title: "Staff only",
-      message:
+      title: msg("Staff only"),
+      message: msg(
         "The admin control panel is restricted to DropTracker site staff (superadmins, and developers for the diagnostic pages), and your account doesn't have the required access. If you're looking for your clan's settings, head to your group's admin panel instead.",
+      ),
     };
   }
   const groupAdmin = pathname.match(/^\/groups\/(\d+)\//);
@@ -30,21 +33,23 @@ export function forbiddenCopy(pathname: string, me?: Me | null): ForbiddenCopy {
     const entry = me?.groups.find((g) => g.id === groupId);
     if (entry?.can_manage_events && entry.role === "member") {
       return {
-        title: "Group admins only",
-        message:
+        title: msg("Group admins only"),
+        message: msg(
           "You're an event manager for this group, which lets you create, run and configure its events — but this page belongs to the group's owner and admins. Ask one of them if you need something changed here.",
-        back: { href: `/groups/${groupId}/events`, label: "Go to the group's events" },
+        ),
+        back: { href: `/groups/${groupId}/events`, label: msg("Go to the group's events") },
       };
     }
     return {
-      title: "Group admins only",
-      message:
+      title: msg("Group admins only"),
+      message: msg(
         "Managing this group requires an owner or admin role in it, and your account doesn't have one. If you should have access, ask the group's owner to add you under Authorized users — or, if you administer the clan's Discord server, sign out and back in so your roles refresh.",
-      back: { href: `/groups/${groupId}`, label: "View the group's public page" },
+      ),
+      back: { href: `/groups/${groupId}`, label: msg("View the group's public page") },
     };
   }
   return {
-    title: "Access denied",
-    message: "Your account doesn't have permission to view this page.",
+    title: msg("Access denied"),
+    message: msg("Your account doesn't have permission to view this page."),
   };
 }

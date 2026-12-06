@@ -17,6 +17,12 @@ import type {
   ConquestTile,
   EventTask,
 } from "@droptracker/api-types";
+import type { Translator } from "@/lib/i18n";
+import { makeTranslator } from "@/lib/i18n/core";
+// i18n-area: events
+
+/** English fallback for the helpers below that take an optional translator. */
+const EN = makeTranslator("en", null);
 
 /** Logical canvas the schematic map is drawn on (16:10, matches the preset). */
 export const CONQUEST_CANVAS = { width: 1600, height: 1000 } as const;
@@ -87,25 +93,33 @@ export function fmtPoints(value: number): string {
 export function holdingText(
   team: Pick<ConquestTeam, "holding">,
   mode: ConquestSettings["scoring_mode"],
+  t: Translator = EN,
 ): string {
-  return mode === "hold_time"
-    ? `+${fmtPoints(team.holding)}/h`
-    : `${fmtPoints(team.holding)} if it ended now`;
+  const n = fmtPoints(team.holding);
+  return mode === "hold_time" ? t("+{n}/h", { n }) : t("{n} if it ended now", { n });
 }
 
 /** One-line description of the rules in force. */
-export function settingsSummary(s: ConquestSettings): string {
+export function settingsSummary(s: ConquestSettings, t: Translator = EN): string {
   const scoring =
     s.scoring_mode === "hold_time"
-      ? "Points for every hour a tile is held"
-      : "Only the map at the end counts";
+      ? t("Points for every hour a tile is held")
+      : t("Only the map at the end counts");
   const battles =
     s.battle_mode === "dice"
-      ? `${s.attack_dice} attack dice vs up to ${s.defense_dice} defense dice`
-      : "Each attack removes one defense (no dice)";
+      ? t("{attack} attack dice vs up to {defense} defense dice", {
+          attack: s.attack_dice,
+          defense: s.defense_dice,
+        })
+      : t("Each attack removes one defense (no dice)");
   const fronts =
-    s.attack_range === "adjacent" ? "Attack only tiles next to your own" : "Attack any tile";
-  return `${scoring}. ${fronts}. ${battles}. Defense tops out at ${s.max_defense}.`;
+    s.attack_range === "adjacent" ? t("Attack only tiles next to your own") : t("Attack any tile");
+  return t("{scoring}. {fronts}. {battles}. Defense tops out at {max}.", {
+    scoring,
+    fronts,
+    battles,
+    max: s.max_defense,
+  });
 }
 
 /** The tiles `teamId`'s troops count on right now (fronts, web122a), or
@@ -124,36 +138,59 @@ export function battleText(
   b: ConquestBattle,
   names: Map<number, string>,
   tileLabel: string,
+  t: Translator = EN,
 ): string {
-  const team = b.team_id != null ? (names.get(b.team_id) ?? "A team") : "A team";
+  const team = b.team_id != null ? (names.get(b.team_id) ?? t("A team")) : t("A team");
   const owner =
-    b.owner_before != null ? (names.get(b.owner_before) ?? "a team") : "the neutral garrison";
+    b.owner_before != null
+      ? (names.get(b.owner_before) ?? t("a team"))
+      : t("the neutral garrison");
+  const tile = tileLabel;
+  const before = b.defense_before;
+  const after = b.defense_after;
   switch (b.outcome) {
     case "claim":
-      return `${team} claimed ${tileLabel}`;
+      return t("{team} claimed {tile}", { team, tile });
     case "capture":
-      return `${team} captured ${tileLabel} from ${owner}`;
+      return t("{team} captured {tile} from {owner}", { team, tile, owner });
     case "breach":
-      return `${team} broke through ${tileLabel}'s defenses`;
+      return t("{team} broke through {tile}'s defenses", { team, tile });
     case "attack":
-      return `${team} attacked ${tileLabel} (${owner}): defense ${b.defense_before} to ${b.defense_after}`;
+      return t("{team} attacked {tile} ({owner}): defense {before} to {after}", {
+        team,
+        tile,
+        owner,
+        before,
+        after,
+      });
     case "repelled":
-      return `${owner} held ${tileLabel} against ${team}`;
+      return t("{owner} held {tile} against {team}", { owner, tile, team });
     case "retreat":
-      return `${team}'s defenders fell back to ${tileLabel} (defense ${b.defense_before} to ${b.defense_after})`;
+      return t("{team}'s defenders fell back to {tile} (defense {before} to {after})", {
+        team,
+        tile,
+        before,
+        after,
+      });
     case "adjust": {
-      const who = b.owner_after != null ? (names.get(b.owner_after) ?? "a team") : "nobody";
-      return `An organiser set ${tileLabel} to ${who}`;
+      const who = b.owner_after != null ? (names.get(b.owner_after) ?? t("a team")) : t("nobody");
+      return t("An organiser set {tile} to {who}", { tile, who });
     }
     default:
-      return `${team} reinforced ${tileLabel}`;
+      return t("{team} reinforced {tile}", { team, tile });
   }
 }
 
 /** "6 · 3 vs 5" for rows that rolled dice, else null. */
-export function diceText(b: Pick<ConquestBattle, "attack_dice" | "defense_dice">): string | null {
+export function diceText(
+  b: Pick<ConquestBattle, "attack_dice" | "defense_dice">,
+  t: Translator = EN,
+): string | null {
   if (!b.attack_dice.length) return null;
-  return `${b.attack_dice.join(" · ")} vs ${b.defense_dice.join(" · ")}`;
+  return t("{attack} vs {defense}", {
+    attack: b.attack_dice.join(" · "),
+    defense: b.defense_dice.join(" · "),
+  });
 }
 
 /** Team id → colour for the map: the team's own colour, else the palette
@@ -236,20 +273,33 @@ export function tilesToControl<T extends StandingTile>(tiles: T[], teamId: numbe
 }
 
 /** One plain line on where a region stands. No em-dashes (site copy). */
-export function regionStatusText(standing: RegionStanding, names: Map<number, string>): string {
-  const name = (id: number) => names.get(id) ?? "A team";
+export function regionStatusText(
+  standing: RegionStanding,
+  names: Map<number, string>,
+  t: Translator = EN,
+): string {
+  const name = (id: number) => names.get(id) ?? t("A team");
   const { total, counts, controller, leader } = standing;
-  if (!total) return "No tiles to hold here.";
-  if (controller != null) return `${name(controller)} controls it, all ${total} tiles.`;
-  if (!counts.length) return `Unclaimed. Hold all ${total} tiles to take control.`;
+  if (!total) return t("No tiles to hold here.");
+  if (controller != null) return t("{team} controls it, all {total} tiles.", { team: name(controller), total });
+  if (!counts.length) return t("Unclaimed. Hold all {total} tiles to take control.", { total });
   if (leader != null) {
     const have = counts[0]!.tiles;
     const need = total - have;
-    return `${name(leader)} leads with ${have} of ${total}, ${need} more to take control.`;
+    return t("{team} leads with {have} of {total}, {need} more to take control.", {
+      team: name(leader),
+      have,
+      total,
+      need,
+    });
   }
   const tiedAt = counts[0]!.tiles;
   const tiedNames = counts.filter((c) => c.tiles === tiedAt).map((c) => name(c.teamId));
-  return `Contested: ${tiedNames.join(", ")} hold ${tiedAt} of ${total} each.`;
+  return t("Contested: {teams} hold {have} of {total} each.", {
+    teams: tiedNames.join(", "),
+    have: tiedAt,
+    total,
+  });
 }
 
 /** What control is worth, in the event's scoring terms. */
@@ -257,11 +307,17 @@ export function regionBonusText(
   bonus: number,
   mode: ConquestSettings["scoring_mode"],
   total: number,
+  t: Translator = EN,
 ): string {
-  const pts = `${fmtPoints(bonus)} ${bonus === 1 ? "point" : "points"}`;
-  return mode === "hold_time"
-    ? `Hold all ${total} for +${pts} an hour.`
-    : `Hold all ${total} at the end for +${pts}.`;
+  const n = fmtPoints(bonus);
+  if (mode === "hold_time") {
+    return bonus === 1
+      ? t("Hold all {total} for +{n} point an hour.", { total, n })
+      : t("Hold all {total} for +{n} points an hour.", { total, n });
+  }
+  return bonus === 1
+    ? t("Hold all {total} at the end for +{n} point.", { total, n })
+    : t("Hold all {total} at the end for +{n} points.", { total, n });
 }
 
 /* ── The designer's draft model ─────────────────────────────────────────── */
@@ -546,29 +602,33 @@ export function draftToInput(draft: ConquestDraft, revision: number): ConquestMa
 }
 
 /** Problems the server would 422 on, found before saving. */
-export function draftProblems(draft: ConquestDraft): string[] {
+export function draftProblems(draft: ConquestDraft, t: Translator = EN): string[] {
   const out: string[] = [];
   const used = new Map<number, string>();
   for (const r of draft.regions) {
-    if (!r.name.trim()) out.push("Every region needs a name.");
+    if (!r.name.trim()) out.push(t("Every region needs a name."));
   }
   const homes = new Map<number, string>();
-  for (const t of draft.tiles) {
-    if (t.home_team_id == null) continue;
-    if (homes.has(t.home_team_id)) out.push("A team can only have one home tile.");
-    homes.set(t.home_team_id, t.key);
+  for (const tile of draft.tiles) {
+    if (tile.home_team_id == null) continue;
+    if (homes.has(tile.home_team_id)) out.push(t("A team can only have one home tile."));
+    homes.set(tile.home_team_id, tile.key);
   }
-  for (const t of draft.tiles) {
-    if (!t.label.trim()) out.push("Every tile needs a name.");
-    if (t.kind === "normal" && t.rules.length === 0) {
-      out.push(`${t.label || "A tile"} has nothing that earns troops.`);
+  for (const tile of draft.tiles) {
+    if (!tile.label.trim()) out.push(t("Every tile needs a name."));
+    if (tile.kind === "normal" && tile.rules.length === 0) {
+      out.push(
+        tile.label
+          ? t("{tile} has nothing that earns troops.", { tile: tile.label })
+          : t("A tile has nothing that earns troops."),
+      );
     }
-    for (const rule of t.rules) {
+    for (const rule of tile.rules) {
       const other = used.get(rule.task_id);
-      if (other != null && other !== t.key) {
-        out.push(`${rule.label} drives two tiles. A task can drive only one.`);
+      if (other != null && other !== tile.key) {
+        out.push(t("{task} drives two tiles. A task can drive only one.", { task: rule.label }));
       }
-      used.set(rule.task_id, t.key);
+      used.set(rule.task_id, tile.key);
     }
   }
   return [...new Set(out)];
@@ -613,10 +673,13 @@ export function presetSelectionBody(
 export function presetSelectionText(
   regions: ConquestPresetRegion[],
   picked: ReadonlySet<string>,
+  t: Translator = EN,
 ): string {
-  const tiles = regions.reduce((n, r) => n + r.tiles.filter((t) => picked.has(t.key)).length, 0);
-  const inUse = regions.filter((r) => r.tiles.some((t) => picked.has(t.key))).length;
-  return `${tiles} tile${tiles === 1 ? "" : "s"} in ${inUse} region${inUse === 1 ? "" : "s"}`;
+  const tiles = regions.reduce((n, r) => n + r.tiles.filter((tile) => picked.has(tile.key)).length, 0);
+  const inUse = regions.filter((r) => r.tiles.some((tile) => picked.has(tile.key))).length;
+  return t.plural(tiles, "{count} tile in {regions}", "{count} tiles in {regions}", {
+    regions: t.plural(inUse, "{count} region", "{count} regions"),
+  });
 }
 
 /** The troop cost suggested for a map of `tileCount` tiles (the server sizes

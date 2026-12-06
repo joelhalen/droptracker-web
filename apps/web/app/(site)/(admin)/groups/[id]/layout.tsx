@@ -7,6 +7,8 @@ import { requireUser, canAdminGroup, canManageEvents, isGroupOwnerless } from "@
 import { hasEntitlement } from "@/lib/entitlements";
 import { TabNavShell, type NavArea, type NavTab } from "@/components/tab-nav";
 import { Alert, NameTile, SubscriptionStatusBadge, TierBadge } from "@/components/ui";
+import { rich } from "@/lib/i18n";
+import { getT } from "@/lib/i18n/server";
 
 type Params = Promise<{ id: string }>;
 
@@ -38,6 +40,7 @@ export default async function GroupAdminLayout({
   if (!isAdmin && !canManageEvents(user, groupId)) forbidden();
 
   const group = await api.group(groupId);
+  const t = await getT();
   // Tier badge in the admin header — makes the group's plan visible from every
   // admin tab. Best-effort: header still renders if the billing API is down.
   // The manual-review pending count drives the Submissions tab badge (small
@@ -54,7 +57,7 @@ export default async function GroupAdminLayout({
 
   const eventsTab: NavTab = {
     href: `/groups/${groupId}/events`,
-    label: "Events",
+    label: t("Events"),
     matchPrefix: true,
     locked: !hasEntitlement(subscription, "events", { isSuperadmin: user.is_superadmin }),
   };
@@ -63,14 +66,14 @@ export default async function GroupAdminLayout({
   // group-admin tabs are hidden and their pages 403.
   const tabs: NavTab[] = isAdmin
     ? [
-        { href: `/groups/${groupId}/admin`, label: "Overview" },
-        { href: `/groups/${groupId}/settings`, label: "Settings" },
+        { href: `/groups/${groupId}/admin`, label: t("Overview") },
+        { href: `/groups/${groupId}/settings`, label: t("Settings") },
         // The recap designer (web154a): what the monthly card shows, and
         // whether it waits for an admin before posting.
-        { href: `/groups/${groupId}/recaps`, label: "Recaps" },
+        { href: `/groups/${groupId}/recaps`, label: t("Recaps") },
         {
           href: `/groups/${groupId}/embeds`,
-          label: "Embeds",
+          label: t("Embeds"),
           // Open on any plan with either perk: the Footer tab is on every paid plan.
           locked:
             !hasEntitlement(subscription, "custom_embeds", { isSuperadmin: user.is_superadmin }) &&
@@ -78,12 +81,12 @@ export default async function GroupAdminLayout({
         },
         {
           href: `/groups/${groupId}/hall-of-fame`,
-          label: "Hall of Fame",
+          label: t("Hall of Fame"),
           locked: !hasEntitlement(subscription, "hall_of_fame", { isSuperadmin: user.is_superadmin }),
         },
         {
           href: `/groups/${groupId}/bot`,
-          label: "Bot appearance",
+          label: t("Bot appearance"),
           locked: !hasEntitlement(subscription, "custom_bot_profile", { isSuperadmin: user.is_superadmin }),
         },
         // Not locked: claiming an address and pointing it at your Discord or
@@ -91,21 +94,21 @@ export default async function GroupAdminLayout({
         // which is upsold inside the tab.
         // Not locked: anyone can design and preview; publishing is the
         // custom_site perk, upsold inside the builder.
-        { href: `/groups/${groupId}/page-builder`, label: "Page design" },
-        { href: `/groups/${groupId}/website`, label: "Website" },
-        { href: `/groups/${groupId}/announcements`, label: "Announcements" },
-        { href: `/groups/${groupId}/members`, label: "Members" },
+        { href: `/groups/${groupId}/page-builder`, label: t("Page design") },
+        { href: `/groups/${groupId}/website`, label: t("Website") },
+        { href: `/groups/${groupId}/announcements`, label: t("Announcements") },
+        { href: `/groups/${groupId}/members`, label: t("Members") },
         {
           href: `/groups/${groupId}/submissions`,
-          label: "Submissions",
+          label: t("Submissions"),
           badge: manualQueue?.pending_count ?? 0,
         },
-        { href: `/groups/${groupId}/bank`, label: "Bank", badge: bank?.pending_count ?? 0 },
+        { href: `/groups/${groupId}/bank`, label: t("Bank"), badge: bank?.pending_count ?? 0 },
         // Route kept as /authorized so existing links and bookmarks survive;
         // the tab covers the owner seat and the Discord policy now, not just a
         // flat list of authorized users.
-        { href: `/groups/${groupId}/authorized`, label: "Roles & access" },
-        { href: `/groups/${groupId}/event-managers`, label: "Event managers" },
+        { href: `/groups/${groupId}/authorized`, label: t("Roles & access") },
+        { href: `/groups/${groupId}/event-managers`, label: t("Event managers") },
         eventsTab,
         {
           // /points/manage, not /points: the XF-era /groups/:id/points URL was
@@ -113,12 +116,12 @@ export default async function GroupAdminLayout({
           // browsers cache permanent redirects — a tab pointing at /points would
           // silently bounce those visitors back to the profile forever.
           href: `/groups/${groupId}/points/manage`,
-          label: "Points",
+          label: t("Points"),
           locked: !hasEntitlement(subscription, "custom_points", { isSuperadmin: user.is_superadmin }),
         },
-        { href: `/groups/${groupId}/subscription`, label: "Subscription" },
-        { href: `/groups/${groupId}/diagnostics`, label: "Diagnostics" },
-        { href: `/groups/${groupId}/api`, label: "API access" },
+        { href: `/groups/${groupId}/subscription`, label: t("Subscription") },
+        { href: `/groups/${groupId}/diagnostics`, label: t("Diagnostics") },
+        { href: `/groups/${groupId}/api`, label: t("API access") },
       ]
     : [eventsTab];
 
@@ -126,25 +129,25 @@ export default async function GroupAdminLayout({
      them grouped by what they're for: six areas on top, the current area's
      tabs underneath. Every tab above is still here, and still in the
      breadcrumb dropdown on event pages. */
-  const byPath = (path: string) => tabs.find((t) => t.href === `/groups/${groupId}/${path}`);
+  const byPath = (path: string) => tabs.find((tab) => tab.href === `/groups/${groupId}/${path}`);
   const area = (label: string, paths: string[]): NavArea => ({
     label,
-    tabs: paths.map(byPath).filter((t): t is NavTab => t != null),
+    tabs: paths.map(byPath).filter((tab): tab is NavTab => tab != null),
   });
   const areas: NavArea[] | undefined = isAdmin
     ? [
-        area("Overview", ["admin"]),
-        area("Settings", ["settings", "recaps", "embeds"]),
-        area("Members", ["members", "submissions", "authorized", "event-managers"]),
-        area("Activities", ["events", "points/manage", "hall-of-fame", "announcements", "bank"]),
-        area("Branding", ["page-builder", "website", "bot"]),
-        area("Plan & tools", ["subscription", "diagnostics", "api"]),
+        area(t("Overview"), ["admin"]),
+        area(t("Settings"), ["settings", "recaps", "embeds"]),
+        area(t("Members"), ["members", "submissions", "authorized", "event-managers"]),
+        area(t("Activities"), ["events", "points/manage", "hall-of-fame", "announcements", "bank"]),
+        area(t("Branding"), ["page-builder", "website", "bot"]),
+        area(t("Plan & tools"), ["subscription", "diagnostics", "api"]),
       ]
     : undefined;
   // A tab added above but not placed in an area must not become unreachable.
   if (areas) {
-    const placed = new Set(areas.flatMap((a) => a.tabs.map((t) => t.href)));
-    areas[areas.length - 1]!.tabs.push(...tabs.filter((t) => !placed.has(t.href)));
+    const placed = new Set(areas.flatMap((a) => a.tabs.map((tab) => tab.href)));
+    areas[areas.length - 1]!.tabs.push(...tabs.filter((tab) => !placed.has(tab.href)));
   }
 
   return (
@@ -158,12 +161,12 @@ export default async function GroupAdminLayout({
         </Link>
         <div className="mt-2 flex flex-wrap items-center gap-3">
           <NameTile name={group.name} />
-          <h1 className="text-osrs-gold text-2xl font-bold">Manage {group.name}</h1>
+          <h1 className="text-osrs-gold text-2xl font-bold">{t("Manage {name}", { name: group.name })}</h1>
           {subscription && (
             <span className="flex items-center gap-1.5">
               <TierBadge
                 tierKey={subscription.tier_key}
-                name={tiers.find((t) => t.key === subscription.tier_key)?.name}
+                name={tiers.find((tier) => tier.key === subscription.tier_key)?.name}
               />
               {subscription.status !== "none" && subscription.status !== "active" && (
                 <SubscriptionStatusBadge status={subscription.status} />
@@ -172,8 +175,8 @@ export default async function GroupAdminLayout({
           )}
         </div>
         <p className="text-osrs-parchment-dark/70 mt-1 text-sm">
-          {group.member_count} member{group.member_count === 1 ? "" : "s"}
-          {group.global_rank != null && <> · Global rank #{group.global_rank}</>}
+          {t.plural(group.member_count, "{count} member", "{count} members")}
+          {group.global_rank != null && <> · {t("Global rank #{rank}", { rank: group.global_rank })}</>}
           {isAdmin && (
             <>
               {" · "}
@@ -181,7 +184,7 @@ export default async function GroupAdminLayout({
                 href={`/feedback?group=${groupId}` as Route}
                 className="hover:text-osrs-gold-bright underline"
               >
-                Share feedback
+                {t("Share feedback")}
               </Link>
             </>
           )}
@@ -196,11 +199,17 @@ export default async function GroupAdminLayout({
           on every admin tab so it can't be missed. */}
       {isAdmin && isGroupOwnerless(user, groupId) && (
         <Alert variant="info">
-          This group has no owner, so nobody can currently add or remove admins.{" "}
-          <Link href={`/groups/${groupId}/authorized`} className="underline">
-            Claim ownership on the Roles &amp; access tab
-          </Link>
-          .
+          {rich(
+            t,
+            "This group has no owner, so nobody can currently add or remove admins. <a>Claim ownership on the Roles & access tab</a>.",
+            {
+              a: (c) => (
+                <Link href={`/groups/${groupId}/authorized`} className="underline">
+                  {c}
+                </Link>
+              ),
+            },
+          )}
         </Alert>
       )}
 
@@ -215,7 +224,7 @@ export default async function GroupAdminLayout({
           href: `/groups/${groupId}/events`,
           // An event manager only has the Events tab, so there is nothing to
           // drop down — and /admin would 403 for them.
-          root: isAdmin ? { href: `/groups/${groupId}/admin`, label: "Dashboard" } : undefined,
+          root: isAdmin ? { href: `/groups/${groupId}/admin`, label: t("Dashboard") } : undefined,
         }}
       >
         <div>{children}</div>

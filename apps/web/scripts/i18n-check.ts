@@ -117,6 +117,59 @@ for (const dir of SCAN_DIRS) {
   }
 }
 
+// ---- registries ------------------------------------------------------------
+// Shared registries in packages/api-types (group settings, premium features,
+// …) hold labels the UI renders with t(field.label). Their `label`, `help`,
+// `description` and `placeholder` strings count as used, and must be
+// translated in the area named here (where their components look them up).
+const REGISTRIES: Record<string, Area> = {
+  "group-config.ts": "groups",
+  "group-stats.ts": "groups",
+  "rank-roles.ts": "groups",
+  "recap-design.ts": "groups",
+  "page-layouts.ts": "groups",
+  "sites.ts": "groups",
+  "popup-notices.ts": "groups",
+  "entitlements.ts": "account",
+  "tier-flair.ts": "account",
+  // Files whose label maps / messages use a local msg() or an optional t:
+  "pvp.ts": "groups",
+  "group-bank.ts": "groups",
+  "index.ts": "groups",
+  "member-messages.ts": "account",
+};
+const REGISTRY_PROPS = new Set(["label", "help", "description", "placeholder"]);
+const REG_DIR = join(ROOT, "..", "..", "packages", "api-types", "src");
+for (const [name, area] of Object.entries(REGISTRIES)) {
+  const file = join(REG_DIR, name);
+  if (!existsSync(file)) continue;
+  const src = readFileSync(file, "utf8");
+  const sf = ts.createSourceFile(file, src, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+  const rel = relative(ROOT, file);
+  const visit = (node: ts.Node) => {
+    if (
+      ts.isPropertyAssignment(node) &&
+      (ts.isIdentifier(node.name) || ts.isStringLiteral(node.name)) &&
+      REGISTRY_PROPS.has(node.name.text)
+    ) {
+      const k = literal(node.initializer as ts.Expression);
+      if (k && /[a-zA-Z]{2}/.test(k)) {
+        uses.push({ key: k, file: rel, line: sf.getLineAndCharacterOfPosition(node.getStart()).line + 1, areas: [area] });
+      }
+    }
+    if (
+      ts.isCallExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      (node.expression.text === "msg" || node.expression.text === "t")
+    ) {
+      const k = literal(node.arguments[0]);
+      if (k) uses.push({ key: k, file: rel, line: sf.getLineAndCharacterOfPosition(node.getStart()).line + 1, areas: [area] });
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sf);
+}
+
 // ---- dictionaries ----------------------------------------------------------
 const dictPath = (a: Area) => join(ROOT, "locales", "nl", `${a}.json`);
 const dicts = Object.fromEntries(

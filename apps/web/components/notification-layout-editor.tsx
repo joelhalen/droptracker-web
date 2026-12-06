@@ -45,6 +45,8 @@ import { renderNotificationPreview, sampleMap } from "@/lib/components-v2";
 import { startingPointReach, type StartingPointUsage } from "@/lib/notification-defaults";
 import { Alert, Card, fieldInputClass } from "@/components/ui";
 import { MessageStyleChooser } from "@/components/message-style";
+import { msg, rich } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/groups";
 
 export type NotificationLayoutScope =
   | { kind: "group"; groupId: number }
@@ -67,11 +69,11 @@ type BlockDraft = {
 type Draft = { accent: string; blocks: BlockDraft[] };
 
 const BLOCK_LABELS: Record<BlockType, string> = {
-  text: "Text",
-  section: "Text + thumbnail",
-  separator: "Divider",
-  media: "Images",
-  buttons: "Buttons",
+  text: msg("Text"),
+  section: msg("Text + thumbnail"),
+  separator: msg("Divider"),
+  media: msg("Images"),
+  buttons: msg("Buttons"),
 };
 
 const ADDABLE: BlockType[] = ["text", "section", "separator", "media", "buttons"];
@@ -146,13 +148,19 @@ function toInput(draft: Draft, active: boolean): NotificationLayoutInput {
 type PreviewMode = "sample" | "sparse" | "raw";
 
 const PREVIEW_MODES: { key: PreviewMode; label: string; hint: string }[] = [
-  { key: "sample", label: "Typical", hint: "Every value filled in." },
+  { key: "sample", label: msg("Typical"), hint: msg("Every value filled in.") },
   {
     key: "sparse",
-    label: "No images or extras",
-    hint: "What a member sees when they sent no screenshot, have no character render and earned no points.",
+    label: msg("No images or extras"),
+    hint: msg(
+      "What a member sees when they sent no screenshot, have no character render and earned no points.",
+    ),
   },
-  { key: "raw", label: "Raw tokens", hint: "The template as written, nothing substituted." },
+  {
+    key: "raw",
+    label: msg("Raw tokens"),
+    hint: msg("The template as written, nothing substituted."),
+  },
 ];
 
 function NotificationPreview({
@@ -164,6 +172,7 @@ function NotificationPreview({
   typeMeta: NotificationLayoutTypeMeta | undefined;
   mode: PreviewMode;
 }) {
+  const t = useT();
   const substitute = mode !== "raw";
   const samples = useMemo(
     () => sampleMap(typeMeta?.tokens ?? [], mode === "sparse"),
@@ -181,7 +190,7 @@ function NotificationPreview({
   if (!draft.blocks.length) {
     return (
       <DiscordMessageFrame accent={accent}>
-        <div className="text-sm italic text-[#949ba4]">Add blocks to build this message.</div>
+        <div className="text-sm italic text-[#949ba4]">{t("Add blocks to build this message.")}</div>
       </DiscordMessageFrame>
     );
   }
@@ -189,8 +198,9 @@ function NotificationPreview({
   if (!blocks.length) {
     return (
       <Alert variant="info">
-        Nothing in this layout resolves for this case, so the notification would fall back to the
-        embed. Keep at least one line whose values are always present.
+        {t(
+          "Nothing in this layout resolves for this case, so the notification would fall back to the embed. Keep at least one line whose values are always present.",
+        )}
       </Alert>
     );
   }
@@ -284,6 +294,7 @@ function BlockForm({
   onMove: (dir: -1 | 1) => void;
   onRemove: () => void;
 }) {
+  const t = useT();
   const maxTextLen = limits.max_text_len ?? 3500;
   const maxMedia = limits.max_media_items ?? 10;
   const maxButtons = limits.max_buttons ?? 5;
@@ -295,7 +306,7 @@ function BlockForm({
     <div className="border-osrs-bronze/25 rounded border p-2">
       <div className="mb-2 flex items-center gap-2">
         <span className="text-osrs-gold-bright text-xs font-semibold">
-          {BLOCK_LABELS[block.type]}
+          {t(BLOCK_LABELS[block.type])}
         </span>
         <span className="grow" />
         <button
@@ -303,7 +314,7 @@ function BlockForm({
           disabled={index === 0}
           onClick={() => onMove(-1)}
           className="text-osrs-parchment-dark/70 hover:text-osrs-parchment px-1 text-sm disabled:opacity-30"
-          aria-label="Move block up"
+          aria-label={t("Move block up")}
         >
           ↑
         </button>
@@ -312,7 +323,7 @@ function BlockForm({
           disabled={index === count - 1}
           onClick={() => onMove(1)}
           className="text-osrs-parchment-dark/70 hover:text-osrs-parchment px-1 text-sm disabled:opacity-30"
-          aria-label="Move block down"
+          aria-label={t("Move block down")}
         >
           ↓
         </button>
@@ -320,7 +331,7 @@ function BlockForm({
           type="button"
           onClick={onRemove}
           className="text-osrs-red/80 hover:text-osrs-red px-1 text-sm"
-          aria-label="Remove block"
+          aria-label={t("Remove block")}
         >
           ✕
         </button>
@@ -334,9 +345,9 @@ function BlockForm({
             rows={block.type === "section" ? 4 : 2}
             onChange={(e) => onChange({ content: e.target.value })}
             className={`${fieldInputClass} w-full`}
-            placeholder={
-              "# Big, ### small, -# subtext, **markdown**, {tokens}…\nA line with an unfilled {token} is dropped."
-            }
+            placeholder={t(
+              "# Big, ### small, -# subtext, **markdown**, {tokens}…\nA line with an unfilled {token} is dropped.",
+            )}
           />
           {block.type === "section" && (
             <input
@@ -345,7 +356,7 @@ function BlockForm({
               maxLength={500}
               onChange={(e) => onChange({ thumbnail: e.target.value })}
               className={`${fieldInputClass} mt-2 w-full`}
-              placeholder="Thumbnail URL or token, e.g. {gear_image_url}"
+              placeholder={t("Thumbnail URL or token, e.g. {token}", { token: "{gear_image_url}" })}
             />
           )}
         </>
@@ -360,7 +371,7 @@ function BlockForm({
               onChange={(e) => onChange({ divider: e.target.checked })}
               className="accent-osrs-gold"
             />
-            Draw a line
+            {t("Draw a line")}
           </label>
           <label className="text-osrs-parchment-dark/80 flex items-center gap-1 text-xs">
             <input
@@ -369,7 +380,7 @@ function BlockForm({
               onChange={(e) => onChange({ largeGap: e.target.checked })}
               className="accent-osrs-gold"
             />
-            Large gap
+            {t("Large gap")}
           </label>
         </div>
       )}
@@ -386,13 +397,13 @@ function BlockForm({
                   onChange({ urls: block.urls.map((u, j) => (j === i ? e.target.value : u)) })
                 }
                 className={`${fieldInputClass} w-full`}
-                placeholder="https://… or {image_url}"
+                placeholder={t("https://… or {token}", { token: "{image_url}" })}
               />
               <button
                 type="button"
                 onClick={() => onChange({ urls: block.urls.filter((_, j) => j !== i) })}
                 className="text-osrs-red/80 hover:text-osrs-red shrink-0 text-sm"
-                aria-label={`Remove image ${i + 1}`}
+                aria-label={t("Remove image {n}", { n: i + 1 })}
               >
                 ✕
               </button>
@@ -404,10 +415,12 @@ function BlockForm({
             onClick={() => onChange({ urls: [...block.urls, ""] })}
             className="border-osrs-bronze/40 hover:bg-osrs-bronze/30 rounded border px-2 py-1 text-xs disabled:opacity-40"
           >
-            + Add image
+            {t("+ Add image")}
           </button>
           <p className="text-osrs-parchment-dark/50 text-xs">
-            Images whose token has no value are left out; if none are left, the whole gallery is.
+            {t(
+              "Images whose token has no value are left out; if none are left, the whole gallery is.",
+            )}
           </p>
         </div>
       )}
@@ -422,7 +435,7 @@ function BlockForm({
                 maxLength={limits.max_label_len ?? 80}
                 onChange={(e) => updateButton(i, { label: e.target.value })}
                 className={`${fieldInputClass} w-32 grow`}
-                placeholder="Label"
+                placeholder={t("Label")}
               />
               <input
                 type="text"
@@ -430,13 +443,13 @@ function BlockForm({
                 maxLength={500}
                 onChange={(e) => updateButton(i, { url: e.target.value })}
                 className={`${fieldInputClass} w-40 grow-[2]`}
-                placeholder="https://… or {video_url}"
+                placeholder={t("https://… or {token}", { token: "{video_url}" })}
               />
               <button
                 type="button"
                 onClick={() => onChange({ buttons: block.buttons.filter((_, j) => j !== i) })}
                 className="text-osrs-red/80 hover:text-osrs-red shrink-0 text-sm"
-                aria-label={`Remove button ${i + 1}`}
+                aria-label={t("Remove button {n}", { n: i + 1 })}
               >
                 ✕
               </button>
@@ -448,7 +461,7 @@ function BlockForm({
             onClick={() => onChange({ buttons: [...block.buttons, { label: "", url: "" }] })}
             className="border-osrs-bronze/40 hover:bg-osrs-bronze/30 rounded border px-2 py-1 text-xs disabled:opacity-40"
           >
-            + Add button
+            {t("+ Add button")}
           </button>
         </div>
       )}
@@ -468,17 +481,18 @@ export function NotificationLayoutEditor({
   entries: NotificationLayoutEntry[];
   meta: NotificationLayoutMeta;
 }) {
+  const t = useT();
   const staff = scope.kind === "defaults";
   const orderedTypes = useMemo(
-    () => meta.types.filter((t) => initialEntries.some((e) => e.notification_type === t.key)),
+    () => meta.types.filter((type) => initialEntries.some((e) => e.notification_type === type.key)),
     [meta, initialEntries],
   );
   const groups = useMemo(() => {
     const out: { group: string; types: NotificationLayoutTypeMeta[] }[] = [];
-    for (const t of orderedTypes) {
-      const bucket = out.find((g) => g.group === t.group);
-      if (bucket) bucket.types.push(t);
-      else out.push({ group: t.group, types: [t] });
+    for (const type of orderedTypes) {
+      const bucket = out.find((g) => g.group === type.group);
+      if (bucket) bucket.types.push(type);
+      else out.push({ group: type.group, types: [type] });
     }
     return out;
   }, [orderedTypes]);
@@ -499,11 +513,11 @@ export function NotificationLayoutEditor({
   const entry = entries.get(selected);
   const hasSaved = Boolean(entry?.custom);
   const isLive = Boolean(entry?.active);
-  const typeMeta = orderedTypes.find((t) => t.key === selected);
+  const typeMeta = orderedTypes.find((type) => type.key === selected);
   const maxBlocks = meta.limits.max_blocks ?? 30;
 
   const selectType = (key: string) => {
-    if (dirty && !window.confirm("Discard unsaved changes to this layout?")) return;
+    if (dirty && !window.confirm(t("Discard unsaved changes to this layout?"))) return;
     setSelected(key);
     const e = entries.get(key);
     setDraft(draftFrom(e?.custom ?? e?.default ?? null));
@@ -537,7 +551,7 @@ export function NotificationLayoutEditor({
   /** Save the draft; `active` decides whether members see it. */
   const persist = (active: boolean, successText: string) => {
     if (!draft.blocks.length) {
-      setMessage({ tone: "error", text: "The layout needs at least one block." });
+      setMessage({ tone: "error", text: t("The layout needs at least one block.") });
       return;
     }
     startTransition(async () => {
@@ -575,28 +589,29 @@ export function NotificationLayoutEditor({
       staff
         ? "Saved — groups start from this layout when they switch this type to components."
         : isLive
-          ? "Saved — members are seeing this now."
-          : "Saved as a draft. Nothing has changed for your members yet.",
+          ? t("Saved — members are seeing this now.")
+          : t("Saved as a draft. Nothing has changed for your members yet."),
     );
 
   const goLive = () => {
     if (
       !window.confirm(
-        `Send every ${typeMeta?.label.toLowerCase() ?? selected} notification as components ` +
-          "from now on? Every member of your group will see the blocks below instead of the " +
-          "embed. You can switch back at any time.",
+        t(
+          "Send every {type} notification as components from now on? Every member of your group will see the blocks below instead of the embed. You can switch back at any time.",
+          { type: typeMeta?.label.toLowerCase() ?? selected },
+        ),
       )
     )
       return;
-    persist(true, "Switched over — this type now sends as components.");
+    persist(true, t("Switched over — this type now sends as components."));
   };
 
-  const goDraft = () => persist(false, "Switched back to the embed. Your layout is kept.");
+  const goDraft = () => persist(false, t("Switched back to the embed. Your layout is kept."));
 
   const revert = () => {
     const prompt = staff
       ? "Delete this starting layout? Groups start from the built-in one again."
-      : "Delete this layout and go back to the embed template?";
+      : t("Delete this layout and go back to the embed template?");
     if (!window.confirm(prompt)) return;
     startTransition(async () => {
       try {
@@ -620,7 +635,7 @@ export function NotificationLayoutEditor({
           tone: "success",
           text: staff
             ? "Deleted — groups start from the built-in layout again."
-            : "Deleted — this type sends its embed again.",
+            : t("Deleted — this type sends its embed again."),
         });
       } catch (err) {
         setMessage({ tone: "error", text: getErrorMessage(err) });
@@ -643,20 +658,20 @@ export function NotificationLayoutEditor({
             <span className="text-osrs-parchment-dark/50 w-24 shrink-0 text-[11px] tracking-wide uppercase">
               {group}
             </span>
-            {types.map((t) => {
-              const e = entries.get(t.key);
+            {types.map((type) => {
+              const e = entries.get(type.key);
               return (
                 <button
-                  key={t.key}
+                  key={type.key}
                   type="button"
-                  onClick={() => selectType(t.key)}
+                  onClick={() => selectType(type.key)}
                   className={`rounded px-2.5 py-1 text-sm transition-colors ${
-                    t.key === selected
+                    type.key === selected
                       ? "bg-osrs-bronze text-osrs-parchment"
                       : "hover:bg-osrs-bronze/30 text-osrs-parchment-dark/80"
                   }`}
                 >
-                  {t.label}
+                  {type.label}
                   {staff ? (
                     e?.custom ? (
                       <span className="text-osrs-gold-bright ml-1" title="Starting layout edited">
@@ -664,13 +679,13 @@ export function NotificationLayoutEditor({
                       </span>
                     ) : null
                   ) : e?.active ? (
-                    <span className="text-osrs-green ml-1" title="Sending as components">
+                    <span className="text-osrs-green ml-1" title={t("Sending as components")}>
                       ●
                     </span>
                   ) : e?.custom ? (
                     <span
                       className="text-osrs-gold-bright ml-1"
-                      title="Sending the embed — an unused layout is saved here"
+                      title={t("Sending the embed — an unused layout is saved here")}
                     >
                       ○
                     </span>
@@ -700,14 +715,17 @@ export function NotificationLayoutEditor({
           <p className="text-osrs-parchment-dark/60 text-xs">
             {typeMeta?.description}{" "}
             {isLive
-              ? "Currently sent as components."
+              ? t("Currently sent as components.")
               : hasSaved
-                ? "Currently sent as an embed; the layout saved here is not in use."
-                : "Currently sent as an embed. The blocks below start as a copy of that embed, so you can switch over and adjust from there."}
+                ? t("Currently sent as an embed; the layout saved here is not in use.")
+                : t(
+                    "Currently sent as an embed. The blocks below start as a copy of that embed, so you can switch over and adjust from there.",
+                  )}
           </p>
           <p className="text-osrs-parchment-dark/50 text-xs">
-            A green ● marks a type sent as components; a gold ○ marks one with a saved layout that
-            is not in use.
+            {t(
+              "A green ● marks a type sent as components; a gold ○ marks one with a saved layout that is not in use.",
+            )}
           </p>
         </>
       )}
@@ -719,7 +737,7 @@ export function NotificationLayoutEditor({
         <Card padding="p-5" className="space-y-4">
           <div>
             <label className="text-osrs-parchment mb-1 block text-sm font-medium">
-              Accent color
+              {t("Accent color")}
             </label>
             <div className="flex items-center gap-2">
               <input
@@ -727,14 +745,14 @@ export function NotificationLayoutEditor({
                 value={/^#[0-9a-fA-F]{6}$/.test(draft.accent) ? draft.accent : "#1e1f22"}
                 onChange={(e) => update((d) => ({ ...d, accent: e.target.value }))}
                 className="border-osrs-bronze/40 h-9 w-10 cursor-pointer rounded border bg-transparent"
-                aria-label="Accent color"
+                aria-label={t("Accent color")}
               />
               <input
                 type="text"
                 value={draft.accent}
                 onChange={(e) => update((d) => ({ ...d, accent: e.target.value }))}
                 className={`${fieldInputClass} w-full`}
-                placeholder="#c8aa6e (blank = none)"
+                placeholder={t("#c8aa6e (blank = none)")}
               />
             </div>
           </div>
@@ -742,21 +760,21 @@ export function NotificationLayoutEditor({
           <div>
             <div className="mb-2 flex items-center justify-between">
               <span className="text-osrs-parchment text-sm font-medium">
-                Blocks
+                {t("Blocks")}
                 <span className="text-osrs-parchment-dark/50 ml-2 text-xs font-normal">
                   {draft.blocks.length}/{maxBlocks}
                 </span>
               </span>
               <div className="flex flex-wrap gap-1">
-                {ADDABLE.map((t) => (
+                {ADDABLE.map((type) => (
                   <button
-                    key={t}
+                    key={type}
                     type="button"
                     disabled={draft.blocks.length >= maxBlocks}
-                    onClick={() => addBlock(t)}
+                    onClick={() => addBlock(type)}
                     className="border-osrs-bronze/40 hover:bg-osrs-bronze/30 rounded border px-2 py-1 text-xs disabled:opacity-40"
                   >
-                    + {BLOCK_LABELS[t]}
+                    + {t(BLOCK_LABELS[type])}
                   </button>
                 ))}
               </div>
@@ -778,7 +796,7 @@ export function NotificationLayoutEditor({
               ))}
               {draft.blocks.length === 0 && (
                 <p className="text-osrs-parchment-dark/50 text-xs">
-                  No blocks yet — add a text block to get started.
+                  {t("No blocks yet — add a text block to get started.")}
                 </p>
               )}
             </div>
@@ -802,7 +820,7 @@ export function NotificationLayoutEditor({
                 disabled={pending || !dirty}
                 className="bg-osrs-bronze text-osrs-parchment hover:bg-osrs-gold hover:text-osrs-brown-dark rounded px-4 py-2 text-sm font-medium disabled:opacity-50"
               >
-                {pending ? "Saving…" : staff ? "Save starting layout" : "Save"}
+                {pending ? t("Saving…") : staff ? "Save starting layout" : t("Save")}
               </button>
               {hasSaved && (
                 <button
@@ -811,10 +829,10 @@ export function NotificationLayoutEditor({
                   disabled={pending}
                   className="text-osrs-red/80 hover:text-osrs-red px-2 py-2 text-sm disabled:opacity-50"
                 >
-                  {staff ? "Use the built-in layout" : "Delete layout"}
+                  {staff ? "Use the built-in layout" : t("Delete layout")}
                 </button>
               )}
-              {dirty && <span className="text-osrs-parchment-dark/60 text-xs">Unsaved changes</span>}
+              {dirty && <span className="text-osrs-parchment-dark/60 text-xs">{t("Unsaved changes")}</span>}
             </div>
           </div>
         </Card>
@@ -823,7 +841,7 @@ export function NotificationLayoutEditor({
         <div className="space-y-4">
           <Card padding="p-5">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-osrs-gold text-sm font-semibold">Live preview</h3>
+              <h3 className="text-osrs-gold text-sm font-semibold">{t("Live preview")}</h3>
               <div className="border-osrs-bronze/30 inline-flex gap-1 rounded border p-0.5">
                 {PREVIEW_MODES.map((m) => (
                   <button
@@ -836,23 +854,25 @@ export function NotificationLayoutEditor({
                         : "hover:bg-osrs-bronze/30 text-osrs-parchment-dark/80"
                     }`}
                   >
-                    {m.label}
+                    {t(m.label)}
                   </button>
                 ))}
               </div>
             </div>
             <NotificationPreview draft={draft} typeMeta={typeMeta} mode={mode} />
-            <p className="text-osrs-parchment-dark/50 mt-2 text-xs">{modeHint}</p>
+            <p className="text-osrs-parchment-dark/50 mt-2 text-xs">{modeHint && t(modeHint)}</p>
           </Card>
 
           <Card padding="p-5">
             <h3 className="text-osrs-gold mb-2 text-sm font-semibold">
-              Tokens for {typeMeta?.label.toLowerCase() ?? selected}
+              {t("Tokens for {type}", { type: typeMeta?.label.toLowerCase() ?? selected })}
             </h3>
             <p className="text-osrs-parchment-dark/60 mb-3 text-xs">
-              Click a token to copy it, then paste it into any text, thumbnail, image or button
-              link. Tokens marked <span className="text-osrs-parchment-dark/80">optional</span> are
-              often empty — keep each one on its own line so only that line disappears.
+              {rich(
+                t,
+                "Click a token to copy it, then paste it into any text, thumbnail, image or button link. Tokens marked <em>optional</em> are often empty — keep each one on its own line so only that line disappears.",
+                { em: (c) => <span className="text-osrs-parchment-dark/80">{c}</span> },
+              )}
             </p>
             <div className="space-y-1.5">
               {(typeMeta?.tokens ?? []).map((d) => (
@@ -860,14 +880,14 @@ export function NotificationLayoutEditor({
                   key={d.token}
                   type="button"
                   onClick={() => copyToken(d.token)}
-                  title="Click to copy"
+                  title={t("Click to copy")}
                   className="hover:bg-osrs-bronze/20 flex w-full items-baseline gap-2 rounded px-1.5 py-0.5 text-left"
                 >
                   <code className="text-osrs-gold-bright shrink-0 text-xs">{`{${d.token}}`}</code>
                   <span className="text-osrs-parchment-dark/70 truncate text-xs">{d.help}</span>
                   {d.optional && (
                     <span className="text-osrs-parchment-dark/40 ml-auto shrink-0 text-[10px] uppercase">
-                      optional
+                      {t("optional")}
                     </span>
                   )}
                 </button>

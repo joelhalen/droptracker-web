@@ -26,6 +26,7 @@ import type { ConquestMap } from "@droptracker/api-types";
 import { ConquestTerritoryMap } from "@/components/conquest-territory-map";
 import { HoverCard } from "@/components/hover-card";
 import { CONQUEST_CANVAS, NEUTRAL_COLOR, REGION_COLORS, regionLabelPoint } from "@/lib/conquest";
+import { useT } from "@/lib/i18n/areas/events";
 
 export type CanvasTile = {
   key: string;
@@ -194,6 +195,7 @@ export function ConquestMapCanvas({
   coarse?: boolean;
   className?: string;
 }) {
+  const t = useT();
   const boxRef = useRef<HTMLDivElement>(null);
   const drag = useRef<{ key: string; moved: boolean } | null>(null);
   if (space && tiles.some((t) => t.shape)) {
@@ -381,19 +383,19 @@ export function ConquestMapCanvas({
           })}
         </svg>
 
-        {tiles.map((t) => {
-          const respawn = t.kind === "respawn";
-          const owner = t.owner_team_id != null ? colors.get(t.owner_team_id) : undefined;
+        {tiles.map((tile) => {
+          const respawn = tile.kind === "respawn";
+          const owner = tile.owner_team_id != null ? colors.get(tile.owner_team_id) : undefined;
           const ring = respawn ? "rgba(255,255,255,0.7)" : (owner ?? NEUTRAL_COLOR);
-          const mine = viewerTeamId != null && t.owner_team_id === viewerTeamId;
-          const icon = tileIcon(t);
+          const mine = viewerTeamId != null && tile.owner_team_id === viewerTeamId;
+          const icon = tileIcon(tile);
           const anchor: CSSProperties = {
             position: "absolute",
-            left: `${t.x * 100}%`,
-            top: `${t.y * 100}%`,
+            left: `${tile.x * 100}%`,
+            top: `${tile.y * 100}%`,
             width: `${TILE_WIDTH_PCT}%`,
-            zIndex: selectedKey === t.key ? 30 : 10,
-            opacity: dimKeys?.has(t.key) && selectedKey !== t.key ? 0.45 : 1,
+            zIndex: selectedKey === tile.key ? 30 : 10,
+            opacity: dimKeys?.has(tile.key) && selectedKey !== tile.key ? 0.45 : 1,
           };
           const body = (
             <span className="relative flex flex-col items-center">
@@ -406,14 +408,14 @@ export function ConquestMapCanvas({
                   background: owner ? `${owner}55` : "rgba(10,12,14,0.72)",
                   boxShadow: [
                     mine ? "0 0 0 3px rgba(255,215,0,0.75)" : "",
-                    selectedKey === t.key ? "0 0 0 3px #fff" : "",
+                    selectedKey === tile.key ? "0 0 0 3px #fff" : "",
                     "0 2px 6px rgba(0,0,0,0.6)",
                   ]
                     .filter(Boolean)
                     .join(", "),
                 }}
               >
-                {flashKeys?.has(t.key) && (
+                {flashKeys?.has(tile.key) && (
                   <span
                     className="absolute inset-[-6px] animate-ping rounded-full border-2"
                     style={{ borderColor: ring }}
@@ -432,13 +434,13 @@ export function ConquestMapCanvas({
                   />
                 ) : (
                   <span className="text-osrs-parchment text-[10px] font-bold">
-                    {respawn ? "R" : t.label.slice(0, 2)}
+                    {respawn ? "R" : tile.label.slice(0, 2)}
                   </span>
                 )}
               </span>
               {!respawn && (
                 <span className="-mt-1.5">
-                  <DefensePips defense={t.defense} max={maxDefense} />
+                  <DefensePips defense={tile.defense} max={maxDefense} />
                 </span>
               )}
               {/* The name hangs under the tile, capped to the gap to the next
@@ -447,7 +449,7 @@ export function ConquestMapCanvas({
                 className="pointer-events-none absolute left-1/2 top-full block -translate-x-1/2 truncate rounded bg-black/55 px-1 text-center leading-tight text-white/90"
                 style={{ width: "165%", fontSize: "clamp(7px, 0.62vw, 11px)" }}
               >
-                {t.label}
+                {tile.label}
               </span>
             </span>
           );
@@ -455,26 +457,26 @@ export function ConquestMapCanvas({
           if (editable) {
             return (
               <button
-                key={t.key}
+                key={tile.key}
                 type="button"
                 className="-translate-x-1/2 -translate-y-[36%] touch-none"
                 style={anchor}
-                aria-label={`${t.label}: drag to move, click to edit`}
+                aria-label={t("{tile}: drag to move, click to edit", { tile: tile.label })}
                 onPointerDown={(e) => {
                   (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-                  drag.current = { key: t.key, moved: false };
+                  drag.current = { key: tile.key, moved: false };
                 }}
                 onPointerMove={(e) => {
-                  if (!drag.current || drag.current.key !== t.key) return;
+                  if (!drag.current || drag.current.key !== tile.key) return;
                   const at = positionFor(e.clientX, e.clientY);
                   if (!at) return;
                   drag.current.moved = true;
-                  onMove?.(t.key, at.x, at.y);
+                  onMove?.(tile.key, at.x, at.y);
                 }}
                 onPointerUp={() => {
                   const d = drag.current;
                   drag.current = null;
-                  if (d && !d.moved) onSelect?.(t.key);
+                  if (d && !d.moved) onSelect?.(tile.key);
                 }}
               >
                 {body}
@@ -484,12 +486,12 @@ export function ConquestMapCanvas({
           if (coarse || !renderCard) {
             return (
               <button
-                key={t.key}
+                key={tile.key}
                 type="button"
                 className="-translate-x-1/2 -translate-y-[36%]"
                 style={anchor}
-                onClick={() => onSelect?.(t.key)}
-                aria-label={t.label}
+                onClick={() => onSelect?.(tile.key)}
+                aria-label={tile.label}
               >
                 {body}
               </button>
@@ -497,20 +499,20 @@ export function ConquestMapCanvas({
           }
           return (
             <HoverCard
-              key={t.key}
+              key={tile.key}
               className="-translate-x-1/2 -translate-y-[36%]"
               style={anchor}
               width={300}
-              content={renderCard(t.key)}
+              content={renderCard(tile.key)}
             >
               <span
                 role="button"
                 tabIndex={0}
-                onClick={() => onSelect?.(t.key)}
+                onClick={() => onSelect?.(tile.key)}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") onSelect?.(t.key);
+                  if (e.key === "Enter" || e.key === " ") onSelect?.(tile.key);
                 }}
-                aria-label={t.label}
+                aria-label={tile.label}
               >
                 {body}
               </span>

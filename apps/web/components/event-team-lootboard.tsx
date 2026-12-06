@@ -14,6 +14,8 @@
 import { useState, type ReactNode } from "react";
 import type { EventTeamDetail } from "@droptracker/api-types";
 import { formatRelativeTime } from "@/lib/format";
+import { useT } from "@/lib/i18n/areas/events";
+import { intlLocale } from "@/lib/i18n";
 
 type Board = NonNullable<EventTeamDetail["team"]["lootboard"]>;
 
@@ -45,6 +47,7 @@ export function EventTeamLootboard({
   readOnly?: boolean;
   openLink?: (url: string) => void;
 }) {
+  const t = useT();
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -57,7 +60,7 @@ export function EventTeamLootboard({
     return (
       <Shell>
         <p className="border-osrs-bronze/25 text-osrs-parchment-dark/60 rounded-lg border border-dashed px-4 py-6 text-center text-sm">
-          The team lootboard is drawn within an hour of the event going live.
+          {t("The team lootboard is drawn within an hour of the event going live.")}
         </p>
       </Shell>
     );
@@ -65,7 +68,7 @@ export function EventTeamLootboard({
   if (failed) return null;
 
   const fullUrl = board.url;
-  const fullSizeTitle = `Open the ${teamName} lootboard full size`;
+  const fullSizeTitle = t("Open the {team} lootboard full size", { team: teamName });
 
   const image = (
     <span
@@ -75,7 +78,7 @@ export function EventTeamLootboard({
       {!loaded && <span className="bg-osrs-surface-2/60 absolute inset-0 animate-pulse" />}
       <img
         src={sameOriginImg(board.url)}
-        alt={`${teamName} lootboard`}
+        alt={t("{team} lootboard", { team: teamName })}
         width={1074}
         height={795}
         loading="lazy"
@@ -95,7 +98,7 @@ export function EventTeamLootboard({
         }`}
       />
       <span className="pointer-events-none absolute right-2 bottom-2 rounded-md bg-black/70 px-2 py-1 text-xs text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
-        View full size ↗
+        {t("View full size ↗")}
       </span>
     </span>
   );
@@ -118,8 +121,13 @@ export function EventTeamLootboard({
       updatedAt={board.updated_at}
       note={
         status === "past"
-          ? `Every tracked drop from ${teamName} during the event, from all sources.`
-          : `Every tracked drop from ${teamName} since the event went live, from all sources. Redrawn hourly.`
+          ? t("Every tracked drop from {team} during the event, from all sources.", {
+              team: teamName,
+            })
+          : t(
+              "Every tracked drop from {team} since the event went live, from all sources. Redrawn hourly.",
+              { team: teamName },
+            )
       }
     >
       <div className="max-w-4xl">
@@ -151,14 +159,14 @@ export function EventTeamLootboard({
               rel="noreferrer"
               className="text-osrs-parchment-dark/70 hover:text-osrs-gold-bright"
             >
-              Open full size ↗
+              {t("Open full size ↗")}
             </a>
             <button
               type="button"
               onClick={copyLink}
               className="text-osrs-parchment-dark/70 hover:text-osrs-gold-bright"
             >
-              {copied ? "Link copied" : "Copy image link"}
+              {copied ? t("Link copied") : t("Copy image link")}
             </button>
           </div>
         )}
@@ -176,16 +184,17 @@ function Shell({
   updatedAt?: number;
   note?: string;
 }) {
+  const t = useT();
   return (
     <section className="min-w-0">
       <h2 className="heading-rule text-osrs-gold mb-3 flex flex-wrap items-baseline justify-between gap-x-3 pb-1 text-lg font-semibold">
-        Team lootboard
+        {t("Team lootboard")}
         {updatedAt != null && (
           <span
             className="text-osrs-parchment-dark/50 text-xs font-normal"
-            title={new Date(updatedAt * 1000).toLocaleString()}
+            title={new Date(updatedAt * 1000).toLocaleString(intlLocale(t.locale))}
           >
-            Updated {formatRelativeTime(updatedAt)}
+            {t("Updated {when}", { when: formatRelativeTime(updatedAt, t) })}
           </span>
         )}
       </h2>

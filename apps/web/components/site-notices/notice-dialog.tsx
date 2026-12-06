@@ -18,6 +18,8 @@ import type { NoticeSize, NoticeTone, PopupNotice } from "@droptracker/api-types
 import { Markdown } from "@/components/markdown";
 import { cn } from "@/components/ui";
 import { isExternalHref } from "@/lib/site-notices";
+import { msg } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/common";
 
 export type NoticeContent = Pick<PopupNotice, "title" | "body_md" | "cta_label" | "cta_url" | "tone" | "size">;
 
@@ -31,19 +33,19 @@ export const NOTICE_TONE_STYLE: Record<NoticeTone, { bar: string; badge: string;
   info: {
     bar: "bg-osrs-gold",
     badge: "bg-osrs-gold/15 text-osrs-gold border-osrs-gold/40",
-    label: "Notice",
+    label: msg("Notice"),
     icon: <path d="M12 8h.01M11 12h1v5h1" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />,
   },
   important: {
     bar: "bg-osrs-red",
     badge: "bg-osrs-red/15 text-osrs-red border-osrs-red/40",
-    label: "Important",
+    label: msg("Important"),
     icon: <path d="M12 7v6m0 4h.01" strokeWidth="2" strokeLinecap="round" />,
   },
   success: {
     bar: "bg-osrs-green",
     badge: "bg-osrs-green/15 text-osrs-green border-osrs-green/40",
-    label: "Good news",
+    label: msg("Good news"),
     icon: <path d="m8 12.5 2.5 2.5L16 9.5" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />,
   },
 };
@@ -86,6 +88,7 @@ function NoticeCardContent({
   titleId,
   bodyId,
 }: CardProps & { titleId?: string; bodyId?: string }) {
+  const t = useT();
   const tone = NOTICE_TONE_STYLE[notice.tone] ?? NOTICE_TONE_STYLE.info;
 
   const follow = (e: MouseEvent<HTMLAnchorElement>, href: string, fromButton: boolean) => {
@@ -124,11 +127,11 @@ function NoticeCardContent({
         </span>
         <div className="min-w-0 flex-1">
           <p className="text-osrs-parchment-dark/60 text-[11px] font-semibold tracking-wide uppercase">
-            {tone.label}
+            {t(tone.label)}
             {total > 1 && (
               <span className="text-osrs-parchment-dark/50 font-normal normal-case">
                 {" "}
-                · {position} of {total}
+                · {t("{position} of {total}", { position, total })}
               </span>
             )}
           </p>
@@ -139,7 +142,7 @@ function NoticeCardContent({
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close"
+          aria-label={t("Close")}
           className="text-osrs-parchment-dark/60 hover:text-osrs-parchment hover:bg-osrs-bronze/20 -mt-1 -mr-2 shrink-0 rounded-lg p-2 transition-colors"
         >
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" className="size-4" aria-hidden>
@@ -182,7 +185,7 @@ function NoticeCardContent({
             onClick={onCloseAll}
             className="text-osrs-parchment-dark/60 hover:text-osrs-gold-bright mr-auto text-xs"
           >
-            Close all
+            {t("Close all")}
           </button>
         )}
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
@@ -196,7 +199,7 @@ function NoticeCardContent({
                 : "bg-osrs-gold text-osrs-brown-dark hover:bg-osrs-gold-bright",
             )}
           >
-            Got it
+            {t("Got it")}
           </button>
           {cta && (
             <a

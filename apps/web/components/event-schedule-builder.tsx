@@ -43,6 +43,8 @@ import {
   totalWindowSeconds,
 } from "@/lib/event-schedule";
 import { LocalTime, UtcClockNote } from "@/components/local-time";
+import { msg, rich, type RichTags, type Translator } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/events";
 
 const field =
   "border-osrs-bronze/40 bg-osrs-brown-dark/40 focus:border-osrs-gold rounded border px-2 py-1.5 text-sm outline-none";
@@ -65,25 +67,25 @@ function toLocalInput(unix: number | null | undefined): string {
 const toUnix = (v: string): number | null => (v ? Math.floor(new Date(v).getTime() / 1000) : null);
 
 /** "4d 8h" — how much scoring time a window list actually adds up to. */
-function formatDuration(seconds: number): string {
+function formatDuration(t: Translator, seconds: number): string {
   const days = Math.floor(seconds / 86_400);
   const hours = Math.round((seconds % 86_400) / 3600);
-  if (days && hours) return `${days}d ${hours}h`;
-  if (days) return `${days}d`;
-  return `${hours}h`;
+  if (days && hours) return t("{days}d {hours}h", { days, hours });
+  if (days) return t("{days}d", { days });
+  return t("{hours}h", { hours });
 }
 
 /** Cadence select values: every Nth week, or the Nth occurrence of a month. */
 const CADENCE_OPTIONS: { value: string; label: string }[] = [
-  { value: "every-1", label: "Every week" },
-  { value: "every-2", label: "Every other week" },
-  { value: "every-3", label: "Every 3 weeks" },
-  { value: "every-4", label: "Every 4 weeks" },
-  { value: "ordinal-1", label: "First one each month" },
-  { value: "ordinal-2", label: "Second one each month" },
-  { value: "ordinal-3", label: "Third one each month" },
-  { value: "ordinal-4", label: "Fourth one each month" },
-  { value: "ordinal--1", label: "Last one each month" },
+  { value: "every-1", label: msg("Every week") },
+  { value: "every-2", label: msg("Every other week") },
+  { value: "every-3", label: msg("Every 3 weeks") },
+  { value: "every-4", label: msg("Every 4 weeks") },
+  { value: "ordinal-1", label: msg("First one each month") },
+  { value: "ordinal-2", label: msg("Second one each month") },
+  { value: "ordinal-3", label: msg("Third one each month") },
+  { value: "ordinal-4", label: msg("Fourth one each month") },
+  { value: "ordinal--1", label: msg("Last one each month") },
 ];
 
 function cadenceValue(rule: Extract<EventScheduleRule, { type: "weekly" }>): string {
@@ -121,9 +123,10 @@ export function EventScheduleBuilder({
   const setRule = (next: EventScheduleRule | null) =>
     onChange(next ? { tz: "UTC", rule: next } : null);
 
+  const t = useT();
   const preview = useMemo(
-    () => materializeSchedule(rule, startsAt, endsAt),
-    [rule, startsAt, endsAt],
+    () => materializeSchedule(rule, startsAt, endsAt, t),
+    [rule, startsAt, endsAt, t],
   );
   const presetKey = matchPreset(rule);
 
@@ -133,8 +136,9 @@ export function EventScheduleBuilder({
   if (kind === "board_game") {
     return (
       <p className={`text-osrs-parchment-dark/50 text-xs ${className}`}>
-        Board-game events run continuously — their turn timers keep ticking between rounds, so they
-        can&apos;t score in repeating windows.
+        {t(
+          "Board-game events run continuously — their turn timers keep ticking between rounds, so they can't score in repeating windows.",
+        )}
       </p>
     );
   }
@@ -143,15 +147,18 @@ export function EventScheduleBuilder({
   if (kind === "conquest") {
     return (
       <p className={`text-osrs-parchment-dark/50 text-xs ${className}`}>
-        Conquest events run continuously. Held tiles keep scoring every hour, so they can&apos;t
-        pause between repeating windows.
+        {t(
+          "Conquest events run continuously. Held tiles keep scoring every hour, so they can't pause between repeating windows.",
+        )}
       </p>
     );
   }
 
   return (
     <fieldset className={`border-osrs-bronze/20 space-y-3 rounded border p-3 ${className}`}>
-      <legend className="text-osrs-gold px-1 text-sm font-semibold">How often does it run?</legend>
+      <legend className="text-osrs-gold px-1 text-sm font-semibold">
+        {t("How often does it run?")}
+      </legend>
 
       <div className="space-y-2" role="radiogroup">
         <label className="flex cursor-pointer items-start gap-2 text-sm">
@@ -163,9 +170,9 @@ export function EventScheduleBuilder({
             className="mt-0.5"
           />
           <span className="min-w-0">
-            Runs continuously
+            {t("Runs continuously")}
             <span className="text-osrs-parchment-dark/50 block text-xs">
-              One unbroken window: everything submitted between the start and end dates counts.
+              {t("One unbroken window: everything submitted between the start and end dates counts.")}
             </span>
           </span>
         </label>
@@ -178,10 +185,11 @@ export function EventScheduleBuilder({
             className="mt-0.5"
           />
           <span className="min-w-0">
-            Repeats on a schedule
+            {t("Repeats on a schedule")}
             <span className="text-osrs-parchment-dark/50 block text-xs">
-              Still one event with one winner — scoring just opens and closes on a repeating
-              pattern. Between windows the event stays live but submissions don&apos;t count.
+              {t(
+                "Still one event with one winner — scoring just opens and closes on a repeating pattern. Between windows the event stays live but submissions don't count.",
+              )}
             </span>
           </span>
         </label>
@@ -214,9 +222,9 @@ export function EventScheduleBuilder({
                   }`}
                 >
                   <span className="text-osrs-parchment block truncate text-sm font-medium">
-                    {preset.label}
+                    {t(preset.label)}
                   </span>
-                  <span className="text-osrs-parchment-dark/60 block text-xs">{preset.blurb}</span>
+                  <span className="text-osrs-parchment-dark/60 block text-xs">{t(preset.blurb)}</span>
                 </button>
               );
             })}
@@ -227,7 +235,7 @@ export function EventScheduleBuilder({
             onClick={() => setAdvanced((a) => !a)}
             className="text-osrs-parchment-dark/70 hover:text-osrs-gold-bright text-xs"
           >
-            {advanced ? "▾ Hide the details" : "▸ Fine-tune the windows"}
+            {advanced ? t("▾ Hide the details") : t("▸ Fine-tune the windows")}
           </button>
 
           {advanced && <AdvancedEditor rule={rule} onRule={setRule} />}
@@ -236,9 +244,9 @@ export function EventScheduleBuilder({
 
           {status === "active" && (
             <p className="border-osrs-gold/30 bg-osrs-gold/10 text-osrs-parchment-dark/90 rounded border px-2 py-1.5 text-xs">
-              This event is live. Windows that have already finished are kept exactly as they were —
-              credit earned in them stays valid — but every window from now on is rebuilt from the
-              new rule.
+              {t(
+                "This event is live. Windows that have already finished are kept exactly as they were — credit earned in them stays valid — but every window from now on is rebuilt from the new rule.",
+              )}
             </p>
           )}
         </div>
@@ -255,14 +263,15 @@ function AdvancedEditor({
   rule: EventScheduleRule;
   onRule: (next: EventScheduleRule) => void;
 }) {
+  const t = useT();
   return (
     <div className="border-osrs-bronze/20 space-y-3 rounded border border-dashed p-2.5">
       <div className="flex flex-wrap gap-2">
         {(
           [
-            ["weekly", "Weekly"],
-            ["daily", "Daily"],
-            ["custom", "Specific dates"],
+            ["weekly", t("Weekly")],
+            ["daily", t("Daily")],
+            ["custom", t("Specific dates")],
           ] as const
         ).map(([type, label]) => (
           <button
@@ -294,6 +303,7 @@ function WeeklyEditor({
   rule: Extract<EventScheduleRule, { type: "weekly" }>;
   onRule: (next: EventScheduleRule) => void;
 }) {
+  const t = useT();
   const patchWindow = (idx: number, patch: Partial<(typeof rule.windows)[number]>) =>
     onRule({
       ...rule,
@@ -314,7 +324,7 @@ function WeeklyEditor({
               >
                 {DOW_LONG_NAMES.map((name, dow) => (
                   <option key={dow} value={dow}>
-                    {name}
+                    {t(name)}
                   </option>
                 ))}
               </select>
@@ -337,7 +347,7 @@ function WeeklyEditor({
               >
                 {DOW_LONG_NAMES.map((name, dow) => (
                   <option key={dow} value={dow}>
-                    {name}
+                    {t(name)}
                   </option>
                 ))}
               </select>
@@ -354,9 +364,9 @@ function WeeklyEditor({
               type="button"
               onClick={() => onRule({ ...rule, windows: rule.windows.filter((_, i) => i !== idx) })}
               className={smallBtn}
-              aria-label="Remove this weekly window"
+              aria-label={t("Remove this weekly window")}
             >
-              Remove
+              {t("Remove")}
             </button>
           )}
         </div>
@@ -377,10 +387,10 @@ function WeeklyEditor({
           }
           className={smallBtn}
         >
-          + Add another window
+          {t("+ Add another window")}
         </button>
         <label className="min-w-0 text-xs">
-          <span className="text-osrs-parchment-dark/60 mb-0.5 block">How often</span>
+          <span className="text-osrs-parchment-dark/60 mb-0.5 block">{t("How often")}</span>
           <select
             value={cadenceValue(rule)}
             onChange={(e) => {
@@ -396,15 +406,16 @@ function WeeklyEditor({
           >
             {CADENCE_OPTIONS.map((o) => (
               <option key={o.value} value={o.value}>
-                {o.label}
+                {t(o.label)}
               </option>
             ))}
           </select>
         </label>
       </div>
       <p className="text-osrs-parchment-dark/50 text-xs">
-        Days and times are UTC. A window whose close is on the same day at (or before) its open —
-        or on a later weekday — simply runs on into the following days.{" "}
+        {t(
+          "Days and times are UTC. A window whose close is on the same day at (or before) its open — or on a later weekday — simply runs on into the following days.",
+        )}{" "}
         <UtcClockNote time={rule.windows[0]?.start_time ?? "00:00"} />
       </p>
     </div>
@@ -418,11 +429,12 @@ function DailyEditor({
   rule: Extract<EventScheduleRule, { type: "daily" }>;
   onRule: (next: EventScheduleRule) => void;
 }) {
+  const t = useT();
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-end gap-2">
         <label className="min-w-0 text-xs">
-          <span className="text-osrs-parchment-dark/60 mb-0.5 block">Opens (UTC)</span>
+          <span className="text-osrs-parchment-dark/60 mb-0.5 block">{t("Opens (UTC)")}</span>
           <input
             type="time"
             value={rule.start_time}
@@ -432,7 +444,7 @@ function DailyEditor({
         </label>
         <span className="text-osrs-parchment-dark/50 pb-2 text-xs">→</span>
         <label className="min-w-0 text-xs">
-          <span className="text-osrs-parchment-dark/60 mb-0.5 block">Closes (UTC)</span>
+          <span className="text-osrs-parchment-dark/60 mb-0.5 block">{t("Closes (UTC)")}</span>
           <input
             type="time"
             value={rule.end_time}
@@ -442,7 +454,7 @@ function DailyEditor({
         </label>
       </div>
       <p className="text-osrs-parchment-dark/50 text-xs">
-        A close at or before the open runs past midnight into the next day.{" "}
+        {t("A close at or before the open runs past midnight into the next day.")}{" "}
         <UtcClockNote time={rule.start_time} />
       </p>
     </div>
@@ -456,6 +468,7 @@ function CustomEditor({
   rule: Extract<EventScheduleRule, { type: "custom" }>;
   onRule: (next: EventScheduleRule) => void;
 }) {
+  const t = useT();
   const patch = (idx: number, next: Partial<{ start: number; end: number }>) =>
     onRule({
       ...rule,
@@ -466,7 +479,7 @@ function CustomEditor({
     <div className="space-y-2">
       {rule.windows.length === 0 && (
         <p className="text-osrs-parchment-dark/50 text-xs">
-          No windows yet — add the exact dates scoring should be open on.
+          {t("No windows yet — add the exact dates scoring should be open on.")}
         </p>
       )}
       {rule.windows.map((w, idx) => (
@@ -493,9 +506,9 @@ function CustomEditor({
             type="button"
             onClick={() => onRule({ ...rule, windows: rule.windows.filter((_, i) => i !== idx) })}
             className={smallBtn}
-            aria-label="Remove this window"
+            aria-label={t("Remove this window")}
           >
-            Remove
+            {t("Remove")}
           </button>
         </div>
       ))}
@@ -512,11 +525,12 @@ function CustomEditor({
         }}
         className={smallBtn}
       >
-        + Add a window
+        {t("+ Add a window")}
       </button>
       <p className="text-osrs-parchment-dark/50 text-xs">
-        Entered in your own timezone (these are exact moments, not a repeating rule) and stored as
-        UTC.
+        {t(
+          "Entered in your own timezone (these are exact moments, not a repeating rule) and stored as UTC.",
+        )}
       </p>
     </div>
   );
@@ -531,29 +545,46 @@ function SchedulePreview({
   rule: EventScheduleRule;
 }) {
   const { windows, error } = preview;
-  const summary = describeSchedule(rule);
+  const t = useT();
+  const summary = describeSchedule(rule, t);
+  const previewTags: RichTags = {
+    b: (c) => <strong className="text-osrs-parchment">{c}</strong>,
+    first: () => (windows.length ? <LocalTime unix={windows[0]!.starts_at} /> : null),
+    last: () => (windows.length ? <LocalTime unix={windows[windows.length - 1]!.ends_at} /> : null),
+  };
+  const previewVars = {
+    count: windows.length,
+    duration: formatDuration(t, totalWindowSeconds(windows)),
+  };
 
   return (
     <div className="border-osrs-bronze/20 bg-osrs-brown-dark/20 space-y-2 rounded border p-2.5">
       <p className="text-osrs-parchment-dark/80 text-xs">
-        <span className="text-osrs-gold font-medium">Preview</span>
+        <span className="text-osrs-gold font-medium">{t("Preview")}</span>
         {summary && <span className="ml-1">· {summary}</span>}
       </p>
       {error ? (
         <p className="text-osrs-red text-xs">{error}</p>
       ) : windows.length === 0 ? (
         <p className="text-osrs-parchment-dark/50 text-xs">
-          Set the event&apos;s start and end dates to see the windows this creates.
+          {t("Set the event's start and end dates to see the windows this creates.")}
         </p>
       ) : (
         <>
           <p className="text-osrs-parchment-dark/70 text-xs">
-            <strong className="text-osrs-parchment">
-              {windows.length} scoring window{windows.length === 1 ? "" : "s"}
-            </strong>{" "}
-            · {formatDuration(totalWindowSeconds(windows))} of scoring time · first opens{" "}
-            <LocalTime unix={windows[0]!.starts_at} />, last closes{" "}
-            <LocalTime unix={windows[windows.length - 1]!.ends_at} />
+            {windows.length === 1
+              ? rich(
+                  t,
+                  "<b>{count} scoring window</b> · {duration} of scoring time · first opens <first/>, last closes <last/>",
+                  previewTags,
+                  previewVars,
+                )
+              : rich(
+                  t,
+                  "<b>{count} scoring windows</b> · {duration} of scoring time · first opens <first/>, last closes <last/>",
+                  previewTags,
+                  previewVars,
+                )}
           </p>
           <ul className="max-h-40 space-y-1 overflow-y-auto text-xs">
             {windows.slice(0, PREVIEW_ROWS).map((w) => (
@@ -564,7 +595,7 @@ function SchedulePreview({
           </ul>
           {windows.length > PREVIEW_ROWS && (
             <p className="text-osrs-parchment-dark/50 text-xs">
-              …and {windows.length - PREVIEW_ROWS} more, in your timezone.
+              {t("…and {count} more, in your timezone.", { count: windows.length - PREVIEW_ROWS })}
             </p>
           )}
         </>

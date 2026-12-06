@@ -10,6 +10,7 @@ import {
   acceptEventInvitation,
   declineEventInvitation,
 } from "@/app/(site)/(admin)/groups/[id]/events/actions";
+import { useT } from "@/lib/i18n/areas/events";
 
 /** Pending clan-vs-clan invites for one group's events admin page. */
 export function EventInvitationsInbox({
@@ -19,6 +20,7 @@ export function EventInvitationsInbox({
   groupId: number;
   invitations: EventInvitation[];
 }) {
+  const t = useT();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [handled, setHandled] = useState<Set<number>>(new Set());
@@ -56,14 +58,14 @@ export function EventInvitationsInbox({
         }
         setHandled((prev) => new Set(prev).add(inv.event.id));
       } catch (err) {
-        setError(getErrorMessage(err, accept ? "Couldn't accept." : "Couldn't decline."));
+        setError(getErrorMessage(err, accept ? t("Couldn't accept.") : t("Couldn't decline.")));
       }
     });
   };
 
   return (
     <section className="border-osrs-gold/30 bg-osrs-gold/5 mb-8 rounded border p-4">
-      <h2 className="text-osrs-gold mb-3 text-lg font-semibold">Event invitations</h2>
+      <h2 className="text-osrs-gold mb-3 text-lg font-semibold">{t("Event invitations")}</h2>
       {error && <Alert variant="error">{error}</Alert>}
       <ul className="space-y-3">
         {visible.map((inv) => (
@@ -76,12 +78,12 @@ export function EventInvitationsInbox({
                 <span className="font-medium">{inv.event.name}</span>
                 {inv.event.staff_hosted ? (
                   <span className="bg-osrs-gold/15 text-osrs-gold ml-2 rounded px-1.5 py-0.5 text-xs">
-                    Global event
+                    {t("Global event")}
                   </span>
                 ) : (
                   inv.host_group_name && (
                     <span className="text-osrs-parchment-dark/60 ml-2 text-xs">
-                      from {inv.host_group_name}
+                      {t("from {group}", { group: inv.host_group_name })}
                     </span>
                   )
                 )}
@@ -93,14 +95,14 @@ export function EventInvitationsInbox({
                   onClick={() => respond(inv, true)}
                   disabled={pending}
                 >
-                  Accept
+                  {t("Accept")}
                 </Button>
                 <button
                   onClick={() => respond(inv, false)}
                   disabled={pending}
                   className="text-osrs-parchment-dark/70 hover:text-osrs-red rounded px-2 py-1 text-xs disabled:opacity-50"
                 >
-                  Decline
+                  {t("Decline")}
                 </button>
                 {/* web96a: the full challenge view — event detail, the same
                     accept/decline, and a live thread with the challenger.
@@ -111,7 +113,7 @@ export function EventInvitationsInbox({
                   }
                   className="text-osrs-gold-bright hover:underline px-2 py-1 text-xs"
                 >
-                  Review &amp; discuss
+                  {t("Review & discuss")}
                   {inv.unread > 0 && (
                     <span className="bg-osrs-gold text-osrs-brown-dark ml-1.5 rounded-full px-1.5 py-0.5 text-[10px] font-semibold">
                       {inv.unread}
@@ -122,7 +124,7 @@ export function EventInvitationsInbox({
                   href={`/events/${inv.event.id}` as Route}
                   className="text-osrs-parchment-dark/60 hover:underline px-2 py-1 text-xs"
                 >
-                  Preview
+                  {t("Preview")}
                 </Link>
               </div>
             </div>
@@ -133,7 +135,7 @@ export function EventInvitationsInbox({
                 onChange={() => toggleMirror(inv.event.id)}
                 disabled={pending}
               />
-              Also add the Discord scheduled event to our own server when the event goes live
+              {t("Also add the Discord scheduled event to our own server when the event goes live")}
             </label>
           </li>
         ))}

@@ -21,7 +21,7 @@ const read = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
 
 test("the page is indexable", () => {
   const page = read("../app/(site)/(public)/docs/api/page.tsx");
-  assert.match(page, /export default function DataApiPage/);
+  assert.match(page, /export default (async )?function DataApiPage/);
   assert.ok(!/robots:/.test(page));
 });
 

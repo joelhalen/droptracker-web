@@ -7,6 +7,8 @@ import type { EventParticipant } from "@droptracker/api-types";
 import { getErrorMessage } from "@/lib/errors";
 import { Alert } from "@/components/ui";
 import { EventInviteFinder } from "@/components/event-invite-finder";
+import { useT } from "@/lib/i18n/areas/events";
+import { msg, type Translator } from "@/lib/i18n";
 import {
   bulkInviteEventParticipants,
   listEventParticipants,
@@ -25,11 +27,29 @@ const STATUS_STYLES: Record<EventParticipant["status"], string> = {
   dropped: "bg-osrs-red/15 text-osrs-red",
 };
 
+const STATUS_LABELS: Record<EventParticipant["status"], string> = {
+  invited: msg("invited"),
+  accepted: msg("accepted"),
+  declined: msg("declined"),
+  withdrawn: msg("withdrawn"),
+  dropped: msg("dropped"),
+};
+
+const ROLE_LABELS: Record<EventParticipant["role"], string> = {
+  host: msg("host"),
+  opponent: msg("opponent"),
+};
+
 /** "3 / 5–10" style roster size against a staff-hosted event's limits. */
-function rosterText(count: number, min: number | null, max: number | null): string {
+function rosterText(
+  count: number,
+  min: number | null,
+  max: number | null,
+  t: Translator,
+): string {
   if (min && max) return `${count} / ${min === max ? max : `${min}–${max}`}`;
   if (max) return `${count} / ${max}`;
-  if (min) return `${count} (min ${min})`;
+  if (min) return t("{count} (min {min})", { count, min });
   return String(count);
 }
 
@@ -57,6 +77,7 @@ export function EventParticipantsPanel({
   rosterMin?: number | null;
   rosterMax?: number | null;
 }) {
+  const t = useT();
   const [participants, setParticipants] = useState<EventParticipant[] | null>(null);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Clan[] | null>(null);
@@ -70,17 +91,17 @@ export function EventParticipantsPanel({
       try {
         setParticipants(await listEventParticipants(groupId, eventId));
       } catch (err) {
-        setError(getErrorMessage(err, "Couldn't load participants."));
+        setError(getErrorMessage(err, t("Couldn't load participants.")));
       }
     });
-  }, [groupId, eventId]);
+  }, [groupId, eventId, t]);
 
   const reload = () => {
     startTransition(async () => {
       try {
         setParticipants(await listEventParticipants(groupId, eventId));
       } catch (err) {
-        setError(getErrorMessage(err, "Couldn't load participants."));
+        setError(getErrorMessage(err, t("Couldn't load participants.")));
       }
     });
   };
@@ -107,7 +128,7 @@ export function EventParticipantsPanel({
         const staged = new Set(selected.map((c) => c.id));
         setResults(found.filter((g) => !onRoster.has(g.id) && !staged.has(g.id)));
       } catch (err) {
-        setError(getErrorMessage(err, "Search failed."));
+        setError(getErrorMessage(err, t("Search failed.")));
       }
     });
   };
@@ -131,20 +152,25 @@ export function EventParticipantsPanel({
           selected.map((c) => c.id),
         );
         const parts: string[] = [];
-        if (res.invited.length) parts.push(`Invited ${res.invited.length} clan(s).`);
+        if (res.invited.length) parts.push(
+            t.plural(res.invited.length, "Invited {count} clan.", "Invited {count} clans."),
+          );
         if (res.skipped.length) {
           const skipped = res.skipped
-            .map((s) => `${s.group_name ?? `Clan ${s.group_id}`} (${s.reason})`)
+            .map(
+              (s) =>
+                `${s.group_name ?? t("Clan {id}", { id: s.group_id })} (${s.reason})`,
+            )
             .join(", ");
-          parts.push(`Skipped: ${skipped}`);
+          parts.push(t("Skipped: {clans}", { clans: skipped }));
         }
-        setSummary(parts.join(" ") || "Nothing to invite.");
+        setSummary(parts.join(" ") || t("Nothing to invite."));
         setSelected([]);
         setResults(null);
         setQuery("");
         reload();
       } catch (err) {
-        setError(getErrorMessage(err, "Couldn't send the invites."));
+        setError(getErrorMessage(err, t("Couldn't send the invites.")));
       }
     });
   };
@@ -156,7 +182,7 @@ export function EventParticipantsPanel({
         await removeEventParticipant(groupId, eventId, participantGroupId);
         reload();
       } catch (err) {
-        setError(getErrorMessage(err, "Couldn't remove that clan."));
+        setError(getErrorMessage(err, t("Couldn't remove that clan.")));
       }
     });
   };
@@ -164,7 +190,7 @@ export function EventParticipantsPanel({
   return (
     <section>
       <h3 className="heading-rule text-osrs-gold mb-1 pb-1 text-lg font-semibold">
-        Participating clans
+        {t("Participating clans")}
         {counts.total > 0 && (
           <span className="text-osrs-parchment-dark/50 ml-2 text-sm font-normal">
             {counts.total}
@@ -173,21 +199,22 @@ export function EventParticipantsPanel({
       </h3>
       {counts.total > 0 && (
         <p className="text-osrs-parchment-dark/60 mb-4 text-xs">
-          {counts.accepted} accepted
-          {counts.pending > 0 && ` · ${counts.pending} awaiting a response`}
+          {t("{count} accepted", { count: counts.accepted })}
+          {counts.pending > 0 &&
+            ` · ${t("{count} awaiting a response", { count: counts.pending })}`}
         </p>
       )}
       {error && <Alert variant="error">{error}</Alert>}
       {summary && <Alert variant="success">{summary}</Alert>}
 
       {participants === null ? (
-        <p className="text-osrs-parchment-dark/60 text-sm">Loading…</p>
+        <p className="text-osrs-parchment-dark/60 text-sm">{t("Loading…")}</p>
       ) : participants.length ? (
         <ul className="divide-osrs-bronze/20 mb-4 divide-y rounded border">
           {participants.map((p) => (
             <li key={p.group_id} className="flex items-center justify-between px-3 py-2 text-sm">
               <span>
-                <span className="font-medium">{p.group_name ?? `Clan ${p.group_id}`}</span>
+                <span className="font-medium">{p.group_name ?? t("Clan {id}", { id: p.group_id })}</span>
                 {staffHosted ? (
                   p.status === "accepted" &&
                   p.roster_count != null && (
@@ -197,14 +224,16 @@ export function EventParticipantsPanel({
                           ? "text-osrs-ember"
                           : "text-osrs-parchment-dark/60"
                       }`}
-                      title="Players on this clan's roster"
+                      title={t("Players on this clan's roster")}
                     >
-                      {rosterText(p.roster_count, rosterMin, rosterMax)} players
+                      {t("{roster} players", {
+                        roster: rosterText(p.roster_count, rosterMin, rosterMax, t),
+                      })}
                     </span>
                   )
                 ) : (
                   <span className="text-osrs-parchment-dark/50 ml-2 text-xs capitalize">
-                    {p.role}
+                    {t(ROLE_LABELS[p.role])}
                   </span>
                 )}
               </span>
@@ -212,7 +241,7 @@ export function EventParticipantsPanel({
                 <span
                   className={`${STATUS_STYLES[p.status]} rounded px-1.5 py-0.5 text-xs font-medium uppercase`}
                 >
-                  {p.status}
+                  {t(STATUS_LABELS[p.status])}
                 </span>
                 {/* web96a: the host's way into the per-clan negotiation — how
                     you chase a pending invite instead of just watching it sit
@@ -224,7 +253,7 @@ export function EventParticipantsPanel({
                     }
                     className="text-osrs-gold-bright text-xs hover:underline"
                   >
-                    Message
+                    {t("Message")}
                     {p.unread > 0 && (
                       <span className="bg-osrs-gold text-osrs-brown-dark ml-1 rounded-full px-1.5 py-0.5 text-[10px] font-semibold">
                         {p.unread}
@@ -238,7 +267,7 @@ export function EventParticipantsPanel({
                     disabled={pending}
                     className="text-osrs-red hover:bg-osrs-red/10 rounded px-2 py-1 text-xs disabled:opacity-50"
                   >
-                    Remove
+                    {t("Remove")}
                   </button>
                 )}
               </span>
@@ -246,7 +275,7 @@ export function EventParticipantsPanel({
           ))}
         </ul>
       ) : (
-        <p className="text-osrs-parchment-dark/60 mb-4 text-sm">No clans yet.</p>
+        <p className="text-osrs-parchment-dark/60 mb-4 text-sm">{t("No clans yet.")}</p>
       )}
 
       {isHost && (
@@ -265,7 +294,7 @@ export function EventParticipantsPanel({
                       onClick={() => unstageClan(c.id)}
                       disabled={pending}
                       className="text-osrs-parchment-dark/60 hover:text-osrs-red disabled:opacity-50"
-                      aria-label={`Remove ${c.name} from the invite list`}
+                      aria-label={t("Remove {name} from the invite list", { name: c.name })}
                     >
                       ×
                     </button>
@@ -277,7 +306,7 @@ export function EventParticipantsPanel({
                 disabled={pending}
                 className="border-osrs-gold/50 text-osrs-gold-bright hover:bg-osrs-gold/10 rounded border px-3 py-1.5 text-sm font-medium disabled:opacity-50"
               >
-                Invite {selected.length} clan{selected.length === 1 ? "" : "s"}
+                {t.plural(selected.length, "Invite {count} clan", "Invite {count} clans")}
               </button>
             </div>
           )}
@@ -286,7 +315,7 @@ export function EventParticipantsPanel({
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search clans to invite…"
+              placeholder={t("Search clans to invite…")}
               className={`${field} flex-1`}
             />
             <button
@@ -294,11 +323,11 @@ export function EventParticipantsPanel({
               disabled={pending || !query.trim()}
               className="border-osrs-bronze/40 text-osrs-parchment-dark/80 hover:border-osrs-gold hover:text-osrs-gold-bright rounded border px-3 py-2 text-sm disabled:opacity-50"
             >
-              Search
+              {t("Search")}
             </button>
           </form>
           <p className="text-osrs-parchment-dark/40 mt-1 text-xs">
-            Add several clans, then invite them all at once.
+            {t("Add several clans, then invite them all at once.")}
           </p>
         </>
       )}
@@ -317,12 +346,12 @@ export function EventParticipantsPanel({
                     {g.name}
                     <span className="text-osrs-parchment-dark/50 ml-2 text-xs">#{g.id}</span>
                   </span>
-                  <span className="text-osrs-gold-bright text-xs">Add</span>
+                  <span className="text-osrs-gold-bright text-xs">{t("Add")}</span>
                 </button>
               </li>
             ))
           ) : (
-            <li className="text-osrs-parchment-dark/50 px-3 py-2 text-xs">No clans found.</li>
+            <li className="text-osrs-parchment-dark/50 px-3 py-2 text-xs">{t("No clans found.")}</li>
           )}
         </ul>
       )}

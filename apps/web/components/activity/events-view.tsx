@@ -23,8 +23,10 @@ import { useActivityAuth } from "@/lib/activity/auth-context";
 import { useActivityData } from "@/lib/activity/data-context";
 import { useActivityNav } from "@/lib/activity/nav";
 import { ErrorNote, LoadingBlock, SectionHeading } from "@/components/activity/bits";
+import { useT } from "@/lib/i18n/areas/activity";
 
 function EventRow({ event, phase }: { event: EventSummary; phase: "upcoming" | "live" | "past" }) {
+  const t = useT();
   const nav = useActivityNav();
   return (
     <button
@@ -34,13 +36,13 @@ function EventRow({ event, phase }: { event: EventSummary; phase: "upcoming" | "
       <span className="flex items-center justify-between gap-2">
         <span className="text-osrs-gold truncate font-serif text-[15px] font-semibold">{event.name}</span>
         {phase === "live" && (
-          <span className="text-osrs-green shrink-0 text-[10px] font-bold tracking-wider uppercase">● Live</span>
+          <span className="text-osrs-green shrink-0 text-[10px] font-bold tracking-wider uppercase">● {t("Live")}</span>
         )}
         {phase === "upcoming" && (
-          <span className="text-osrs-gold-bright shrink-0 text-[10px] font-bold tracking-wider uppercase">Upcoming</span>
+          <span className="text-osrs-gold-bright shrink-0 text-[10px] font-bold tracking-wider uppercase">{t("Upcoming")}</span>
         )}
         {phase === "past" && (
-          <span className="text-osrs-parchment-dark/45 shrink-0 text-[10px] uppercase">Ended</span>
+          <span className="text-osrs-parchment-dark/45 shrink-0 text-[10px] uppercase">{t("Ended")}</span>
         )}
       </span>
       {event.description && (
@@ -50,7 +52,7 @@ function EventRow({ event, phase }: { event: EventSummary; phase: "upcoming" | "
       )}
       <span className="text-osrs-parchment-dark/50 mt-1 block text-[11px]">
         <EventWindow startsAt={event.starts_at} endsAt={event.ends_at} status={event.status} />
-        {event.has_bingo && " · bingo"}
+        {event.has_bingo && ` · ${t("bingo")}`}
       </span>
       {phase === "upcoming" && (
         <span className="text-osrs-green/80 mt-0.5 block text-[11px]">
@@ -70,6 +72,7 @@ function EventRow({ event, phase }: { event: EventSummary; phase: "upcoming" | "
 }
 
 export function EventsView() {
+  const t = useT();
   const nav = useActivityNav();
   const { guildId } = useActivityData();
   const { sessionToken } = useActivityAuth();
@@ -126,12 +129,13 @@ export function EventsView() {
   if (!guildId && !sessionToken) {
     return (
       <ErrorNote>
-        Launch the activity from your clan&apos;s Discord server — or allow the Discord sign-in when
-        the app opens, so we can find your clans&apos; events.
+        {t(
+          "Launch the activity from your clan's Discord server — or allow the Discord sign-in when the app opens, so we can find your clans' events.",
+        )}
       </ErrorNote>
     );
   }
-  if (failed) return <ErrorNote>Couldn&apos;t load your events.</ErrorNote>;
+  if (failed) return <ErrorNote>{t("Couldn't load your events.")}</ErrorNote>;
   if (active == null) return <LoadingBlock rows={3} />;
 
   return (
@@ -151,17 +155,18 @@ export function EventsView() {
         past.length === 0 &&
         recruiting.length === 0 && (
         <Card padding="p-6">
-          <p className="text-osrs-gold text-center font-serif text-lg font-semibold">No events yet</p>
+          <p className="text-osrs-gold text-center font-serif text-lg font-semibold">{t("No events yet")}</p>
           <p className="text-osrs-parchment-dark/60 mt-1 text-center text-sm">
-            Group admins can build a bingo or task race at www.droptracker.io — it&apos;ll appear
-            here live.
+            {t(
+              "Group admins can build a bingo or task race at www.droptracker.io — it'll appear here live.",
+            )}
           </p>
         </Card>
       )}
 
       {upcoming.length > 0 && (
         <div className="mb-4">
-          <SectionHeading>Upcoming</SectionHeading>
+          <SectionHeading>{t("Upcoming")}</SectionHeading>
           <div className="space-y-2.5">
             {upcoming.map((ev) => (
               <EventRow key={ev.id} event={ev} phase="upcoming" />
@@ -180,7 +185,7 @@ export function EventsView() {
 
       {past.length > 0 && (
         <div>
-          <SectionHeading>Past events</SectionHeading>
+          <SectionHeading>{t("Past events")}</SectionHeading>
           <div className="space-y-2.5">
             {past.map((ev) => (
               <EventRow key={ev.id} event={ev} phase="past" />

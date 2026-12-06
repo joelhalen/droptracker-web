@@ -12,6 +12,7 @@
  * lives inside `#site-root`; the host footer (report link) renders outside
  * it, so scoped tenant CSS cannot select it away.
  */
+import { setRequestLocale } from "@/lib/i18n/server";
 import type { Metadata, Route } from "next";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
@@ -87,6 +88,9 @@ export default async function TenantSiteLayout({
   children: React.ReactNode;
   params: Params;
 }) {
+  // Group mini-sites are English: they are cached per site, and a visitor's
+  // cookie from droptracker.io never reaches the tenant host anyway.
+  setRequestLocale("en");
   // Cross-host guard: this tree is only reachable through the tenant-host
   // rewrites; direct /sites/... navigation on droptracker.io hosts 404s.
   if (!(await onTenantHost())) notFound();

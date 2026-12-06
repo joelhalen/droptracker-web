@@ -4,8 +4,12 @@ import { notFound } from "next/navigation";
 import { api } from "@/lib/api";
 import { AnnouncementComposer } from "@/components/announcement-composer";
 import { AnnouncementList } from "@/components/announcement-list";
+import { getT } from "@/lib/i18n/server";
 
-export const metadata: Metadata = { title: "Announcements" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Announcements") };
+}
 
 type Params = Promise<{ id: string }>;
 
@@ -14,6 +18,7 @@ export default async function GroupAnnouncementsPage({ params }: { params: Param
   const groupId = Number(id);
   await requireGroupAdminPage(groupId); // web64a: event managers only reach Events
   if (!Number.isFinite(groupId)) notFound();
+  const t = await getT();
 
   const [existing, group, config] = await Promise.all([
     api.announcements(`group:${groupId}`),
@@ -28,7 +33,7 @@ export default async function GroupAnnouncementsPage({ params }: { params: Param
     <div className="grid gap-10 lg:grid-cols-2">
       <section>
         <h2 className="heading-rule text-osrs-gold mb-4 pb-1 text-lg font-semibold">
-          New announcement
+          {t("New announcement")}
         </h2>
         <AnnouncementComposer
           groupId={groupId}
@@ -38,7 +43,7 @@ export default async function GroupAnnouncementsPage({ params }: { params: Param
       </section>
 
       <section>
-        <h2 className="heading-rule text-osrs-gold mb-4 pb-1 text-lg font-semibold">Published</h2>
+        <h2 className="heading-rule text-osrs-gold mb-4 pb-1 text-lg font-semibold">{t("Published")}</h2>
         <AnnouncementList items={existing.items} groupId={groupId} />
       </section>
     </div>

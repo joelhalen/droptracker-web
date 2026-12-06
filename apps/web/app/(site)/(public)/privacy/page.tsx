@@ -1,23 +1,29 @@
 import type { Metadata } from "next";
 import { Markdown } from "@/components/markdown";
 import { ScrollPanel } from "@/components/scroll-panel";
+import { msg } from "@/lib/i18n";
+import { getT } from "@/lib/i18n/server";
 
-export const metadata: Metadata = {
-  title: "Privacy Policy",
-  description:
-    "How DropTracker collects, uses, shares and keeps data: Discord account details, RuneLite plugin submissions, clan chat, and data about other players.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return {
+    title: t("Privacy Policy"),
+    description: t(
+      "How DropTracker collects, uses, shares and keeps data: Discord account details, RuneLite plugin submissions, clan chat, and data about other players.",
+    ),
+  };
+}
 
 // Legal text lives in the repo (not the docs CMS) so changes are code-reviewed
 // and the URL is stable for Discord's developer-application requirements.
 // Every claim here is meant to match the code: when a collector, a retention
 // window or a third party changes, change this page in the same commit.
-const POLICY = `
-# Privacy Policy
+// One entry per section, so each translates (and goes stale) on its own.
+const POLICY_SECTIONS = [
+  msg(`# Privacy Policy
 
-**Effective date: 18 November 2026**
-
-## Who we are
+**Effective date: 18 November 2026**`),
+  msg(`## Who we are
 
 DropTracker is a loot- and achievement-tracking service for Old School
 RuneScape. It consists of a RuneLite plugin, Discord bots and a Discord
@@ -30,20 +36,17 @@ DropTracker and its volunteer staff. You can reach the controller directly at
 [privacy@droptracker.io](mailto:privacy@droptracker.io).
 
 DropTracker is a third-party tool. It is not affiliated with Jagex Ltd or
-Discord Inc.
-
-## Data we collect
-
-### Discord account data
+Discord Inc.`),
+  msg(`## Data we collect`),
+  msg(`### Discord account data
 
 When you sign in on the website or open the Discord Activity, Discord gives us
 your Discord user ID, username and avatar. We use them to create and identify
 your DropTracker account. We never see your Discord password.
 
 For Discord servers that add a DropTracker bot, we store the server ID and the
-channel, role and webhook settings that the server's admins configure.
-
-### Gameplay data from the RuneLite plugin
+channel, role and webhook settings that the server's admins configure.`),
+  msg(`### Gameplay data from the RuneLite plugin
 
 The plugin sends gameplay events from your Old School RuneScape account. Each
 one includes your character name (RSN), an account identifier from the game
@@ -104,9 +107,8 @@ With **Use API** on, the plugin also sends:
   (*Receive notifications*, *Show Discord messages in game*).
 
 You can turn any of the settings above off at any time. Disabling or
-uninstalling the plugin stops everything.
-
-### Data about other players
+uninstalling the plugin stops everything.`),
+  msg(`### Data about other players
 
 Some of what we collect is about players who may not use DropTracker:
 
@@ -130,9 +132,8 @@ Some of what we collect is about players who may not use DropTracker:
 All of this is public information inside the game, and we use it under our
 legitimate interest in running fair clan leaderboards and events. If this is
 you and you'd rather not be tracked, ask us (see *Your rights*). We can hide or
-remove your account.
-
-### Message content on Discord
+remove your account.`),
+  msg(`### Message content on Discord
 
 The DropTracker bot uses Discord's **message content** permission only for:
 
@@ -150,16 +151,14 @@ The DropTracker bot uses Discord's **message content** permission only for:
   give us the answer and does not use it to train its models.
 
 We do not read or store the content of Discord messages for anything else. We
-never use message content for advertising or profiling, and we never sell it.
-
-### Payments
+never use message content for advertising or profiling, and we never sell it.`),
+  msg(`### Payments
 
 Group upgrades and supporter subscriptions are paid through Stripe, PayPal or
 Patreon. Card and bank details go straight to them; we never receive or store
 them. We keep your subscription status, tier and payment history (amounts and
-dates) to run billing.
-
-### Technical data
+dates) to run billing.`),
+  msg(`### Technical data
 
 - **Cookies**: the website uses one session cookie (\`dt_session\`) to keep
   you signed in. We use no advertising or cross-site tracking cookies.
@@ -171,9 +170,8 @@ dates) to run billing.
   submissions and abuse.
 - **Error reports**: when something crashes we send an error report to
   Sentry. Reports contain the technical details of the failure. We do not
-  include request bodies, cookies or IP addresses.
-
-## How we use your data, and why we're allowed to
+  include request bodies, cookies or IP addresses.`),
+  msg(`## How we use your data, and why we're allowed to
 
 | What we do | Legal basis |
 |---|---|
@@ -185,9 +183,8 @@ dates) to run billing.
 | Billing | Providing the service, and legal obligations (tax records) |
 
 We don't sell your data, share it for advertising, or use it to make automated
-decisions that significantly affect you.
-
-## What is public
+decisions that significantly affect you.`),
+  msg(`## What is public
 
 DropTracker is a leaderboard service, so gameplay data tied to your RSN is
 shown publicly on the website, in Discord posts by our bots, in group loot
@@ -199,9 +196,8 @@ profile.
 
 Your Discord details are not shown publicly, apart from your username where
 you've linked it to a claimed RSN or used public features such as
-suggestions.
-
-## Who we share data with
+suggestions.`),
+  msg(`## Who we share data with
 
 We use these providers to run DropTracker. Each handles data under its own
 privacy policy:
@@ -223,17 +219,15 @@ privacy policy:
 - **GitHub**: the plugin downloads item lists and settings from our GitHub
   Pages site, which sees your IP address.
 
-We may also disclose data if the law requires it.
-
-## Where your data is processed
+We may also disclose data if the law requires it.`),
+  msg(`## Where your data is processed
 
 DropTracker is run from the United States, and our servers and most of our
 providers are in the United States. If you use DropTracker from elsewhere,
 including the EU or UK, your data is transferred to and processed in the
 United States. We rely on our providers' standard data-transfer safeguards
-for this.
-
-## How long we keep it
+for this.`),
+  msg(`## How long we keep it
 
 | Data | How long |
 |---|---|
@@ -263,9 +257,8 @@ keep their scores under an anonymous name. We keep the removal request itself
 A removed account can come back if its plugin keeps sending data, or if a
 tracked clan's Wise Old Man roster still lists it. If you want it to stay
 gone, uninstall the plugin and tell us in your request; we can keep the name
-hidden.
-
-## Your rights
+hidden.`),
+  msg(`## Your rights
 
 Wherever you live, you can ask us to:
 
@@ -293,43 +286,46 @@ over or remove anything.
 
 If you're in the EU or UK and unhappy with how we've handled your data, you
 can complain to your local data protection authority. We'd appreciate the
-chance to fix it first.
-
-## Security
+chance to fix it first.`),
+  msg(`## Security
 
 Data travels over HTTPS and is stored on access-controlled servers. Payment
 details never touch our systems. Staff access is limited to what running the
 service needs. No online service can promise perfect security, but we take
 reasonable steps to protect what we hold, and we'll tell affected users if a
-breach puts their data at risk.
-
-## Children
+breach puts their data at risk.`),
+  msg(`## Children
 
 DropTracker is not meant for children under 13, or under the minimum age of
 digital consent where you live if that is higher (up to 16 in parts of the
 EU). This matches Discord's own terms. We do not knowingly collect data from
-children below that age. If you think we have, contact us and we'll delete it.
-
-## Changes to this policy
+children below that age. If you think we have, contact us and we'll delete it.`),
+  msg(`## Changes to this policy
 
 We'll update this page as DropTracker changes, and the effective date at the
 top will always show the latest version. We'll announce material changes on
-the website and in our Discord server before they take effect.
-
-## Contact
+the website and in our Discord server before they take effect.`),
+  msg(`## Contact
 
 Questions or requests about your data:
 
 - email [privacy@droptracker.io](mailto:privacy@droptracker.io) (no Discord account needed), or
 - open a ticket in our Discord server at
   [droptracker.io/discord](https://www.droptracker.io/discord), or through the
-  support ticket system on the website.
-`;
+  support ticket system on the website.`),
+];
 
-export default function PrivacyPage() {
+export default async function PrivacyPage() {
+  const t = await getT();
+  const [head, ...rest] = POLICY_SECTIONS.map((section) => t(section));
+  const notice =
+    t.locale === "en"
+      ? []
+      : [`*${t("This translation is provided for convenience; the English version is the one that applies.")}*`];
+  const policy = [head, ...notice, ...rest].join("\n\n");
   return (
     <ScrollPanel>
-      <Markdown tone="ink">{POLICY}</Markdown>
+      <Markdown tone="ink">{policy}</Markdown>
     </ScrollPanel>
   );
 }

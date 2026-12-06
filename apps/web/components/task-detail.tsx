@@ -31,6 +31,8 @@ import {
   type TaskBreakdownPath,
 } from "@droptracker/api-types";
 import { TASK_TYPE_LABELS, taskGoal } from "@/lib/events";
+import { rich, type Translator } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/events";
 import { tileIconUrl } from "@/components/bingo-tile";
 import { CARD_SECTION_CLASS } from "@/components/hover-card";
 import { LocalTime } from "@/components/local-time";
@@ -162,16 +164,16 @@ function contribText(c: TaskBreakdownContributor): string {
     .join(", ");
 }
 
-function groupLabel(g: TaskBreakdownGroup): string | null {
+function groupLabel(g: TaskBreakdownGroup, t: Translator): string | null {
   switch (g.mode) {
     case "all_of":
-      return "All of";
+      return t("All of");
     case "any_of":
       // A distinct bucket counts each item once ("Any 4 different").
-      if (g.distinct && g.need > 1) return `Any ${g.need} different`;
-      return g.need > 1 ? `Any ${g.need} of` : "Any of";
+      if (g.distinct && g.need > 1) return t("Any {count} different", { count: g.need });
+      return g.need > 1 ? t("Any {count} of", { count: g.need }) : t("Any of");
     case "points":
-      return "Points";
+      return t("Points");
     default:
       return null; // single-target "count" — no group header
   }
@@ -179,6 +181,7 @@ function groupLabel(g: TaskBreakdownGroup): string | null {
 
 /** One requirement item row: icon, name, and have/need state. */
 function RequirementRow({ item }: { item: TaskBreakdownItem }) {
+  const t = useT();
   const url = item.icon ? tileIconUrl(item.icon) : null;
   const have = item.satisfied;
   const showCount = item.required > 1;
@@ -219,38 +222,39 @@ function RequirementRow({ item }: { item: TaskBreakdownItem }) {
         {item.points != null && (
           <span className="text-osrs-gold/70">
             {" "}
-            · {item.points} pt{item.points === 1 ? "" : "s"}
+            · {t.plural(item.points, "{count} pt", "{count} pts")}
           </span>
         )}
       </span>
       {pendingQty > 0 && (showCount || !pendingHave) && (
         <span
           className="shrink-0 text-[10px] text-amber-400 tabular-nums"
-          title={`${pendingQty.toLocaleString()} awaiting review`}
+          title={t("{count} awaiting review", { count: pendingQty.toLocaleString() })}
         >
-          +{pendingQty.toLocaleString()} pending
+          {t("+{count} pending", { count: pendingQty.toLocaleString() })}
         </span>
       )}
       <span
         className={`shrink-0 text-xs tabular-nums ${
           have ? "text-osrs-green" : pendingHave ? "text-amber-400" : "text-osrs-parchment-dark/50"
         }`}
-        title={pendingHave ? "Awaiting review" : undefined}
+        title={pendingHave ? t("Awaiting review") : undefined}
       >
         {showCount
           ? `${Math.min(item.obtained, item.required)} / ${item.required}`
           : have
-            ? "✓ have"
+            ? t("✓ have")
             : pendingHave
-              ? "⏳ review"
-              : "need"}
+              ? t("⏳ review")
+              : t("need")}
       </span>
     </div>
   );
 }
 
 function RequirementGroup({ group }: { group: TaskBreakdownGroup }) {
-  const label = groupLabel(group);
+  const t = useT();
+  const label = groupLabel(group, t);
   const pendingDone = !group.satisfied && group.pending_satisfied === true;
   return (
     <div className="grid gap-0.5">
@@ -263,9 +267,9 @@ function RequirementGroup({ group }: { group: TaskBreakdownGroup }) {
             {pendingDone && (
               <span
                 className="rounded bg-amber-500/15 px-1.5 py-px text-[9px] font-semibold text-amber-400 uppercase"
-                title="Confirming the pending submissions would satisfy this requirement"
+                title={t("Confirming the pending submissions would satisfy this requirement")}
               >
-                awaiting review
+                {t("awaiting review")}
               </span>
             )}
             <span
@@ -274,7 +278,7 @@ function RequirementGroup({ group }: { group: TaskBreakdownGroup }) {
               }`}
             >
               {group.satisfied
-                ? "✓ done"
+                ? t("✓ done")
                 : `${group.obtained} / ${group.need}${group.unit ? ` ${group.unit}` : ""}`}
             </span>
           </span>
@@ -307,6 +311,7 @@ function MeterBar({ pct, color, done }: { pct: number; color?: string; done?: bo
 /** Body of a metric either-or path (any_path v2): a KC / GP meter with the
  * raw got/need totals and the NPCs it's scoped to — no item checklist. */
 function MetricPathBody({ path, color }: { path: TaskBreakdownPath; color?: string }) {
+  const t = useT();
   const done = path.pct >= 100;
   const pendingDone = !done && path.pending_satisfied === true;
   return (
@@ -321,15 +326,19 @@ function MetricPathBody({ path, color }: { path: TaskBreakdownPath; color?: stri
           }`}
         >
           {done
-            ? "✓ done"
+            ? t("✓ done")
             : `${path.got.toLocaleString()} / ${path.need.toLocaleString()}${path.unit ? ` ${path.unit}` : ""}`}
         </span>
       </div>
       {(path.pending ?? 0) > 0 && !done && (
         <p className="text-right text-[10px] text-amber-400 tabular-nums">
-          +{(path.pending ?? 0).toLocaleString()}
-          {path.unit ? ` ${path.unit}` : ""} awaiting review
-          {pendingDone ? " · would finish this path" : ""}
+          {pendingDone
+            ? t("+{amount} awaiting review · would finish this path", {
+                amount: `${(path.pending ?? 0).toLocaleString()}${path.unit ? ` ${path.unit}` : ""}`,
+              })
+            : t("+{amount} awaiting review", {
+                amount: `${(path.pending ?? 0).toLocaleString()}${path.unit ? ` ${path.unit}` : ""}`,
+              })}
         </p>
       )}
       {(path.npcs ?? []).length > 0 && (
@@ -382,15 +391,19 @@ function LargeCompare({
   onToggle: () => void;
   nounMany: string;
 }) {
+  const t = useT();
   const ranked = rankTeamsOnTask(teams, (id) => progressMap.get(progressKey(task.id, id)));
   const rows = showAll ? ranked : ranked.slice(0, TOP_TEAMS);
   return (
     <details className={CARD_SECTION_CLASS}>
       <summary className="text-osrs-parchment-dark/70 hover:text-osrs-gold-bright cursor-pointer text-xs select-none">
-        Leaders on this task{" "}
+        {t("Leaders on this task")}{" "}
         <span className="text-osrs-parchment-dark/45">
-          ({ranked.length.toLocaleString()} of {teams.length.toLocaleString()} {nounMany} have
-          progress)
+          {t("({count} of {total} {noun} have progress)", {
+            count: ranked.length.toLocaleString(),
+            total: teams.length.toLocaleString(),
+            noun: t(nounMany),
+          })}
         </span>
       </summary>
       <div className="mt-2 space-y-1.5">
@@ -409,7 +422,7 @@ function LargeCompare({
             onClick={onToggle}
             className="text-osrs-gold/70 hover:text-osrs-gold-bright text-xs"
           >
-            {showAll ? "Show top 10" : `Show all ${ranked.length.toLocaleString()}`}
+            {showAll ? t("Show top 10") : t("Show all {count}", { count: ranked.length.toLocaleString() })}
           </button>
         )}
       </div>
@@ -455,6 +468,7 @@ export function TaskDetailContent({
   /** Free-for-all: the teams are players, so the copy says players. */
   solo?: boolean;
 }) {
+  const t = useT();
   const large = isLargeField(teams.length);
   const noun = teamNoun(solo);
   const [compareAll, setCompareAll] = useState(false);
@@ -540,15 +554,15 @@ export function TaskDetailContent({
             <span className="text-osrs-gold font-medium">{task.label}</span>
             {task.points > 0 && (
               <span className="text-osrs-gold-bright shrink-0 text-xs tabular-nums">
-                {task.points} pts
+                {t("{points} pts", { points: task.points })}
               </span>
             )}
           </div>
           <p className="text-osrs-parchment-dark/70 mt-0.5 text-xs">
             <span className="text-osrs-parchment-dark/50 mr-1 uppercase">
-              {TASK_TYPE_LABELS[task.type]}
+              {t(TASK_TYPE_LABELS[task.type])}
             </span>
-            {taskGoal(task) || null}
+            {taskGoal(task, t) || null}
           </p>
         </div>
       )}
@@ -565,20 +579,20 @@ export function TaskDetailContent({
             compact={showHeader}
           />
           <p className="text-osrs-parchment-dark/50 mt-2 text-xs">
-            Progress appears once teams are set up for this event.
+            {t("Progress appears once teams are set up for this event.")}
           </p>
         </>
       ) : (
         <>
           {large && (
             <div className="mb-2 flex items-center gap-1.5">
-              <span className="text-osrs-parchment-dark/45 text-[10px] uppercase">Viewing</span>
+              <span className="text-osrs-parchment-dark/45 text-[10px] uppercase">{t("Viewing")}</span>
               <TeamSelect
                 teams={teams}
                 value={selected}
                 onChange={(id) => id != null && setSelected(id)}
                 viewerTeamId={viewerTeamId}
-                label={`Choose which ${noun.one}'s progress to show`}
+                label={solo ? t("Choose which player's progress to show") : t("Choose which team's progress to show")}
                 className="min-w-0 flex-1"
               />
             </div>
@@ -586,7 +600,7 @@ export function TaskDetailContent({
           {!large && orderedTeams.length > 1 && (
             <div className="mb-2 flex flex-wrap items-center gap-1">
               <span className="text-osrs-parchment-dark/45 mr-0.5 text-[10px] uppercase">
-                Viewing
+                {t("Viewing")}
               </span>
               {orderedTeams.map((tm) => {
                 const on = tm.id === selected;
@@ -607,7 +621,7 @@ export function TaskDetailContent({
                       aria-hidden
                     />
                     {tm.name}
-                    {tm.id === viewerTeamId && <span className="opacity-70">(you)</span>}
+                    {tm.id === viewerTeamId && <span className="opacity-70">{t("(you)")}</span>}
                   </button>
                 );
               })}
@@ -622,8 +636,8 @@ export function TaskDetailContent({
               <TaskProgressBar task={task} cell={liveCell} color={selColor} />
               <p className="text-osrs-parchment-dark/45 mt-1.5 text-xs">
                 {state === "error"
-                  ? "Couldn’t load the detail. Try again shortly."
-                  : "Loading detail…"}
+                  ? t("Couldn’t load the detail. Try again shortly.")
+                  : t("Loading detail…")}
               </p>
             </>
           ) : (
@@ -632,7 +646,7 @@ export function TaskDetailContent({
                * would finish the whole task. */}
               {bd!.pending_complete && !bd!.completed && (
                 <p className="mb-2 rounded border border-amber-400/40 bg-amber-500/10 px-2 py-1 text-xs text-amber-400">
-                  This task is complete pending admin review.
+                  {t("This task is complete pending admin review.")}
                 </p>
               )}
 
@@ -647,10 +661,10 @@ export function TaskDetailContent({
                   }`}
                 >
                   {bd!.completed
-                    ? "✓ complete"
+                    ? t("✓ complete")
                     : bd!.structure === "meter"
                       ? bd!.meter?.binary
-                        ? "not yet"
+                        ? t("not yet")
                         : `${formatProgressValue(task, bd!.progress)} / ${formatProgressValue(task, bd!.target)}`
                       : bd!.structure === "paths"
                         ? `${overallPct}%`
@@ -661,7 +675,7 @@ export function TaskDetailContent({
               {/* Meter amount still sitting in the review queue (web53a). */}
               {bd!.structure === "meter" && !bd!.completed && (bd!.meter?.pending ?? 0) > 0 && (
                 <p className="-mt-1 mb-2 text-right text-[10px] text-amber-400 tabular-nums">
-                  +{formatProgressValue(task, bd!.meter!.pending!)} awaiting review
+                  {t("+{amount} awaiting review", { amount: formatProgressValue(task, bd!.meter!.pending!) })}
                 </p>
               )}
 
@@ -680,7 +694,7 @@ export function TaskDetailContent({
                     <div key={pi} className="grid gap-1">
                       {pi > 0 && (
                         <span className="text-osrs-gold-bright/70 text-center text-[10px] font-bold uppercase">
-                          — or —
+                          {t("— or —")}
                         </span>
                       )}
                       <div
@@ -691,7 +705,7 @@ export function TaskDetailContent({
                         <div className="mb-1 flex items-center justify-between">
                           <span className="text-osrs-parchment-dark/70 text-[10px] font-semibold uppercase">
                             {p.label}
-                            {p.closest && <span className="text-osrs-gold-bright"> · closest</span>}
+                            {p.closest && <span className="text-osrs-gold-bright"> · {t("closest")}</span>}
                           </span>
                           <span className="text-osrs-parchment-dark/50 text-[10px] tabular-nums">
                             {p.pct}%
@@ -712,21 +726,26 @@ export function TaskDetailContent({
 
               {bd!.structure === "meter" && bd!.meter && !bd!.meter.binary && bd!.meter.label && (
                 <p className="text-osrs-parchment-dark/60 text-xs">
-                  Toward <span className="text-osrs-parchment/90">{bd!.meter.label}</span>
+                  {rich(
+                    t,
+                    "Toward <b>{label}</b>",
+                    { b: (c) => <span className="text-osrs-parchment/90">{c}</span> },
+                    { label: bd!.meter.label },
+                  )}
                 </p>
               )}
               {bd!.structure === "meter" && bd!.meter?.binary && (
                 <p
                   className={`text-xs ${bd!.completed ? "text-osrs-green" : "text-osrs-parchment-dark/60"}`}
                 >
-                  {bd!.completed ? "Completed" : "Not completed yet"}
+                  {bd!.completed ? t("Completed") : t("Not completed yet")}
                   {bd!.meter.label ? ` — ${bd!.meter.label}` : ""}
                 </p>
               )}
 
               {bd!.wildcard > 0 && (
                 <p className="text-osrs-parchment-dark/45 mt-1 text-[10px]">
-                  Includes {bd!.wildcard.toLocaleString()} from manual awards.
+                  {t("Includes {count} from manual awards.", { count: bd!.wildcard.toLocaleString() })}
                 </p>
               )}
 
@@ -748,7 +767,7 @@ export function TaskDetailContent({
               {bd!.contributors.length > 0 && (
                 <div className={CARD_SECTION_CLASS}>
                   <p className="text-osrs-parchment-dark/50 mb-1.5 text-[10px] font-semibold tracking-wider uppercase">
-                    Contributed by
+                    {t("Contributed by")}
                   </p>
                   <ul className="space-y-1">
                     {bd!.contributors.slice(0, 8).map((c, i) => (
@@ -756,7 +775,7 @@ export function TaskDetailContent({
                         <div className="flex items-center gap-2">
                           <Avatar name={c.player_name} />
                           <span className="text-osrs-parchment/90 shrink-0 max-w-[35%] truncate">
-                            {c.player_name ?? "Manual award"}
+                            {c.player_name ?? t("Manual award")}
                           </span>
                           <span className="text-osrs-parchment-dark/55 min-w-0 flex-1 truncate">
                             {contribText(c)}
@@ -779,7 +798,7 @@ export function TaskDetailContent({
                     ))}
                     {bd!.contributors.length > 8 && (
                       <li className="text-osrs-parchment-dark/40 text-[10px]">
-                        +{bd!.contributors.length - 8} more contributors
+                        {t("+{count} more contributors", { count: bd!.contributors.length - 8 })}
                       </li>
                     )}
                   </ul>
@@ -804,7 +823,7 @@ export function TaskDetailContent({
           {showCompare && !large && teams.length > 1 && (
             <details className={CARD_SECTION_CLASS}>
               <summary className="text-osrs-parchment-dark/70 hover:text-osrs-gold-bright cursor-pointer text-xs select-none">
-                Compare all {noun.many}
+                {solo ? t("Compare all players") : t("Compare all teams")}
               </summary>
               <div className="mt-2 space-y-1.5">
                 {teams.map((tm) => (

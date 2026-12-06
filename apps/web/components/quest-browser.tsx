@@ -16,6 +16,8 @@
 import { useState } from "react";
 import type { PlayerQuest } from "@droptracker/api-types";
 import { filterQuests, type QuestKindView, type QuestStateFilter } from "@/lib/player-progress";
+import { msg } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/players";
 
 type StateCounts = {
   finished: number;
@@ -27,15 +29,27 @@ type QuestCounts = StateCounts & {
   list?: PlayerQuest[];
 };
 
-const VIEWS: { key: QuestKindView; label: string; noun: string }[] = [
-  { key: "quests", label: "Quests", noun: "Quests" },
-  { key: "miniquests", label: "Miniquests", noun: "Miniquests" },
+const VIEWS: { key: QuestKindView; label: string; completed: string; search: string; none: string }[] = [
+  {
+    key: "quests",
+    label: msg("Quests"),
+    completed: msg("Quests completed: {done}/{total}"),
+    search: msg("Search quests"),
+    none: msg("No quests match."),
+  },
+  {
+    key: "miniquests",
+    label: msg("Miniquests"),
+    completed: msg("Miniquests completed: {done}/{total}"),
+    search: msg("Search miniquests"),
+    none: msg("No miniquests match."),
+  },
 ];
 
 const STATES: { key: Exclude<QuestStateFilter, "all">; label: string; tone: string; mark: string }[] = [
-  { key: "finished", label: "Completed", tone: "text-osrs-green", mark: "✔" },
-  { key: "in_progress", label: "Started", tone: "text-osrs-gold-bright", mark: "•" },
-  { key: "not_started", label: "Not started", tone: "text-osrs-red", mark: "✘" },
+  { key: "finished", label: msg("Completed"), tone: "text-osrs-green", mark: "✔" },
+  { key: "in_progress", label: msg("Started"), tone: "text-osrs-gold-bright", mark: "•" },
+  { key: "not_started", label: msg("Not started"), tone: "text-osrs-red", mark: "✘" },
 ];
 const BY_STATE = Object.fromEntries(STATES.map((s) => [s.key, s])) as Record<
   PlayerQuest["state"],
@@ -43,6 +57,7 @@ const BY_STATE = Object.fromEntries(STATES.map((s) => [s.key, s])) as Record<
 >;
 
 export function QuestBrowser({ quests }: { quests: QuestCounts }) {
+  const t = useT();
   const [view, setView] = useState<QuestKindView>("quests");
   const [state, setState] = useState<QuestStateFilter>("all");
   const [search, setSearch] = useState("");
@@ -53,7 +68,7 @@ export function QuestBrowser({ quests }: { quests: QuestCounts }) {
   const hasMini = miniTotal > 0;
   const activeView = hasMini ? view : "quests";
   const counts: StateCounts = activeView === "miniquests" ? mini : quests;
-  const noun = VIEWS.find((v) => v.key === activeView)!.noun;
+  const viewText = VIEWS.find((v) => v.key === activeView)!;
   const total = counts.finished + counts.in_progress + counts.not_started;
   const shown = filterQuests(list, state, search, activeView);
 
@@ -63,7 +78,7 @@ export function QuestBrowser({ quests }: { quests: QuestCounts }) {
         <div
           className="border-osrs-bronze/30 flex gap-1 border-b px-2.5 pt-2.5"
           role="tablist"
-          aria-label="Quests or miniquests"
+          aria-label={t("Quests or miniquests")}
         >
           {VIEWS.map((v) => {
             const c = v.key === "miniquests" ? mini : quests;
@@ -81,7 +96,7 @@ export function QuestBrowser({ quests }: { quests: QuestCounts }) {
                     : "text-osrs-parchment-dark/70 hover:text-osrs-parchment border-transparent"
                 }`}
               >
-                {v.label}{" "}
+                {t(v.label)}{" "}
                 <span className="tabular-nums opacity-70">
                   {c.finished}/{c.finished + c.in_progress + c.not_started}
                 </span>
@@ -101,7 +116,7 @@ export function QuestBrowser({ quests }: { quests: QuestCounts }) {
             <div className="font-osrs text-osrs-parchment absolute inset-0 flex items-center justify-center gap-1.5 px-2 text-sm [text-shadow:1px_1px_0_#000]">
               <img src="/osrs/quest.png" alt="" className="size-4 [image-rendering:pixelated]" />
               <span className="truncate">
-                {noun} completed: {counts.finished}/{total}
+                {t(viewText.completed, { done: counts.finished, total })}
               </span>
             </div>
           </div>
@@ -112,7 +127,7 @@ export function QuestBrowser({ quests }: { quests: QuestCounts }) {
         <ul className="font-osrs divide-osrs-bronze/20 divide-y">
           {STATES.map((row) => (
             <li key={row.key} className="flex items-baseline justify-between px-3 py-1.5 text-sm">
-              <span className="text-osrs-parchment-dark/70">{row.label}</span>
+              <span className="text-osrs-parchment-dark/70">{t(row.label)}</span>
               <span className={`tabular-nums ${row.tone}`}>{counts[row.key].toLocaleString()}</span>
             </li>
           ))}
@@ -120,9 +135,9 @@ export function QuestBrowser({ quests }: { quests: QuestCounts }) {
       ) : (
         <>
           <div className="border-osrs-bronze/25 flex flex-wrap items-center gap-2 border-b p-2.5">
-            <div className="flex flex-wrap gap-1" role="group" aria-label="Filter quests by state">
+            <div className="flex flex-wrap gap-1" role="group" aria-label={t("Filter quests by state")}>
               <FilterButton active={state === "all"} onClick={() => setState("all")}>
-                All <span className="tabular-nums opacity-70">{total}</span>
+                {t("All")} <span className="tabular-nums opacity-70">{total}</span>
               </FilterButton>
               {STATES.map((row) => (
                 <FilterButton
@@ -130,7 +145,7 @@ export function QuestBrowser({ quests }: { quests: QuestCounts }) {
                   active={state === row.key}
                   onClick={() => setState(row.key)}
                 >
-                  <span className={row.tone}>{row.label}</span>{" "}
+                  <span className={row.tone}>{t(row.label)}</span>{" "}
                   <span className="tabular-nums opacity-70">{counts[row.key]}</span>
                 </FilterButton>
               ))}
@@ -139,14 +154,14 @@ export function QuestBrowser({ quests }: { quests: QuestCounts }) {
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder={`Search ${noun.toLowerCase()}`}
-              aria-label={`Search ${noun.toLowerCase()}`}
+              placeholder={t(viewText.search)}
+              aria-label={t(viewText.search)}
               className="border-osrs-bronze/50 bg-osrs-surface-3 text-osrs-parchment placeholder:text-osrs-parchment-dark/40 focus:border-osrs-gold-bright ml-auto w-full min-w-0 rounded border px-2 py-1 text-sm outline-none sm:w-48"
             />
           </div>
 
           {shown.length === 0 ? (
-            <p className="text-osrs-parchment-dark/60 p-4 text-sm">No {noun.toLowerCase()} match.</p>
+            <p className="text-osrs-parchment-dark/60 p-4 text-sm">{t(viewText.none)}</p>
           ) : (
             <ul className="font-osrs max-h-[30rem] columns-1 gap-x-4 overflow-y-auto p-3 sm:columns-2 lg:columns-3">
               {shown.map((quest) => {
@@ -163,10 +178,10 @@ export function QuestBrowser({ quests }: { quests: QuestCounts }) {
                       {meta.mark}
                     </span>
                     <span className={`min-w-0 ${meta.tone}`}>
-                      <span className="sr-only">{meta.label}: </span>
+                      <span className="sr-only">{t(meta.label)}: </span>
                       {sub
                         ? (quest.name ?? "").replace(/^Recipe for Disaster - /, "")
-                        : (quest.name ?? `Quest #${quest.id}`)}
+                        : (quest.name ?? t("Quest #{id}", { id: quest.id }))}
                     </span>
                   </li>
                 );

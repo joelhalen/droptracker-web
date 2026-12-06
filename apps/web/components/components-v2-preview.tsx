@@ -21,6 +21,7 @@
  * Python renderer's tests cover; this module is the markup around them.
  */
 import { useEffect, useState } from "react";
+import { useT } from "@/lib/i18n/areas/common";
 
 export {
   EVENT_TOKEN_RE,
@@ -138,11 +139,14 @@ export function DiscordMessageFrame({
   accent: string;
   children: React.ReactNode;
 }) {
+  const t = useT();
   const now = new Date();
-  const timeText = `Today at ${now.getHours().toString().padStart(2, "0")}:${now
-    .getMinutes()
-    .toString()
-    .padStart(2, "0")}`;
+  const timeText = t("Today at {time}", {
+    time: `${now.getHours().toString().padStart(2, "0")}:${now
+      .getMinutes()
+      .toString()
+      .padStart(2, "0")}`,
+  });
 
   return (
     <div className="rounded-lg bg-[#313338] p-4 font-sans">

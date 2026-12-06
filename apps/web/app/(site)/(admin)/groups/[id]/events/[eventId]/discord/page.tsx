@@ -7,8 +7,12 @@ import { canAdminGroup, getUser } from "@/lib/auth";
 import { orAccessDenied } from "@/lib/fetch";
 import { EventDiscordSettings } from "@/components/event-discord";
 import { FeatureGate } from "@/components/feature-gate";
+import { getT } from "@/lib/i18n/server";
 
-export const metadata: Metadata = { title: "Event Discord settings" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Event Discord settings") };
+}
 
 type Params = Promise<{ id: string; eventId: string }>;
 
@@ -21,6 +25,7 @@ export default async function EventDiscordPage({ params }: { params: Params }) {
   const groupId = Number(id);
   const evId = Number(eventId);
   if (!Number.isFinite(groupId) || !Number.isFinite(evId)) notFound();
+  const t = await getT();
 
   const [event, subscription, tiers, user] = await Promise.all([
     orAccessDenied(api.eventForAdmin(evId)),
@@ -40,9 +45,9 @@ export default async function EventDiscordPage({ params }: { params: Params }) {
           href={`/groups/${groupId}/events/${event.id}` as Route}
           className="text-osrs-parchment-dark/60 text-sm hover:text-osrs-gold-bright"
         >
-          ← Back to event manager
+          {t("← Back to event manager")}
         </Link>
-        <h2 className="text-osrs-gold mt-1 text-xl font-bold">Discord settings</h2>
+        <h2 className="text-osrs-gold mt-1 text-xl font-bold">{t("Discord settings")}</h2>
         <p className="text-osrs-parchment-dark/60 text-sm">{event.name}</p>
       </div>
       <EventDiscordSettings

@@ -13,6 +13,8 @@
  */
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { formatGp } from "@/lib/format";
+import { rich } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/home";
 import { useEventStream } from "@/lib/use-event-stream";
 import { formatCount, odometerCells, toNotableDrop, type NotableDrop } from "./home-data";
 import { useReducedMotion } from "./live-hooks";
@@ -34,6 +36,7 @@ export function HeroRain({ reel }: { reel: NotableDrop[] }) {
   const engineRef = useRef<RainEngine | null>(null);
   const reelRef = useRef(reel);
   const reduced = useReducedMotion();
+  const t = useT();
 
   useEventStream(["global"], (event) => {
     const delta = frameDelta(event.type, event.data);
@@ -50,13 +53,13 @@ export function HeroRain({ reel }: { reel: NotableDrop[] }) {
     // Reduced motion: no engine at all. The odometer below still counts, it
     // just does so without anything falling.
     if (!canvas || reduced) return;
-    const engine = createRainEngine(canvas, reelRef.current);
+    const engine = createRainEngine(canvas, reelRef.current, t);
     engineRef.current = engine;
     return () => {
       engine.destroy();
       engineRef.current = null;
     };
-  }, [reduced]);
+  }, [reduced, t]);
 
   // The server re-sync hands down a fresher reel; fold it in without tearing
   // the engine (and everything mid-fall) down.
@@ -79,6 +82,7 @@ export function LivePill() {
   const count = useRef(0);
   const buckets = useRef<number[]>([]);
   const [rate, setRate] = useState<number | null>(null);
+  const t = useT();
 
   const { state } = useEventStream(["global"], (event) => {
     if (event.type === "leaderboard_delta") count.current += 1;
@@ -101,10 +105,10 @@ export function LivePill() {
   return (
     <span className="hp-live" data-state={state}>
       <i className="hp-live-dot" aria-hidden />
-      <b>{live ? "Live" : state === "connecting" ? "Connecting" : "Offline"}</b>
+      <b>{live ? t("Live") : state === "connecting" ? t("Connecting") : t("Offline")}</b>
       {live && rate !== null && (
         <span>
-          {rate.toFixed(1)} drops <em>/ sec</em>
+          {rich(t, "{rate} drops <em>/ sec</em>", { em: (c) => <em>{c}</em> }, { rate: rate.toFixed(1) })}
         </span>
       )}
     </span>
@@ -134,6 +138,7 @@ export function Odometer({
   const session = useRef(0);
   const [shown, setShown] = useState(seed ?? 0);
   const [sinceArrival, setSinceArrival] = useState(0);
+  const t = useT();
 
   useEventStream(["global"], (event) => {
     const delta = frameDelta(event.type, event.data);
@@ -185,8 +190,8 @@ export function Odometer({
         style={{ "--hp-odo-n": digitCount } as CSSProperties}
         aria-label={
           sessionOnly
-            ? "Live count of gp tracked since you opened this page"
-            : `${formatCount(seed)} gp of loot tracked in ${month}, counting live`
+            ? t("Live count of gp tracked since you opened this page")
+            : t("{gp} gp of loot tracked in {month}, counting live", { gp: formatCount(seed), month })
         }
       >
         <span className="hp-odo-cells" aria-hidden>
@@ -223,19 +228,22 @@ export function Odometer({
 
       <p className="hp-odo-caption">
         {sessionOnly ? (
-          <>of loot tracked since you opened this page</>
+          <>{t("of loot tracked since you opened this page")}</>
         ) : (
           <>
-            of loot tracked in <b>{month}</b>
-            {accounts !== null && (
-              <>
-                {" "}
-                across <b>{formatCount(accounts)}</b> accounts
-              </>
-            )}
+            {accounts !== null
+              ? rich(
+                  t,
+                  "of loot tracked in <b>{month}</b> across <b>{accounts}</b> accounts",
+                  { b: (c) => <b>{c}</b> },
+                  { month, accounts: formatCount(accounts) },
+                )
+              : rich(t, "of loot tracked in <b>{month}</b>", { b: (c) => <b>{c}</b> }, { month })}
             {sinceArrival > 0 && (
               <span className="hp-odo-since">
-                <b>+{formatGp(sinceArrival)}</b> since you arrived
+                {rich(t, "<b>+{gp}</b> since you arrived", { b: (c) => <b>{c}</b> }, {
+                  gp: formatGp(sinceArrival),
+                })}
               </span>
             )}
           </>

@@ -4,6 +4,8 @@ import { useEffect, useState, useTransition } from "react";
 import type { AccountSettings } from "@droptracker/api-types";
 import { saveSettings, setPlayerHidden } from "@/app/(site)/(dashboard)/settings/actions";
 import { getErrorMessage } from "@/lib/errors";
+import { msg, rich } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/account";
 import { viewerZone } from "@/components/local-time";
 import { Alert, Button } from "@/components/ui";
 import { GpInput } from "@/components/gp-input";
@@ -26,53 +28,54 @@ type ToggleKey = Exclude<
 const PRIVACY_TOGGLES: { key: ToggleKey; label: string; help: string }[] = [
   {
     key: "hidden",
-    label: "Hide me everywhere",
-    help: "Remove all my accounts from public leaderboards, search, profiles, and the live drop feed.",
+    label: msg("Hide me everywhere"),
+    help: msg("Remove all my accounts from public leaderboards, search, profiles, and the live drop feed."),
   },
 ];
 
 const NOTIFICATION_TOGGLES: { key: ToggleKey; label: string; help: string }[] = [
   {
     key: "global_ping",
-    label: "Ping me in the global server",
-    help: "@-mention me when my submissions are posted in the DropTracker Discord.",
+    label: msg("Ping me in the global server"),
+    help: msg("@-mention me when my submissions are posted in the DropTracker Discord."),
   },
   {
     key: "group_ping",
-    label: "Ping me in my groups",
-    help: "@-mention me when my submissions are posted in my groups' Discord servers.",
+    label: msg("Ping me in my groups"),
+    help: msg("@-mention me when my submissions are posted in my groups' Discord servers."),
   },
   {
     key: "never_ping",
-    label: "Never ping me",
-    help: "Never @-mention me anywhere (overrides both options above).",
+    label: msg("Never ping me"),
+    help: msg("Never @-mention me anywhere (overrides both options above)."),
   },
   {
     key: "dm_account_changes",
-    label: "DM me on account name changes",
-    help: "Send me a Discord DM when a name change is detected on one of my accounts.",
+    label: msg("DM me on account name changes"),
+    help: msg("Send me a Discord DM when a name change is detected on one of my accounts."),
   },
   {
     key: "dm_monthly_recap",
-    label: "DM me my monthly recap",
-    help: "Send my recap card on the 1st of each month, covering the month just ended. Everyone gets their first one automatically — this keeps them coming.",
+    label: msg("DM me my monthly recap"),
+    help: msg("Send my recap card on the 1st of each month, covering the month just ended. Everyone gets their first one automatically — this keeps them coming."),
   },
 ];
 
 /** Supporter perk: per-type DMs for the user's own submissions. */
 const SUBMISSION_DM_TOGGLES: { key: ToggleKey; label: string }[] = [
-  { key: "dm_drops", label: "Drops" },
-  { key: "dm_pbs", label: "Personal bests" },
-  { key: "dm_clogs", label: "Collection log slots" },
-  { key: "dm_cas", label: "Combat achievements" },
-  { key: "dm_pets", label: "Pets" },
-  { key: "dm_quests", label: "Quest completions" },
-  { key: "dm_diaries", label: "Achievement diaries" },
-  { key: "dm_deaths", label: "Deaths" },
-  { key: "dm_levels", label: "Level ups" },
+  { key: "dm_drops", label: msg("Drops") },
+  { key: "dm_pbs", label: msg("Personal bests") },
+  { key: "dm_clogs", label: msg("Collection log slots") },
+  { key: "dm_cas", label: msg("Combat achievements") },
+  { key: "dm_pets", label: msg("Pets") },
+  { key: "dm_quests", label: msg("Quest completions") },
+  { key: "dm_diaries", label: msg("Achievement diaries") },
+  { key: "dm_deaths", label: msg("Deaths") },
+  { key: "dm_levels", label: msg("Level ups") },
 ];
 
 export function SettingsForm({ initial }: { initial: AccountSettings }) {
+  const t = useT();
   const [settings, setSettings] = useState(initial);
   const [pending, startTransition] = useTransition();
   const [saved, setSaved] = useState(false);
@@ -124,39 +127,39 @@ export function SettingsForm({ initial }: { initial: AccountSettings }) {
         setSaved(true);
         setTimeout(() => setSaved(false), 2000);
       } catch (err) {
-        setError(getErrorMessage(err, "Couldn't save your settings. Please try again."));
+        setError(getErrorMessage(err, t("Couldn't save your settings. Please try again.")));
       }
     });
   };
 
-  const renderToggle = (t: { key: ToggleKey; label: string; help: string }) => (
-    <label key={t.key} className="flex cursor-pointer items-start gap-3">
+  const renderToggle = (item: { key: ToggleKey; label: string; help: string }) => (
+    <label key={item.key} className="flex cursor-pointer items-start gap-3">
       <input
         type="checkbox"
-        checked={settings[t.key]}
-        onChange={(e) => setSettings((s) => ({ ...s, [t.key]: e.target.checked }))}
+        checked={settings[item.key]}
+        onChange={(e) => setSettings((s) => ({ ...s, [item.key]: e.target.checked }))}
         className="mt-1 size-4"
       />
       <span>
-        <span className="block text-sm font-medium">{t.label}</span>
-        <span className="text-osrs-parchment-dark/60 block text-xs">{t.help}</span>
+        <span className="block text-sm font-medium">{t(item.label)}</span>
+        <span className="text-osrs-parchment-dark/60 block text-xs">{t(item.help)}</span>
       </span>
     </label>
   );
 
-  const renderDmToggle = (t: { key: ToggleKey; label: string }) => (
+  const renderDmToggle = (item: { key: ToggleKey; label: string }) => (
     <label
-      key={t.key}
+      key={item.key}
       className={`flex items-center gap-2 ${canDm ? "cursor-pointer" : "cursor-not-allowed opacity-50"}`}
     >
       <input
         type="checkbox"
         disabled={!canDm}
-        checked={settings[t.key]}
-        onChange={(e) => setSettings((s) => ({ ...s, [t.key]: e.target.checked }))}
+        checked={settings[item.key]}
+        onChange={(e) => setSettings((s) => ({ ...s, [item.key]: e.target.checked }))}
         className="size-4"
       />
-      <span className="text-sm">{t.label}</span>
+      <span className="text-sm">{t(item.label)}</span>
     </label>
   );
 
@@ -165,19 +168,19 @@ export function SettingsForm({ initial }: { initial: AccountSettings }) {
       <form onSubmit={onSubmit} className="space-y-8">
         <fieldset className="space-y-3">
           <legend className="heading-rule text-osrs-gold mb-3 w-full pb-1 text-lg font-semibold">
-            Privacy
+            {t("Privacy")}
           </legend>
           {PRIVACY_TOGGLES.map(renderToggle)}
         </fieldset>
 
         <fieldset className="space-y-3">
           <legend className="heading-rule text-osrs-gold mb-3 w-full pb-1 text-lg font-semibold">
-            Discord notifications
+            {t("Discord notifications")}
           </legend>
           {NOTIFICATION_TOGGLES.map(renderToggle)}
           {zone && (
             <p className="text-osrs-parchment-dark/60 pl-7 text-xs">
-              Recaps arrive around midday, {zone} — detected from this browser.
+              {t("Recaps arrive around midday, {zone} — detected from this browser.", { zone })}
             </p>
           )}
           <RecapAccountPicker
@@ -190,19 +193,20 @@ export function SettingsForm({ initial }: { initial: AccountSettings }) {
 
         <fieldset className="space-y-3">
           <legend className="heading-rule text-osrs-gold mb-3 w-full pb-1 text-lg font-semibold">
-            Submission DMs{" "}
+            {t("Submission DMs")}{" "}
             <span className="text-osrs-gold-bright align-middle text-xs font-normal">
-              (supporter perk)
+              {t("(supporter perk)")}
             </span>
           </legend>
           {settings.dm_delivery_issue && (
             <Alert variant="error">
-              <span className="block font-medium">We couldn&apos;t DM you last time.</span>
+              <span className="block font-medium">{t("We couldn't DM you last time.")}</span>
               <span className="mt-1 block text-xs">
-                Your Discord privacy settings are blocking messages from the bot. In Discord, open
-                the DropTracker server → click the server name → <strong>Privacy Settings</strong>{" "}
-                → enable <strong>Direct Messages</strong> (you must also share a server with the
-                bot). This notice clears automatically once a DM goes through.
+                {rich(
+                  t,
+                  "Your Discord privacy settings are blocking messages from the bot. In Discord, open the DropTracker server → click the server name → <strong>Privacy Settings</strong> → enable <strong>Direct Messages</strong> (you must also share a server with the bot). This notice clears automatically once a DM goes through.",
+                  { strong: (c) => <strong>{c}</strong> },
+                )}
               </span>
               <button
                 type="button"
@@ -218,20 +222,21 @@ export function SettingsForm({ initial }: { initial: AccountSettings }) {
                 }}
                 className="border-osrs-bronze/40 hover:border-osrs-gold mt-2 rounded border px-2 py-1 text-xs"
               >
-                Dismiss
+                {t("Dismiss")}
               </button>
             </Alert>
           )}
           {canDm ? (
             <p className="text-osrs-parchment-dark/60 text-xs">
-              DM me on Discord when one of my own submissions is processed. Pick the types you
-              care about — these are personal messages, independent of any group&apos;s channels.
+              {t(
+                "DM me on Discord when one of my own submissions is processed. Pick the types you care about — these are personal messages, independent of any group's channels.",
+              )}
             </p>
           ) : (
             <p className="text-osrs-parchment-dark/60 text-xs">
-              Get a personal Discord DM for your own drops, personal bests and other achievements.{" "}
+              {t("Get a personal Discord DM for your own drops, personal bests and other achievements.")}{" "}
               <a href="/premium" className="text-osrs-gold-bright hover:underline">
-                Become a supporter →
+                {t("Become a supporter →")}
               </a>
             </p>
           )}
@@ -241,28 +246,28 @@ export function SettingsForm({ initial }: { initial: AccountSettings }) {
           <label
             className={`flex flex-wrap items-center gap-2 ${canDm ? "" : "cursor-not-allowed opacity-50"}`}
           >
-            <span className="text-sm font-medium">Minimum drop value</span>
+            <span className="text-sm font-medium">{t("Minimum drop value")}</span>
             <GpInput
               min={0}
               disabled={!canDm}
               value={settings.dm_min_value}
               emptyAs={0}
               placeholder="0"
-              hint="Every drop is DMed"
+              hint={t("Every drop is DMed")}
               onChange={(dm_min_value) => setSettings((s) => ({ ...s, dm_min_value }))}
               className="border-osrs-bronze/40 bg-osrs-surface-1 w-36 rounded border px-2 py-1 text-sm"
             />
             <span className="text-osrs-parchment-dark/60 text-xs">
-              drops below this value are not DMed (0 = everything).
+              {t("drops below this value are not DMed (0 = everything).")}
             </span>
           </label>
         </fieldset>
 
         <div className="flex items-center gap-3">
           <Button type="submit" variant="secondary" disabled={!dirty || pending}>
-            {pending ? "Saving…" : "Save changes"}
+            {pending ? t("Saving…") : t("Save changes")}
           </Button>
-          {saved && <span className="text-osrs-green text-sm">Saved.</span>}
+          {saved && <span className="text-osrs-green text-sm">{t("Saved.")}</span>}
         </div>
         {error && <Alert variant="error">{error}</Alert>}
       </form>
@@ -294,6 +299,7 @@ function RecapAccountPicker({
   userHidden: boolean;
   onChange: (value: string) => void;
 }) {
+  const t = useT();
   const parsed = parseRecapAccounts(value);
   // The mode is state of its own rather than derived from the value: "only
   // the accounts I pick" with nothing ticked yet stores as "" (the default),
@@ -323,7 +329,7 @@ function RecapAccountPicker({
   return (
     <div className="space-y-2 pl-7">
       <label className="block text-sm font-medium" htmlFor="recap-accounts">
-        Which accounts to recap
+        {t("Which accounts to recap")}
       </label>
       <select
         id="recap-accounts"
@@ -331,9 +337,9 @@ function RecapAccountPicker({
         onChange={(e) => pickMode(e.target.value as RecapAccountsMode)}
         className="border-osrs-bronze/40 bg-osrs-surface-1 w-full max-w-xs rounded border px-2 py-1 text-sm"
       >
-        <option value="best">Whichever had the biggest month (default)</option>
-        <option value="all">Every account — one card each</option>
-        <option value="some">Only the accounts I pick</option>
+        <option value="best">{t("Whichever had the biggest month (default)")}</option>
+        <option value="all">{t("Every account — one card each")}</option>
+        <option value="some">{t("Only the accounts I pick")}</option>
       </select>
       {mode === "some" && (
         <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">
@@ -347,7 +353,7 @@ function RecapAccountPicker({
               />
               <span className="text-sm">
                 {p.name}
-                {p.hidden ? " (hidden)" : ""}
+                {p.hidden ? ` ${t("(hidden)")}` : ""}
               </span>
             </label>
           ))}
@@ -359,35 +365,35 @@ function RecapAccountPicker({
                 checked
                 onChange={() => toggle(id, false)}
               />
-              <span className="text-osrs-red text-sm">Account #{id} (no longer linked)</span>
+              <span className="text-osrs-red text-sm">{t("Account #{id} (no longer linked)", { id })}</span>
             </label>
           ))}
         </div>
       )}
       <p className="text-osrs-parchment-dark/60 text-xs">
-        Picking accounts sends a card for each of them &mdash; an account that tracked nothing
-        that month gets none. Every account sends one card per account you played. Both apply
-        once &ldquo;DM me my monthly recap&rdquo; is on above; the first, free recap is always a
-        single card. You can also change this with the <strong>Choose accounts</strong> button
-        on any recap DM.
+        {rich(
+          t,
+          "Picking accounts sends a card for each of them — an account that tracked nothing that month gets none. Every account sends one card per account you played. Both apply once “DM me my monthly recap” is on above; the first, free recap is always a single card. You can also change this with the <strong>Choose accounts</strong> button on any recap DM.",
+          { strong: (c) => <strong>{c}</strong> },
+        )}
       </p>
       {mode === "some" && ids.length === 0 && (
         <p className="text-osrs-red text-xs">
-          Tick at least one account &mdash; with none ticked, recaps fall back to whichever had
-          the biggest month.
+          {t(
+            "Tick at least one account — with none ticked, recaps fall back to whichever had the biggest month.",
+          )}
         </p>
       )}
       {chosenHidden && (
         <p className="text-osrs-red text-xs">
           {userHidden
-            ? "“Hide me everywhere” is on, so no recaps are sent for any account."
-            : "A hidden account is ticked, so no recap will be sent for it."}
+            ? t("“Hide me everywhere” is on, so no recaps are sent for any account.")
+            : t("A hidden account is ticked, so no recap will be sent for it.")}
         </p>
       )}
       {stale.length > 0 && (
         <p className="text-osrs-red text-xs">
-          An account you picked isn&apos;t linked to you any more &mdash; untick it, or no
-          recap goes out for it.
+          {t("An account you picked isn't linked to you any more — untick it, or no recap goes out for it.")}
         </p>
       )}
     </div>
@@ -404,6 +410,7 @@ function AccountVisibility({
   userHidden: boolean;
   onUpdated: (settings: AccountSettings) => void;
 }) {
+  const t = useT();
   const [pendingId, setPendingId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -415,7 +422,7 @@ function AccountVisibility({
     try {
       onUpdated(await setPlayerHidden(id, hidden));
     } catch (err) {
-      setError(getErrorMessage(err, "Couldn't update that account. Please try again."));
+      setError(getErrorMessage(err, t("Couldn't update that account. Please try again.")));
     } finally {
       setPendingId(null);
     }
@@ -424,12 +431,11 @@ function AccountVisibility({
   return (
     <section className="space-y-3">
       <h2 className="heading-rule text-osrs-gold mb-3 pb-1 text-lg font-semibold">
-        Account visibility
+        {t("Account visibility")}
       </h2>
       <p className="text-osrs-parchment-dark/60 text-xs">
-        Hide individual accounts from public leaderboards, search, and profiles. Changes apply
-        immediately.
-        {userHidden && " While “Hide me everywhere” is on, every account is already hidden."}
+        {t("Hide individual accounts from public leaderboards, search, and profiles. Changes apply immediately.")}
+        {userHidden && ` ${t("While “Hide me everywhere” is on, every account is already hidden.")}`}
       </p>
       <ul className="space-y-2">
         {players.map((p) => (
@@ -445,7 +451,7 @@ function AccountVisibility({
               className="border-osrs-bronze/40 hover:border-osrs-gold rounded border px-3 py-1 text-xs disabled:cursor-not-allowed disabled:opacity-50"
               aria-pressed={p.hidden}
             >
-              {pendingId === p.id ? "Saving…" : p.hidden ? "Hidden" : "Visible"}
+              {pendingId === p.id ? t("Saving…") : p.hidden ? t("Hidden") : t("Visible")}
             </button>
           </li>
         ))}

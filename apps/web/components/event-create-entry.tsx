@@ -9,6 +9,7 @@ import { useState } from "react";
 import type { EventDetail } from "@droptracker/api-types";
 import { EventSetupWizard } from "@/components/event-setup-wizard";
 import { EventTemplatePicker } from "@/components/event-template-picker";
+import { useT } from "@/lib/i18n/areas/events";
 
 export function EventCreateEntry({
   groupId,
@@ -20,6 +21,7 @@ export function EventCreateEntry({
   /** Wizard step to open on (?step={n}) — see EventSetupWizard. */
   initialStep?: number;
 }) {
+  const t = useT();
   const [source, setSource] = useState<"new" | "template">("new");
 
   // Resuming an existing draft (?event={id}): hide the tabs — you're already
@@ -55,7 +57,7 @@ export function EventCreateEntry({
             onClick={() => setSource("new")}
             className={tab(source === "new")}
           >
-            Guided setup
+            {t("Guided setup")}
           </button>
           <button
             type="button"
@@ -64,7 +66,7 @@ export function EventCreateEntry({
             onClick={() => setSource("template")}
             className={tab(source === "template")}
           >
-            Start from a template
+            {t("Start from a template")}
           </button>
         </div>
       )}

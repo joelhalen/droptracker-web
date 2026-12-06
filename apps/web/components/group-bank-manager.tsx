@@ -45,6 +45,8 @@ import { QuantityInput } from "@/components/quantity-input";
 import { ProofAttach, type ProofUpload } from "@/components/proof-attach";
 import { formatDate } from "@/lib/format";
 import { describeGp } from "@/lib/gp";
+import { msg, rich, type Translator } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/areas/groups";
 import {
   EARLIEST_BANK_DAY,
   bankLedgerCsv,
@@ -70,27 +72,27 @@ import {
 type Filter = BankEntryStatus | "all";
 
 const FILTERS: { id: Filter; label: string }[] = [
-  { id: "all", label: "All" },
-  { id: "confirmed", label: "Confirmed" },
-  { id: "pending", label: "Pending" },
-  { id: "rejected", label: "Rejected" },
-  { id: "void", label: "Removed" },
+  { id: "all", label: msg("All") },
+  { id: "confirmed", label: msg("Confirmed") },
+  { id: "pending", label: msg("Pending") },
+  { id: "rejected", label: msg("Rejected") },
+  { id: "void", label: msg("Removed") },
 ];
 
 const KIND_HINTS: Record<BankRecordableKind, string> = {
-  donation: "GP a member gave the clan.",
-  withdrawal: "GP taken out of the bank, or out of the coffer for someone to hold.",
-  payout: "GP paid to a member, like a prize.",
-  adjustment: "Set an opening balance or fix a mistake. Can be negative.",
-  holder_transfer: "GP passed from one holder to another. Doesn't change the balance.",
+  donation: msg("GP a member gave the clan."),
+  withdrawal: msg("GP taken out of the bank, or out of the coffer for someone to hold."),
+  payout: msg("GP paid to a member, like a prize."),
+  adjustment: msg("Set an opening balance or fix a mistake. Can be negative."),
+  holder_transfer: msg("GP passed from one holder to another. Doesn't change the balance."),
 };
 
 /** The same kinds, for bonds: a count of their own, kept apart from the GP. */
 const BOND_KIND_HINTS: Partial<Record<BankRecordableKind, string>> = {
-  donation: "Bonds a member gave the clan.",
-  withdrawal: "Bonds taken out of the bank.",
-  payout: "Bonds paid to a member, like an event prize.",
-  adjustment: "Set how many bonds the clan already had, or fix a mistake. Can be negative.",
+  donation: msg("Bonds a member gave the clan."),
+  withdrawal: msg("Bonds taken out of the bank."),
+  payout: msg("Bonds paid to a member, like an event prize."),
+  adjustment: msg("Set how many bonds the clan already had, or fix a mistake. Can be negative."),
 };
 
 /** The datalist every holder field suggests names from. */
@@ -98,13 +100,18 @@ const HOLDERS_LIST_ID = "bank-holders";
 
 /** What the holder field is called for each kind. */
 const HOLDER_LABELS: Record<BankEntryKind, string> = {
-  donation: "Returned by",
-  withdrawal: "Held by",
-  payout: "Paid by",
-  event_transfer: "Paid by",
-  adjustment: "Held by",
-  holder_transfer: "From",
+  donation: msg("Returned by"),
+  withdrawal: msg("Held by"),
+  payout: msg("Paid by"),
+  event_transfer: msg("Paid by"),
+  adjustment: msg("Held by"),
+  holder_transfer: msg("From"),
 };
+
+/** A field label, with "(optional)" unless it's required. */
+function optionalLabel(t: Translator, label: string, required: boolean): string {
+  return required ? label : t("{label} (optional)", { label });
+}
 
 /** Matches the backend's services/group_bank.holder_key for free-text names. */
 function nameKey(name: string | null | undefined): string {
@@ -121,24 +128,40 @@ function currentHolder(e: GroupBankEntry, holders: GroupBankHolder[]): GroupBank
 }
 
 const STATUS_BADGE: Record<BankEntryStatus, { label: string; variant: "green" | "gold" | "red" | "neutral" }> = {
-  confirmed: { label: "Confirmed", variant: "green" },
-  pending: { label: "Pending", variant: "gold" },
-  rejected: { label: "Rejected", variant: "red" },
-  void: { label: "Removed", variant: "neutral" },
+  confirmed: { label: msg("Confirmed"), variant: "green" },
+  pending: { label: msg("Pending"), variant: "gold" },
+  rejected: { label: msg("Rejected"), variant: "red" },
+  void: { label: msg("Removed"), variant: "neutral" },
 };
 
 /** Where a row came from, for anything staff didn't record themselves. */
 const SOURCE_LABELS: Record<Exclude<BankEntrySource, "staff">, string> = {
-  member: "Self-reported",
-  discord: "Via Discord",
-  coffer: "In-game coffer",
+  member: msg("Self-reported"),
+  discord: msg("Via Discord"),
+  coffer: msg("In-game coffer"),
+};
+
+/** The record button, per kind and asset (whole phrases, so they translate). */
+const SAVE_LABELS: Record<BankRecordableKind, string> = {
+  donation: msg("Save donation"),
+  withdrawal: msg("Save withdrawal"),
+  payout: msg("Save payout"),
+  adjustment: msg("Save adjustment"),
+  holder_transfer: msg("Save internal transfer"),
+};
+const SAVE_BOND_LABELS: Partial<Record<BankRecordableKind, string>> = {
+  donation: msg("Save bond donation"),
+  withdrawal: msg("Save bond withdrawal"),
+  payout: msg("Save bond payout"),
+  adjustment: msg("Save bond adjustment"),
 };
 
 function SourceBadge({ source }: { source: BankEntrySource }) {
+  const t = useT();
   if (source === "staff") return null;
   return (
     <Badge variant="sky" size="sm">
-      {SOURCE_LABELS[source]}
+      {t(SOURCE_LABELS[source])}
     </Badge>
   );
 }
@@ -146,18 +169,19 @@ function SourceBadge({ source }: { source: BankEntrySource }) {
 /** A ledger row's amount. `muted` is a held move: listed, not counted. A
  * bond row reads as a count ("+3 bonds"), never as GP. */
 function SignedGp({ money, muted = false, asset = "gp" }: { money: Money; muted?: boolean; asset?: BankAsset }) {
+  const t = useT();
   const negative = money.value < 0;
   if (asset === "bond") {
     return (
       <span className={negative ? "text-osrs-red tabular-nums" : "text-osrs-green tabular-nums"}>
         {negative ? "-" : "+"}
-        {bondsText(money.value)}
+        {bondsText(money.value, t)}
       </span>
     );
   }
   if (muted) {
     return (
-      <span className="text-osrs-parchment-dark/50 tabular-nums" title="GP moving between the coffer and the staff who hold it. Doesn't change the balance.">
+      <span className="text-osrs-parchment-dark/50 tabular-nums" title={t("GP moving between the coffer and the staff who hold it. Doesn't change the balance.")}>
         {money.value_formatted.replace(/^-/, "")}
       </span>
     );
@@ -181,6 +205,7 @@ export function GroupBankManager({
   initialLedger: GroupBankLedger;
   initialPending: GroupBankEntry[];
 }) {
+  const t = useT();
   const router = useRouter();
   const [ledger, setLedger] = useState(initialLedger);
   const [filter, setFilter] = useState<Filter>("all");
@@ -222,7 +247,7 @@ export function GroupBankManager({
     startTransition(async () => {
       const res = await task();
       if (!res.ok) {
-        setError(res.message ?? "That didn't work.");
+        setError(res.message ?? t("That didn't work."));
         return;
       }
       if (done) setNotice(done);
@@ -252,7 +277,7 @@ export function GroupBankManager({
       a.download = `clan-bank-${groupId}-${todayLocal()}.csv`;
       a.click();
       URL.revokeObjectURL(url);
-      if (res.truncated) setNotice(`Exported the newest ${res.entries.length.toLocaleString()} entries.`);
+      if (res.truncated) setNotice(t("Exported the newest {count} entries.", { count: res.entries.length.toLocaleString() }));
     });
   }
 
@@ -268,53 +293,60 @@ export function GroupBankManager({
     <div className="space-y-6">
       <div className={`grid grid-cols-2 gap-3 sm:grid-cols-4 ${showBonds ? "lg:grid-cols-5" : ""}`}>
         <StatTile
-          label="Balance"
+          label={t("Balance")}
           value={summary.balance ? <GpAmount money={summary.balance} /> : "0"}
-          hint={held && held.value !== 0 ? `${held.value_formatted} held by staff` : undefined}
+          hint={held && held.value !== 0 ? t("{amount} held by staff", { amount: held.value_formatted }) : undefined}
           className={balance < 0 ? "ring-osrs-red/50 ring-1" : ""}
         />
         <StatTile
-          label="Donated"
+          label={t("Donated")}
           value={summary.donated_total?.value_formatted ?? "0"}
-          hint={`${summary.donation_count} donation${summary.donation_count === 1 ? "" : "s"}`}
+          hint={t.plural(summary.donation_count, "{count} donation", "{count} donations")}
         />
         <StatTile
-          label="Taken out"
+          label={t("Taken out")}
           value={summary.paid_out_total?.value_formatted ?? "0"}
-          hint={outflowHint(summary)}
+          hint={outflowHint(summary, t)}
         />
         {showBonds && (
           <StatTile
-            label="Bonds"
+            label={t("Bonds")}
             value={bonds.balance.toLocaleString("en-US")}
-            hint={`${bonds.in.toLocaleString("en-US")} in · ${bonds.out.toLocaleString("en-US")} out`}
+            hint={t("{in} in · {out} out", { in: bonds.in.toLocaleString("en-US"), out: bonds.out.toLocaleString("en-US") })}
             className={bonds.balance < 0 ? "ring-osrs-red/50 ring-1" : ""}
           />
         )}
-        <StatTile label="Waiting for review" value={pendingRows.length} />
+        <StatTile label={t("Waiting for review")} value={pendingRows.length} />
       </div>
       {balance < 0 ? (
         <Alert variant="info">
-          The balance is below zero. If the clan had GP before you started tracking it, record an
-          opening balance as an adjustment.
+          {t(
+            "The balance is below zero. If the clan had GP before you started tracking it, record an opening balance as an adjustment.",
+          )}
         </Alert>
       ) : (
         showOpeningHint && (
           <Alert variant="info">
-            Coffer sync only sees GP moved since it was turned on. If the coffer already held GP,
-            record that amount as an adjustment so the balance here matches the game.
+            {t(
+              "Coffer sync only sees GP moved since it was turned on. If the coffer already held GP, record that amount as an adjustment so the balance here matches the game.",
+            )}
           </Alert>
         )
       )}
 
       {showNeutralHint && (
         <Alert variant="info">
-          Synced coffer withdrawals lower the balance. If your admins take GP out of the coffer to hold it,
-          turn on &quot;Coffer withdrawals stay in the bank&quot; in{" "}
-          <Link href={`/groups/${groupId}/settings`} className="underline">
-            Settings
-          </Link>{" "}
-          so only payouts and event funding count as GP taken out.
+          {rich(
+            t,
+            'Synced coffer withdrawals lower the balance. If your admins take GP out of the coffer to hold it, turn on "Coffer withdrawals stay in the bank" in <a>Settings</a> so only payouts and event funding count as GP taken out.',
+            {
+              a: (c) => (
+                <Link href={`/groups/${groupId}/settings`} className="underline">
+                  {c}
+                </Link>
+              ),
+            },
+          )}
         </Alert>
       )}
 
@@ -326,11 +358,11 @@ export function GroupBankManager({
           rows={pendingRows}
           neutral={neutral}
           busy={busy}
-          onConfirm={(e) => run(() => updateBankEntry(groupId, e.id, { status: "confirmed" }), "Confirmed.")}
+          onConfirm={(e) => run(() => updateBankEntry(groupId, e.id, { status: "confirmed" }), t("Confirmed."))}
           onReject={(e, reason) =>
             run(
               () => updateBankEntry(groupId, e.id, { status: "rejected", review_note: reason || null }),
-              "Rejected.",
+              t("Rejected."),
             )
           }
         />
@@ -347,7 +379,7 @@ export function GroupBankManager({
           balance={balance}
           bondBalance={bonds.balance}
           busy={busy}
-          onRecord={(input) => run(() => recordBankEntry(groupId, input), "Saved.")}
+          onRecord={(input) => run(() => recordBankEntry(groupId, input), t("Saved."))}
         />
         <TransferForm
           ledger={ledger}
@@ -356,7 +388,9 @@ export function GroupBankManager({
           onTransfer={(input) =>
             run(
               () => transferBankToEvent(groupId, input),
-              input.event_name ? `Set aside for ${input.event_name}.` : "Moved to the event's prize pot.",
+              input.event_name
+                ? t("Set aside for {event}.", { event: input.event_name })
+                : t("Moved to the event's prize pot."),
             )
           }
         />
@@ -366,8 +400,8 @@ export function GroupBankManager({
         {ledger.entries.length === 0 ? (
           <div className="p-5">
             <EmptyState
-              title={filter === "all" ? "Nothing recorded yet" : "Nothing here"}
-              hint={filter === "all" ? "Record a donation or an opening balance to get started." : undefined}
+              title={filter === "all" ? t("Nothing recorded yet") : t("Nothing here")}
+              hint={filter === "all" ? t("Record a donation or an opening balance to get started.") : undefined}
             />
           </div>
         ) : (
@@ -383,15 +417,15 @@ export function GroupBankManager({
                     : null
                 }
                 busy={busy}
-                onReopen={() => run(() => updateBankEntry(groupId, e.id, { status: "pending" }), "Back in the queue.")}
+                onReopen={() => run(() => updateBankEntry(groupId, e.id, { status: "pending" }), t("Back in the queue."))}
                 onRemove={() => {
                   const what =
                     e.kind !== "event_transfer"
-                      ? "Remove this entry?"
+                      ? t("Remove this entry?")
                       : e.outside_event
-                        ? "Remove this transfer? The GP comes back to the bank."
-                        : "Remove this transfer? The GP comes back to the bank and leaves the event's prize pot.";
-                  if (window.confirm(what)) run(() => deleteBankEntry(groupId, e.id), "Removed.");
+                        ? t("Remove this transfer? The GP comes back to the bank.")
+                        : t("Remove this transfer? The GP comes back to the bank and leaves the event's prize pot.");
+                  if (window.confirm(what)) run(() => deleteBankEntry(groupId, e.id), t("Removed."));
                 }}
                 onProof={(key) => run(() => updateBankEntry(groupId, e.id, { proof_key: key }))}
                 onReturned={(h) =>
@@ -402,10 +436,10 @@ export function GroupBankManager({
                         e.id,
                         h.player_id != null ? { holder_player_id: h.player_id } : { holder_rsn: h.rsn },
                       ),
-                    "Marked as returned. It no longer counts as a donation.",
+                    t("Marked as returned. It no longer counts as a donation."),
                   )
                 }
-                onEdit={(patch) => run(() => updateBankEntry(groupId, e.id, patch), "Saved.")}
+                onEdit={(patch) => run(() => updateBankEntry(groupId, e.id, patch), t("Saved."))}
               />
             ))}
           </ul>
@@ -413,7 +447,7 @@ export function GroupBankManager({
         {ledger.next_before_id != null && (
           <div className="border-osrs-bronze/15 border-t p-3 text-center">
             <Button variant="ghost" size="sm" disabled={busy} onClick={loadMore}>
-              Load more
+              {t("Load more")}
             </Button>
           </div>
         )}
@@ -426,18 +460,21 @@ export function GroupBankManager({
  * paid out everything they held drops off; below zero means more was paid
  * from them than was recorded as held. */
 function HoldersCard({ holders }: { holders: GroupBankHolder[] }) {
+  const t = useT();
   const shown = holders.filter((h) => h.held.value !== 0);
   if (shown.length === 0) return null;
   return (
-    <Card padding="p-0" header={<h3 className="text-osrs-gold font-semibold">Holders</h3>}>
+    <Card padding="p-0" header={<h3 className="text-osrs-gold font-semibold">{t("Holders")}</h3>}>
       <ul className="divide-osrs-bronze/15 divide-y">
         {shown.map((h) => (
           <li key={`${h.player_id ?? ""}:${h.rsn}`} className="flex items-center gap-3 px-4 py-2 text-sm">
-            <span className="min-w-0 flex-1 truncate">{h.rsn ?? "Unknown"}</span>
+            <span className="min-w-0 flex-1 truncate">{h.rsn ?? t("Unknown")}</span>
             {h.held.value < 0 ? (
               <span
                 className="text-osrs-red tabular-nums"
-                title="More was paid from them than was recorded as held. Record the withdrawal or internal transfer that gave it to them."
+                title={t(
+                  "More was paid from them than was recorded as held. Record the withdrawal or internal transfer that gave it to them.",
+                )}
               >
                 {h.held.value_formatted}
               </span>
@@ -448,8 +485,9 @@ function HoldersCard({ holders }: { holders: GroupBankHolder[] }) {
         ))}
       </ul>
       <p className="text-osrs-parchment-dark/60 border-osrs-bronze/15 border-t px-4 py-2 text-xs">
-        GP staff hold for the clan. It counts in the balance. Withdrawals add to it, payouts and event funding
-        they made take it off, and internal transfers move it between them.
+        {t(
+          "GP staff hold for the clan. It counts in the balance. Withdrawals add to it, payouts and event funding they made take it off, and internal transfers move it between them.",
+        )}
       </p>
     </Card>
   );
@@ -466,12 +504,13 @@ function LedgerHeader({
   busy: boolean;
   onExport: () => void;
 }) {
+  const t = useT();
   return (
     <div className="flex flex-wrap items-center justify-between gap-2">
       <div className="flex items-center gap-3">
-        <h3 className="text-osrs-gold font-semibold">Ledger</h3>
+        <h3 className="text-osrs-gold font-semibold">{t("Ledger")}</h3>
         <Button variant="link" size="xs" disabled={busy} onClick={onExport}>
-          Export CSV
+          {t("Export CSV")}
         </Button>
       </div>
       <div className="flex flex-wrap gap-1">
@@ -487,7 +526,7 @@ function LedgerHeader({
                 : "border-osrs-bronze/30 text-osrs-parchment-dark/70 hover:border-osrs-gold/40"
             }`}
           >
-            {f.label}
+            {t(f.label)}
           </button>
         ))}
       </div>
@@ -496,19 +535,21 @@ function LedgerHeader({
 }
 
 /** "5M withdrawn · 1M paid out", naming only the kinds that happened. */
-function outflowHint(summary: GroupBankSummary): string | undefined {
+function outflowHint(summary: GroupBankSummary, t: Translator): string | undefined {
   const parts = [
-    [summary.withdrawn_total, "withdrawn"],
-    [summary.payout_total, "paid out"],
-    [summary.transferred_total, "to events"],
+    [summary.withdrawn_total, msg("{amount} withdrawn")],
+    [summary.payout_total, msg("{amount} paid out")],
+    [summary.transferred_total, msg("{amount} to events")],
   ] as const;
-  const shown = parts.filter(([m]) => (m?.value ?? 0) !== 0).map(([m, label]) => `${m!.value_formatted} ${label}`);
+  const shown = parts
+    .filter(([m]) => (m?.value ?? 0) !== 0)
+    .map(([m, label]) => t(label, { amount: m!.value_formatted }));
   return shown.length ? shown.join(" · ") : undefined;
 }
 
-function entryWho(e: GroupBankEntry): string {
-  if (e.kind === "event_transfer") return e.event_name ? `To ${e.event_name}` : "To an event";
-  if (e.kind === "holder_transfer") return e.rsn ? `To ${e.rsn}` : "";
+function entryWho(e: GroupBankEntry, t: Translator): string {
+  if (e.kind === "event_transfer") return e.event_name ? t("To {name}", { name: e.event_name }) : t("To an event");
+  if (e.kind === "holder_transfer") return e.rsn ? t("To {name}", { name: e.rsn }) : "";
   return e.rsn ?? "";
 }
 
@@ -544,17 +585,18 @@ function LedgerRow({
   onReturned: (holder: GroupBankHolder) => void;
   onEdit: (patch: EntryPatch) => void;
 }) {
+  const t = useT();
   const status = STATUS_BADGE[e.status];
   const editable = e.status !== "void";
   const [editing, setEditing] = useState(false);
   const move = isHeldMove(e, neutral);
-  const heldBy = holderNote(e, neutral);
+  const heldBy = holderNote(e, neutral, t);
   return (
     <li className={`flex flex-wrap items-center gap-3 px-4 py-3 text-sm ${e.status === "void" ? "opacity-60" : ""}`}>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="font-medium">{isCofferMove(e, neutral) ? "Out of coffer" : BANK_KIND_LABELS[e.kind]}</span>
-          {entryWho(e) && <span className="text-osrs-parchment-dark/80 truncate">{entryWho(e)}</span>}
+          <span className="font-medium">{isCofferMove(e, neutral) ? t("Out of coffer") : t(BANK_KIND_LABELS[e.kind])}</span>
+          {entryWho(e, t) && <span className="text-osrs-parchment-dark/80 truncate">{entryWho(e, t)}</span>}
           {heldBy && (
             <Badge variant="neutral" size="sm">
               {heldBy}
@@ -562,16 +604,16 @@ function LedgerRow({
           )}
           {e.status !== "confirmed" && (
             <Badge variant={status.variant} size="sm">
-              {status.label}
+              {t(status.label)}
             </Badge>
           )}
           <SourceBadge source={e.source} />
         </div>
         <div className="text-osrs-parchment-dark/60 mt-0.5 text-xs">
-          {formatDate(e.created_at)}
-          {e.submitted_by && <> · by {e.submitted_by}</>}
+          {formatDate(e.created_at, t)}
+          {e.submitted_by && <> · {t("by {name}", { name: e.submitted_by })}</>}
           {e.note && <> · {e.note}</>}
-          {e.review_note && <> · Reason: {e.review_note}</>}
+          {e.review_note && <> · {t("Reason: {reason}", { reason: e.review_note })}</>}
         </div>
       </div>
       <ProofAttach
@@ -589,15 +631,18 @@ function LedgerRow({
             variant="link"
             size="xs"
             disabled={busy}
-            title={`${returner.rsn} holds ${returner.held.value_formatted} for the clan. If this deposit was that GP going back, it isn't a new donation.`}
+            title={t(
+              "{name} holds {amount} for the clan. If this deposit was that GP going back, it isn't a new donation.",
+              { name: returner.rsn, amount: returner.held.value_formatted },
+            )}
             onClick={() => onReturned(returner)}
           >
-            Returned
+            {t("Returned")}
           </Button>
         )}
         {e.status === "rejected" && (
           <Button variant="link" size="xs" disabled={busy} onClick={onReopen}>
-            Reopen
+            {t("Reopen")}
           </Button>
         )}
         {editable && (
@@ -608,12 +653,12 @@ function LedgerRow({
             aria-expanded={editing}
             onClick={() => setEditing(!editing)}
           >
-            {editing ? "Close" : "Edit"}
+            {editing ? t("Close") : t("Edit")}
           </Button>
         )}
         {editable && (
           <Button variant="link" size="xs" disabled={busy} onClick={onRemove}>
-            Remove
+            {t("Remove")}
           </Button>
         )}
       </div>
@@ -652,6 +697,7 @@ function EntryEditor({
   onSave: (patch: EntryPatch) => void;
   onCancel: () => void;
 }) {
+  const t = useT();
   // Fixed: a transfer into a prize pot. An outside event's transfer edits freely.
   const isTransfer = e.kind === "event_transfer" && !e.outside_event;
   const outside = e.kind === "event_transfer" && e.outside_event;
@@ -696,7 +742,7 @@ function EntryEditor({
   // Bonds have no holder.
   const holderField = bond ? null : (
     <HolderField
-      label={HOLDER_LABELS[e.kind]}
+      label={t(HOLDER_LABELS[e.kind])}
       required={handOver}
       value={holder}
       onChange={setHolder}
@@ -709,7 +755,7 @@ function EntryEditor({
       {isTransfer ? (
         <>
           <p className="text-osrs-parchment-dark/60 text-xs">
-            A transfer&apos;s amount and date are fixed. Remove it and make a new one to change them.
+            {t("A transfer's amount and date are fixed. Remove it and make a new one to change them.")}
           </p>
           <div className="grid gap-3 sm:grid-cols-3">{holderField}</div>
         </>
@@ -718,28 +764,31 @@ function EntryEditor({
           {holderField}
           <label className="block">
             <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
-              {outside
-                ? "Event"
-                : e.kind === "payout"
-                  ? "Paid to"
-                  : e.kind === "donation"
-                    ? "Donor"
-                    : handOver
-                      ? "To"
-                      : "Name"}
-              {needsName ? "" : " (optional)"}
+              {optionalLabel(
+                t,
+                outside
+                  ? t("Event")
+                  : e.kind === "payout"
+                    ? t("Paid to")
+                    : e.kind === "donation"
+                      ? t("Donor")
+                      : handOver
+                        ? t("To")
+                        : t("Name"),
+                needsName,
+              )}
             </span>
             <input
               type="text"
               value={rsn}
               maxLength={outside ? 64 : 24}
               onChange={(ev) => setRsn(ev.target.value)}
-              placeholder={outside ? "Event name" : "RSN"}
+              placeholder={outside ? t("Event name") : "RSN"}
               className={`${fieldInputClass} w-full`}
             />
           </label>
           <label className="block">
-            <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">{bond ? "Bonds" : "Amount"}</span>
+            <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">{bond ? t("Bonds") : t("Amount")}</span>
             {bond ? (
               <QuantityInput
                 value={amount}
@@ -763,7 +812,7 @@ function EntryEditor({
         </div>
       )}
       <label className="block">
-        <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">Note (optional, staff only)</span>
+        <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">{t("Note (optional, staff only)")}</span>
         <input
           type="text"
           value={note}
@@ -774,10 +823,10 @@ function EntryEditor({
       </label>
       <div className="flex flex-wrap items-center justify-end gap-2">
         <Button variant="ghost" size="sm" disabled={busy} onClick={onCancel}>
-          Cancel
+          {t("Cancel")}
         </Button>
         <Button size="sm" disabled={!changed || !valid || busy} onClick={() => onSave(patch)}>
-          Save changes
+          {t("Save changes")}
         </Button>
       </div>
     </div>
@@ -797,6 +846,7 @@ function PendingQueue({
   onConfirm: (e: GroupBankEntry) => void;
   onReject: (e: GroupBankEntry, reason: string) => void;
 }) {
+  const t = useT();
   const [rejecting, setRejecting] = useState<number | null>(null);
   const [reason, setReason] = useState("");
   return (
@@ -804,7 +854,7 @@ function PendingQueue({
       padding="p-0"
       header={
         <h3 className="text-osrs-gold font-semibold">
-          Waiting for review <Badge variant="gold">{rows.length}</Badge>
+          {t("Waiting for review")} <Badge variant="gold">{rows.length}</Badge>
         </h3>
       }
     >
@@ -816,11 +866,16 @@ function PendingQueue({
                 <div className="font-medium">
                   {e.kind === "donation" ? (
                     <>
-                      {e.rsn ?? "Unknown"} <span className="text-osrs-parchment-dark/60">donated</span>{" "}
+                      {rich(
+                        t,
+                        "{name} <muted>donated</muted>",
+                        { muted: (c) => <span className="text-osrs-parchment-dark/60">{c}</span> },
+                        { name: e.rsn ?? t("Unknown") },
+                      )}{" "}
                     </>
                   ) : (
                     <>
-                      {isCofferMove(e, neutral) ? "Out of coffer" : BANK_KIND_LABELS[e.kind]}{" "}
+                      {isCofferMove(e, neutral) ? t("Out of coffer") : t(BANK_KIND_LABELS[e.kind])}{" "}
                       {e.rsn && <span className="text-osrs-parchment-dark/60">{e.rsn}</span>}{" "}
                     </>
                   )}
@@ -828,15 +883,15 @@ function PendingQueue({
                 </div>
                 <div className="text-osrs-parchment-dark/60 flex flex-wrap items-center gap-x-1 text-xs">
                   <SourceBadge source={e.source} />
-                  {formatDate(e.created_at)}
-                  {e.submitted_by && <> · submitted by {e.submitted_by}</>}
+                  {formatDate(e.created_at, t)}
+                  {e.submitted_by && <> · {t("submitted by {name}", { name: e.submitted_by })}</>}
                   {e.note && <> · {e.note}</>}
                 </div>
               </div>
               <ProofAttach url={e.proof_url} size="md" />
               <div className="flex gap-2">
                 <Button variant="success" size="sm" disabled={busy} onClick={() => onConfirm(e)}>
-                  Confirm
+                  {t("Confirm")}
                 </Button>
                 <Button
                   variant="ghost"
@@ -847,7 +902,7 @@ function PendingQueue({
                     setReason("");
                   }}
                 >
-                  Reject
+                  {t("Reject")}
                 </Button>
               </div>
             </div>
@@ -858,7 +913,7 @@ function PendingQueue({
                   value={reason}
                   maxLength={255}
                   onChange={(ev) => setReason(ev.target.value)}
-                  placeholder="Reason (optional, shown to the member)"
+                  placeholder={t("Reason (optional, shown to the member)")}
                   className={`${fieldInputClass} min-w-0 flex-1`}
                 />
                 <Button
@@ -870,7 +925,7 @@ function PendingQueue({
                     setRejecting(null);
                   }}
                 >
-                  Reject donation
+                  {t("Reject donation")}
                 </Button>
               </div>
             )}
@@ -895,12 +950,10 @@ function HolderField({
   onChange: (name: string) => void;
   placeholder?: string;
 }) {
+  const t = useT();
   return (
     <label className="block">
-      <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
-        {label}
-        {required ? "" : " (optional)"}
-      </span>
+      <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">{optionalLabel(t, label, required)}</span>
       <input
         type="text"
         value={value}
@@ -916,9 +969,10 @@ function HolderField({
 
 /** When the GP moved. Defaults to today; an earlier day backdates the entry. */
 function DateField({ value, onChange }: { value: string; onChange: (day: string) => void }) {
+  const t = useT();
   return (
     <label className="block">
-      <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">Date</span>
+      <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">{t("Date")}</span>
       <input
         type="date"
         value={value}
@@ -951,6 +1005,7 @@ function RecordForm({
     created_at?: number;
   }) => void;
 }) {
+  const t = useT();
   const [kind, setKind] = useState<BankRecordableKind>("donation");
   const [asset, setAsset] = useState<BankAsset>("gp");
   const bond = asset === "bond";
@@ -982,9 +1037,9 @@ function RecordForm({
   const kinds = bond ? BANK_BOND_KINDS : (Object.keys(KIND_HINTS) as BankRecordableKind[]);
 
   return (
-    <Card header={<h3 className="text-osrs-gold font-semibold">Record</h3>}>
+    <Card header={<h3 className="text-osrs-gold font-semibold">{t("Record")}</h3>}>
       <div className="space-y-3">
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="What was moved">
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("What was moved")}>
           {(["gp", "bond"] as const).map((a) => (
             <button
               key={a}
@@ -1003,7 +1058,7 @@ function RecordForm({
                   : "border-osrs-bronze/30 text-osrs-parchment-dark/70 hover:border-osrs-gold/40"
               }`}
             >
-              {a === "gp" ? "GP" : "Bonds"}
+              {a === "gp" ? "GP" : t("Bonds")}
             </button>
           ))}
         </div>
@@ -1025,16 +1080,16 @@ function RecordForm({
                   : "border-osrs-bronze/30 text-osrs-parchment-dark/80 hover:border-osrs-gold/40"
               }`}
             >
-              {BANK_KIND_LABELS[k]}
+              {t(BANK_KIND_LABELS[k])}
             </button>
           ))}
         </div>
-        <p className="text-osrs-parchment-dark/60 text-xs">{(bond && BOND_KIND_HINTS[kind]) || KIND_HINTS[kind]}</p>
+        <p className="text-osrs-parchment-dark/60 text-xs">{t((bond && BOND_KIND_HINTS[kind]) || KIND_HINTS[kind])}</p>
 
         <div className={`grid gap-3 ${selfHeld || bond ? "sm:grid-cols-3" : "sm:grid-cols-4"}`}>
           {!selfHeld && !bond && (
             <HolderField
-              label={HOLDER_LABELS[kind]}
+              label={t(HOLDER_LABELS[kind])}
               required={handOver}
               value={holder}
               onChange={setHolder}
@@ -1042,16 +1097,19 @@ function RecordForm({
           )}
           <label className="block">
             <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
-              {kind === "payout"
-                ? "Paid to"
-                : kind === "donation"
-                  ? "Donor"
-                  : kind === "withdrawal"
-                    ? "Taken out by"
-                    : handOver
-                      ? "To"
-                      : "Name"}
-              {needsName ? "" : " (optional)"}
+              {optionalLabel(
+                t,
+                kind === "payout"
+                  ? t("Paid to")
+                  : kind === "donation"
+                    ? t("Donor")
+                    : kind === "withdrawal"
+                      ? t("Taken out by")
+                      : handOver
+                        ? t("To")
+                        : t("Name"),
+                needsName,
+              )}
             </span>
             <input
               type="text"
@@ -1064,7 +1122,7 @@ function RecordForm({
             />
           </label>
           <label className="block">
-            <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">{bond ? "Bonds" : "Amount"}</span>
+            <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">{bond ? t("Bonds") : t("Amount")}</span>
             {bond ? (
               <QuantityInput
                 value={amount}
@@ -1072,7 +1130,7 @@ function RecordForm({
                 max={BANK_MAX_BONDS}
                 emptyAs={0}
                 onChange={setAmount}
-                placeholder="Number of bonds"
+                placeholder={t("Number of bonds")}
                 className={`${fieldInputClass} w-full`}
               />
             ) : (
@@ -1098,18 +1156,18 @@ function RecordForm({
             />
             <span>
               {kind === "withdrawal"
-                ? "They're holding it for the clan"
-                : "Held GP going back into the coffer"}
+                ? t("They're holding it for the clan")
+                : t("Held GP going back into the coffer")}
               <span className="text-osrs-parchment-dark/60 block text-xs">
                 {kind === "withdrawal"
-                  ? "It stays in the balance and is listed under Holders until they pay it out."
-                  : "Not a new donation: it comes off what they hold and the balance stays the same."}
+                  ? t("It stays in the balance and is listed under Holders until they pay it out.")
+                  : t("Not a new donation: it comes off what they hold and the balance stays the same.")}
               </span>
             </span>
           </label>
         )}
         <label className="block">
-          <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">Note (optional, staff only)</span>
+          <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">{t("Note (optional, staff only)")}</span>
           <input
             type="text"
             value={note}
@@ -1123,7 +1181,7 @@ function RecordForm({
             url={proof?.public_url ?? null}
             size="md"
             disabled={busy}
-            title="Attach a screenshot"
+            title={t("Attach a screenshot")}
             onUploaded={setProof}
             onRemove={() => setProof(null)}
           />
@@ -1151,14 +1209,14 @@ function RecordForm({
               setHolder("");
             }}
           >
-            Save {bond ? "bond " : ""}
-            {BANK_KIND_LABELS[kind].toLowerCase()}
+            {t((bond && SAVE_BOND_LABELS[kind]) || SAVE_LABELS[kind])}
           </Button>
         </div>
         {overdraw && (
           <p className="text-osrs-ember text-xs">
-            This is more than the bank holds ({bond ? bondsText(bondBalance) : describeGp(balance)}). It will still
-            save.
+            {t("This is more than the bank holds ({amount}). It will still save.", {
+              amount: bond ? bondsText(bondBalance, t) : describeGp(balance),
+            })}
           </p>
         )}
       </div>
@@ -1183,6 +1241,7 @@ function TransferForm({
   busy: boolean;
   onTransfer: (input: TransferInput) => void;
 }) {
+  const t = useT();
   const events = ledger.transfer_events;
   const pastNames = ledger.outside_events;
   const firstOpen = useMemo(() => events.find((e) => e.pot_enabled)?.id ?? null, [events]);
@@ -1217,12 +1276,12 @@ function TransferForm({
   }
 
   const modes = [
-    { id: "ours", label: "DropTracker event" },
-    { id: "outside", label: "Other event" },
+    { id: "ours", label: t("DropTracker event") },
+    { id: "outside", label: t("Other event") },
   ] as const;
 
   return (
-    <Card header={<h3 className="text-osrs-gold font-semibold">Fund an event</h3>}>
+    <Card header={<h3 className="text-osrs-gold font-semibold">{t("Fund an event")}</h3>}>
       <div className="space-y-3">
         <div className="flex flex-wrap gap-1">
           {modes.map((m) => (
@@ -1245,18 +1304,19 @@ function TransferForm({
         {outside ? (
           <>
             <p className="text-osrs-parchment-dark/60 text-xs">
-              For a clan event you run yourselves, like a weekly prize pool. Name it and the GP is set aside
-              for it. Use the same name each week to keep a running total.
+              {t(
+                "For a clan event you run yourselves, like a weekly prize pool. Name it and the GP is set aside for it. Use the same name each week to keep a running total.",
+              )}
             </p>
             <label className="block">
-              <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">Event name</span>
+              <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">{t("Event name")}</span>
               <input
                 type="text"
                 value={eventName}
                 maxLength={64}
                 list="bank-outside-events"
                 onChange={(e) => setEventName(e.target.value)}
-                placeholder="Weekly PvM night"
+                placeholder={t("Weekly PvM night")}
                 className={`${fieldInputClass} w-full`}
               />
               <datalist id="bank-outside-events">
@@ -1272,7 +1332,9 @@ function TransferForm({
                     key={ev.name}
                     type="button"
                     onClick={() => setEventName(ev.name)}
-                    title={`${ev.count} ${ev.count === 1 ? "time" : "times"}, ${ev.total.value_formatted} in all`}
+                    title={t.plural(ev.count, "{count} time, {total} in all", "{count} times, {total} in all", {
+                      total: ev.total.value_formatted,
+                    })}
                     className={`rounded border px-2 py-0.5 text-xs ${
                       eventName.trim().toLowerCase() === ev.name.toLowerCase()
                         ? "border-osrs-gold/60 text-osrs-gold-bright bg-osrs-gold/10"
@@ -1287,26 +1349,26 @@ function TransferForm({
           </>
         ) : events.length === 0 ? (
           <p className="text-osrs-parchment-dark/70 text-sm">
-            Move GP from the bank into an event&apos;s prize pot. You don&apos;t have any upcoming or running
-            events right now.
+            {t(
+              "Move GP from the bank into an event's prize pot. You don't have any upcoming or running events right now.",
+            )}
           </p>
         ) : (
           <>
             <p className="text-osrs-parchment-dark/60 text-xs">
-              Moves GP from the bank into an event&apos;s prize pot. Remove the transfer here to take it back.
+              {t("Moves GP from the bank into an event's prize pot. Remove the transfer here to take it back.")}
             </p>
             <label className="block">
-              <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">Event</span>
+              <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">{t("Event")}</span>
               <select
                 value={eventId ?? ""}
                 onChange={(e) => setEventId(e.target.value ? Number(e.target.value) : null)}
                 className={`${fieldInputClass} w-full`}
               >
-                <option value="">Choose an event</option>
+                <option value="">{t("Choose an event")}</option>
                 {events.map((ev) => (
                   <option key={ev.id} value={ev.id} disabled={!ev.pot_enabled}>
-                    {ev.name}
-                    {ev.pot_enabled ? "" : " (prize pot is off)"}
+                    {ev.pot_enabled ? ev.name : t("{name} (prize pot is off)", { name: ev.name })}
                   </option>
                 ))}
               </select>
@@ -1317,9 +1379,9 @@ function TransferForm({
         {(outside || events.length > 0) && (
           <>
             <div className={`grid gap-3 ${outside ? "sm:grid-cols-4" : "sm:grid-cols-3"}`}>
-              <HolderField label="Paid by" value={holder} onChange={setHolder} />
+              <HolderField label={t("Paid by")} value={holder} onChange={setHolder} />
               <label className="block">
-                <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">Amount</span>
+                <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">{t("Amount")}</span>
                 <GpInput
                   value={amount}
                   min={0}
@@ -1330,7 +1392,7 @@ function TransferForm({
               </label>
               {outside && <DateField value={day} onChange={setDay} />}
               <label className="block">
-                <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">Note (optional)</span>
+                <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">{t("Note (optional)")}</span>
                 <input
                   type="text"
                   value={note}
@@ -1342,12 +1404,12 @@ function TransferForm({
             </div>
             <div className="flex flex-wrap items-center justify-between gap-3">
               {amount > balance ? (
-                <span className="text-osrs-ember text-xs">More than the bank holds.</span>
+                <span className="text-osrs-ember text-xs">{t("More than the bank holds.")}</span>
               ) : (
                 <span />
               )}
               <Button disabled={!valid || busy} onClick={submit}>
-                {outside ? "Set aside" : "Move to prize pot"}
+                {outside ? t("Set aside") : t("Move to prize pot")}
               </Button>
             </div>
           </>

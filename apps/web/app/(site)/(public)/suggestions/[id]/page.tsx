@@ -9,6 +9,8 @@ import { Markdown } from "@/components/markdown";
 import { ScrollPanel } from "@/components/scroll-panel";
 import { SuggestionReplyForm } from "@/components/suggestion-reply-form";
 import { formatRelativeTime } from "@/lib/format";
+import { rich, type Translator } from "@/lib/i18n";
+import { getT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
 
@@ -20,18 +22,22 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
     const s = await api.suggestion(Number(id));
     return { title: s.title };
   } catch {
-    return { title: "Suggestions" };
+    const t = await getT();
+    return { title: t("Suggestions") };
   }
 }
 
-function Reply({ m, mentions }: { m: SuggestionMessage; mentions?: MentionMap }) {
+function Reply({ m, mentions, t }: { m: SuggestionMessage; mentions?: MentionMap; t: Translator }) {
+  const author = <span className="ink-heading font-semibold">{m.author_name}</span>;
   return (
     <div className="ink-rule border-t py-4">
       <p className="ink-muted mb-2 text-xs">
-        <span className="ink-heading font-semibold">{m.author_name}</span>{" "}
-        {m.source === "discord" ? "via Discord" : "via the website"} ·{" "}
-        {formatRelativeTime(m.created_at)}
-        {m.edited_at && <span className="italic"> (edited)</span>}
+        {m.source === "discord"
+          ? rich(t, "<name/> via Discord", { name: () => author })
+          : rich(t, "<name/> via the website", { name: () => author })}{" "}
+        ·{" "}
+        {formatRelativeTime(m.created_at, t)}
+        {m.edited_at && <span className="italic"> {t("(edited)")}</span>}
       </p>
       <Markdown tone="ink" className="prose-sm" mentions={mentions}>
         {m.content}
@@ -53,11 +59,13 @@ export default async function SuggestionThreadPage({ params }: { params: Params 
     throw err;
   }
   const user = await getUser();
+  const t = await getT();
+  const author = <span className="ink-heading font-semibold">{s.author_name}</span>;
 
   return (
     <div className="space-y-6">
       <Link href="/suggestions" className="text-osrs-parchment-dark/60 text-sm hover:underline">
-        ← All suggestions
+        {t("← All suggestions")}
       </Link>
 
       <ScrollPanel>
@@ -66,16 +74,18 @@ export default async function SuggestionThreadPage({ params }: { params: Params 
             {s.type === "bug" ? "\u{1F41B}" : "\u{1F4A1}"} {s.title}
           </h1>
           <p className="ink-muted mt-2 text-sm">
-            Started by <span className="ink-heading font-semibold">{s.author_name}</span>{" "}
-            {s.origin === "discord" ? "in Discord" : "on the website"} ·{" "}
-            {formatRelativeTime(s.created_at)}
-            {!s.is_open && " · closed"}
-            {s.status === "pending" && " · syncing to Discord…"}
+            {s.origin === "discord"
+              ? rich(t, "Started by <name/> in Discord", { name: () => author })
+              : rich(t, "Started by <name/> on the website", { name: () => author })}{" "}
+            ·{" "}
+            {formatRelativeTime(s.created_at, t)}
+            {!s.is_open && ` · ${t("closed")}`}
+            {s.status === "pending" && ` · ${t("syncing to Discord…")}`}
             {s.discord_thread_url && (
               <>
                 {" · "}
                 <a href={s.discord_thread_url} target="_blank" rel="noreferrer" className="ink-link">
-                  Open in Discord ↗
+                  {t("Open in Discord ↗")}
                 </a>
               </>
             )}
@@ -89,11 +99,11 @@ export default async function SuggestionThreadPage({ params }: { params: Params 
         <div className="mt-8">
           <h2 className="ink-heading mb-1 text-base font-semibold">
             {s.messages.length === 0
-              ? "No replies yet"
-              : `${s.messages.length} ${s.messages.length === 1 ? "reply" : "replies"}`}
+              ? t("No replies yet")
+              : t.plural(s.messages.length, "{count} reply", "{count} replies")}
           </h2>
           {s.messages.map((m) => (
-            <Reply key={m.id} m={m} mentions={s.mentions} />
+            <Reply key={m.id} m={m} mentions={s.mentions} t={t} />
           ))}
         </div>
       </ScrollPanel>
@@ -105,19 +115,26 @@ export default async function SuggestionThreadPage({ params }: { params: Params 
           ) : (
             <Card padding="p-4">
               <p className="text-osrs-parchment-dark/70 text-sm">
-                <a
-                  href={`/api/auth/login?redirect=${encodeURIComponent(`/suggestions/${s.id}`)}`}
-                  className="text-osrs-gold-bright hover:underline"
-                >
-                  Sign in with Discord
-                </a>{" "}
-                to join the discussion — replies are mirrored into the Discord thread.
+                {rich(
+                  t,
+                  "<a>Sign in with Discord</a> to join the discussion — replies are mirrored into the Discord thread.",
+                  {
+                    a: (c) => (
+                      <a
+                        href={`/api/auth/login?redirect=${encodeURIComponent(`/suggestions/${s.id}`)}`}
+                        className="text-osrs-gold-bright hover:underline"
+                      >
+                        {c}
+                      </a>
+                    ),
+                  },
+                )}
               </p>
             </Card>
           )
         ) : (
           <p className="text-osrs-parchment-dark/50 text-center text-sm">
-            This thread is closed on Discord, so replies are disabled.
+            {t("This thread is closed on Discord, so replies are disabled.")}
           </p>
         )}
       </div>

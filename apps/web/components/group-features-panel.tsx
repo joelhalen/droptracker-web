@@ -16,11 +16,13 @@ import type { GroupFeatures } from "@droptracker/api-types";
 import { enableWizardFeature } from "@/app/(site)/(admin)/groups/new/actions";
 import { Card } from "@/components/ui";
 import { getErrorMessage, unwrapActionResult } from "@/lib/errors";
+import { useT } from "@/lib/i18n/areas/groups";
 
 const linkBtn =
   "border-osrs-bronze/50 hover:bg-osrs-bronze/30 shrink-0 rounded border px-2.5 py-1 text-xs font-medium";
 
 export function GroupFeaturesPanel({ groupId, data }: { groupId: number; data: GroupFeatures }) {
+  const t = useT();
   const [features, setFeatures] = useState(data.features);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -40,7 +42,7 @@ export function GroupFeaturesPanel({ groupId, data }: { groupId: number; data: G
         prev.map((f) => (f.key === key ? (res.feature ?? { ...f, status: "on" }) : f)),
       );
     } catch (err) {
-      setError(getErrorMessage(err, "Couldn't switch that on."));
+      setError(getErrorMessage(err, t("Couldn't switch that on.")));
     } finally {
       setBusy(null);
     }
@@ -49,10 +51,10 @@ export function GroupFeaturesPanel({ groupId, data }: { groupId: number; data: G
   return (
     <Card>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-osrs-gold text-lg font-semibold">Features you haven&apos;t tried</h2>
+        <h2 className="text-osrs-gold text-lg font-semibold">{t("Features you haven't tried")}</h2>
         <div className="flex items-center gap-3">
           <span className="text-osrs-parchment-dark/70 text-sm">
-            {on} of {features.length} in use
+            {t("{on} of {total} in use", { on, total: features.length })}
           </span>
           <button
             type="button"
@@ -61,7 +63,7 @@ export function GroupFeaturesPanel({ groupId, data }: { groupId: number; data: G
             aria-controls={`group-features-${groupId}`}
             onClick={() => setOpen((v) => !v)}
           >
-            {open ? "Hide" : off.length > 0 ? `Show ${off.length}` : "Show"}
+            {open ? t("Hide") : off.length > 0 ? t("Show {count}", { count: off.length }) : t("Show")}
           </button>
         </div>
       </div>
@@ -82,11 +84,11 @@ export function GroupFeaturesPanel({ groupId, data }: { groupId: number; data: G
                     disabled={busy != null}
                     onClick={() => turnOn(f.key)}
                   >
-                    {busy === f.key ? "Turning on…" : "Turn on"}
+                    {busy === f.key ? t("Turning on…") : t("Turn on")}
                   </button>
                 ) : (
                   <Link href={f.path as Route} className={linkBtn}>
-                    Set up
+                    {t("Set up")}
                   </Link>
                 )}
               </li>
@@ -94,10 +96,10 @@ export function GroupFeaturesPanel({ groupId, data }: { groupId: number; data: G
           </ul>
           {locked.length > 0 && (
             <p className="text-osrs-parchment-dark/60 mt-3 text-xs">
-              With a plan:{" "}
+              {t("With a plan:")}{" "}
               {locked.map((f) => `${f.title}${f.tier ? ` (${f.tier})` : ""}`).join(", ")}.{" "}
               <Link href="/premium" className="text-osrs-gold-bright underline">
-                Compare plans
+                {t("Compare plans")}
               </Link>
             </p>
           )}

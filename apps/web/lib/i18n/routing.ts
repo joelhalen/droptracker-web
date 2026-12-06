@@ -22,6 +22,7 @@ export const STATIC_LOCALIZED_PATHS: ReadonlySet<string> = new Set([
   "/announcements",
   "/docs",
   "/docs/api",
+  "/docs/wom-api",
   "/item-values",
   "/personal-bests",
   "/premium",

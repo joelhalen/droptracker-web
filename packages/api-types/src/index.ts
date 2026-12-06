@@ -2301,21 +2301,28 @@ export const EMBED_TYPES = [
 ] as const;
 export type EmbedType = (typeof EMBED_TYPES)[number];
 
+/**
+ * Marks a label for translation (identity). The web app's `msg()` lives in
+ * apps/web/lib/i18n and can't be imported here; the web renders these with
+ * `t(label)` and its i18n checker reads the `msg("…")` calls.
+ */
+const msg = <S extends string>(s: S) => s;
+
 export const EMBED_TYPE_LABELS: Record<EmbedType, string> = {
-  drop: "Drops",
-  clog: "Collection log",
-  pb: "Personal bests",
-  ca: "Combat achievements",
-  pet: "Pets",
-  pet_dupe: "Duplicate pets",
-  level_up: "Level ups",
-  quest: "Quests",
-  death: "Deaths",
-  diary: "Achievement diaries",
-  slayer: "Slayer tasks",
-  pvp_kill: "PvP kills",
-  pvp_death: "PvP deaths",
-  lb: "Lootboard",
+  drop: msg("Drops"),
+  clog: msg("Collection log"),
+  pb: msg("Personal bests"),
+  ca: msg("Combat achievements"),
+  pet: msg("Pets"),
+  pet_dupe: msg("Duplicate pets"),
+  level_up: msg("Level ups"),
+  quest: msg("Quests"),
+  death: msg("Deaths"),
+  diary: msg("Achievement diaries"),
+  slayer: msg("Slayer tasks"),
+  pvp_kill: msg("PvP kills"),
+  pvp_death: msg("PvP deaths"),
+  lb: msg("Lootboard"),
 };
 
 /**
@@ -2508,9 +2515,9 @@ export type FooterType = (typeof FOOTER_TYPES)[number];
 
 export const FOOTER_TYPE_LABELS: Record<FooterType, string> = {
   ...EMBED_TYPE_LABELS,
-  xp_milestone: "XP milestones",
-  kc: "Kill count milestones",
-  rank: "Hiscore rank milestones",
+  xp_milestone: msg("XP milestones"),
+  kc: msg("Kill count milestones"),
+  rank: msg("Hiscore rank milestones"),
 };
 
 export const FOOTER_MODES = ["default", "none", "custom"] as const;

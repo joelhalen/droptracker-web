@@ -39,6 +39,7 @@ import { getErrorMessage } from "@/lib/errors";
 import { useEventStream } from "@/lib/use-event-stream";
 import { useMe } from "@/lib/use-me";
 import { inBuilderPreview, useInBuilderPreview } from "@/lib/page-layout/preview-frame";
+import { useT } from "@/lib/i18n/areas/common";
 import { ChatWidgetProvider, type ChatWidgetContextValue, type WidgetHint } from "./widget-context";
 
 // Lazy: the panel (and everything it imports — thread panel, transcript,
@@ -59,6 +60,7 @@ export function ChatWidget() {
 }
 
 function ChatWidgetInner({ me }: { me: Me }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const [stack, setStack] = useState<WidgetView[]>(initialStack);
   const [tab, setTab] = useState<InboxTab>(DEFAULT_INBOX_TAB);
@@ -82,12 +84,12 @@ function ChatWidgetInner({ me }: { me: Me }) {
       .catch((err) => {
         // Keep any previously-loaded inbox; only surface the error when there
         // is nothing better to show.
-        setInboxError(getErrorMessage(err, "Couldn't load your messages."));
+        setInboxError(getErrorMessage(err, t("Couldn't load your messages.")));
       })
       .finally(() => {
         refreshing.current = false;
       });
-  }, []);
+  }, [t]);
 
   // First load on mount — the badge must work with the panel closed.
   useEffect(() => {
@@ -218,10 +220,10 @@ function ChatWidgetInner({ me }: { me: Me }) {
         onClick={toggleOpen}
         aria-label={
           open
-            ? "Close messages and support"
+            ? t("Close messages and support")
             : totalUnread > 0
-              ? `Open messages and support — ${totalUnread} unread`
-              : "Open messages and support"
+              ? t("Open messages and support — {count} unread", { count: totalUnread })
+              : t("Open messages and support")
         }
         aria-expanded={open}
         aria-haspopup="dialog"

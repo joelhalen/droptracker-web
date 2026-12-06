@@ -101,7 +101,8 @@ export function pickPlural(count: number, one: string, other: string): string {
 }
 
 export type Translator = {
-  (english: string, vars?: Vars): string;
+  /** A missing key (an absent map entry, an optional label) renders as "". */
+  (english: string | null | undefined, vars?: Vars): string;
   /** `{count}` is filled in automatically. */
   plural(count: number, one: string, other: string, vars?: Vars): string;
   /** The raw (uninterpolated) translation of a key — for rich text. */
@@ -115,7 +116,8 @@ export function makeTranslator(locale: Locale, dict: Dictionary | null | undefin
     const hit = dict[english];
     return hit === undefined || hit === "" ? english : hit;
   };
-  const t = ((english: string, vars?: Vars) => interpolate(lookup(english), vars)) as Translator;
+  const t = ((english: string | null | undefined, vars?: Vars) =>
+    english == null ? "" : interpolate(lookup(english), vars)) as Translator;
   t.plural = (count, one, other, vars) => {
     const pair = lookup(pluralKey(one, other));
     const sep = pair.indexOf(PLURAL_SEP);

@@ -4,19 +4,22 @@ import { revalidatePath } from "next/cache";
 import { RecapDesignSchema, type RecapDesign, type RecapDesignResponse } from "@droptracker/api-types";
 import { api, ApiError } from "@/lib/api";
 import { getUser, canAdminGroup } from "@/lib/auth";
+import { getT } from "@/lib/i18n/server";
 
 type Result<T = undefined> = { ok: true; data?: T } | { ok: false; error: string };
 
 async function guard(groupId: number) {
   const user = await getUser();
   if (!user || !canAdminGroup(user, groupId)) {
-    throw new Error("Forbidden: you do not administer this group.");
+    const t = await getT();
+    throw new Error(t("Forbidden: you do not administer this group."));
   }
 }
 
-function fail(err: unknown): { ok: false; error: string } {
+async function fail(err: unknown): Promise<{ ok: false; error: string }> {
   if (err instanceof ApiError) return { ok: false, error: err.message };
-  return { ok: false, error: (err as Error)?.message ?? "Something went wrong" };
+  const t = await getT();
+  return { ok: false, error: (err as Error)?.message ?? t("Something went wrong") };
 }
 
 function refreshCard(groupId: number, period: string) {

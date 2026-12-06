@@ -22,6 +22,8 @@ import type { EntityCard, GroupCard, PlayerCard } from "@/lib/entity-card";
 import { CARD_SECTION_CLASS as DIVIDER, CardStatLine as StatLine, HoverCard } from "@/components/hover-card";
 import { CompactBadgeDetails } from "@/components/player-badges";
 import { Badge, NameTile, RankMedal, Skeleton, TierBadge } from "@/components/ui";
+import { useT } from "@/lib/i18n/areas/common";
+import type { Translator } from "@/lib/i18n";
 
 export type EntityKind = "player" | "group";
 
@@ -117,43 +119,44 @@ function LoadingRows() {
 }
 
 /** "Top X%" hint (mirrors the profile hero tile) — only when meaningfully high. */
-function percentile(rank?: number, ranked?: number): string | null {
+function percentile(t: Translator, rank?: number, ranked?: number): string | null {
   if (!rank || !ranked || ranked < 100) return null;
   const pct = (rank / ranked) * 100;
   if (pct > 50) return null;
   const display = pct < 1 ? Math.max(0.1, Math.round(pct * 10) / 10) : Math.ceil(pct);
-  return `Top ${display}%`;
+  return t("Top {pct}%", { pct: display });
 }
 
 function PlayerCardBody({ id, name, seed }: { id: number; name: string; seed?: EntitySeed }) {
+  const t = useT();
   const { card, failed } = useEntityCard("player", id);
   const player = card?.kind === "player" ? (card as PlayerCard) : null;
 
   const seedLine =
     seed?.rank != null || seed?.loot ? (
       <>
-        {seed.rank != null && `Rank #${seed.rank}`}
+        {seed.rank != null && t("Rank #{rank}", { rank: seed.rank })}
         {seed.rank != null && seed.loot && " · "}
-        {seed.loot && `${seed.loot} ${seed.periodLabel ?? "this period"}`}
+        {seed.loot && t("{loot} {period}", { loot: seed.loot, period: seed.periodLabel ?? t("this period") })}
       </>
     ) : null;
-  const pct = percentile(player?.global_rank, player?.ranked_players);
+  const pct = percentile(t, player?.global_rank, player?.ranked_players);
 
   return (
-    <CardShell href={entityPath("players", id, name)} linkLabel="View full profile">
+    <CardShell href={entityPath("players", id, name)} linkLabel={t("View full profile")}>
       <div className="flex items-center gap-2.5">
         <NameTile name={name} size="md" playerId={id} />
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">
             <span className="truncate font-semibold">{name}</span>
             {player?.is_supporter && (
-              <Badge variant="gold" title="This player supports DropTracker" className="shrink-0 px-1.5">
+              <Badge variant="gold" title={t("This player supports DropTracker")} className="shrink-0 px-1.5">
                 ★
               </Badge>
             )}
           </div>
           <div className="text-osrs-parchment-dark/60 truncate text-xs">
-            {seedLine ?? (player?.global_rank != null ? `Global rank #${player.global_rank}` : "Player")}
+            {seedLine ?? (player?.global_rank != null ? t("Global rank #{rank}", { rank: player.global_rank }) : t("Player"))}
           </div>
         </div>
       </div>
@@ -161,7 +164,7 @@ function PlayerCardBody({ id, name, seed }: { id: number; name: string; seed?: E
       {player ? (
         <div className={`${DIVIDER} space-y-1`}>
           <StatLine
-            label="Global rank"
+            label={t("Global rank")}
             value={
               player.global_rank != null ? (
                 <>
@@ -173,8 +176,8 @@ function PlayerCardBody({ id, name, seed }: { id: number; name: string; seed?: E
               )
             }
           />
-          <StatLine label="Monthly loot" value={player.total_loot?.value_formatted ?? "—"} />
-          {player.top_npc && <StatLine label="Top NPC" value={player.top_npc} />}
+          <StatLine label={t("Monthly loot")} value={player.total_loot?.value_formatted ?? "—"} />
+          {player.top_npc && <StatLine label={t("Top NPC")} value={player.top_npc} />}
         </div>
       ) : failed ? null : (
         <LoadingRows />
@@ -207,7 +210,7 @@ function PlayerCardBody({ id, name, seed }: { id: number; name: string; seed?: E
       {player && player.groups.length > 0 && (
         <div className={DIVIDER}>
           <div className="text-osrs-parchment-dark/60 mb-1.5 text-[11px] font-semibold tracking-wider uppercase">
-            Groups
+            {t("Groups")}
           </div>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             {player.groups.map((g) => (
@@ -223,7 +226,7 @@ function PlayerCardBody({ id, name, seed }: { id: number; name: string; seed?: E
             ))}
             {player.group_count > player.groups.length && (
               <span className="text-osrs-parchment-dark/60 text-xs">
-                +{player.group_count - player.groups.length} more
+                {t("+{count} more", { count: player.group_count - player.groups.length })}
               </span>
             )}
           </div>
@@ -234,24 +237,25 @@ function PlayerCardBody({ id, name, seed }: { id: number; name: string; seed?: E
 }
 
 function GroupCardBody({ id, name, seed }: { id: number; name: string; seed?: EntitySeed }) {
+  const t = useT();
   const { card, failed } = useEntityCard("group", id);
   const group = card?.kind === "group" ? (card as GroupCard) : null;
 
   const memberLine =
     group != null
-      ? `${group.member_count.toLocaleString()} member${group.member_count === 1 ? "" : "s"}`
+      ? t.plural(group.member_count, "{n} member", "{n} members", { n: group.member_count.toLocaleString() })
       : null;
   const seedLine =
     seed?.rank != null || seed?.loot ? (
       <>
-        {seed.rank != null && `Rank #${seed.rank}`}
+        {seed.rank != null && t("Rank #{rank}", { rank: seed.rank })}
         {seed.rank != null && seed.loot && " · "}
-        {seed.loot && `${seed.loot} ${seed.periodLabel ?? "this period"}`}
+        {seed.loot && t("{loot} {period}", { loot: seed.loot, period: seed.periodLabel ?? t("this period") })}
       </>
     ) : null;
 
   return (
-    <CardShell href={entityPath("groups", id, name)} linkLabel="View clan profile">
+    <CardShell href={entityPath("groups", id, name)} linkLabel={t("View clan profile")}>
       <div className="flex items-center gap-2.5">
         <NameTile name={name} size="md" flair={group?.flair?.style} />
         <div className="min-w-0">
@@ -266,7 +270,7 @@ function GroupCardBody({ id, name, seed }: { id: number; name: string; seed?: En
             )}
           </div>
           <div className="text-osrs-parchment-dark/60 truncate text-xs">
-            {seedLine ?? memberLine ?? "Clan"}
+            {seedLine ?? memberLine ?? t("Clan")}
           </div>
         </div>
       </div>
@@ -279,18 +283,18 @@ function GroupCardBody({ id, name, seed }: { id: number; name: string; seed?: En
             </p>
           )}
           <div className={`${DIVIDER} space-y-1`}>
-            <StatLine label="Members" value={group.member_count.toLocaleString()} />
+            <StatLine label={t("Members")} value={group.member_count.toLocaleString()} />
             <StatLine
-              label="Global rank"
+              label={t("Global rank")}
               value={group.global_rank != null ? `#${group.global_rank}` : "—"}
             />
-            <StatLine label="Monthly loot" value={group.monthly_loot?.value_formatted ?? "—"} />
-            {group.top_boss && <StatLine label="Most active" value={group.top_boss.name} />}
+            <StatLine label={t("Monthly loot")} value={group.monthly_loot?.value_formatted ?? "—"} />
+            {group.top_boss && <StatLine label={t("Most active")} value={group.top_boss.name} />}
           </div>
           {group.top_players.length > 0 && (
             <div className={DIVIDER}>
               <div className="text-osrs-parchment-dark/60 mb-1.5 text-[11px] font-semibold tracking-wider uppercase">
-                Top players this month
+                {t("Top players this month")}
               </div>
               <ol className="space-y-1">
                 {group.top_players.map((p) => (

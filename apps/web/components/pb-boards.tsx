@@ -1,6 +1,9 @@
+"use client";
+
 import type { PbBossBoard } from "@droptracker/api-types";
 import { BoardCard } from "@/components/pb-board-card";
 import { EmptyState } from "@/components/ui";
+import { useT } from "@/lib/i18n/areas/players";
 
 /**
  * The per-team-size leaderboards for one boss. Shared by the global
@@ -10,12 +13,13 @@ import { EmptyState } from "@/components/ui";
  * character model it was set with (see pb-board-card.tsx).
  */
 export function PbBoards({ board }: { board: PbBossBoard }) {
+  const t = useT();
   const isGroupScoped = board.group_id != null;
   if (board.boards.length === 0) {
     return (
       <EmptyState
-        title="No ranked times"
-        hint="Personal bests appear here once members submit kill times with the plugin."
+        title={t("No ranked times")}
+        hint={t("Personal bests appear here once members submit kill times with the plugin.")}
       />
     );
   }

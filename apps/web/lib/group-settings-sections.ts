@@ -13,12 +13,14 @@
  *
  * Pure and unit-tested — keep DOM and React out of here.
  */
+// i18n-area: groups
 import {
   CONFIG_CATEGORIES,
   GROUP_CONFIG_FIELDS,
   type ConfigCategory,
   type ConfigField,
 } from "@droptracker/api-types";
+import { msg } from "@/lib/i18n";
 
 /* --- Sections ------------------------------------------------------------- */
 
@@ -49,87 +51,87 @@ export interface SettingsSection {
 
 const CATEGORY_META: Record<ConfigCategory, { nav: SettingsNav; blurb: string }> = {
   profile: {
-    nav: "Group",
-    blurb: "How your group appears on its public page, in Discord embeds and in search.",
+    nav: msg("Group"),
+    blurb: msg("How your group appears on its public page, in Discord embeds and in search."),
   },
   channels: {
-    nav: "Notifications",
+    nav: msg("Notifications"),
     blurb:
-      "Where each kind of notification is posted. Anything left unset falls back to the drops channel. Features with a channel of their own — deaths, PvP, Hall of Fame, recaps, Clan Log, the lootboard — set it in their own section.",
+      msg("Where each kind of notification is posted. Anything left unset falls back to the drops channel. Features with a channel of their own — deaths, PvP, Hall of Fame, recaps, Clan Log, the lootboard — set it in their own section."),
   },
   style: {
-    nav: "Notifications",
+    nav: msg("Notifications"),
     blurb:
-      "How every notification looks: with or without the embed, and whether members get pinged.",
+      msg("How every notification looks: with or without the embed, and whether members get pinged."),
   },
   drops: {
-    nav: "Notifications",
-    blurb: "What has to be true for a drop to be announced, and how manual submissions count.",
+    nav: msg("Notifications"),
+    blurb: msg("What has to be true for a drop to be announced, and how manual submissions count."),
   },
   achievements: {
-    nav: "Notifications",
-    blurb: "Collection log slots, pets, combat achievements, quests and diaries.",
+    nav: msg("Notifications"),
+    blurb: msg("Collection log slots, pets, combat achievements, quests and diaries."),
   },
   deaths: {
-    nav: "Notifications",
+    nav: msg("Notifications"),
     blurb:
-      "Announce members' deaths, with your own randomized messages if you like — or let members write their own.",
+      msg("Announce members' deaths, with your own randomized messages if you like — or let members write their own."),
   },
   pvp: {
-    nav: "Notifications",
+    nav: msg("Notifications"),
     blurb:
-      "Kills on other players, tracked apart from your drops: where they're posted, what counts, and the PvP lootboard.",
+      msg("Kills on other players, tracked apart from your drops: where they're posted, what counts, and the PvP lootboard."),
   },
   levels: {
-    nav: "Notifications",
-    blurb: "Level-ups, total-level milestones and post-99 XP milestones.",
+    nav: msg("Notifications"),
+    blurb: msg("Level-ups, total-level milestones and post-99 XP milestones."),
   },
   milestones: {
-    nav: "Notifications",
-    blurb: "Boss kill-count milestones and hiscores-rank milestones.",
+    nav: msg("Notifications"),
+    blurb: msg("Boss kill-count milestones and hiscores-rank milestones."),
   },
   pbs: {
-    nav: "Notifications",
-    blurb: "Personal-best notifications, and the Hall of Fame leaderboards the bot keeps updated.",
+    nav: msg("Notifications"),
+    blurb: msg("Personal-best notifications, and the Hall of Fame leaderboards the bot keeps updated."),
   },
   board: {
-    nav: "Boards & reports",
+    nav: msg("Boards & reports"),
     blurb:
-      "The lootboard image the bot keeps updated in Discord, plus one-off boards for any date range.",
+      msg("The lootboard image the bot keeps updated in Discord, plus one-off boards for any date range."),
   },
   recaps: {
-    nav: "Boards & reports",
-    blurb: "A recap card for the month just ended, posted on the 1st.",
+    nav: msg("Boards & reports"),
+    blurb: msg("A recap card for the month just ended, posted on the 1st."),
   },
   clan_log: {
-    nav: "Boards & reports",
-    blurb: "A standing Discord message tracking how far through every boss's uniques your clan is.",
+    nav: msg("Boards & reports"),
+    blurb: msg("A standing Discord message tracking how far through every boss's uniques your clan is."),
   },
   points_board: {
-    nav: "Boards & reports",
-    blurb: "A standing Discord message with your top clan points earners. Points themselves are set up on the Points tab.",
+    nav: msg("Boards & reports"),
+    blurb: msg("A standing Discord message with your top clan points earners. Points themselves are set up on the Points tab."),
   },
   bank: {
-    nav: "Group",
-    blurb: "What visitors see of your clan bank on your group page and in Discord. Record GP on the Bank tab.",
+    nav: msg("Group"),
+    blurb: msg("What visitors see of your clan bank on your group page and in Discord. Record GP on the Bank tab."),
   },
   clan_chat: {
-    nav: "Integrations",
+    nav: msg("Integrations"),
     blurb:
-      "Your in-game clan chat: track broadcasts for members who don't run the plugin, and bridge chat to a Discord channel.",
+      msg("Your in-game clan chat: track broadcasts for members who don't run the plugin, and bridge chat to a Discord channel."),
   },
   voice: {
-    nav: "Integrations",
-    blurb: "Voice channels the bot renames every 10 minutes to show live totals.",
+    nav: msg("Integrations"),
+    blurb: msg("Voice channels the bot renames every 10 minutes to show live totals."),
   },
   integration: {
-    nav: "Integrations",
-    blurb: "WiseOldMan syncing and the keys other tools use to read your group's data.",
+    nav: msg("Integrations"),
+    blurb: msg("WiseOldMan syncing and the keys other tools use to read your group's data."),
   },
   hardcore: {
-    nav: "Other worlds",
+    nav: msg("Other worlds"),
     blurb:
-      "Hardcore Worlds characters your members have linked with /claim-rsn. Off until you turn it on; then they use your main settings, or settings of their own.",
+      msg("Hardcore Worlds characters your members have linked with /claim-rsn. Off until you turn it on; then they use your main settings, or settings of their own."),
   },
 };
 
@@ -149,19 +151,19 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   {
     id: "blacklist",
     kind: "panel",
-    label: "Notification blacklist",
-    nav: "Notifications",
+    label: msg("Notification blacklist"),
+    nav: msg("Notifications"),
     blurb:
-      "Items, NPCs and places your Discord channels never hear about. Blacklisted submissions are still recorded, scored and counted — on your lootboard, leaderboards, points and events. Only the Discord message is withheld.",
+      msg("Items, NPCs and places your Discord channels never hear about. Blacklisted submissions are still recorded, scored and counted — on your lootboard, leaderboards, points and events. Only the Discord message is withheld."),
     keywords: ["mute", "ignore", "hide", "silence", "item", "npc", "boss", "region", "place", "area"],
   },
   {
     id: "always",
     kind: "panel",
-    label: "Always announce",
-    nav: "Notifications",
+    label: msg("Always announce"),
+    nav: msg("Notifications"),
     blurb:
-      "Items and NPCs your Discord channels always hear about: a drop of a listed item, or from a listed NPC, is announced even below your minimum notification value. Made for notable valueless drops like ornament kits and dyes. A screenshot requirement still applies, and the blacklist wins if a name is on both lists.",
+      msg("Items and NPCs your Discord channels always hear about: a drop of a listed item, or from a listed NPC, is announced even below your minimum notification value. Made for notable valueless drops like ornament kits and dyes. A screenshot requirement still applies, and the blacklist wins if a name is on both lists."),
     keywords: ["whitelist", "minimum value", "notable", "kit", "dye", "item", "npc", "boss"],
   },
   category("achievements"),
@@ -181,10 +183,10 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   {
     id: "seasonal",
     kind: "seasonal",
-    label: "Seasonal (Leagues)",
-    nav: "Other worlds",
+    label: msg("Seasonal (Leagues)"),
+    nav: msg("Other worlds"),
     blurb:
-      "Separate settings applied only to submissions from seasonal worlds (Leagues, Deadman). Your main-world settings are unaffected.",
+      msg("Separate settings applied only to submissions from seasonal worlds (Leagues, Deadman). Your main-world settings are unaffected."),
     keywords: ["leagues", "deadman", "dmm", "seasonal"],
   },
 ];

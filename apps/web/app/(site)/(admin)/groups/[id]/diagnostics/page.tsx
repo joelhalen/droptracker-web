@@ -9,8 +9,13 @@ import { formatGp, formatRelativeTime } from "@/lib/format";
 import { trendLabel } from "@/lib/diagnostics";
 import { Card, EmptyState, StatTile } from "@/components/ui";
 import { ActivityChart, ActivityHeatmap } from "@/components/group-diagnostics";
+import { rich, type Translator } from "@/lib/i18n";
+import { getT } from "@/lib/i18n/server";
 
-export const metadata: Metadata = { title: "Diagnostics" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Diagnostics") };
+}
 
 type Params = Promise<{ id: string }>;
 type SearchParams = Promise<{ days?: string }>;
@@ -33,6 +38,7 @@ export default async function GroupDiagnosticsPage({
   const groupId = Number(id);
   await requireGroupAdminPage(groupId); // web64a: event managers only reach Events
   if (!Number.isFinite(groupId)) notFound();
+  const t = await getT();
 
   const range = resolveRange(days);
   const diag = await api.diagnostics(groupId, range);
@@ -40,7 +46,6 @@ export default async function GroupDiagnosticsPage({
   const totals = diag.totals;
   const prev = diag.previous_totals;
   const coverage = diag.coverage;
-  const windowLabel = `last ${range} days`;
   // A staggered deploy can leave this page talking to a Web API that predates
   // the richer payload; every added field defaults, so the panel degrades to
   // the heartbeat rather than throwing.
@@ -61,13 +66,13 @@ export default async function GroupDiagnosticsPage({
                   : "text-osrs-parchment-dark/60 hover:text-osrs-parchment"
               }`}
             >
-              {n} days
+              {t.plural(n, "{count} day", "{count} days")}
             </Link>
           ))}
         </div>
         {diag.generated_ts != null && (
           <span className="text-osrs-parchment-dark/40 text-xs">
-            Updated {formatRelativeTime(diag.generated_ts)} · cached for 2 minutes
+            {t("Updated {time} · cached for 2 minutes", { time: formatRelativeTime(diag.generated_ts, t) })}
           </span>
         )}
       </div>
@@ -92,35 +97,35 @@ export default async function GroupDiagnosticsPage({
           role="status"
           className="border-osrs-red/40 bg-osrs-red/10 rounded border px-4 py-3 text-sm"
         >
-          <p className="text-osrs-red font-semibold">Some boards have stopped updating</p>
+          <p className="text-osrs-red font-semibold">{t("Some boards have stopped updating")}</p>
           <ul className="text-osrs-parchment mt-2 space-y-2">
             {diag.channel_problems.map((p) => (
               <li key={p.feature}>
-                <span className="font-medium">{p.label}</span> lives in the thread{" "}
-                <span className="font-medium">&ldquo;{p.thread_name || "unnamed"}&rdquo;</span>,
-                which Discord archived.{" "}
-                {p.locked ? (
-                  <>
-                    The thread is also locked, and only members with the{" "}
-                    <strong>Manage Threads</strong> permission can reopen a locked thread. Give the
-                    DropTracker bot Manage Threads in that channel, or unlock the thread.
-                  </>
-                ) : (
-                  <>
-                    The bot isn&apos;t allowed to reopen it. Give the DropTracker bot{" "}
-                    <strong>Send Messages in Threads</strong> in that channel.
-                  </>
-                )}{" "}
+                {rich(t, "<label>{feature}</label> lives in the thread <thread>“{thread}”</thread>, which Discord archived.", {
+                  label: (c) => <span className="font-medium">{c}</span>,
+                  thread: (c) => <span className="font-medium">{c}</span>,
+                }, { feature: p.label, thread: p.thread_name || t("unnamed") })}{" "}
+                {p.locked
+                  ? rich(
+                      t,
+                      "The thread is also locked, and only members with the <strong>Manage Threads</strong> permission can reopen a locked thread. Give the DropTracker bot Manage Threads in that channel, or unlock the thread.",
+                      { strong: (c) => <strong>{c}</strong> },
+                    )
+                  : rich(
+                      t,
+                      "The bot isn't allowed to reopen it. Give the DropTracker bot <strong>Send Messages in Threads</strong> in that channel.",
+                      { strong: (c) => <strong>{c}</strong> },
+                    )}{" "}
                 <span className="text-osrs-parchment-dark/60 text-xs">
-                  Checked {formatRelativeTime(p.checked_at)}.
+                  {t("Checked {time}.", { time: formatRelativeTime(p.checked_at, t) })}
                 </span>
               </li>
             ))}
           </ul>
           <p className="text-osrs-parchment-dark/70 mt-2 text-xs">
-            Discord archives a thread after a few days without new messages, and the bot editing its
-            board doesn&apos;t count. The bot reopens archived threads by itself when it&apos;s
-            allowed to, so once this is fixed you won&apos;t need to do it again.
+            {t(
+              "Discord archives a thread after a few days without new messages, and the bot editing its board doesn't count. The bot reopens archived threads by itself when it's allowed to, so once this is fixed you won't need to do it again.",
+            )}
           </p>
         </div>
       )}
@@ -128,32 +133,32 @@ export default async function GroupDiagnosticsPage({
       {/* ---- Pipeline heartbeat ------------------------------------------ */}
       <section>
         <h2 className="heading-rule text-osrs-gold mb-4 pb-1 text-lg font-semibold">
-          Pipeline
+          {t("Pipeline")}
         </h2>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <StatTile
-            label="Intake"
+            label={t("Intake")}
             value={
               <span className={diag.intake_healthy ? "text-osrs-green" : "text-osrs-red"}>
-                {diag.intake_healthy ? "Healthy" : "Silent"}
+                {diag.intake_healthy ? t("Healthy") : t("Silent")}
               </span>
             }
-            hint={diag.intake_healthy ? "tracked a drop in the last 24h" : "nothing in 24h"}
+            hint={diag.intake_healthy ? t("tracked a drop in the last 24h") : t("nothing in 24h")}
           />
           <StatTile
-            label="Last tracked"
-            value={formatRelativeTime(diag.last_submission_ts)}
-            hint="any member, any submission"
+            label={t("Last tracked")}
+            value={formatRelativeTime(diag.last_submission_ts, t)}
+            hint={t("any member, any submission")}
           />
           <StatTile
-            label="Last Discord post"
-            value={formatRelativeTime(diag.last_announcement_ts)}
-            hint="announcement sent to your server"
+            label={t("Last Discord post")}
+            value={formatRelativeTime(diag.last_announcement_ts, t)}
+            hint={t("announcement sent to your server")}
           />
           <StatTile
-            label="Members synced"
-            value={formatRelativeTime(diag.members_synced_ts)}
-            hint="WiseOldMan roster reconcile"
+            label={t("Members synced")}
+            value={formatRelativeTime(diag.members_synced_ts, t)}
+            hint={t("WiseOldMan roster reconcile")}
           />
         </div>
       </section>
@@ -162,28 +167,28 @@ export default async function GroupDiagnosticsPage({
       {hasActivity && totals && (
         <section>
           <h2 className="heading-rule text-osrs-gold mb-4 pb-1 text-lg font-semibold">
-            Activity — {windowLabel}
+            {t("Activity — last {days} days", { days: range })}
           </h2>
           <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
             <StatTile
-              label="Drops tracked"
+              label={t("Drops tracked")}
               value={totals.drops.toLocaleString()}
-              hint={trendLabel(totals.drops, prev?.drops) ?? undefined}
+              hint={trendLabel(totals.drops, prev?.drops, t) ?? undefined}
             />
             <StatTile
-              label="Loot tracked"
+              label={t("Loot tracked")}
               value={formatGp(totals.gp)}
-              hint={trendLabel(totals.gp, prev?.gp) ?? undefined}
+              hint={trendLabel(totals.gp, prev?.gp, t) ?? undefined}
             />
             <StatTile
-              label="Active players"
+              label={t("Active players")}
               value={totals.active_players.toLocaleString()}
-              hint={trendLabel(totals.active_players, prev?.active_players) ?? undefined}
+              hint={trendLabel(totals.active_players, prev?.active_players, t) ?? undefined}
             />
             <StatTile
-              label="Discord posts"
+              label={t("Discord posts")}
               value={totals.announcements.toLocaleString()}
-              hint="drops that cleared your announce threshold"
+              hint={t("drops that cleared your announce threshold")}
             />
           </div>
           <Card>
@@ -196,7 +201,7 @@ export default async function GroupDiagnosticsPage({
       {coverage && coverage.roster > 0 && (
         <section>
           <h2 className="heading-rule text-osrs-gold mb-4 pb-1 text-lg font-semibold">
-            Plugin coverage
+            {t("Plugin coverage")}
           </h2>
           <Card>
             <CoverageBar
@@ -204,31 +209,42 @@ export default async function GroupDiagnosticsPage({
               active7d={coverage.active_7d}
               active30d={coverage.active_30d}
               trackedEver={coverage.tracked_ever}
+              t={t}
             />
             <p className="text-osrs-parchment-dark/60 mt-4 text-xs">
-              {coverage.tracked_ever.toLocaleString()} of {coverage.roster.toLocaleString()}{" "}
-              members on the roster have ever sent us a drop
-              {coverage.tracked_ever < coverage.roster && (
-                <>
-                  {" "}
-                  — the other {(coverage.roster - coverage.tracked_ever).toLocaleString()} have
-                  either never installed the plugin or never configured their group token
-                </>
-              )}
-              .
+              {coverage.tracked_ever < coverage.roster
+                ? t(
+                    "{tracked} of {roster} members on the roster have ever sent us a drop — the other {other} have either never installed the plugin or never configured their group token.",
+                    {
+                      tracked: coverage.tracked_ever.toLocaleString(),
+                      roster: coverage.roster.toLocaleString(),
+                      other: (coverage.roster - coverage.tracked_ever).toLocaleString(),
+                    },
+                  )
+                : t("{tracked} of {roster} members on the roster have ever sent us a drop.", {
+                    tracked: coverage.tracked_ever.toLocaleString(),
+                    roster: coverage.roster.toLocaleString(),
+                  })}
               {coverage.hidden > 0 && (
                 <>
                   {" "}
-                  {coverage.hidden.toLocaleString()} member
-                  {coverage.hidden === 1 ? " has" : "s have"} opted out of public display, so
-                  they are counted here but never named.
+                  {t.plural(
+                    coverage.hidden,
+                    "{count} member has opted out of public display, so they are counted here but never named.",
+                    "{count} members have opted out of public display, so they are counted here but never named.",
+                    { count: coverage.hidden.toLocaleString() },
+                  )}
                 </>
               )}
               {coverage.ignored > 0 && (
                 <>
                   {" "}
-                  {coverage.ignored.toLocaleString()} member
-                  {coverage.ignored === 1 ? " is" : "s are"} on this group&apos;s ignore list.
+                  {t.plural(
+                    coverage.ignored,
+                    "{count} member is on this group's ignore list.",
+                    "{count} members are on this group's ignore list.",
+                    { count: coverage.ignored.toLocaleString() },
+                  )}
                 </>
               )}
             </p>
@@ -240,13 +256,15 @@ export default async function GroupDiagnosticsPage({
       {diag.hour_matrix.length > 0 && (
         <section>
           <h2 className="heading-rule text-osrs-gold mb-4 pb-1 text-lg font-semibold">
-            When your clan plays
+            {t("When your clan plays")}
           </h2>
           <Card>
             <ActivityHeatmap matrix={diag.hour_matrix} />
             <p className="text-osrs-parchment-dark/50 mt-4 text-xs">
-              Drops tracked per weekday and hour across the {windowLabel}. Useful for picking a
-              time to schedule events, mass drops, or clan meetings.
+              {t(
+                "Drops tracked per weekday and hour across the last {days} days. Useful for picking a time to schedule events, mass drops, or clan meetings.",
+                { days: range },
+              )}
             </p>
           </Card>
         </section>
@@ -256,15 +274,15 @@ export default async function GroupDiagnosticsPage({
       {diag.kinds.length > 0 && (
         <section>
           <h2 className="heading-rule text-osrs-gold mb-4 pb-1 text-lg font-semibold">
-            Submission types — {windowLabel}
+            {t("Submission types — last {days} days", { days: range })}
           </h2>
           <Card padding="p-0">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-osrs-bronze/20 text-osrs-parchment-dark/60 border-b text-left text-xs uppercase">
-                  <th className="px-4 py-2 font-medium">Type</th>
-                  <th className="px-4 py-2 text-right font-medium">Count</th>
-                  <th className="px-4 py-2 text-right font-medium">Last seen</th>
+                  <th className="px-4 py-2 font-medium">{t("Type")}</th>
+                  <th className="px-4 py-2 text-right font-medium">{t("Count")}</th>
+                  <th className="px-4 py-2 text-right font-medium">{t("Last seen")}</th>
                 </tr>
               </thead>
               <tbody className="divide-osrs-bronze/10 divide-y">
@@ -275,7 +293,7 @@ export default async function GroupDiagnosticsPage({
                       {k.count.toLocaleString()}
                     </td>
                     <td className="text-osrs-parchment-dark/60 px-4 py-2 text-right">
-                      {k.last_ts ? formatRelativeTime(k.last_ts) : "never"}
+                      {k.last_ts ? formatRelativeTime(k.last_ts, t) : t("never")}
                     </td>
                   </tr>
                 ))}
@@ -290,10 +308,10 @@ export default async function GroupDiagnosticsPage({
         <section className="grid gap-6 lg:grid-cols-2">
           <div>
             <h2 className="heading-rule text-osrs-gold mb-4 pb-1 text-lg font-semibold">
-              Top contributors
+              {t("Top contributors")}
             </h2>
             {diag.top_players.length === 0 ? (
-              <EmptyState title="Nobody tracked in this window" />
+              <EmptyState title={t("Nobody tracked in this window")} />
             ) : (
               <Card padding="p-2">
                 <RankedList
@@ -302,7 +320,7 @@ export default async function GroupDiagnosticsPage({
                     href: entityPath("players", p.player_id, p.player_name),
                     name: p.player_name,
                     value: formatGp(p.gp),
-                    sub: `${p.drops.toLocaleString()} drops`,
+                    sub: t.plural(p.drops, "{count} drop", "{count} drops", { count: p.drops.toLocaleString() }),
                   }))}
                 />
               </Card>
@@ -310,10 +328,10 @@ export default async function GroupDiagnosticsPage({
           </div>
           <div>
             <h2 className="heading-rule text-osrs-gold mb-4 pb-1 text-lg font-semibold">
-              Top sources
+              {t("Top sources")}
             </h2>
             {diag.top_npcs.length === 0 ? (
-              <EmptyState title="No tracked sources in this window" />
+              <EmptyState title={t("No tracked sources in this window")} />
             ) : (
               <Card padding="p-2">
                 <RankedList
@@ -322,7 +340,7 @@ export default async function GroupDiagnosticsPage({
                     href: entityPath("npcs", n.npc_id, n.npc_name),
                     name: n.npc_name,
                     value: formatGp(n.gp),
-                    sub: `${n.drops.toLocaleString()} drops`,
+                    sub: t.plural(n.drops, "{count} drop", "{count} drops", { count: n.drops.toLocaleString() }),
                   }))}
                 />
               </Card>
@@ -333,8 +351,10 @@ export default async function GroupDiagnosticsPage({
 
       {!hasActivity && !diag.oversized && (
         <EmptyState
-          title="No activity data yet"
-          hint="Once members install the plugin and submit, this page fills in with daily volume, coverage and play-time charts."
+          title={t("No activity data yet")}
+          hint={t(
+            "Once members install the plugin and submit, this page fills in with daily volume, coverage and play-time charts.",
+          )}
         />
       )}
     </div>
@@ -348,20 +368,22 @@ function CoverageBar({
   active7d,
   active30d,
   trackedEver,
+  t,
 }: {
   roster: number;
   active7d: number;
   active30d: number;
   trackedEver: number;
+  t: Translator;
 }) {
   // Nested, not stacked: each band is a subset of the one behind it (everyone
   // active this week was also active this month), so stacking would triple-count
   // the same people and overflow the roster.
   const pct = (n: number) => `${Math.min(100, (n / Math.max(1, roster)) * 100)}%`;
   const bands = [
-    { label: "Ever tracked", n: trackedEver, className: "bg-osrs-bronze/60" },
-    { label: "Active 30d", n: active30d, className: "bg-osrs-gold/70" },
-    { label: "Active 7d", n: active7d, className: "bg-osrs-gold-bright" },
+    { label: t("Ever tracked"), n: trackedEver, className: "bg-osrs-bronze/60" },
+    { label: t("Active 30d"), n: active30d, className: "bg-osrs-gold/70" },
+    { label: t("Active 7d"), n: active7d, className: "bg-osrs-gold-bright" },
   ];
   return (
     <div>
@@ -375,7 +397,7 @@ function CoverageBar({
         ))}
       </div>
       <dl className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
-        <Legend label="Roster" value={roster} swatch="bg-osrs-surface-2" />
+        <Legend label={t("Roster")} value={roster} swatch="bg-osrs-surface-2" />
         {bands
           .slice()
           .reverse()

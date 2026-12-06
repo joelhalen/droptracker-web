@@ -10,6 +10,8 @@ import {
 } from "@droptracker/api-types";
 import { api, ApiError } from "@/lib/api";
 import { getUser, canAdminGroup } from "@/lib/auth";
+import type { Translator } from "@/lib/i18n";
+import { getT } from "@/lib/i18n/server";
 
 /**
  * Server Actions for the bot appearance tab (web139a).
@@ -26,27 +28,28 @@ import { getUser, canAdminGroup } from "@/lib/auth";
  */
 export type BotProfileActionResult = { ok: true; data: BotProfile } | { ok: false; error: string };
 
-function errorText(err: unknown): string {
+function errorText(err: unknown, t: Translator): string {
   if (err instanceof ApiError) return err.message;
   if (err instanceof ZodError) {
     const first = err.issues[0];
-    return first ? `${first.path.join(".") || "input"}: ${first.message}` : "Invalid input.";
+    return first ? `${first.path.join(".") || "input"}: ${first.message}` : t("Invalid input.");
   }
   if (err instanceof Error && err.message) return err.message;
-  return "Something went wrong. Please try again.";
+  return t("Something went wrong. Please try again.");
 }
 
 async function run(groupId: number, fn: () => Promise<BotProfile>): Promise<BotProfileActionResult> {
+  const t = await getT();
   try {
     const user = await getUser();
     if (!user || !canAdminGroup(user, groupId)) {
-      return { ok: false, error: "Forbidden: you do not administer this group." };
+      return { ok: false, error: t("Forbidden: you do not administer this group.") };
     }
     const data = await fn();
     revalidatePath(`/groups/${groupId}/bot`);
     return { ok: true, data };
   } catch (err) {
-    return { ok: false, error: errorText(err) };
+    return { ok: false, error: errorText(err, t) };
   }
 }
 

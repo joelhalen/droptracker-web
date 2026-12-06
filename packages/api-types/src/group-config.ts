@@ -145,8 +145,12 @@ export interface ConfigField {
   comingSoon?: boolean | string;
 }
 
-const COMING_SOON_GENERIC_NOTE =
-  "This setting isn't live yet. You can configure it now — it takes effect once support ships.";
+/** Identity marker so the web translation checker (apps/web/scripts/i18n-check.ts) sees this string. */
+const msg = <S extends string>(s: S) => s;
+
+const COMING_SOON_GENERIC_NOTE = msg(
+  "This setting isn't live yet. You can configure it now — it takes effect once support ships.",
+);
 
 /**
  * User-facing note for a pending field, or null when the field is live.
@@ -256,6 +260,18 @@ export const GROUP_CONFIG_FIELDS: ConfigField[] = [
 
   // --- Notification style -------------------------------------------------
   // Read at send time (backend services/notification_text.py). Free for every group.
+  {
+    key: "language",
+    label: "Bot language",
+    category: "style",
+    type: "select",
+    help: "Language of the bot's posts in your server: notifications, event posts and boards. Text you wrote yourself (custom messages and embed designs) is sent as written. Item, NPC and boss names stay in English, as in game.",
+    default: "en",
+    options: [
+      { value: "en", label: "English" },
+      { value: "nl", label: "Nederlands" },
+    ],
+  },
   { key: "notification_pings", label: "Ping members", category: "style", type: "boolean", help: "Off: member names still show as mentions, but nobody gets a ping. This overrides each member's own ping setting. Roles you mention in your message text still get pinged.", default: true },
   { key: "notifications_plain_text", label: "Send every notification as plain text", category: "style", type: "boolean", help: "Post a message line and the screenshot, without the embed. Covers drops, collection logs, personal bests and every other member notification. Your message text is used when you set one.", default: false, advanced: true },
   {
@@ -732,33 +748,46 @@ export const MESSAGE_LIST_MAX_RAW_LENGTH = 24000;
 export const MESSAGE_LIST_MENTION_RE = /@everyone|@here|<@[&!]?\d+>/;
 
 /**
+ * The web app's translator (apps/web/lib/i18n `Translator`), described
+ * structurally because that module can't be imported here.
+ */
+type IssueTranslator = (english: string, vars?: Record<string, string | number>) => string;
+
+/** `t(english, vars)` when given a translator, else the English filled in. */
+function sayIssue(t: IssueTranslator | undefined, english: string, vars?: Record<string, string | number>): string {
+  if (t) return t(english, vars);
+  return vars ? english.replace(/\{(\w+)\}/g, (whole, k: string) => (k in vars ? String(vars[k]) : whole)) : english;
+}
+
+/**
  * Validation errors for a `messagelist` raw value, or null when valid.
  * "" (unset) is valid; otherwise the value must be a JSON array of
  * non-blank strings within the entry count/length limits, with no
- * Discord mention syntax.
+ * Discord mention syntax. Pass the web translator `t` for the reader's
+ * language; without it the messages are English.
  */
-export function messageListIssue(raw: string): string | null {
+export function messageListIssue(raw: string, t?: IssueTranslator): string | null {
   if (raw === "") return null;
-  if (raw.length > MESSAGE_LIST_MAX_RAW_LENGTH) return "Message list is too large.";
+  if (raw.length > MESSAGE_LIST_MAX_RAW_LENGTH) return sayIssue(t, "Message list is too large.");
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
   } catch {
-    return "Message list must be a JSON array of strings.";
+    return sayIssue(t, "Message list must be a JSON array of strings.");
   }
   if (!Array.isArray(parsed) || parsed.some((e) => typeof e !== "string")) {
-    return "Message list must be a JSON array of strings.";
+    return sayIssue(t, "Message list must be a JSON array of strings.");
   }
   if (parsed.length > MESSAGE_LIST_MAX_ENTRIES) {
-    return `At most ${MESSAGE_LIST_MAX_ENTRIES} messages.`;
+    return sayIssue(t, "At most {max} messages.", { max: MESSAGE_LIST_MAX_ENTRIES });
   }
   for (const entry of parsed as string[]) {
-    if (entry.trim().length === 0) return "Messages can't be blank.";
+    if (entry.trim().length === 0) return sayIssue(t, "Messages can't be blank.");
     if (entry.length > MESSAGE_LIST_MAX_ENTRY_LENGTH) {
-      return `Each message must be at most ${MESSAGE_LIST_MAX_ENTRY_LENGTH} characters.`;
+      return sayIssue(t, "Each message must be at most {max} characters.", { max: MESSAGE_LIST_MAX_ENTRY_LENGTH });
     }
     if (MESSAGE_LIST_MENTION_RE.test(entry)) {
-      return "Messages can't contain @everyone, @here or Discord mentions.";
+      return sayIssue(t, "Messages can't contain @everyone, @here or Discord mentions.");
     }
   }
   return null;
