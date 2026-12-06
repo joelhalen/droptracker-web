@@ -25,6 +25,8 @@ import { HeaderNav, type NavTab } from "@/components/tab-nav";
 import { HeaderSearch } from "@/components/header-search";
 import { ThemeMenu } from "@/components/theme";
 import { MotionToggle } from "@/components/motion";
+import { LanguageToggle } from "@/components/language-switch";
+import { useT } from "@/lib/i18n/areas/common";
 import { DeveloperBadge, NameTile, SuperadminBadge } from "@/components/ui";
 
 /** Groups the user can administrate — shown in the account menus. */
@@ -47,10 +49,11 @@ const MENU_ITEM_CLASS =
 /** Sign-out is a POST form, never a Link: a prefetchable GET logout gets
  *  fired by Next.js prefetch and silently clears the session. */
 function SignOutItem() {
+  const t = useT();
   return (
     <form action="/api/auth/logout" method="post">
       <button type="submit" className={`${MENU_ITEM_CLASS} text-osrs-parchment-dark/80 cursor-pointer`}>
-        <span aria-hidden>⎋</span> Sign out
+        <span aria-hidden>⎋</span> {t("Sign out")}
       </button>
     </form>
   );
@@ -59,20 +62,21 @@ function SignOutItem() {
 /** Shared dropdown/mobile-panel body for a signed-in user. */
 function AccountLinks({ me, onNavigate }: { me: Me; onNavigate?: () => void }) {
   const groups = adminGroups(me);
+  const t = useT();
   return (
     <>
       <Link href="/dashboard" className={MENU_ITEM_CLASS} onClick={onNavigate}>
-        <span aria-hidden>👤</span> My dashboard
+        <span aria-hidden>👤</span> {t("My dashboard")}
       </Link>
       <Link href="/settings" className={MENU_ITEM_CLASS} onClick={onNavigate}>
-        <span aria-hidden>⚙</span> Settings
+        <span aria-hidden>⚙</span> {t("Settings")}
       </Link>
 
       {groups.length > 0 && (
         <>
           <div className="border-osrs-bronze/25 mx-2 my-1.5 border-t" />
           <div className="text-osrs-parchment-dark/60 px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider">
-            Group admin
+            {t("Group admin")}
           </div>
           {groups.map((g) => (
             <Link
@@ -98,7 +102,7 @@ function AccountLinks({ me, onNavigate }: { me: Me; onNavigate?: () => void }) {
               </Link>
               {/* Staff preview of the /tools directory until it goes public. */}
               <Link href={"/tools" as Route} className={MENU_ITEM_CLASS} onClick={onNavigate}>
-                <span aria-hidden>🧭</span> Tools & communities
+                <span aria-hidden>🧭</span> {t("Tools & communities")}
               </Link>
             </>
           ) : (
@@ -116,6 +120,7 @@ function AccountLinks({ me, onNavigate }: { me: Me; onNavigate?: () => void }) {
 }
 
 function SignInLink({ className = "" }: { className?: string }) {
+  const t = useT();
   // `prefetch={false}`: /api/auth/login is a mutating GET (it issues the OAuth
   // state cookie), so it must not be fired by Link prefetch.
   return (
@@ -129,7 +134,7 @@ function SignInLink({ className = "" }: { className?: string }) {
       })}
     >
       <DiscordIcon className="size-4 shrink-0" />
-      Sign in with Discord
+      {t("Sign in with Discord")}
     </Link>
   );
 }
@@ -138,6 +143,7 @@ function SignInLink({ className = "" }: { className?: string }) {
 function UserMenu({ me }: { me: Me }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  const t = useT();
   const pathname = usePathname();
 
   // Close when navigating or clicking/escaping away.
@@ -174,7 +180,7 @@ function UserMenu({ me }: { me: Me }) {
       >
         <Avatar me={me} />
         <span className="max-w-32 truncate text-sm font-medium">
-          {me.display_name ?? "My account"}
+          {me.display_name ?? t("My account")}
         </span>
         <svg
           viewBox="0 0 12 12"
@@ -195,14 +201,14 @@ function UserMenu({ me }: { me: Me }) {
           <div className="flex items-center gap-2.5 px-2.5 pb-2 pt-1.5">
             <Avatar me={me} size="size-9" />
             <div className="min-w-0">
-              <div className="truncate text-sm font-semibold">{me.display_name ?? "My account"}</div>
+              <div className="truncate text-sm font-semibold">{me.display_name ?? t("My account")}</div>
               <div className="text-osrs-parchment-dark/60 text-xs">
                 {me.is_superadmin ? (
                   <SuperadminBadge />
                 ) : me.is_developer ? (
                   <DeveloperBadge />
                 ) : (
-                  "Signed in via Discord"
+                  t("Signed in via Discord")
                 )}
               </div>
             </div>
@@ -219,6 +225,7 @@ export function SiteHeader({ tabs }: { tabs: NavTab[] }) {
   const me = useMe();
   const [mobileOpen, setMobileOpen] = useState(false);
   const pathname = usePathname();
+  const t = useT();
 
   // Close the mobile panel after navigating.
   useEffect(() => setMobileOpen(false), [pathname]);
@@ -249,6 +256,7 @@ export function SiteHeader({ tabs }: { tabs: NavTab[] }) {
           <HeaderSearch variant="desktop" />
           <ThemeMenu />
           <MotionToggle />
+          <LanguageToggle />
           {me === undefined ? (
             <span className="bg-osrs-bronze/20 h-8 w-24 animate-pulse rounded-lg" aria-hidden />
           ) : me ? (
@@ -263,11 +271,12 @@ export function SiteHeader({ tabs }: { tabs: NavTab[] }) {
           <HeaderSearch variant="mobile" onOpen={() => setMobileOpen(false)} />
           <ThemeMenu />
           <MotionToggle />
+          <LanguageToggle />
           <button
             type="button"
             aria-expanded={mobileOpen}
             aria-controls="mobile-menu"
-            aria-label={mobileOpen ? "Close menu" : "Open menu"}
+            aria-label={mobileOpen ? t("Close menu") : t("Open menu")}
             onClick={() => setMobileOpen((o) => !o)}
             className="hover:bg-osrs-bronze/30 flex size-9 cursor-pointer items-center justify-center rounded-lg transition-colors"
           >
@@ -294,18 +303,18 @@ export function SiteHeader({ tabs }: { tabs: NavTab[] }) {
           className="card-pop menu-in absolute inset-x-3 top-full z-50 mt-1 max-h-[calc(100dvh-7rem)] touch-pan-y overflow-y-auto overscroll-contain p-2 lg:hidden"
         >
           <nav className="space-y-0.5">
-            {tabs.map((t) => {
-              const active = pathname === t.href || (t.matchPrefix && pathname.startsWith(`${t.href}/`));
+            {tabs.map((tab) => {
+              const active = pathname === tab.href || (tab.matchPrefix && pathname.startsWith(`${tab.href}/`));
               return (
-                <div key={t.href}>
+                <div key={tab.href}>
                   <Link
-                    href={t.href as Route}
+                    href={tab.href as Route}
                     aria-current={active ? "page" : undefined}
                     className={`${MENU_ITEM_CLASS} ${active ? "bg-osrs-bronze/25 text-osrs-gold-bright" : ""}`}
                   >
-                    {t.label}
+                    {tab.label}
                   </Link>
-                  {t.children?.map((c) => (
+                  {tab.children?.map((c) => (
                     <Link
                       key={c.href}
                       href={c.href as Route}
@@ -326,7 +335,7 @@ export function SiteHeader({ tabs }: { tabs: NavTab[] }) {
               <div className="flex items-center gap-2.5 px-2.5 py-2">
                 <Avatar me={me} size="size-8" />
                 <span className="truncate text-sm font-semibold">
-                  {me.display_name ?? "My account"}
+                  {me.display_name ?? t("My account")}
                 </span>
                 {me.is_superadmin && <SuperadminBadge />}
                 {!me.is_superadmin && me.is_developer && <DeveloperBadge />}

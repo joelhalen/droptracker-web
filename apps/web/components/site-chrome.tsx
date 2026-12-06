@@ -6,51 +6,63 @@ import { SiteHeader } from "@/components/site-header";
 import { SiteNotices } from "@/components/site-notices/site-notices";
 import { FeedbackPrompt } from "@/components/feedback/feedback-prompt";
 import type { NavTab } from "@/components/tab-nav";
+import { LocaleProvider } from "@/lib/i18n/client";
+import { getT } from "@/lib/i18n/server";
+import { msg, type Translator } from "@/lib/i18n";
 
 // "Events" owns a nested /events/[id] detail route — stay highlighted there too.
 const HEADER_TABS: NavTab[] = [
   {
     href: "/leaderboards",
-    label: "Leaderboards",
+    label: msg("Leaderboards"),
     children: [
       {
         href: "/leaderboards?tab=players",
-        label: "Players",
-        description: "Top individual looters by period",
+        label: msg("Players"),
+        description: msg("Top individual looters by period"),
       },
       {
         href: "/leaderboards?tab=groups",
-        label: "Groups",
-        description: "Clans ranked by monthly loot",
+        label: msg("Groups"),
+        description: msg("Clans ranked by monthly loot"),
       },
       {
         href: "/personal-bests",
-        label: "Personal bests",
-        description: "Fastest kill times per boss and team size",
+        label: msg("Personal bests"),
+        description: msg("Fastest kill times per boss and team size"),
       },
     ],
   },
-  { href: "/events", label: "Events", matchPrefix: true },
-  // hide news for now - { href: "/announcements", label: "News", matchPrefix: true },
-  { href: "/docs", label: "Docs", matchPrefix: true },
-  { href: "/suggestions", label: "Suggestions" },
+  { href: "/events", label: msg("Events"), matchPrefix: true },
+  // hide news for now - { href: "/announcements", label: msg("News"), matchPrefix: true },
+  { href: "/docs", label: msg("Docs"), matchPrefix: true },
+  { href: "/suggestions", label: msg("Suggestions") },
   {
     href: "/premium",
-    label: "Premium",
+    label: msg("Premium"),
     children: [
       {
         href: "/premium",
-        label: "Group upgrades",
-        description: "Unlock features for your whole clan",
+        label: msg("Group upgrades"),
+        description: msg("Unlock features for your whole clan"),
       },
       {
         href: "/premium#supporter",
-        label: "Become a supporter",
-        description: "Personal perks + submission DMs",
+        label: msg("Become a supporter"),
+        description: msg("Personal perks + submission DMs"),
       },
     ],
   },
 ];
+
+function translateTabs(tabs: NavTab[], t: Translator): NavTab[] {
+  return tabs.map((tab) => ({
+    ...tab,
+    label: t(tab.label),
+    description: tab.description ? t(tab.description) : tab.description,
+    children: tab.children ? translateTabs(tab.children, t) : tab.children,
+  }));
+}
 
 /**
  * Ticker + header + page gutter + footer — the site's visual frame.
@@ -70,37 +82,40 @@ const HEADER_TABS: NavTab[] = [
  * a nested `not-found.tsx` cannot catch unmatched URLs, only `notFound()` calls
  * from inside its own segment, so there is no way to opt that case out.
  */
-export function SiteChrome({ children }: { children: React.ReactNode }) {
+export async function SiteChrome({ children }: { children: React.ReactNode }) {
+  // The cookie on per-request pages; the URL's locale on the static copies
+  // under app/l/[locale] (lib/i18n/server.ts).
+  const t = await getT();
   return (
-    <>
+    <LocaleProvider locale={t.locale}>
       {/* Ticker + header stick together as one unit — avoids a fragile
           hardcoded pixel offset between two separately-sticky elements. */}
       <div className="sticky top-0 z-40">
         <LiveDropTicker />
-        <SiteHeader tabs={HEADER_TABS} />
+        <SiteHeader tabs={translateTabs(HEADER_TABS, t)} />
       </div>
       <main className="mx-auto max-w-6xl px-4 py-10">{children}</main>
       <footer className="border-osrs-bronze/30 bg-osrs-surface-1/60 text-osrs-parchment-dark/70 mt-20 border-t">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-6 text-xs">
-          <span>DropTracker — not affiliated with Jagex. Built on Next.js.</span>
+          <span>{t("DropTracker — not affiliated with Jagex. Built on Next.js.")}</span>
           <nav className="flex gap-4">
             <Link href="/docs" className="hover:text-osrs-gold-bright">
-              Docs
+              {t("Docs")}
             </Link>
             <Link href={"/item-values" as Route} className="hover:text-osrs-gold-bright">
-              Item values
+              {t("Item values")}
             </Link>
             <Link href="/premium" className="hover:text-osrs-gold-bright">
-              Premium
+              {t("Premium")}
             </Link>
             <Link href="/announcements" className="hover:text-osrs-gold-bright">
-              News
+              {t("News")}
             </Link>
             <Link href="/suggestions" className="hover:text-osrs-gold-bright">
-              Suggestions
+              {t("Suggestions")}
             </Link>
             <Link href={"/privacy" as Route} className="hover:text-osrs-gold-bright">
-              Privacy
+              {t("Privacy")}
             </Link>
           </nav>
         </div>
@@ -114,6 +129,6 @@ export function SiteChrome({ children }: { children: React.ReactNode }) {
       <SiteNotices />
       {/* Feedback card for people staff asked at /admin/feedback (web155a). */}
       <FeedbackPrompt />
-    </>
+    </LocaleProvider>
   );
 }

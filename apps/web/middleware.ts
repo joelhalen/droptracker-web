@@ -19,6 +19,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { HOME_COOKIE, homeAudience, homeRewrite } from "@/lib/home-preview";
 import { type RedirectRule } from "@/lib/redirects";
 import { resolveRedirect } from "@/lib/redirect-resolver";
+import { LOCALE_COOKIE } from "@/lib/i18n/core";
+import { requestLocale, staticLocalePath } from "@/lib/i18n/routing";
 
 export const config = {
   // Skip Next internals, BFF API routes, and any path with a file extension.
@@ -127,9 +129,28 @@ export async function middleware(req: NextRequest) {
     cookie: req.cookies.get(HOME_COOKIE)?.value,
     audience: homeAudience(process.env.HOMEPAGE_AUDIENCE),
   });
-  if (home) {
+  const servedPath = home ?? pathname;
+
+  // The cacheable pages are prerendered once per language under
+  // app/l/[locale]; serve the visitor's copy (lib/i18n/routing.ts). Also a
+  // rewrite, so the URL is unchanged. Not on the Activity host, which has no
+  // site chrome and no cookies.
+  const host = (req.headers.get("host") ?? "").toLowerCase();
+  const localized = host.startsWith("activity.")
+    ? null
+    : staticLocalePath(
+        servedPath,
+        requestLocale({
+          cookie: req.cookies.get(LOCALE_COOKIE)?.value,
+          acceptLanguage: req.headers.get("accept-language"),
+          autoDetect: process.env.I18N_AUTO_DETECT === "1",
+        }),
+      );
+
+  const target = localized ?? home;
+  if (target) {
     const url = req.nextUrl.clone();
-    url.pathname = home;
+    url.pathname = target;
     return NextResponse.rewrite(url);
   }
   return NextResponse.next();

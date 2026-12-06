@@ -8,6 +8,7 @@ import { MemberDeathMessages } from "@/components/member-death-messages";
 import { NitroBoostCard } from "@/components/nitro-boost-card";
 import { ThemePicker } from "@/components/theme";
 import { MotionSetting } from "@/components/motion";
+import { LanguageSetting } from "@/components/language-switch";
 import { AccountDataRemoval } from "@/components/data-removal";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -43,6 +44,9 @@ export default async function SettingsPage() {
         <ThemePicker />
         <div className="mt-4">
           <MotionSetting />
+        </div>
+        <div className="mt-4">
+          <LanguageSetting />
         </div>
       </section>
 
