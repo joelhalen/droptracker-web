@@ -36,6 +36,8 @@ const runescape = localFont({
   variable: "--font-runescape",
 });
 
+const ICON_VERSION = "2";
+
 // metadataBase lets every page use relative OG/twitter image paths; dynamic
 // pages (groups, players, events) override `images` in their generateMetadata.
 export const metadata: Metadata = {
@@ -47,6 +49,19 @@ export const metadata: Metadata = {
   description:
     "Live Old School RuneScape loot leaderboards, player and clan profiles, and drop feeds.",
   applicationName: "DropTracker",
+  // Icons are declared here (files in public/) instead of the app/ file
+  // convention so the URLs carry a version: browsers cache favicons in a
+  // separate store that outlives normal cache clears, and the convention's
+  // bare /favicon.ico kept showing visitors the retired "DT" mark for months.
+  // Bump ICON_VERSION whenever the icon files change.
+  icons: {
+    icon: [
+      { url: `/favicon.ico?v=${ICON_VERSION}`, sizes: "48x48", type: "image/x-icon" },
+      { url: `/icon.png?v=${ICON_VERSION}`, sizes: "192x192", type: "image/png" },
+    ],
+    shortcut: `/favicon.ico?v=${ICON_VERSION}`,
+    apple: [{ url: `/apple-icon.png?v=${ICON_VERSION}`, sizes: "180x180", type: "image/png" }],
+  },
   keywords: [
     "OSRS",
     "Old School RuneScape",
