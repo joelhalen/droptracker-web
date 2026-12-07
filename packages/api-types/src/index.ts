@@ -2176,6 +2176,23 @@ export const MyNitroBoostSchema = z.object({
 });
 export type MyNitroBoost = z.infer<typeof MyNitroBoostSchema>;
 
+/** GET /api/v1/me/group-memberships (and the opt-out POST/DELETE, which return
+ * the same shape) — each linked account, the clans it is in, and the clans it
+ * left for good (ticket #571). The site-wide DropTracker group is never listed. */
+export const MyGroupMembershipsSchema = z.object({
+  players: z.array(
+    z.object({
+      id: z.number().int(),
+      name: z.string(),
+      groups: z.array(z.object({ id: z.number().int(), name: z.string() })),
+      opted_out: z.array(
+        z.object({ id: z.number().int(), name: z.string(), since: z.string().nullable() }),
+      ),
+    }),
+  ),
+});
+export type MyGroupMemberships = z.infer<typeof MyGroupMembershipsSchema>;
+
 /** GET /api/v1/admin/nitro-boosts — boost-slot attribution for the superadmin
  * dashboard. Discord exposes no per-member boost count, so some slots can only
  * be assigned by hand (see services/nitro_attribution.py). */

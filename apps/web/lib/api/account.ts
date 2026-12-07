@@ -3,6 +3,8 @@ import { env } from "../env";
 import {
   AccountSettingsSchema,
   MyNitroBoostSchema,
+  MyGroupMembershipsSchema,
+  type MyGroupMemberships,
   NotificationPrefsSchema,
   ClaimPreviewSchema,
   ClaimResultSchema,
@@ -85,6 +87,37 @@ export const accountApi = {
         effective_group_id: groupId,
         groups: [],
       }),
+    );
+  },
+
+
+  /** Each linked account's clans, and the clans it left for good (ticket #571). */
+  async myGroupMemberships(): Promise<MyGroupMemberships> {
+    return withFallback(
+      async () =>
+        MyGroupMembershipsSchema.parse(await apiGet(`/me/group-memberships`, { authed: true })),
+      () => ({ players: [] }),
+    );
+  },
+
+
+  /** Leave a clan for good (`leave`), or take that back. A leave also stops the
+   * clan's Wise Old Man roster sync from adding the account again. */
+  async setGroupOptOut(
+    playerId: number,
+    groupId: number,
+    leave: boolean,
+  ): Promise<MyGroupMemberships> {
+    return withFallback(
+      async () =>
+        MyGroupMembershipsSchema.parse(
+          await apiSend(
+            leave ? "POST" : "DELETE",
+            `/me/players/${playerId}/groups/${groupId}/opt-out`,
+            {},
+          ),
+        ),
+      () => ({ players: [] }),
     );
   },
 

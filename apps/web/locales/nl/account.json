@@ -860,5 +860,13 @@
   "Your monthly amount": "Je maandbedrag",
   "Your own id for this submission, up to 64 characters. Sending the same one again returns the first answer instead of submitting twice, so retries are safe.": "Je eigen ID voor deze inzending, tot 64 tekens. Stuur je dezelfde nog eens, dan krijg je het eerste antwoord terug in plaats van een dubbele inzending, dus opnieuw proberen is veilig.",
   "Your post opens a thread here and in our Discord forum at the same time — replies from either side stay in sync.": "Je bericht opent tegelijk een topic hier en in ons Discord-forum — reacties van beide kanten blijven gelijk.",
-  "yours": "van jou"
+  "yours": "van jou",
+  "Clans": "Clans",
+  "Clans add members from their Wise Old Man group. If you've left a clan that still lists you, leave it here: your drops stop posting there, and its member sync won't add you back.": "Clans voegen leden toe vanuit hun Wise Old Man-groep. Heb je een clan verlaten die je daar nog steeds vermeldt? Verlaat hem dan hier: je drops worden daar niet meer gepost en de ledensync voegt je niet opnieuw toe.",
+  "Leave <strong>{group}</strong> with {player}?": "<strong>{group}</strong> verlaten met {player}?",
+  "Leave": "Verlaten",
+  "Leaving…": "Verlaten…",
+  "left": "verlaten",
+  "Rejoin": "Opnieuw lid worden",
+  "Rejoining doesn't add you straight away: the clan's next member sync does, if its Wise Old Man group still lists you.": "Opnieuw lid worden voegt je niet meteen toe: dat doet de volgende ledensync van de clan, als je nog in de Wise Old Man-groep staat."
 }

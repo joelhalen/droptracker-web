@@ -6,6 +6,7 @@ import { SettingsForm } from "@/components/settings-form";
 import { EventNotificationPrefs } from "@/components/event-notification-prefs";
 import { MemberDeathMessages } from "@/components/member-death-messages";
 import { NitroBoostCard } from "@/components/nitro-boost-card";
+import { ClanMemberships } from "@/components/clan-memberships";
 import { ThemePicker } from "@/components/theme";
 import { MotionSetting } from "@/components/motion";
 import { LanguageSetting } from "@/components/language-switch";
@@ -20,7 +21,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function SettingsPage() {
   // requireUser guarantees a non-null session even though the layout also gates.
   const user = await requireUser("/settings");
-  const [settings, nitro, notificationPrefs, memberMessages, removals] = await Promise.all([
+  const [settings, nitro, notificationPrefs, memberMessages, removals, memberships] = await Promise.all([
     api.settings(),
     api.myNitroBoost(),
     api.notificationPrefs(),
@@ -29,6 +30,7 @@ export default async function SettingsPage() {
       MEMBER_MESSAGE_TYPES.map((type) => api.myDeathMessages(type).catch(() => null)),
     ),
     api.myDataRemovals().catch(() => ({ requests: [] })),
+    api.myGroupMemberships().catch(() => ({ players: [] })),
   ]);
   const messagesByType: Partial<Record<MemberMessageType, MyDeathMessages>> = {};
   MEMBER_MESSAGE_TYPES.forEach((type, i) => {
@@ -70,6 +72,8 @@ export default async function SettingsPage() {
       <section className="max-w-xl">
         <EventNotificationPrefs initial={notificationPrefs} />
       </section>
+
+      <ClanMemberships initial={memberships} />
 
       <NitroBoostCard initial={nitro} />
 

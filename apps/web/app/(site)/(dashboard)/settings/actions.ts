@@ -7,6 +7,7 @@ import {
   type AccountSettingsPatch,
   type MemberMessageType,
   type MyDeathMessages,
+  type MyGroupMemberships,
   type MyNitroBoost,
   type NotificationPrefs,
 } from "@droptracker/api-types";
@@ -48,6 +49,19 @@ export async function setNitroBoostGroup(groupId: number | null): Promise<MyNitr
   const nitro = await api.setMyNitroBoost(groupId);
   revalidatePath("/settings");
   return nitro;
+}
+
+/** Server Action: leave a clan for good (`leave`), or take that back
+ * (ticket #571). Leaving also drops the clan from the user's groups. */
+export async function setGroupOptOut(
+  playerId: number,
+  groupId: number,
+  leave: boolean,
+): Promise<MyGroupMemberships> {
+  const next = await api.setGroupOptOut(playerId, groupId, leave);
+  revalidatePath("/settings");
+  revalidatePath("/dashboard");
+  return next;
 }
 
 /** Server Action: replace one linked account's in-game notification prefs. */
