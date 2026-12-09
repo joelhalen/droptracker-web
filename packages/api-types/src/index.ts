@@ -8269,6 +8269,14 @@ export const PointsBehaviorSchema = z.object({
   point_sharing: z.boolean(),
   point_sharing_method: PointSharingMethodSchema,
   points_require_group_only: z.boolean(),
+  /** Sub-option of `points_require_group_only`: solo drops earn nothing
+   * either, only group content done with another member of the group.
+   * Defaulted so a web deploy that lands before the backend restart parses. */
+  points_group_content_only: z.boolean().default(false),
+  /** Opt-in: drops, pets, collection log slots and PBs recorded from clan chat
+   * broadcasts earn clan points (the subject's alone, never split). Defaulted
+   * so a web deploy that lands before the backend restart parses. */
+  points_from_clan_chat: z.boolean().default(false),
   points_leaderboard_public: z.boolean(),
   /** Boards, Discord commands and notification totals sum every RSN a Discord
    * user has claimed that is currently in the group. Display-only: the ledger

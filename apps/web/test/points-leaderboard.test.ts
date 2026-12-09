@@ -136,6 +136,8 @@ test("behavior without the new toggle parses as off", () => {
   });
   assert.equal(parsed.points_combine_accounts, false);
   assert.equal(parsed.points_ephemeral_messages, false);
+  assert.equal(parsed.points_group_content_only, false);
+  assert.equal(parsed.points_from_clan_chat, false);
   // Pet settings (2026-10-15): an older backend omits them; duplicates pay nothing.
   assert.equal(parsed.pet_duplicates, "none");
   assert.deepEqual(parsed.pet_duplicate_pets, []);

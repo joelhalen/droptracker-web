@@ -565,6 +565,24 @@ function BehaviorSection({
           t("Group-only content"),
           t("Only award points for solo content, or group content that includes at least one other member of this group."),
         )}
+        {behavior.points_require_group_only && (
+          <div className="ml-7">
+            {toggle(
+              "points_group_content_only",
+              t("No solo content"),
+              t(
+                "Drops only earn points when they come from group content done with at least one other member of this group. Solo kills, skilling and other solo drops earn nothing. PBs, collection log slots, combat achievements and pets are not affected.",
+              ),
+            )}
+          </div>
+        )}
+        {toggle(
+          "points_from_clan_chat",
+          t("Award points from clan chat tracking"),
+          t(
+            "Drops, pets, new collection log slots and PBs recorded from clan chat broadcasts (for members who don't run the plugin) earn points like plugin submissions. The points go to that player alone: a broadcast doesn't say who else was there, so nothing is shared, and with \"No solo content\" on, chat drops earn nothing.",
+          ),
+        )}
         {toggle(
           "points_leaderboard_public",
           t("Public leaderboard"),
