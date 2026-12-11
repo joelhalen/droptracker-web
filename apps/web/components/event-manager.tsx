@@ -1068,7 +1068,11 @@ export function EventManager({
                 onClick={onDeleteEvent}
                 disabled={
                   pending ||
-                  deleteConfirm.trim().toLowerCase() !== event.name.trim().toLowerCase()
+                  // Collapse internal whitespace like the backend does: the
+                  // name renders with runs of spaces folded to one, so a name
+                  // stored with a double space could never be typed to match.
+                  deleteConfirm.trim().toLowerCase().split(/\s+/).join(" ") !==
+                    event.name.trim().toLowerCase().split(/\s+/).join(" ")
                 }
                 className="bg-osrs-red/80 text-osrs-parchment hover:bg-osrs-red rounded px-3 py-1.5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-40"
               >
