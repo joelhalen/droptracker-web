@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { type LootRushDecision, LootRushDecisionSchema, EventJoinInputSchema, EventMemberInputSchema } from "@droptracker/api-types";
 import { api, ApiError } from "@/lib/api";
-import { getUser, requireSuperadmin } from "@/lib/auth";
+import { getUser } from "@/lib/auth";
 import { getT } from "@/lib/i18n/server";
 
 /** Player-facing join (Task 16). Ownership, eligibility, formation-mode and
@@ -228,8 +228,9 @@ export async function resolveBoardChoice(eventId: number, choiceIndex: number) {
   return res;
 }
 
+/** Event admins decide a pending Loot Rush drop; the API checks the role. */
 export async function submitLootRushReview(eventId: number, decision: LootRushDecision) {
-  await requireSuperadmin();
+  if (!(await getUser())) return "failed";
   if (!Number.isSafeInteger(eventId) || eventId <= 0) return "failed";
   const parsed = LootRushDecisionSchema.safeParse(decision);
   if (!parsed.success) return "failed";

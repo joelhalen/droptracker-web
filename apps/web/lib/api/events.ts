@@ -4,9 +4,11 @@ import { CompletionHistorySchema, EventAuditSchema, type CompletionHistory, type
 import { ScoreChangeFieldSchema, type EventScoreChange } from "../event-credit-receipt";
 import {
   LootRushBoardSchema,
+  LootRushConfigSchema,
   LootRushQueueSchema,
   LootRushDecisionSchema,
   type LootRushDecision,
+  type LootRushRules,
   BingoBoardSchema,
   BoardDetailSchema,
   type BoardDetail,
@@ -100,6 +102,18 @@ export const eventsApi = {
   async lootRushReviews(eventId: number) {
     return LootRushQueueSchema.parse(
       await apiGet(`/events/${eventId}/loot-rush/review`, { authed: true }),
+    );
+  },
+
+  async lootRushConfig(eventId: number) {
+    return LootRushConfigSchema.parse(
+      await apiGet(`/events/${eventId}/loot-rush/config`, { authed: true }),
+    );
+  },
+
+  async saveLootRushConfig(eventId: number, config: LootRushRules) {
+    return LootRushConfigSchema.parse(
+      await apiSend("PUT", `/events/${eventId}/loot-rush/config`, config),
     );
   },
 

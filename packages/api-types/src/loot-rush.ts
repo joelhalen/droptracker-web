@@ -39,12 +39,33 @@ export const LootRushBoardSchema = z.object({
 });
 export type LootRushBoard = z.infer<typeof LootRushBoardSchema>;
 
+/** GET/PUT /events/{id}/loot-rush/config: the rules, null until saved. */
+export const LootRushConfigSchema = z.object({
+  event_id: id,
+  config: LootRushRulesSchema.nullable(),
+  /** Names of the selected NPC IDs, keyed by ID (variants share a name). */
+  npc_names: z.record(z.string(), z.string()).default({}),
+});
+export type LootRushConfig = z.infer<typeof LootRushConfigSchema>;
+
 const drop = z.object({ drop_id: id, revision: id });
-export const LootRushQueueSchema = z.array(drop.extend({ reason: z.string() }));
+export const LootRushQueueSchema = z.array(
+  drop.extend({
+    /** Why it waits: "clan moderation" or "confirmation". */
+    reason: z.string(),
+    player_name: z.string().nullable().optional(),
+    npc_id: z.number().int().nullable().optional(),
+    gp: z
+      .string()
+      .regex(/^(0|[1-9][0-9]*)$/)
+      .optional(),
+    received_at: z.number().int().nullable().optional(),
+  }),
+);
 export type LootRushQueue = z.infer<typeof LootRushQueueSchema>;
 export const LootRushDecisionSchema = drop
   .extend({
-    decision: z.enum(["approve", "solo", "exclude", "reset"]),
+    decision: z.enum(["approve", "exclude", "reset"]),
   })
   .strict();
 export type LootRushDecision = z.infer<typeof LootRushDecisionSchema>;

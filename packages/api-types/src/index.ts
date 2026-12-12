@@ -3159,7 +3159,7 @@ export type EventTaskDifficulty = (typeof EVENT_TASK_DIFFICULTIES)[number];
  * existing events of a disabled kind keep running. */
 export * from "./loot-rush";
 
-const CREATION_KINDS = [
+export const EVENT_KINDS = [
   "standard",
   "bingo",
   "board_game",
@@ -3173,9 +3173,10 @@ const CREATION_KINDS = [
    * earns troops that claim, fortify or attack it (automatic dice battles),
    * and teams score for the tiles and whole regions they hold. */
   "conquest",
+  /** Loot Rush (web176a) — players or teams race for GP looted (total, or
+   * their single biggest drop), across every source or chosen bosses. */
+  "loot_rush",
 ] as const;
-// Core #57 supports reads and reviews only. Keep the pilot out of every picker.
-export const EVENT_KINDS = [...CREATION_KINDS, "loot_rush"] as const;
 export type EventKind = (typeof EVENT_KINDS)[number];
 
 /** Keep only registry rows whose `key` this build knows. A backend that
@@ -3184,7 +3185,7 @@ export type EventKind = (typeof EVENT_KINDS)[number];
  * create form would fall back to its hard-coded three kinds. */
 export function onlyKnownEventKinds(rows: unknown): unknown {
   if (!Array.isArray(rows)) return rows;
-  const known = new Set<string>(CREATION_KINDS);
+  const known = new Set<string>(EVENT_KINDS);
   return rows.filter(
     (row) =>
       typeof row === "object" &&
@@ -6510,7 +6511,7 @@ export const EventInputSchema = z.object({
   clan_roster_max: z.number().int().min(1).max(500).nullable().optional(),
   clan_roster_locked_at_start: z.boolean().optional(),
   /** Game format; the backend gates restricted kinds at create time. */
-  kind: z.enum(CREATION_KINDS).optional(),
+  kind: z.enum(EVENT_KINDS).optional(),
   name: z.string().min(1).max(120),
   description: z.string().max(2000).optional(),
   /** Keep the event private (participating-group members + admins only). */

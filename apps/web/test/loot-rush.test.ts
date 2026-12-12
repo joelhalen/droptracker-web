@@ -8,8 +8,15 @@ import {
   LootRushRulesSchema,
   LootRushQueueSchema,
   LootRushDecisionSchema,
+  LootRushConfigSchema,
 } from "@droptracker/api-types";
-import { sourceNames, displayGp } from "../lib/loot-rush";
+import {
+  DEFAULT_LOOT_RUSH_DRAFT,
+  displayGp,
+  lootRushDraftFrom,
+  lootRushRulesFrom,
+  sourceNames,
+} from "../lib/loot-rush";
 import { mockEvents } from "../lib/mock-data";
 
 const base = {
@@ -19,15 +26,39 @@ const base = {
   credit: "full_value",
   sources: { mode: "all" },
 };
-test("pilot events are readable but cannot be created or picked", () => {
+test("Loot Rush is a known, creatable kind (the registry decides who may)", () => {
   assert.equal(
     EventSummarySchema.parse({ ...mockEvents()[0], kind: "loot_rush" }).kind,
     "loot_rush",
   );
-  assert.deepEqual(onlyKnownEventKinds([{ key: "loot_rush" }, { key: "botw" }]), [{ key: "botw" }]);
-  const input = { group_id: 7, name: "Friday race", kind: "standard" };
+  assert.deepEqual(onlyKnownEventKinds([{ key: "loot_rush" }, { key: "nope" }]), [
+    { key: "loot_rush" },
+  ]);
+  const input = { group_id: 7, name: "Friday race", kind: "loot_rush" };
   assert.ok(EventInputSchema.safeParse(input).success);
-  assert.ok(!EventInputSchema.safeParse({ ...input, kind: "loot_rush" }).success);
+});
+test("saved rules round-trip through the editor, variants collapsing by name", () => {
+  const config = LootRushRulesSchema.parse({
+    ...base,
+    ranking: "largest_drop",
+    competitors: "team",
+    credit: "recorded_shares",
+    sources: { mode: "selected", npc_ids: [12, 11, 13] },
+  });
+  const draft = lootRushDraftFrom(config, { "11": "Boss", "12": "Boss", "13": "Other" });
+  assert.deepEqual(draft.selected, [
+    { name: "Boss", id: 11 },
+    { name: "Other", id: 13 },
+  ]);
+  const rules = lootRushRulesFrom(draft);
+  assert.ok(rules.success);
+  assert.deepEqual(rules.data, { ...config, sources: { mode: "selected", npc_ids: [11, 13] } });
+  assert.deepEqual(lootRushDraftFrom(null), DEFAULT_LOOT_RUSH_DRAFT);
+  assert.ok(!lootRushRulesFrom({ ...draft, selected: [{ name: "?", id: null }] }).success);
+  assert.deepEqual(
+    LootRushConfigSchema.parse({ event_id: 6, config: null }),
+    { event_id: 6, config: null, npc_names: {} },
+  );
 });
 for (const ranking of ["total_gp", "largest_drop"])
   for (const competitors of ["team", "individual"])
@@ -84,8 +115,12 @@ test("core owns ties and zero placements and GP remains exact", () => {
 test("review decisions require positive identifiers, an explicit revision and no GP override", () => {
   const row = { drop_id: 10, revision: 1 };
   assert.equal(LootRushQueueSchema.parse([{ ...row, reason: "confirmation" }]).length, 1);
-  for (const decision of ["solo", "approve", "exclude", "reset"])
+  const detailed = { ...row, reason: "clan moderation", player_name: "One", npc_id: 7, gp: "1000", received_at: 5 };
+  assert.equal(LootRushQueueSchema.parse([detailed])[0]?.gp, "1000");
+  for (const decision of ["approve", "exclude", "reset"])
     assert.ok(LootRushDecisionSchema.safeParse({ ...row, decision }).success);
+  // "solo" is gone: split credit follows the clan's split ledger, never a ruling.
+  assert.ok(!LootRushDecisionSchema.safeParse({ ...row, decision: "solo" }).success);
   for (const change of [{ drop_id: 0 }, { revision: null }, { decision: "award" }, { gp: 1 }])
-    assert.ok(!LootRushDecisionSchema.safeParse({ ...row, decision: "solo", ...change }).success);
+    assert.ok(!LootRushDecisionSchema.safeParse({ ...row, decision: "approve", ...change }).success);
 });

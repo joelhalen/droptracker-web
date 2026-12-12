@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { api } from "@/lib/api";
-import { getUser } from "@/lib/auth";
+import { canAdminGroup, getUser } from "@/lib/auth";
 import { BingoBoard } from "@/components/bingo-board";
 import { EventBoardView } from "@/components/event-board-view";
 import { ConquestView } from "@/components/conquest-view";
@@ -167,7 +167,7 @@ export default async function EventDetailPage({ params }: { params: Params }) {
       data?.rules.sources.mode === "selected"
         ? api.platformBosses().then((result) => result.bosses).catch(() => [])
         : [],
-      data && active && user?.is_superadmin
+      data && active && user && event.group_id != null && canAdminGroup(user, event.group_id)
         ? api.lootRushReviews(eventId).catch(() => null)
         : undefined,
     ]);

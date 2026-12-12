@@ -76,8 +76,10 @@ export function LootRushStandings({
         )}
         {board.pending_count > 0 && (
           <p className="text-osrs-gold bg-osrs-surface-2 rounded-lg p-3 text-sm">
-            {t("Pending drops")} · {board.pending_count} —{" "}
-            {t("Excluded from scores until reviewed. Final results are on hold.")}
+            {t("Pending drops")} · {board.pending_count}.{" "}
+            {final
+              ? t("These were still awaiting review when the event ended, so they did not count.")
+              : t("They count once approved. Anything still pending when the event ends does not count.")}
           </p>
         )}
         <div className="flex flex-wrap justify-between gap-2">
@@ -149,17 +151,16 @@ function ReviewPanel({ eventId, queue }: { eventId: number; queue: LootRushQueue
   const current = queue?.find(
     (r) => r.drop_id === choice?.drop_id && r.revision === choice.revision,
   );
-  if (!queue) return <Card>{t("Staff review queue unavailable. Refresh to retry.")}</Card>;
+  if (!queue) return <Card>{t("Review queue unavailable. Refresh to retry.")}</Card>;
   const decisions = {
     approve: t("Approve submission"),
-    solo: t("Confirm solo credit"),
     exclude: t("Exclude drop"),
     reset: t("Clear decision"),
   };
   return (
     <Card className="space-y-3 text-sm">
       <h3 className="text-osrs-gold font-semibold">
-        {t("Staff review")} · {queue.length}
+        {t("Drops awaiting review")} · {queue.length}
       </h3>
       <p role="status">{notice}</p>
       {queue.length === 0 ? (
@@ -167,7 +168,7 @@ function ReviewPanel({ eventId, queue }: { eventId: number; queue: LootRushQueue
       ) : (
         <p>
           {t(
-            "Verify the original drop and split before confirming. Decisions are logged. Up to 100 pending drops appear at once.",
+            "Check the original drop before deciding. Drops held by clan moderation clear from the clan's own review queue. Decisions are logged. Up to 100 pending drops appear at once.",
           )}
         </p>
       )}
@@ -179,8 +180,10 @@ function ReviewPanel({ eventId, queue }: { eventId: number; queue: LootRushQueue
           <div>
             <strong>
               {t("Drop")} #{row.drop_id}
-            </strong>{" "}
-            · {row.reason} · {t("Revision")} {row.revision}
+            </strong>
+            {row.player_name ? ` · ${row.player_name}` : ""}
+            {row.gp ? ` · ${displayGp(row.gp)}` : ""} ·{" "}
+            {row.reason === "confirmation" ? t("Needs confirmation") : t("Clan moderation")}
           </div>
           <select
             aria-label={t("Decision for drop") + " " + row.drop_id}

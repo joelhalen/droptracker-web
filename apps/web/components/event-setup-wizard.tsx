@@ -47,6 +47,8 @@ import {
   addEventTeamMember,
   bulkAddEventTeamMembers,
   checkEventReadiness,
+  fetchLootRushConfig,
+  saveLootRushConfig,
   createGroupEvent,
   deleteEventTeam,
   fetchEventKinds,
@@ -59,6 +61,13 @@ import {
   updateGroupEvent,
 } from "@/app/(site)/(admin)/groups/[id]/events/actions";
 import { fetchDiscordRoles } from "@/app/(site)/(admin)/groups/[id]/announcements/actions";
+import {
+  DEFAULT_LOOT_RUSH_DRAFT,
+  LootRushRulesForm,
+  lootRushDraftFrom,
+  lootRushRulesFrom,
+  type LootRushDraft,
+} from "@/components/loot-rush-setup";
 import {
   fetchEventClanPoints,
   saveEventClanPoints,
@@ -141,6 +150,7 @@ type StepKey =
   | "basics"
   | "schedule"
   | "competition"
+  | "loot_rush"
   | "rules"
   | "tasks"
   | "teams"
@@ -156,6 +166,16 @@ const COMPETITION_STEP: { key: StepKey; label: string; blurb: string; docs?: str
     "What the race tracks, where it runs (DropTracker, or mirrored on WiseOldMan), and any bonus points.",
   ),
   docs: "/docs/events-competitions#setting-one-up",
+};
+
+/** Loot Rush (web176a): the kind-specific step that replaces Tasks — what
+ * wins, who competes, how drop credit is shared and which sources count. */
+const LOOT_RUSH_STEP: { key: StepKey; label: string; blurb: string; docs?: string } = {
+  key: "loot_rush",
+  label: msg("Loot Rush rules"),
+  blurb: msg(
+    "What wins (most GP, or the biggest single drop), who competes, how split drops are credited and which bosses count.",
+  ),
 };
 
 const STEPS: { key: StepKey; label: string; blurb: string; docs?: string }[] = [
@@ -216,6 +236,7 @@ const BLOCKER_STEP: Record<string, StepKey> = {
   board: "tasks",
   teams: "teams",
   competition: "competition",
+  loot_rush: "loot_rush",
 };
 
 /** The wizard's step list per kind: competition kinds swap Tasks for the
@@ -223,6 +244,7 @@ const BLOCKER_STEP: Record<string, StepKey> = {
  * step either (its roster is automatic or sign-up); a team race keeps it,
  * after Joining & rules so the formation mode is chosen first. */
 function stepsForKind(kind: EventKind, teamRace = false): typeof STEPS {
+  if (kind === "loot_rush") return STEPS.map((s) => (s.key === "tasks" ? LOOT_RUSH_STEP : s));
   if (!isCompetitionKind(kind)) return STEPS;
   return STEPS.flatMap((s) => {
     if (s.key === "tasks") return [];
@@ -274,8 +296,13 @@ export function EventSetupWizard({
   // Skill/Boss of the Week events are clan-locked: picking one resets the
   // ownership (and a draft made before the lock saves its way back to Standard).
   useEffect(() => {
-    if (isCompetitionKind(kind) && mode !== "standard") setMode("standard");
+    if ((isCompetitionKind(kind) || kind === "loot_rush") && mode !== "standard") {
+      setMode("standard");
+    }
   }, [kind, mode]);
+  // Loot Rush rules (the Loot Rush step), loaded from the draft once.
+  const [lootRush, setLootRush] = useState<LootRushDraft>(DEFAULT_LOOT_RUSH_DRAFT);
+  const [lootRushLoaded, setLootRushLoaded] = useState(false);
   // Staff-hosted clan-vs-clan (web119a, global drafts only): players per clan.
   const [rosterMin, setRosterMin] = useState(initialEvent?.clan_roster_min?.toString() ?? "");
   const [rosterMax, setRosterMax] = useState(initialEvent?.clan_roster_max?.toString() ?? "");
@@ -448,6 +475,22 @@ export function EventSetupWizard({
     };
   }, [detail?.id, detail?.mode, step.key]);
 
+  // Loot Rush: read the draft's saved rules the first time the step opens.
+  useEffect(() => {
+    if (step.key !== "loot_rush" || !detail || groupId == null || lootRushLoaded) return;
+    let cancelled = false;
+    fetchLootRushConfig(groupId, detail.id)
+      .then((res) => {
+        if (cancelled) return;
+        if (res.ok) setLootRush(lootRushDraftFrom(res.config, res.npcNames));
+        setLootRushLoaded(true);
+      })
+      .catch(() => !cancelled && setLootRushLoaded(true));
+    return () => {
+      cancelled = true;
+    };
+  }, [step.key, detail, groupId, lootRushLoaded]);
+
   // Pre-flight the launch checks whenever Review is opened.
   useEffect(() => {
     if (step.key !== "review" || !detail) return;
@@ -506,10 +549,6 @@ export function EventSetupWizard({
   /** Steps 1–2 commit basics/schedule; the draft is created on leaving
    * Schedule. Later steps write immediately via their own actions. */
   const onContinue = () => {
-    if (kind === "loot_rush") {
-      setError(t("Loot Rush creation is disabled during the pilot."));
-      return;
-    }
     if (!leavingDiscordStepIsSafe()) return;
     startTransition(async () => {
       setError(null);
@@ -604,6 +643,13 @@ export function EventSetupWizard({
             const { event: updated } = unwrapActionResult(res);
             setDetail(updated);
           }
+        } else if (step.key === "loot_rush" && detail && groupId != null) {
+          const rules = lootRushRulesFrom(lootRush);
+          if (!rules.success) {
+            setError(t("Choose at least one boss with a valid NPC ID."));
+            return;
+          }
+          unwrapActionResult(await saveLootRushConfig(groupId, detail.id, rules.data));
         } else if (step.key === "competition" && detail) {
           const res = await updateGroupEvent(groupId, detail.id, {
             competition: competitionInput,
@@ -1193,6 +1239,16 @@ export function EventSetupWizard({
             </p>
           )}
         </div>
+      )}
+
+      {/* ---- Loot Rush rules (loot_rush only) ---------------------------- */}
+      {step.key === "loot_rush" && detail && groupId != null && (
+        <LootRushRulesForm
+          groupId={groupId}
+          value={lootRush}
+          onChange={setLootRush}
+          disabled={detail.status !== "draft" || !lootRushLoaded}
+        />
       )}
 
       {/* ---- Competition (sotw/botw only) ------------------------------- */}

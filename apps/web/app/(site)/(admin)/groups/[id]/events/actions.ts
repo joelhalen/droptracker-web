@@ -20,6 +20,8 @@ import {
   EventTemplateInstantiateInputSchema,
   EventTemplatePatchSchema,
   EventTemplateSaveInputSchema,
+  LootRushRulesSchema,
+  type LootRushRules,
   type BingoBoardInput,
   type EventAwardInput,
   type EventChannelConfigInput,
@@ -943,6 +945,45 @@ export async function searchEventItems(groupId: EventGroupId, q: string) {
 }
 
 /** NPC-name autocomplete for the task form. */
+// --- Loot Rush ---------------------------------------------------------------
+
+/** The draft's Loot Rush rules (null until saved). */
+export async function fetchLootRushConfig(
+  groupId: EventGroupId,
+  eventId: number,
+): Promise<
+  { ok: true; config: LootRushRules | null; npcNames: Record<string, string> } | ActionFailure
+> {
+  await assertCanManageEvent(groupId);
+  try {
+    const res = await api.lootRushConfig(eventId);
+    return { ok: true, config: res.config, npcNames: res.npc_names };
+  } catch (err) {
+    const failure = apiFailure(err);
+    if (failure) return failure;
+    throw err;
+  }
+}
+
+/** Save the draft's Loot Rush rules (the wizard's Loot Rush step). */
+export async function saveLootRushConfig(
+  groupId: EventGroupId,
+  eventId: number,
+  config: LootRushRules,
+): Promise<{ ok: true; config: LootRushRules | null } | ActionFailure> {
+  await assertCanManageEvent(groupId);
+  const parsed = LootRushRulesSchema.parse(config);
+  try {
+    const res = await api.saveLootRushConfig(eventId, parsed);
+    revalidatePath(eventAdminPath(groupId, eventId));
+    return { ok: true, config: res.config };
+  } catch (err) {
+    const failure = apiFailure(err);
+    if (failure) return failure;
+    throw err;
+  }
+}
+
 export async function searchEventNpcs(groupId: EventGroupId, q: string) {
   await assertCanUseEventMeta(groupId);
   return api.searchEventNpcs(q.trim());
