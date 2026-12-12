@@ -1,9 +1,9 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { EventJoinInputSchema, EventMemberInputSchema } from "@droptracker/api-types";
-import { api } from "@/lib/api";
-import { getUser } from "@/lib/auth";
+import { type LootRushDecision, LootRushDecisionSchema, EventJoinInputSchema, EventMemberInputSchema } from "@droptracker/api-types";
+import { api, ApiError } from "@/lib/api";
+import { getUser, requireSuperadmin } from "@/lib/auth";
 import { getT } from "@/lib/i18n/server";
 
 /** Player-facing join (Task 16). Ownership, eligibility, formation-mode and
@@ -226,4 +226,18 @@ export async function resolveBoardChoice(eventId: number, choiceIndex: number) {
   const res = await api.resolveEventBoardChoice(eventId, choiceIndex);
   revalidatePath(`/events/${eventId}`);
   return res;
+}
+
+export async function submitLootRushReview(eventId: number, decision: LootRushDecision) {
+  await requireSuperadmin();
+  if (!Number.isSafeInteger(eventId) || eventId <= 0) return "failed";
+  const parsed = LootRushDecisionSchema.safeParse(decision);
+  if (!parsed.success) return "failed";
+  try {
+    await api.reviewLootRush(eventId, parsed.data);
+  } catch (err) {
+    return err instanceof ApiError && err.status === 409 ? "stale" : "failed";
+  }
+  revalidatePath(`/events/${eventId}`);
+  return "ok";
 }

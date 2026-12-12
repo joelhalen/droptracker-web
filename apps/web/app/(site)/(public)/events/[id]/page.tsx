@@ -7,6 +7,8 @@ import { EventBoardView } from "@/components/event-board-view";
 import { ConquestView } from "@/components/conquest-view";
 import { EventJoinPanel } from "@/components/event-join-panel";
 import { EventStandingsStrip } from "@/components/event-standings-strip";
+import { LootRushStandings } from "@/components/loot-rush-board";
+import { sourceNames } from "@/lib/loot-rush";
 import { LootSweepMatrix } from "@/components/loot-sweep-matrix";
 import { EventTaskBoard } from "@/components/event-task-progress";
 import { EventCompletionHistory } from "@/components/event-completion-history";
@@ -157,6 +159,38 @@ export default async function EventDetailPage({ params }: { params: Params }) {
       />
     </div>
   ) : null;
+
+  if (event.kind === "loot_rush") {
+    const active = event.status === "active";
+    const data = event.status === "draft" ? null : await api.lootRush(eventId).catch(() => null);
+    const [bosses, queue] = await Promise.all([
+      data?.rules.sources.mode === "selected"
+        ? api.platformBosses().then((result) => result.bosses).catch(() => [])
+        : [],
+      data && active && user?.is_superadmin
+        ? api.lootRushReviews(eventId).catch(() => null)
+        : undefined,
+    ]);
+    return (
+      <div className="space-y-6">
+        <EventPageHeader event={event} />
+        {event.status === "draft" ? (
+          <p>{t("Loot Rush standings will appear after the event starts.")}</p>
+        ) : (
+          <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+            <LootRushStandings
+              key={event.id}
+              active={active}
+              board={data}
+              sources={data ? sourceNames(data.rules.sources, bosses) : []}
+              queue={queue}
+            />
+            {active && participatePanel}
+          </div>
+        )}
+      </div>
+    );
+  }
 
   if (competition) {
     // SOTW/BOTW: the leaderboard IS the event, full width; participate +

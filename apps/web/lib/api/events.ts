@@ -3,6 +3,10 @@ import { apiGet, apiSend, apiSendForm, withFallback } from "./_client";
 import { CompletionHistorySchema, EventAuditSchema, type CompletionHistory, type CompletionHistoryMode, type EventAudit, type EventAuditParams } from "./types";
 import { ScoreChangeFieldSchema, type EventScoreChange } from "../event-credit-receipt";
 import {
+  LootRushBoardSchema,
+  LootRushQueueSchema,
+  LootRushDecisionSchema,
+  type LootRushDecision,
   BingoBoardSchema,
   BoardDetailSchema,
   type BoardDetail,
@@ -88,6 +92,23 @@ import {
 } from "../mock-data";
 
 export const eventsApi = {
+  async lootRush(eventId: number) {
+    const data = await apiGet(`/events/${eventId}/loot-rush`, { authed: true });
+    return LootRushBoardSchema.extend({ event_id: z.literal(eventId) }).parse(data);
+  },
+
+  async lootRushReviews(eventId: number) {
+    return LootRushQueueSchema.parse(
+      await apiGet(`/events/${eventId}/loot-rush/review`, { authed: true }),
+    );
+  },
+
+  async reviewLootRush(eventId: number, decision: LootRushDecision) {
+    const data = await apiSend("POST", `/events/${eventId}/loot-rush/review`,
+      LootRushDecisionSchema.parse(decision));
+    return LootRushBoardSchema.extend({ event_id: z.literal(eventId) }).parse(data);
+  },
+
 
   // --- Events ------------------------------------------------------------
   async events(

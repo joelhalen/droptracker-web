@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { api } from "@/lib/api";
 import { canAdminGroup, getUser } from "@/lib/auth";
 import { orAccessDenied } from "@/lib/fetch";
+import { LootRushSetup } from "@/components/loot-rush-setup";
 import { EventCreateEntry } from "@/components/event-create-entry";
 import { FeatureGate } from "@/components/feature-gate";
 import { getT } from "@/lib/i18n/server";
@@ -60,6 +61,7 @@ export default async function NewEventPage({
         <h2 className="heading-rule text-osrs-gold pb-1 text-lg font-semibold">
           {initialEvent ? t("Set up: {name}", { name: initialEvent.name }) : t("New event")}
         </h2>
+        {user?.is_superadmin && !initialEvent && <LootRushSetup groupId={groupId} />}
         <EventCreateEntry
           groupId={groupId}
           initialEvent={initialEvent}

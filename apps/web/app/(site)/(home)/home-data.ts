@@ -611,6 +611,7 @@ export const EVENT_KIND_LABEL: Record<EventSummary["kind"], string> = {
   bingo: msg("Bingo"),
   board_game: msg("Board game"),
   loot_sweep: msg("Loot sweep"),
+  loot_rush: msg("Loot Rush"),
   sotw: msg("Skill of the Week"),
   botw: msg("Boss of the Week"),
   conquest: msg("Conquest"),

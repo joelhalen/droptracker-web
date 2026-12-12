@@ -506,6 +506,10 @@ export function EventSetupWizard({
   /** Steps 1–2 commit basics/schedule; the draft is created on leaving
    * Schedule. Later steps write immediately via their own actions. */
   const onContinue = () => {
+    if (kind === "loot_rush") {
+      setError(t("Loot Rush creation is disabled during the pilot."));
+      return;
+    }
     if (!leavingDiscordStepIsSafe()) return;
     startTransition(async () => {
       setError(null);
