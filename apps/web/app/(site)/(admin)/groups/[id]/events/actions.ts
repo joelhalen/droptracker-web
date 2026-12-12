@@ -194,6 +194,7 @@ export async function updateGroupEvent(
       | "requires_confirmation"
       | "allow_live_edits"
       | "effort_visibility"
+      | "hide_until_start"
       | "tasks_visibility"
       | "allow_late_signups"
       | "roster_clan_sync"

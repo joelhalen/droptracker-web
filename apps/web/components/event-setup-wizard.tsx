@@ -104,6 +104,7 @@ import { EventBingoDesigner } from "@/components/event-bingo-designer";
 import { EventBoardDesigner } from "@/components/event-board-designer";
 import { ConquestDesigner } from "@/components/conquest-designer";
 import { EventDiscordSettings } from "@/components/event-discord";
+import { EventSignupTools } from "@/components/event-signup-tools";
 import { EventParticipantsPanel } from "@/components/event-participants-panel";
 import { parseRosterLimit } from "@/components/event-clan-roster-limits";
 import { EventScheduleBuilder } from "@/components/event-schedule-builder";
@@ -329,6 +330,7 @@ export function EventSetupWizard({
   const [schedule, setSchedule] = useState<EventScheduleInput | null>(
     initialEvent?.schedule?.rule ? { tz: "UTC", rule: initialEvent.schedule.rule } : null,
   );
+  const [hideUntilStart, setHideUntilStart] = useState(initialEvent?.hide_until_start ?? false);
   const [discordPolicy, setDiscordPolicy] = useState<EventDiscordPolicy>("on_activate");
   const [pingRoleIds, setPingRoleIds] = useState<string[]>([]);
   const [formationMode, setFormationMode] = useState<EventDetail["formation_mode"]>(
@@ -537,18 +539,27 @@ export function EventSetupWizard({
   const leavingDiscordStepIsSafe = () =>
     step.key !== "discord" || confirmDiscard(discordDirty, t(DISCORD_STEP_LEAVE_MESSAGE));
 
+  const unsavedSetup = detail && (
+    (step.key === "rules" && formationMode !== detail.formation_mode) ||
+    (step.key === "schedule" && hideUntilStart !== detail.hide_until_start)
+  );
+
   const gotoStep = (idx: number) => {
     // Later steps need the draft to exist; earlier steps are always fine.
     if (idx > 1 && !detail) return;
     if (idx === stepIdx) return;
     if (!leavingDiscordStepIsSafe()) return;
+    if (unsavedSetup) {
+      saveAndNavigate(idx);
+      return;
+    }
     setError(null);
     setStepIdx(idx);
   };
 
   /** Steps 1–2 commit basics/schedule; the draft is created on leaving
    * Schedule. Later steps write immediately via their own actions. */
-  const onContinue = () => {
+  const saveAndNavigate = (target?: number | "exit") => {
     if (!leavingDiscordStepIsSafe()) return;
     startTransition(async () => {
       setError(null);
@@ -620,7 +631,8 @@ export function EventSetupWizard({
                 mode,
                 ...(roster && typeof roster !== "string" ? roster : {}),
                 kind,
-                discord_event_policy: discordPolicy,
+                hide_until_start: hideUntilStart,
+                discord_event_policy: hideUntilStart ? "on_activate" : discordPolicy,
                 ...(scheduleInput ? { schedule: scheduleInput } : {}),
                 ...(pingRoleIds.length ? { pings: { event_created: pingRoleIds } } : {}),
               });
@@ -638,6 +650,7 @@ export function EventSetupWizard({
             const res = await updateGroupEvent(groupId, detail.id, {
               starts_at: toUnix(startsAt),
               ends_at: toUnix(endsAt),
+              ...(hideUntilStart !== detail.hide_until_start ? { hide_until_start: hideUntilStart } : {}),
               schedule: scheduleInput,
             });
             const { event: updated } = unwrapActionResult(res);
@@ -675,7 +688,7 @@ export function EventSetupWizard({
             allow_live_edits: allowLiveEdits,
             allow_late_signups: allowLateSignups,
           });
-          unwrapActionResult(rulesRes);
+          const savedRules = unwrapActionResult(rulesRes);
           // Prize pot config rides its own action (not part of EventInput).
           // confirm_disable_buyins is safe here — a wizard draft has no records.
           const potRes = await updateEventPotConfig(groupId, detail.id, {
@@ -697,16 +710,7 @@ export function EventSetupWizard({
             );
             return;
           }
-          setDetail(
-            potRes.ok
-              ? potRes.event
-              : {
-                  ...detail,
-                  formation_mode: formationMode,
-                  submission_policy: submissionPolicy,
-                  requires_confirmation: requiresConfirmation,
-                },
-          );
+          setDetail(potRes.ok ? potRes.event : savedRules.event);
           // Clan points (web114a) — only written when switched on, or when
           // switching an existing payout off (no empty rows for every draft).
           if (groupId != null && cpLoaded && (cpEnabled || cpWasEnabled)) {
@@ -724,7 +728,11 @@ export function EventSetupWizard({
             setCpWasEnabled(cpEnabled);
           }
         }
-        setStepIdx((i) => Math.min(i + 1, steps.length - 1));
+        if (target === "exit" && detail) {
+          router.push(managerPath(detail.id));
+          return;
+        }
+        setStepIdx((i) => Math.min(typeof target === "number" ? target : i + 1, steps.length - 1));
       } catch (err) {
         setError(getErrorMessage(err, t("Couldn't save this step. Please try again.")));
       }
@@ -898,6 +906,10 @@ export function EventSetupWizard({
         {detail && (
           <Link
             href={managerPath(detail.id)}
+            onClick={(e) => {
+              if (pending || unsavedSetup) e.preventDefault();
+              if (!pending && unsavedSetup) saveAndNavigate("exit");
+            }}
             className="text-osrs-parchment-dark/70 hover:text-osrs-gold-bright text-xs"
           >
             {t("Save & exit — finish later →")}
@@ -1167,7 +1179,23 @@ export function EventSetupWizard({
             </p>
           )}
 
-          {!detail && (
+          {(!detail || detail.status === "draft") && (
+            <label className="flex items-start gap-2 text-sm">
+              <input
+                type="checkbox"
+                className="mt-0.5"
+                checked={hideUntilStart}
+                onChange={(e) => setHideUntilStart(e.target.checked)}
+              />
+              <span>
+                {t("Hide event until it starts")}
+                <span className="text-osrs-parchment-dark/70 block text-xs">
+                  {t("Only event admins and managers can see the draft. Members can see it at the scheduled start or when you launch it manually. Discord announcements wait until launch.")}
+                </span>
+              </span>
+            </label>
+          )}
+          {!detail && !hideUntilStart && (
             <fieldset className="border-osrs-bronze/20 space-y-2 rounded border p-3">
               <legend className="text-osrs-gold px-1 text-sm font-semibold">
                 {t("Discord announcement")}
@@ -1366,6 +1394,11 @@ export function EventSetupWizard({
                 </span>
               </span>
             </label>
+          )}
+          {detail.hide_until_start && !allowLateSignups && formationMode !== "admin_assign" && (
+            <p className="text-osrs-gold text-sm">
+              {t("This event is hidden. Add players yourself or keep sign-ups open after the start so they can join.")}
+            </p>
           )}
           {formationMode === "self_join" && (
             <label className="block text-sm">
@@ -1673,6 +1706,15 @@ export function EventSetupWizard({
               />
             </>
           )}
+          {detail.formation_mode === "solo" ? (
+            <EventSignupTools
+              groupId={groupId}
+              event={detail}
+              teams={teams}
+              participantGroupIds={groupId == null ? [] : [groupId]}
+              onSoloChange={async () => setDetail(await reloadGroupEvent(groupId, detail.id))}
+            />
+          ) : (
           <WizardTeamsStep
             groupId={groupId}
             detail={detail}
@@ -1708,6 +1750,7 @@ export function EventSetupWizard({
             onRemoveMember={onRemoveMember}
             onDeleteTeam={onDeleteTeam}
           />
+          )}
         </div>
       )}
 
@@ -1784,8 +1827,8 @@ export function EventSetupWizard({
                   ? []
                   : [
                       [
-                        t("Teams"),
-                        teams.length
+                        detail.formation_mode === "solo" ? t("Players") : t("Teams"),
+                        detail.formation_mode === "solo" ? String(teams.length) : teams.length
                           ? t("{teams} ({players} players)", {
                               teams: teams.length,
                               players: teams.reduce(
@@ -1837,7 +1880,9 @@ export function EventSetupWizard({
             </div>
           ) : readiness?.ready ? (
             <p className="text-osrs-green text-sm">
-              {readiness.auto_start
+              {detail.hide_until_start
+                ? t("Ready. The event stays hidden until its start time or until you launch it manually.")
+                : readiness.auto_start
                 ? t(
                     "✓ Ready to launch. It goes live on its own at the scheduled start time, and sign-ups are already open — you only need the button below to start it early.",
                   )
@@ -1885,7 +1930,7 @@ export function EventSetupWizard({
           )}
           <button
             type="button"
-            onClick={onContinue}
+            onClick={() => saveAndNavigate()}
             disabled={pending || (step.key === "basics" && !name.trim())}
             className={primaryBtn}
           >
@@ -2210,27 +2255,14 @@ function WizardTeamsStep({
   const accents = teamColorMap(teams);
 
   const selfSignup = formationMode !== "admin_assign";
-  const solo = formationMode === "solo";
 
   return (
     <div className="space-y-4">
-      {solo ? (
+      {selfSignup && (
         <p className="text-osrs-parchment-dark/60 text-sm">
-          {t(
-            "This is a free-for-all, so there are no teams to set up. Every player who signs up gets an entry of their own, named after their RSN. To enter the whole clan at once, use “Sign up all members” on the event page.",
-          )}
+          {t("Players can also sign themselves up with this event's joining rules — you don't have to place everyone by hand.")}
         </p>
-      ) : (
-        selfSignup && (
-          <p className="text-osrs-parchment-dark/60 text-sm">
-            {t(
-              "Players can also sign themselves up with this event's joining rules — you don't have to place everyone by hand.",
-            )}
-          </p>
-        )
       )}
-
-      {!solo && (
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -2277,7 +2309,6 @@ function WizardTeamsStep({
           {addingTeam ? t("Adding…") : t("Add team")}
         </button>
       </form>
-      )}
       {addError && <p className="text-osrs-red text-xs">{addError}</p>}
 
       {teams.length ? (
@@ -2381,7 +2412,7 @@ function WizardTeamsStep({
             );
           })}
         </ul>
-      ) : solo ? null : (
+      ) : (
         <EmptyState
           title={t("No teams yet")}
           hint={

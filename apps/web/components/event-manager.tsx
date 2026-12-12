@@ -329,6 +329,7 @@ export function EventManager({
   };
 
   const applyDetail = (detail: EventDetail) => {
+    setReadiness(null);
     setEvent(detail);
     setTasks(detail.tasks);
     setTeams(detail.teams);
@@ -559,6 +560,7 @@ export function EventManager({
   // SOTW/BOTW: an individual race's roster team is scaffolding — the Teams tab
   // shows it as "Participants" (no team create/delete). A team race manages
   // its teams like any team event.
+  const solo = event.formation_mode === "solo";
   const individualRace = isCompetitionKind(event.kind) && !isTeamRace(event.competition);
   /** web68a: an ended event is a frozen record — task/team structure locks
    * (the backend 409s `event_past`; this mirrors it client-side). */
@@ -1126,7 +1128,7 @@ export function EventManager({
                 ? t("Game board")
                 : tabDef.key === "board" && event.kind === "conquest"
                   ? t("Map")
-                : tabDef.key === "teams" && individualRace
+                : tabDef.key === "teams" && (individualRace || solo)
                   ? t("Participants")
                   : t(tabDef.label)}
               {/* Unsaved-work marker, so a switched-away Discord draft is
@@ -1622,7 +1624,7 @@ export function EventManager({
       )}
 
       {/* Teams (an individual race's single roster shows as "Participants") */}
-      <section className={tab === "teams" ? "" : "hidden"}>
+      {!solo && <section className={tab === "teams" ? "" : "hidden"}>
         <h3 className="heading-rule text-osrs-gold mb-4 pb-1 text-lg font-semibold">
           {individualRace ? t("Participants") : t("Teams")}
         </h3>
@@ -1759,7 +1761,7 @@ export function EventManager({
         ) : (
           <EmptyState title={t("No teams yet")} />
         )}
-      </section>
+      </section>}
 
       {/* Board designer: dice board for board_game events (web44a), the
           bingo grid for everything else (Task 20). Loot Sweep has no
@@ -1818,6 +1820,7 @@ export function EventManager({
       {/* Self-service sign-ups: pool sorting + "post to Discord" */}
       <div className={tab === "teams" ? "" : "hidden"}>
         <EventSignupTools
+          onSoloChange={async () => applyDetail(await reloadGroupEvent(groupId, event.id))}
           groupId={groupId}
           event={event}
           teams={teams}

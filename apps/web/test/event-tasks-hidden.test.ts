@@ -61,3 +61,15 @@ test("the manager's PATCH accepts the setting and refuses other values", () => {
   assert.equal(patch.parse({ tasks_visibility: "public" }).tasks_visibility, "public");
   assert.throws(() => patch.parse({ tasks_visibility: "private" }));
 });
+
+test("scheduled reveal is optional and independent of permanent privacy", () => {
+  const patch = EventInputSchema.omit({ group_id: true }).partial();
+  for (const visibility of ["public", "private"]) {
+    const settings = { visibility, hide_until_start: true };
+    assert.deepEqual(patch.parse(settings), settings);
+    assert.equal(EventDetailSchema.parse({ ...mockEvent(1), ...settings }).hide_until_start, true);
+  }
+  assert.equal(EventDetailSchema.parse({ ...mockEvent(1), hide_until_start: undefined }).hide_until_start, false);
+  assert.throws(() => patch.parse({ hide_until_start: "yes" }));
+  assert.deepEqual(patch.parse({ hide_until_start: false }), { hide_until_start: false });
+});

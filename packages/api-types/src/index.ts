@@ -5707,6 +5707,7 @@ export const EventSummarySchema = z.object({
   /** Board/task visibility (web112a): the setting itself, so the manager form
    * can render it. When "admins" and the viewer isn't one, the detail payload
    * omits `tasks`, `bingo` and `progress` entirely and sets `tasks_hidden`. */
+  hide_until_start: z.boolean().default(false),
   tasks_visibility: z.enum(EVENT_TASKS_VISIBILITIES).default("public"),
   /** Late sign-ups (web70a): OFF (the default) means self sign-ups close the
    * moment the event begins — the Discord prompt drops its button and the
@@ -6532,6 +6533,7 @@ export const EventInputSchema = z.object({
   effort_visibility: z.enum(EVENT_EFFORT_VISIBILITIES).optional(),
   /** Board/task visibility (web112a): "public" or "admins". Flippable at any
    * status — turn it off to reveal a board built in private. */
+  hide_until_start: z.boolean().optional(),
   tasks_visibility: z.enum(EVENT_TASKS_VISIBILITIES).optional(),
   /** Late sign-ups (web70a): keep self sign-ups open after the event begins.
    * Off by default — sign-ups close at the start and the posted Discord
