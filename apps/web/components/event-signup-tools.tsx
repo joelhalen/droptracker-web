@@ -287,7 +287,9 @@ export function EventSignupTools({
   teams,
   clanScopeId,
   participantGroupIds,
+  onSoloChange,
 }: {
+  onSoloChange?: () => Promise<void>;
   groupId: number | null;
   event: EventDetail;
   teams: EventTeam[];
@@ -311,7 +313,9 @@ export function EventSignupTools({
   const clanVsClan = event.mode === "clan_vs_clan";
   // web70a: once the window shuts, the sign-up post would be a dead button —
   // the API refuses to queue one (409), so don't offer it.
-  const signupsOpen = event.signups_open ?? true;
+  const hiddenDraft = event.hide_until_start && event.status === "draft" &&
+    (event.starts_at == null || event.starts_at > Date.now() / 1000);
+  const signupsOpen = !hiddenDraft && (event.signups_open ?? true);
 
   const [pool, setPool] = useState<EventSignup[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -469,13 +473,14 @@ export function EventSignupTools({
       startTransition(async () => {
         try {
           await removeEventSignup(groupId, eventId, playerId);
+          if (isSolo) await onSoloChange?.();
           setPool((prev) => (prev ?? []).filter((r) => r.player_id !== playerId));
         } catch (err) {
           setError(getErrorMessage(err, t("Couldn't withdraw the player.")));
         }
       });
     },
-    [groupId, eventId, t],
+    [groupId, eventId, t, isSolo, onSoloChange],
   );
 
   // Manual add: pick a member from search, or paste a list of names.
@@ -500,7 +505,8 @@ export function EventSignupTools({
                 ? t("Added {name} to the sign-ups as a guest.", { name: player.name })
                 : t("Added {name} to the sign-ups.", { name: player.name }),
             );
-            refresh();
+            if (isSolo) await onSoloChange?.();
+            else refresh();
           } else {
             setError(
               t("Couldn't add {name}: {reason}", {
@@ -514,17 +520,20 @@ export function EventSignupTools({
         }
       });
     },
-    [groupId, eventId, clanScopeId, refresh, t],
+    [groupId, eventId, clanScopeId, refresh, t, isSolo, onSoloChange],
   );
   const onAddPlayers = useCallback(
     async (names: string[]) => {
       setError(null);
       setNotice(null);
       const res = await addEventSignups(groupId, eventId, { names }, clanScopeId);
-      if (res.added.length) refresh();
+      if (res.added.length) {
+        if (isSolo) await onSoloChange?.();
+        else refresh();
+      }
       return res;
     },
-    [groupId, eventId, clanScopeId, refresh],
+    [groupId, eventId, clanScopeId, refresh, isSolo, onSoloChange],
   );
 
   const onRandomize = () => {
@@ -558,7 +567,7 @@ export function EventSignupTools({
   };
 
   const onSignupAll = () => {
-    const what = isPool
+    const what = isSolo ? t("Enter each clan member as an individual competitor?") : isPool
       ? t("Sign up every current member of the clan? They'll land in the sign-up pool.")
       : t("Sign up every current member of the clan and spread them across the teams?");
     if (!window.confirm(`${what} ${t("Anyone already in the event is left as they are.")}`)) return;
@@ -568,7 +577,8 @@ export function EventSignupTools({
       try {
         const res = await signupAllEventMembers(groupId, eventId, clanScopeId);
         setNotice(signupAllNotice(res, t, isSolo));
-        refresh();
+        if (isSolo) await onSoloChange?.();
+        else refresh();
       } catch (err) {
         setError(getErrorMessage(err, t("Couldn't sign up the clan's members.")));
       }
@@ -629,7 +639,8 @@ export function EventSignupTools({
               )
             : t("The roster no longer follows the clan. Everyone already in stays in."),
         );
-        refresh();
+        if (isSolo) await onSoloChange?.();
+        else refresh();
       } catch (err) {
         setError(getErrorMessage(err, t("Couldn't change the roster sync.")));
       }
@@ -732,7 +743,7 @@ export function EventSignupTools({
           disabled={pending || !signupsOpen}
           className="border-osrs-bronze/40 text-osrs-parchment-dark/80 hover:border-osrs-gold hover:text-osrs-gold-bright rounded border px-3 py-1.5 text-sm disabled:opacity-50"
           title={
-            signupsOpen
+            hiddenDraft ? t("Wait until the event starts to post sign-ups.") : signupsOpen
               ? t("Post an interactive Sign up button to this event's Discord announcements channel")
               : t(
                   "Sign-ups closed when the event began — turn on “keep sign-ups open” in event settings to post one now",
@@ -749,6 +760,35 @@ export function EventSignupTools({
       {!isPool && (
         <div className="space-y-3">
           {signupAllButton}
+          {isSolo && (
+            <>
+              <p className="text-osrs-parchment-dark/70 text-sm">
+                {t("Free-for-all creates one entry per player. No teams are required to launch.")}
+              </p>
+              <ul className="max-h-64 overflow-auto text-sm">
+                {teams.flatMap((team) => (team.members ?? []).map((member) => (
+                  <li className="flex justify-between gap-2 py-1" key={member.player_id}>
+                    {member.player_name}
+                    {event.status !== "past" && (
+                      <button type="button" disabled={pending} onClick={() => onRemove(member.player_id)}>
+                        {t("Remove")}
+                      </button>
+                    )}
+                  </li>
+                )))}
+              </ul>
+            </>
+          )}
+          {isSolo && event.status !== "past" && (
+            <PlayerAddInput
+              placeholder={t("Enter individual players by name or paste a list. Non-members join as guests.")}
+              existingIds={teams.flatMap((team) => (team.members ?? []).map((m) => m.player_id))}
+              disabled={pending}
+              search={searchMembers}
+              onPick={onAddPlayer}
+              onBulkAdd={onAddPlayers}
+            />
+          )}
           <p className="text-osrs-parchment-dark/60 text-sm">
             {isSolo ? (
               <>

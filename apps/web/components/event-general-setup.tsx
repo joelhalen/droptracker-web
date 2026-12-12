@@ -56,6 +56,7 @@ const draftFromEvent = (event: EventDetail) => ({
   schedule: scheduleInputFor(event),
   formationMode: event.formation_mode,
   joinCode: event.join_code ?? "",
+  hideUntilStart: event.hide_until_start,
   isPrivate: event.visibility === "private",
   requiresConfirmation: event.requires_confirmation,
   allowLiveEdits: event.allow_live_edits,
@@ -211,6 +212,9 @@ export function EventGeneralSetup({
           schedule,
           formation_mode: draft.formationMode,
           join_code: draft.joinCode.trim() || null,
+          ...(draft.hideUntilStart !== event.hide_until_start
+            ? { hide_until_start: draft.hideUntilStart }
+            : {}),
           visibility: draft.isPrivate ? "private" : "public",
           requires_confirmation: draft.requiresConfirmation,
           allow_live_edits: draft.allowLiveEdits,
@@ -468,6 +472,20 @@ export function EventGeneralSetup({
       )}
 
       <Section title={t("Privacy and visibility")}>
+        {event.status === "draft" && (
+          <Check
+            checked={draft.hideUntilStart}
+            onChange={(v) => set("hideUntilStart", v)}
+            label={t("Hide event until it starts")}
+            help={t("Only event managers and admins can see it until the scheduled start or manual launch. This also hides sign-ups and delays Discord announcements. Earlier posts may still be visible.")}
+          />
+        )}
+        {event.status === "draft" && draft.hideUntilStart && !draft.allowLateSignups &&
+          draft.formationMode !== "admin_assign" && (
+            <p className="text-osrs-gold text-sm">
+              {t("Players cannot sign up before the reveal. Add them yourself or keep sign-ups open after the start.")}
+            </p>
+          )}
         <Check
           checked={draft.isPrivate}
           onChange={(v) => set("isPrivate", v)}

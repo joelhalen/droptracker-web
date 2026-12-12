@@ -37,6 +37,7 @@ function ev(over: Partial<EventSummary> & Pick<EventSummary, "id">): EventSummar
     per_group_discord: false,
     allow_live_edits: false,
     effort_visibility: "public",
+    hide_until_start: false,
     tasks_visibility: "public",
     allow_late_signups: false,
     signups_open: true,

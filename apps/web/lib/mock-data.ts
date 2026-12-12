@@ -2297,6 +2297,7 @@ export function mockEvents(groupId?: number, status?: string): EventSummary[] {
     requires_confirmation: false,
     allow_live_edits: false,
     effort_visibility: "public" as const,
+    hide_until_start: false,
     tasks_visibility: "public" as const,
     // web70a: mock events keep sign-ups open so the join panel stays
     // exercisable in mock mode (a started event closes them otherwise).
