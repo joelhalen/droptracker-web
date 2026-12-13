@@ -452,11 +452,7 @@ function Leaders({ stats, kind, Who }: { stats: GroupStats; kind: "skills" | "bo
       {noWom ? (
         <EmptyState
           title={kind === "skills" ? t("No XP data for this period") : t("No kill counts for this period")}
-          hint={
-            stats.coverage.wom === "unlinked"
-              ? t("XP and kill counts come from Wise Old Man. Link your clan's Wise Old Man group in Settings to see them.")
-              : t("Wise Old Man has no gains for this clan in this period yet.")
-          }
+          hint={t("No XP or kill counts recorded for this clan in this period yet.")}
         />
       ) : (
         <TwoPane
@@ -830,7 +826,7 @@ function MemberDrawer({ stats, playerId, onClose }: { stats: GroupStats; playerI
           <p className="text-osrs-parchment-dark/45 mt-4 text-xs">
             {rich(
               t,
-              "<note>Note</note> XP and kill counts come from Wise Old Man and may be missing for this period.",
+              "<note>Note</note> XP and kill counts may be missing for part of this period.",
               { note: (c) => <Badge size="sm">{c}</Badge> },
             )}
           </p>

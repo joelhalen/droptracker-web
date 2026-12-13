@@ -54,11 +54,9 @@ export default async function GroupStatsPage({ params, searchParams }: { params:
   const t = await getT();
 
   const womNote =
-    stats?.coverage.wom === "unlinked"
-      ? t("XP, levels and kill counts come from Wise Old Man. Link your clan's Wise Old Man group to add them.")
-      : stats?.coverage.wom === "missing"
-        ? t("Wise Old Man has no XP or kill count data for this clan in this period yet.")
-        : stats?.coverage.wom === "partial"
+    stats?.coverage.wom === "missing" || stats?.coverage.wom === "unlinked"
+      ? t("No XP or kill counts recorded for this clan in this period yet.")
+      : stats?.coverage.wom === "partial"
           ? t("XP and kill counts cover only some of these months.")
           : null;
 

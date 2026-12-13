@@ -672,7 +672,7 @@ function ContentFields({ block, set, groupId }: { block: Block; set: (patch: Rec
             <KeyList all={STANDOUT_BLOCK_KEYS} labels={STANDOUT_LABELS} value={(block.categories as string[]) ?? []} onChange={(categories) => set({ categories })} max={12} />
           </Row>
           <p className="text-osrs-parchment-dark/55 text-xs">
-            {t("XP, levels, kills, EHB and EHP need your clan's Wise Old Man group. Categories nobody scored in are left out.")}
+            {t("Categories nobody scored in are left out.")}
           </p>
           <Toggle label={t("Link to the full clan stats")} checked={block.show_link !== false} onChange={(show_link) => set({ show_link })} />
         </>

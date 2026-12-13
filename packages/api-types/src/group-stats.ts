@@ -9,7 +9,8 @@
  * `apps/web/lib/group-stats.ts`.
  *
  * A `null` total means "we have no data for this", never zero: XP, levels,
- * kill counts, EHB and EHP need a Wise Old Man group (`coverage.wom`), items
+ * kill counts, EHB and EHP need a stats reading of the members in the period
+ * (`coverage.wom`, which is DropTracker's own snapshots since t421), items
  * and sources aren't available all-time, and the NPC rollup has a 2025-09 to
  * 2026-06 hole (`coverage.sources`). Hide what's null.
  */
@@ -88,8 +89,12 @@ export const GroupStatsSchema = z.object({
   data_since: z.string(),
   generated_at: z.string(),
   coverage: z.object({
+    /** Named for where XP and kill counts used to come from. Since t421
+     * they come from DropTracker's own snapshots (`stats_source`) and
+     * "unlinked" is no longer sent; it stays here for cached payloads. */
     wom: z.enum(["stored", "live", "partial", "missing", "unlinked"]),
     wom_months: z.array(z.string()).default([]),
+    stats_source: z.string().optional(),
     sources: z.boolean(),
     items: z.boolean(),
   }),
