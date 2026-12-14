@@ -163,7 +163,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     label: msg("Always announce"),
     nav: msg("Notifications"),
     blurb:
-      msg("Items and NPCs your Discord channels always hear about: a drop of a listed item, or from a listed NPC, is announced even below your minimum notification value. Made for notable valueless drops like ornament kits and dyes. A screenshot requirement still applies, and the blacklist wins if a name is on both lists."),
+      msg("Items and NPCs your Discord channels always hear about. A drop of a listed item, or from a listed NPC, is announced even below your minimum notification value. So is a new collection log slot for one, even with collection log posts off, which covers rewards that are handed out rather than dropped, like the fire cape. New personal bests at a listed NPC post even when your PB settings would skip them. A screenshot requirement still applies, and the blacklist wins if a name is on both lists."),
     keywords: ["whitelist", "minimum value", "notable", "kit", "dye", "item", "npc", "boss"],
   },
   category("achievements"),

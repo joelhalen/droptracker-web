@@ -9,7 +9,8 @@
  * One generic panel serves both, because the two features are the same control
  * pointed in opposite directions. **Blacklist**: items, NPCs and places whose
  * submissions must never be announced. **Always announce**: items and NPCs
- * whose drops are announced even below the group's minimum notification value
+ * whose drops (and new collection log slots, and new PBs at a listed NPC) are
+ * announced even when the group's own settings would skip them
  * — built for the "notable" zero-value kits and pieces the plugin
  * force-screenshots, which would otherwise never clear the value threshold.
  *
@@ -338,7 +339,7 @@ const ALWAYS_COPY: ListCopy = {
       key: "item",
       label: msg("Items"),
       placeholder: msg("Search items — Twisted ancestral colour kit, Dragon defender…"),
-      hint: msg("Every drop of this item is announced, whatever it's worth and whatever drops it."),
+      hint: msg("Every drop of this item is announced, whatever it's worth and whatever drops it, and so is a new collection log slot for it."),
       emptyTitle: msg("No items always announced"),
       emptyHint: msg(
         "Search above to always announce an item in your Discord notifications, even below your minimum value.",
@@ -349,7 +350,7 @@ const ALWAYS_COPY: ListCopy = {
       label: msg("NPCs & bosses"),
       placeholder: msg("Search NPCs — Zulrah, Chambers of Xeric…"),
       hint: msg(
-        "Every drop from this source is announced, whatever it's worth — including the junk. Most groups want specific items instead.",
+        "Every drop from this source is announced, whatever it's worth, junk included, and so are new collection log slots and personal bests there. Most groups want specific items instead.",
       ),
       emptyTitle: msg("No NPCs always announced"),
       emptyHint: msg(
