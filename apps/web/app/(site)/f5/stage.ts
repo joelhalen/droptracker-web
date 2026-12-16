@@ -40,6 +40,13 @@ export type BossStage = {
   setFocus(x: number): void;
   resize(width: number, height: number): void;
   setRunning(running: boolean): void;
+  /**
+   * Turn motion off (or back on) in place. The scene is never rebuilt for it:
+   * a second WebGL context on the same canvas fails on many phones, and that
+   * is what blanked the homepage boss when animations were turned off
+   * (suggestion #270).
+   */
+  setReducedMotion(reduced: boolean): void;
   dispose(): void;
 };
 
@@ -299,7 +306,10 @@ export function createBossStage(
   scene.add(pool);
 
   // Embers.
-  const EMBERS = opts.reducedMotion ? 0 : 90;
+  // Read live, not from opts: setReducedMotion() flips it in place.
+  let reduced = opts.reducedMotion;
+  // Always allocated; hidden (and left still) while motion is off.
+  const EMBERS = 90;
   const emberPos = new Float32Array(EMBERS * 3);
   const emberSeed = new Float32Array(EMBERS * 4);
   for (let i = 0; i < EMBERS; i++) {
@@ -320,6 +330,7 @@ export function createBossStage(
   });
   const embers = new THREE.Points(emberGeo, emberMat);
   embers.frustumCulled = false;
+  embers.visible = !reduced;
   scene.add(embers);
 
   const turntable = new THREE.Group();
@@ -588,7 +599,7 @@ export function createBossStage(
     act.root.scale.setScalar(0.0001);
     turntable.add(act.root);
     swap = leaving ? 0 : 0.5;
-    if (opts.reducedMotion) {
+    if (reduced) {
       // No entrance: swap the acts outright.
       if (leaving) disposeAct(leaving);
       leaving = null;
@@ -604,7 +615,7 @@ export function createBossStage(
 
   function startForm(act: Act, index: number) {
     if (index === act.form || index < 0 || index >= act.bodies.length || act.nextForm !== -1) return;
-    if (opts.reducedMotion) {
+    if (reduced) {
       act.bodies[act.form]!.model.object.visible = false;
       act.bodies[index]!.model.object.visible = true;
       act.form = index;
@@ -621,7 +632,7 @@ export function createBossStage(
   const projected = new THREE.Vector3();
 
   function frame(dt: number) {
-    if (!opts.reducedMotion) {
+    if (!reduced) {
       clock += dt;
       // The ring slows to a stop under the pointer so the item can be read.
       if (hovered < 0) orbitClock += dt;
@@ -651,7 +662,7 @@ export function createBossStage(
       const act = current;
 
       // Forms: the boss phases between the variants it is fought as.
-      if (act.bodies.length > 1 && !opts.reducedMotion) {
+      if (act.bodies.length > 1 && !reduced) {
         if (act.nextForm === -1 && clock >= act.formHold && swap >= 1) {
           startForm(act, (act.form + 1) % act.bodies.length);
         }
@@ -673,8 +684,8 @@ export function createBossStage(
 
       act.bodies.forEach((b, i) => {
         if (!b.model.object.visible) return;
-        if (!opts.reducedMotion) b.model.update(dt);
-        if (i === act.form && !opts.reducedMotion && b.model.hasClip("act") && clock >= act.nextAct) {
+        if (!reduced) b.model.update(dt);
+        if (i === act.form && !reduced && b.model.hasClip("act") && clock >= act.nextAct) {
           b.model.playOnce("act");
           act.nextAct = clock + ACT_EVERY[0] + Math.random() * (ACT_EVERY[1] - ACT_EVERY[0]);
         }
@@ -682,7 +693,7 @@ export function createBossStage(
 
       const active = hovered >= 0 ? hovered : highlighted;
       act.loot.forEach((l, i) => {
-        if (!opts.reducedMotion) l.model.update(dt);
+        if (!reduced) l.model.update(dt);
         l.lift += ((i === active ? 1 : 0) - l.lift) * Math.min(1, dt * 9);
         const a = l.phase + orbitClock * 0.42;
         const r = act.orbit + l.lift * 0.12;
@@ -711,7 +722,7 @@ export function createBossStage(
       yawVelocity *= 0.92;
       userYaw *= 0.992;
     }
-    const sway = opts.reducedMotion ? 0 : Math.sin(clock * 0.22) * 0.38;
+    const sway = reduced ? 0 : Math.sin(clock * 0.22) * 0.38;
     turntable.rotation.y = sway + userYaw;
 
     parallaxX += (targetPX - parallaxX) * 0.04;
@@ -721,7 +732,7 @@ export function createBossStage(
     camera.position.set(Math.sin(yaw) * dist, 1.0 + parallaxY * -0.12, Math.cos(yaw) * dist);
     camera.lookAt(0, 0.86, 0);
 
-    for (let i = 0; i < EMBERS; i++) {
+    for (let i = 0; i < (reduced ? 0 : EMBERS); i++) {
       const a = emberSeed[i * 4]! + clock * 0.05;
       const r = emberSeed[i * 4 + 1]!;
       const t = (emberSeed[i * 4 + 2]! + clock * emberSeed[i * 4 + 3]! * 0.35) % 1;
@@ -729,7 +740,7 @@ export function createBossStage(
       emberPos[i * 3 + 1] = t * 3.4;
       emberPos[i * 3 + 2] = Math.sin(a) * r;
     }
-    if (EMBERS) emberGeo.attributes.position!.needsUpdate = true;
+    if (!reduced) emberGeo.attributes.position!.needsUpdate = true;
 
     renderer.render(scene, camera);
 
@@ -786,6 +797,28 @@ export function createBossStage(
       height = Math.max(1, h);
       renderer.setSize(width, height, false);
       applyCamera();
+      if (!running) renderOnce();
+    },
+    setReducedMotion(next) {
+      if (next === reduced) return;
+      reduced = next;
+      embers.visible = !reduced;
+      if (reduced) {
+        // Settle anything mid-way, as show() and startForm() do when motion is off.
+        if (leaving) disposeAct(leaving);
+        leaving = null;
+        if (current) {
+          current.root.scale.setScalar(1);
+          current.root.position.y = 0;
+          if (current.nextForm !== -1) {
+            current.bodies[current.form]!.model.object.visible = false;
+            current.bodies[current.nextForm]!.model.setOpacity(1);
+            current.form = current.nextForm;
+            current.nextForm = -1;
+          }
+        }
+        swap = 1;
+      }
       if (!running) renderOnce();
     },
     setRunning(next) {

@@ -36,6 +36,10 @@ export function ModelViews({
   const gridRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const reduced = useReducedMotion();
+  // Read each frame through a ref: rebuilding the renderer when this flips
+  // blanked the models on phones (suggestion #270).
+  const reducedRef = useRef(reduced);
+  reducedRef.current = reduced;
 
   useEffect(() => {
     const grid = gridRef.current;
@@ -153,7 +157,7 @@ export function ModelViews({
           if (r.width < 2 || r.height < 2) continue;
           // At rest the item holds its inventory-icon pose and sways a little
           // either side of it; hovering takes it for a full turn.
-          if (!reduced && !still) {
+          if (!reducedRef.current && !still) {
             slot.phase += dt;
             slot.speed += ((slot.hover ? 2.8 : 0) - slot.speed) * Math.min(1, dt * 5);
             slot.turn += slot.speed * dt;
@@ -164,7 +168,7 @@ export function ModelViews({
             }
             slot.angle = slot.turn + Math.sin(slot.phase * 0.8) * 0.38;
           }
-          if (!reduced) slot.model.update(dt);
+          if (!reducedRef.current) slot.model.update(dt);
           slot.zoom += ((slot.hover ? 1.16 : 1) - slot.zoom) * Math.min(1, dt * 8);
           slot.spin.rotation.y = slot.angle;
           slot.spin.scale.setScalar(slot.zoom);
@@ -223,7 +227,7 @@ export function ModelViews({
       cleanup();
     };
     // Rebuilt only when the SET of models changes, not on every resync render.
-  }, [watch, reduced]);
+  }, [watch]);
 
   return (
     <div className={className ? `f5-views ${className}` : "f5-views"} ref={gridRef}>

@@ -56,6 +56,10 @@ export function BossStage({ bosses, month }: { bosses: StageBoss[]; month: strin
   const [turned, setTurned] = useState(false);
   const [hud, setHud] = useState<HudTarget | null>(null);
   const reduced = useReducedMotion();
+  // The scene is built once and told when this changes (stage.setReducedMotion):
+  // rebuilding it blanked the boss on phones (suggestion #270).
+  const reducedRef = useRef(reduced);
+  reducedRef.current = reduced;
   const t = useT();
 
   const rootRef = useRef<HTMLDivElement>(null);
@@ -123,7 +127,7 @@ export function BossStage({ bosses, month }: { bosses: StageBoss[]; month: strin
         const [THREE, { createBossStage }] = await Promise.all([import("three"), import("./stage")]);
         if (disposed) return;
         stage = createBossStage(THREE, canvas, {
-          reducedMotion: reduced,
+          reducedMotion: reducedRef.current,
           onReady: () => setReady(true),
           onError: () => setFailed(true),
           onForm: (i) => setFormIndex(i),
@@ -188,7 +192,11 @@ export function BossStage({ bosses, month }: { bosses: StageBoss[]; month: strin
       stage?.dispose();
       stageRef.current = null;
     };
-  }, [reduced, hudAt]);
+  }, [hudAt]);
+
+  useEffect(() => {
+    stageRef.current?.setReducedMotion(reduced);
+  }, [reduced]);
 
   // The slug, not the object: a server resync hands over new objects for the
   // same boss, and that must not restart its entrance.

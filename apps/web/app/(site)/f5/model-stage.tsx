@@ -41,6 +41,10 @@ export function ModelStage({
   const [form, setForm] = useState(0);
   const [hud, setHud] = useState<HudTarget | null>(null);
   const reduced = useReducedMotion();
+  // The scene is built once and told when this changes (stage.setReducedMotion):
+  // rebuilding it blanked the boss on phones (suggestion #270).
+  const reducedRef = useRef(reduced);
+  reducedRef.current = reduced;
   const key = spec.key;
 
   useEffect(() => {
@@ -56,7 +60,7 @@ export function ModelStage({
         const [THREE, { createBossStage }] = await Promise.all([import("three"), import("./stage")]);
         if (disposed) return;
         stage = createBossStage(THREE, canvas, {
-          reducedMotion: reduced,
+          reducedMotion: reducedRef.current,
           onReady: () => setReady(true),
           onError: () => setFailed(true),
           onForm: (i) => setForm(i),
@@ -103,7 +107,11 @@ export function ModelStage({
     };
     // `spec` is rebuilt by the server on every render; its key says whether it changed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, reduced]);
+  }, [key]);
+
+  useEffect(() => {
+    stageRef.current?.setReducedMotion(reduced);
+  }, [reduced]);
 
   if (failed) return null;
 
