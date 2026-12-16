@@ -23,6 +23,7 @@ import {
   deleteRole,
   removeRoleMember,
   reorderRoles,
+  setDiscordLinks,
   updateRole,
 } from "@/app/(site)/(admin)/groups/[id]/roles/actions";
 import { getErrorMessage } from "@/lib/errors";
@@ -119,9 +120,11 @@ function RoleCard({
   busy,
   run,
   onMove,
+  discordRoles,
 }: {
   groupId: number;
   role: GroupRole;
+  discordRoles: GroupRolesResponse["discord_links"]["roles"];
   catalog: GroupPermissionInfo[];
   allowed: Set<string> | null;
   index: number;
@@ -132,6 +135,9 @@ function RoleCard({
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);
+  const linkedName = role.discord_role_id
+    ? (discordRoles.find((d) => d.id === role.discord_role_id)?.name ?? role.discord_role_id)
+    : null;
   const saved = useMemo(() => new Set(role.permissions), [role.permissions]);
   const [perms, setPerms] = useState<Set<string>>(saved);
   const [name, setName] = useState(role.name);
@@ -169,6 +175,7 @@ function RoleCard({
           />
           <span className="truncate font-medium">{role.name}</span>
           {!custom && <Badge variant="neutral">{t("built-in")}</Badge>}
+          {linkedName && <Badge variant="sky">{t("Discord: {name}", { name: linkedName })}</Badge>}
           <span className="text-osrs-parchment-dark/60 text-xs">
             {isAdmin
               ? t("every permission")
@@ -297,6 +304,30 @@ function RoleCard({
                 )}
               </div>
             </>
+          )}
+
+          {(role.can_link || role.discord_role_id) && discordRoles.length > 0 && (
+            <label className="block text-sm">
+              <span className="text-osrs-parchment-dark/60 block text-xs">{t("Linked Discord role")}</span>
+              <select
+                className={`${fieldInputClass} w-64`}
+                value={role.discord_role_id ?? ""}
+                disabled={!role.can_link || busy}
+                onChange={(e) =>
+                  run(
+                    () => setDiscordLinks(groupId, { links: { [String(role.id)]: e.target.value || null } }),
+                    t("Saved."),
+                  )
+                }
+              >
+                <option value="">{t("Not linked")}</option>
+                {discordRoles.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
+                  </option>
+                ))}
+              </select>
+            </label>
           )}
 
           <div>
@@ -432,6 +463,28 @@ export function GroupRolesManager({ groupId, initial }: { groupId: number; initi
       {error && <Alert variant="error">{error}</Alert>}
       {notice && <p className="text-osrs-green text-sm">{notice}</p>}
 
+      <section className="border-osrs-bronze/20 space-y-1 rounded border px-3 py-2.5">
+        <label className="flex items-center gap-2 text-sm font-medium">
+          <input
+            type="checkbox"
+            checked={data.discord_links.enabled}
+            disabled={busy || !data.discord_links.can_toggle}
+            onChange={(e) => run(() => setDiscordLinks(groupId, { enabled: e.target.checked }), t("Saved."))}
+          />
+          {t("Link Discord roles to these roles")}
+        </label>
+        <p className="text-osrs-parchment-dark/60 text-xs">
+          {t(
+            "When on, anyone with a linked role in your Discord server can use that role's bot commands, such as adding clan points. It only affects the bot: website access still comes from the roles given here. Pick the Discord role on each role below.",
+          )}
+        </p>
+        {data.discord_links.stale && (
+          <p className="text-osrs-parchment-dark/60 text-xs">
+            {t("Loading your server's roles. Refresh in a few seconds to pick one.")}
+          </p>
+        )}
+      </section>
+
       <ul className="space-y-2">
         {data.roles.map((role, index) => (
           <RoleCard
@@ -445,6 +498,7 @@ export function GroupRolesManager({ groupId, initial }: { groupId: number; initi
             busy={busy}
             run={run}
             onMove={(d) => move(index, d)}
+            discordRoles={data.discord_links.roles}
           />
         ))}
       </ul>

@@ -50,4 +50,13 @@ export const groupRolesApi = {
       await apiSend("DELETE", `/groups/${groupId}/roles/${roleId}/members`, body),
     );
   },
+
+  async setGroupRoleDiscordLinks(
+    groupId: number,
+    body: { enabled?: boolean; links?: Record<string, string | null> },
+  ): Promise<GroupRolesResponse> {
+    return GroupRolesResponseSchema.parse(
+      await apiSend("PUT", `/groups/${groupId}/roles/discord-links`, body),
+    );
+  },
 };

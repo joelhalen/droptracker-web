@@ -72,3 +72,13 @@ export async function removeRoleMember(
   done(groupId);
   return out;
 }
+
+export async function setDiscordLinks(
+  groupId: number,
+  body: { enabled?: boolean; links?: Record<string, string | null> },
+) {
+  await assertRoles(groupId);
+  const out = await api.setGroupRoleDiscordLinks(groupId, body);
+  done(groupId);
+  return out;
+}

@@ -25,6 +25,9 @@ export const GroupRoleSchema = z.object({
   can_edit: z.boolean(),
   can_assign: z.boolean(),
   can_delete: z.boolean(),
+  /** Phase 4: may this viewer link the role to a Discord role. */
+  can_link: z.boolean().default(false),
+  discord_role_id: z.string().nullable().default(null),
   members: z.array(GroupRoleHolderSchema),
 });
 export type GroupRole = z.infer<typeof GroupRoleSchema>;
@@ -46,5 +49,14 @@ export const GroupRolesResponseSchema = z.object({
     permissions: z.array(z.string()),
   }),
   max_custom_roles: z.number().int(),
+  /** Phase 4: Discord role links. Bot commands only; off by default. */
+  discord_links: z
+    .object({
+      enabled: z.boolean(),
+      can_toggle: z.boolean(),
+      roles: z.array(z.object({ id: z.string(), name: z.string(), color: z.number().nullable().optional() })),
+      stale: z.boolean(),
+    })
+    .default({ enabled: false, can_toggle: false, roles: [], stale: false }),
 });
 export type GroupRolesResponse = z.infer<typeof GroupRolesResponseSchema>;
