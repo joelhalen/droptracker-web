@@ -35,6 +35,7 @@ const ENDPOINT_EXAMPLES: Record<string, string> = {
   "/v2/groups": "groups",
   "/v2/players": "players",
   "/v2/collection-log": "collection_log",
+  "/v2/combat-achievements": "combat_achievements",
   "/v2/npcs": "npcs",
   "/v2/npcs/{npc_id}": "npc",
   "/v2/players/{id_or_name}": "player",

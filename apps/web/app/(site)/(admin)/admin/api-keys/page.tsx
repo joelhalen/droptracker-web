@@ -2,24 +2,30 @@ import type { Metadata } from "next";
 import { api } from "@/lib/api";
 import { ApiKeysManager } from "@/components/admin/api-keys-manager";
 import { ApiKeyRequestsPanel } from "@/components/admin/api-key-requests";
+import { ApiUsageDashboard, UsageWindowPicker } from "@/components/admin/api-usage-dashboard";
 import { requireDeveloper } from "@/lib/auth";
+import { parseUsageHours } from "@/lib/api-usage-format";
 
 export const metadata: Metadata = { title: "Data API keys" };
 
 // Always fresh: the point of the page is what a key is spending right now.
 export const dynamic = "force-dynamic";
 
-export default async function AdminApiKeysPage() {
+type SearchParams = Promise<{ hours?: string }>;
+
+export default async function AdminApiKeysPage({ searchParams }: { searchParams: SearchParams }) {
   // Developers may read (this is the diagnostic view for "who is making us
   // slow"); every mutation re-asserts superadmin in its server action and
   // again in the backend.
   const user = await requireDeveloper("/admin/api-keys");
+  const hours = parseUsageHours((await searchParams).hours);
 
-  const [list, tiers, usage, requests] = await Promise.all([
+  const [list, tiers, usage, requests, failures] = await Promise.all([
     api.adminApiKeys(),
     api.adminApiKeyTiers(),
-    api.adminApiUsage(24),
+    api.adminApiUsage(hours),
     api.adminApiKeyRequests(),
+    api.adminApiFailures(100),
   ]);
 
   return (
@@ -39,6 +45,12 @@ export default async function AdminApiKeysPage() {
       </p>
       <div className="mb-6">
         <ApiKeyRequestsPanel initial={requests.requests} canDecide={user.is_superadmin} />
+      </div>
+      <div className="mb-4">
+        <UsageWindowPicker hours={hours} basePath="/admin/api-keys" />
+      </div>
+      <div className="mb-8">
+        <ApiUsageDashboard usage={usage} failures={failures} />
       </div>
       <ApiKeysManager
         initialKeys={list.keys}

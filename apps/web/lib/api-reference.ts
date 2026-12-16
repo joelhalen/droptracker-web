@@ -86,17 +86,25 @@ export const SECTIONS: ApiSection[] = [
       "Combat achievement points, the tier they reach, and the next tier with the points still needed and progress towards it. Points refresh every time the player completes a task; tasks completed comes from account sync.",
   },
   {
+    key: "ca_tasks",
+    cost: 4,
+    category: "Progress",
+    summary:
+      "Which combat achievement tasks the player has completed, as a sorted array of task ids; /v2/combat-achievements names them (tier, monster, description). Use it to check specific tasks, e.g. the ones an unlock with no collection log slot depends on. From account sync, so absent for a player who has never synced. Not part of include=all; ask for it by name.",
+  },
+  {
     key: "quests",
     cost: 20,
     category: "Progress",
     summary:
-      "Every quest and miniquest by name with its state (not started, in progress, finished), in the in-game order, plus counts by state, quest points and the quest cape. The list comes from account sync, so it is empty for a player who has not synced.",
+      "Every quest and miniquest by name with its state (not started, in progress, finished), in the in-game order, plus counts by state, quest points and the quest cape. The list comes from account sync, so it is empty for a player who has not synced. quest_points is the highest of the game's own count (sent with account sync), quest-completion notifications and the finished quests summed at the wiki's per-quest values; quest_points_source says which (game, notification or quest_list).",
   },
   {
     key: "diaries",
     cost: 8,
     category: "Progress",
-    summary: "Achievement diary tasks completed, per area and tier.",
+    summary:
+      "Achievement diary progress per area, in the game's area order (0 Karamja, 1 Ardougne, 2 Falador, 3 Fremennik, 4 Kandarin, 5 Desert, 6 Lumbridge & Draynor, 7 Morytania, 8 Varrock, 9 Wilderness, 10 Western Provinces, 11 Kourend & Kebos). list gives each area's name and every tier (Easy to Elite) with tasks completed, the tier's total and whether it is complete; tiers_complete, updated_at and synced_at summarise it. areas keeps the original bare {area_id: {tier: completed}} map.",
   },
   {
     key: "points",
@@ -238,6 +246,16 @@ export const ENDPOINTS: ApiEndpoint[] = [
     auth: true,
     example: `curl -H "Authorization: Bearer $DT_API_KEY" \\
   "${API_BASE}/collection-log"`,
+  },
+  {
+    method: "GET",
+    path: "/v2/combat-achievements",
+    title: msg("Combat achievement tasks"),
+    summary:
+      msg("Every combat achievement task: id, name, description, tier, points, monster and type, plus a count per tier. The ids in the ca_tasks section are the keys here. Read from the game cache; game data, not player data, so any valid key may read it. Flat cost of 20; it only changes when new tasks are released, so fetch it once and cache it."),
+    auth: true,
+    example: `curl -H "Authorization: Bearer $DT_API_KEY" \\
+  "${API_BASE}/combat-achievements"`,
   },
   {
     method: "GET",

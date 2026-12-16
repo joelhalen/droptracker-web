@@ -8,7 +8,10 @@ import {
   putApiKeyTier,
   updateApiKey,
 } from "@/app/(site)/(admin)/admin/api-keys/actions";
+import Link from "next/link";
+import type { Route } from "next";
 import { Alert, Card } from "@/components/ui";
+import { compact, duration, errorRate, pct } from "@/lib/api-usage-format";
 
 /**
  * Staff surface for the external Data API (v2).
@@ -136,8 +139,6 @@ export function ApiKeysManager({
           )
         }
       />
-
-      <UsagePanel usage={usage} />
 
       <section>
         <h2 className="text-osrs-gold mb-1 text-lg font-semibold">Keys</h2>
@@ -384,7 +385,7 @@ function MintForm({
   );
 }
 
-function KeyCard({
+export function KeyCard({
   apiKey,
   tiers,
   usage,
@@ -430,18 +431,34 @@ function KeyCard({
           )}
           {apiKey.can_adjust_points && <span className="text-sky-300">adjusts points</span>}
           <span>used {ago(apiKey.last_used_at)}</span>
+          <Link
+            href={`/admin/api-keys/${apiKey.id}` as Route}
+            className="hover:text-osrs-gold-bright underline"
+          >
+            Usage &amp; failures
+          </Link>
         </div>
       </div>
 
       {usage && (
         <div className="text-osrs-parchment-dark/70 mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs">
-          <span>{num(usage.requests)} requests</span>
-          <span>{num(usage.cost)} cost</span>
-          <span>avg {usage.avg_ms ?? "—"}ms</span>
-          <span>peak {num(usage.max_ms)}ms</span>
-          {usage.errors > 0 && <span className="text-amber-300">{usage.errors} errors</span>}
+          <span>{compact(usage.requests)} requests</span>
+          <span>
+            {compact(usage.cost)} cost ({pct(usage.cost_share)})
+          </span>
+          <span>{pct(usage.time_share)} of server time</span>
+          <span>avg {duration(usage.avg_ms)}</span>
+          <span>peak {duration(usage.max_ms)}</span>
+          <span className={usage.errors > 0 ? "text-amber-300" : undefined}>
+            {errorRate(usage.errors, usage.requests)} errors
+          </span>
           {usage.limited > 0 && (
-            <span className="text-amber-300">{usage.limited} rate-limited</span>
+            <span className="text-amber-300">{num(usage.limited)} rate-limited</span>
+          )}
+          {usage.top_endpoints[0] && (
+            <span>
+              mostly <code>{usage.top_endpoints[0].endpoint}</code>
+            </span>
           )}
         </div>
       )}
@@ -708,54 +725,6 @@ function TierEditor({
           </div>
         </Card>
       </div>
-    </section>
-  );
-}
-
-function UsagePanel({ usage }: { usage: ApiUsageWindow }) {
-  if (!usage.available) {
-    return (
-      <Alert variant="info">
-        Usage metering is unavailable (Redis unreachable). Keys still work — only these counters
-        are missing, so an empty table here does not mean nobody is calling.
-      </Alert>
-    );
-  }
-  const totals = usage.totals ?? {};
-  const endpoints = Object.entries(usage.endpoints ?? {}).slice(0, 6);
-
-  return (
-    <section>
-      <h2 className="text-osrs-gold mb-1 text-lg font-semibold">
-        Usage — last {usage.hours}h
-      </h2>
-      <div className="grid gap-3 sm:grid-cols-4">
-        {[
-          ["Requests", totals.requests],
-          ["Cost units", totals.cost],
-          ["Avg latency", totals.avg_ms],
-          ["Rate-limited", totals.limited],
-        ].map(([label, value]) => (
-          <Card key={String(label)}>
-            <div className="text-osrs-parchment-dark/60 text-xs">{label}</div>
-            <div className="text-osrs-gold text-xl font-semibold tabular-nums">
-              {num(typeof value === "number" ? value : undefined)}
-              {label === "Avg latency" && typeof value === "number" ? "ms" : ""}
-            </div>
-          </Card>
-        ))}
-      </div>
-      {endpoints.length > 0 && (
-        <p className="text-osrs-parchment-dark/60 mt-2 text-xs">
-          Busiest:{" "}
-          {endpoints.map(([name, count], i) => (
-            <span key={name}>
-              {i > 0 && ", "}
-              <code>{name}</code> {num(count)}
-            </span>
-          ))}
-        </p>
-      )}
     </section>
   );
 }

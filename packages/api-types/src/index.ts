@@ -3908,6 +3908,28 @@ export const DiscordRelayLogSchema = z.object({
 });
 export type DiscordRelayLog = z.infer<typeof DiscordRelayLogSchema>;
 
+/** One endpoint's share of a usage window: how often, what it cost, how slow.
+ *  `duration_ms` excludes long-polls (relay_messages), whose wait is `held_ms`. */
+export const ApiEndpointStatSchema = z.object({
+  requests: z.number().int().default(0),
+  cost: z.number().int().default(0),
+  duration_ms: z.number().int().default(0),
+  avg_ms: z.number().optional(),
+});
+export type ApiEndpointStat = z.infer<typeof ApiEndpointStatSchema>;
+
+/** One hour (or minute) of platform or key traffic. */
+export const ApiUsagePointSchema = z.object({
+  hour: z.number().int().optional(),
+  minute: z.number().int().optional(),
+  requests: z.number().int().default(0),
+  cost: z.number().int().default(0),
+  duration_ms: z.number().int().default(0),
+  errors: z.number().int().default(0),
+  limited: z.number().int().default(0),
+});
+export type ApiUsagePoint = z.infer<typeof ApiUsagePointSchema>;
+
 /** One key's spend over the usage window. */
 export const ApiKeyUsageSchema = z.object({
   key_id: z.number().int(),
@@ -3925,8 +3947,52 @@ export const ApiKeyUsageSchema = z.object({
   owner_type: z.enum(ApiKeyScopes).optional(),
   group_id: z.number().int().nullable().optional(),
   owner_user_id: z.number().int().nullable().optional(),
+  // Usage detail (ticket #574 follow-up). All optional so an older backend
+  // still parses.
+  held_ms: z.number().int().default(0),
+  owner_id: z.number().int().nullable().optional(),
+  owner_name: z.string().nullable().optional(),
+  state: z.enum(ApiKeyStates).optional(),
+  error_rate: z.number().optional(),
+  cost_share: z.number().default(0),
+  time_share: z.number().default(0),
+  codes: z.record(z.string(), z.number()).default({}),
+  sections: z.record(z.string(), z.number()).default({}),
+  top_endpoints: z
+    .object({ endpoint: z.string() })
+    .merge(ApiEndpointStatSchema)
+    .array()
+    .default([]),
 });
 export type ApiKeyUsage = z.infer<typeof ApiKeyUsageSchema>;
+
+/** A group's (or user's) keys summed: key-hopping does not hide spend. */
+export const ApiOwnerUsageSchema = z.object({
+  owner_type: z.enum(ApiKeyScopes).nullable(),
+  owner_id: z.number().int().nullable(),
+  owner_name: z.string().nullable().optional(),
+  key_ids: z.number().int().array().default([]),
+  requests: z.number().int().default(0),
+  cost: z.number().int().default(0),
+  duration_ms: z.number().int().default(0),
+  errors: z.number().int().default(0),
+  limited: z.number().int().default(0),
+  slow: z.number().int().default(0),
+  avg_ms: z.number().optional(),
+  cost_share: z.number().default(0),
+  time_share: z.number().default(0),
+  endpoints: z.record(z.string(), z.number()).default({}),
+});
+export type ApiOwnerUsage = z.infer<typeof ApiOwnerUsageSchema>;
+
+/** A key named by unauthenticated calls — typically revoked but still calling. */
+export const ApiUnauthKeySchema = z.object({
+  key_id: z.number().int(),
+  count: z.number().int(),
+  label: z.string().nullable().optional(),
+  state: z.string(),
+});
+export type ApiUnauthKey = z.infer<typeof ApiUnauthKeySchema>;
 
 export const ApiUsageWindowSchema = z.object({
   /** False when Redis is unreachable — the dashboard says so rather than
@@ -3937,8 +4003,66 @@ export const ApiUsageWindowSchema = z.object({
   endpoints: z.record(z.string(), z.number()).default({}),
   statuses: z.record(z.string(), z.number()).default({}),
   keys: ApiKeyUsageSchema.array().default([]),
+  endpoint_stats: z.record(z.string(), ApiEndpointStatSchema).default({}),
+  codes: z.record(z.string(), z.number()).default({}),
+  sections: z.record(z.string(), z.number()).default({}),
+  series: ApiUsagePointSchema.array().default([]),
+  minutes: ApiUsagePointSchema.array().default([]),
+  unauthenticated: z.record(z.string(), z.number()).default({}),
+  owners: ApiOwnerUsageSchema.array().default([]),
+  unauthenticated_keys: ApiUnauthKeySchema.array().default([]),
 });
 export type ApiUsageWindow = z.infer<typeof ApiUsageWindowSchema>;
+
+/** One failed Data API request. Never carries the token; `key_id` is the key
+ *  the token claimed when the request was refused at authentication. */
+export const ApiFailureSchema = z.object({
+  ts: z.number().int(),
+  key_id: z.number().int().nullable().optional(),
+  label: z.string().nullable().optional(),
+  authenticated: z.boolean().default(false),
+  auth_reason: z.string().nullable().optional(),
+  method: z.string().default("GET"),
+  path: z.string().default(""),
+  query: z.string().nullable().optional(),
+  endpoint: z.string().nullable().optional(),
+  status: z.number().int(),
+  error: z.string().nullable().optional(),
+  detail: z.string().nullable().optional(),
+  ms: z.number().default(0),
+  user_agent: z.string().nullable().optional(),
+});
+export type ApiFailure = z.infer<typeof ApiFailureSchema>;
+
+export const ApiFailuresSchema = z.object({ failures: ApiFailureSchema.array().default([]) });
+
+/** Effective limits: per-key override, else the tier's value. */
+export const ApiKeyLimitsSchema = z.object({
+  requests_per_min: z.number().int(),
+  cost_units_per_min: z.number().int(),
+  requests_per_day: z.number().int(),
+  max_concurrency: z.number().int(),
+});
+
+/** One key in full, for /admin/api-keys/[id]. */
+export const ApiKeyUsageDetailSchema = z.object({
+  available: z.boolean(),
+  hours: z.number().int(),
+  key: ApiKeySchema.extend({
+    owner_id: z.number().int().nullable().optional(),
+    owner_name: z.string().nullable().optional(),
+    limits: ApiKeyLimitsSchema.partial().nullable().optional(),
+  }),
+  totals: z.record(z.string(), z.number()).default({}),
+  series: ApiUsagePointSchema.array().default([]),
+  endpoints: z.record(z.string(), ApiEndpointStatSchema).default({}),
+  sections: z.record(z.string(), z.number()).default({}),
+  statuses: z.record(z.string(), z.number()).default({}),
+  codes: z.record(z.string(), z.number()).default({}),
+  failures: ApiFailureSchema.array().default([]),
+  owner_keys: ApiKeySchema.array().default([]),
+});
+export type ApiKeyUsageDetail = z.infer<typeof ApiKeyUsageDetailSchema>;
 
 /** The payload of a claimed one-time key link. Shown once, never refetchable. */
 export const ApiKeyRevealResultSchema = z.object({
@@ -6753,6 +6877,9 @@ export const EventMessageConfigSchema = z.object({
     show_tasks: z.boolean(),
     /** Post the event lootboard (loot, KC and EHE per player) under the board. */
     lootboard: z.boolean().default(true),
+    /** Attach the board picture (bingo grid, board-game map, SOTW/BOTW
+     * standings table) to the live board and the start/end posts. */
+    board_image: z.boolean().default(true),
   }),
 });
 export type EventMessageConfig = z.infer<typeof EventMessageConfigSchema>;
