@@ -135,6 +135,26 @@ export const MyWrappedSchema = z.object({
 });
 export type MyWrapped = z.infer<typeof MyWrappedSchema>;
 
+export const WRAPPED_MEDIA_KINDS = ["video", "gif"] as const;
+export type WrappedMediaKind = (typeof WRAPPED_MEDIA_KINDS)[number];
+
+const MediaEntry = z.object({
+  status: z.enum(["queued", "rendering", "done", "failed"]),
+  url: z.string().nullable().optional(),
+});
+export type WrappedMediaEntry = z.infer<typeof MediaEntry>;
+
+export const WrappedMediaSchema = z.object({
+  media: z.object({ video: MediaEntry.optional(), gif: MediaEntry.optional() }),
+  can_request: z.boolean(),
+});
+export type WrappedMedia = z.infer<typeof WrappedMediaSchema>;
+
+/** Still worth asking the server about: it will change by itself. */
+export function mediaPending(media: WrappedMedia["media"]): boolean {
+  return Object.values(media).some((m) => m && (m.status === "queued" || m.status === "rendering"));
+}
+
 /** How long each slide stays up in the web story (ms). Slides with more to
  *  read get longer. The capture reel uses the same numbers, so the video
  *  paces exactly like the story. */

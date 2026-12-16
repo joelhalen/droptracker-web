@@ -42,7 +42,14 @@ import {
 
 type Mode = "live" | "capture";
 
-type SlideProps = { w: Wrapped; f: WrappedFacts; t: number; mode: Mode };
+type SlideProps = {
+  w: Wrapped;
+  f: WrappedFacts;
+  t: number;
+  mode: Mode;
+  /** Live-only controls the closing slide shows in place of its footer. */
+  extra?: React.ReactNode;
+};
 
 declare global {
   interface Window {
@@ -810,7 +817,7 @@ function Persona({ f, t }: SlideProps) {
   );
 }
 
-function Summary({ w, f, t }: SlideProps) {
+function Summary({ w, f, t, extra }: SlideProps) {
   const rows: [string, string][] = [];
   rows.push(["Loot", `${formatGp(f.loot.total)} GP`]);
   if (f.rank) rows.push(["Rank", `Top ${f.rank.top_percent}%`]);
@@ -836,15 +843,28 @@ function Summary({ w, f, t }: SlideProps) {
         {rows.map(([k, v], i) => (
           <Rise key={k} t={t} at={500 + i * 250}>
             <div style={{ display: "flex", justifyContent: "space-between", gap: cq(3), fontSize: cq(4.4) }}>
-              <span style={{ color: MUTED }}>{k}</span>
+              <span style={{ color: MUTED, whiteSpace: "nowrap" }}>{k}</span>
               <span style={{ fontWeight: 700, textAlign: "right" }}>{v}</span>
             </div>
           </Rise>
         ))}
       </div>
-      <Rise t={t} at={2800} style={{ marginTop: cq(5) }}>
-        <Line size={3.6}>droptracker.io</Line>
-      </Rise>
+      {extra ? (
+        <Rise t={t} at={1600} style={{ marginTop: cq(5), width: "100%", position: "relative", zIndex: 4 }}>
+          {/* Taps here must not change slide. */}
+          <div
+            style={{ pointerEvents: "auto" }}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => e.stopPropagation()}
+          >
+            {extra}
+          </div>
+        </Rise>
+      ) : (
+        <Rise t={t} at={2800} style={{ marginTop: cq(5) }}>
+          <Line size={3.6}>droptracker.io</Line>
+        </Rise>
+      )}
     </Center>
   );
 }
@@ -853,7 +873,10 @@ function Center({ children }: { children: React.ReactNode }) {
   return (
     <div
       style={{
+        // pointer-events none: taps fall through to the tap zones; only the
+        // closing slide's controls take them back (see `extra`).
         position: "relative", zIndex: 1, height: "100%", display: "flex", flexDirection: "column",
+        pointerEvents: "none",
         alignItems: "center", justifyContent: "center", textAlign: "center", padding: `${cq(14)} ${cq(8)} ${cq(10)}`,
       }}
     >
@@ -901,6 +924,7 @@ export function WrappedStory({
   initialSlide = 0,
   width,
   onClose,
+  endActions,
 }: {
   wrapped: Wrapped;
   mode?: Mode;
@@ -908,6 +932,8 @@ export function WrappedStory({
   /** Fixed frame width in px (capture). Live mode fills the viewport. */
   width?: number;
   onClose?: () => void;
+  /** Live only: shown on the closing slide (the video and GIF controls). */
+  endActions?: React.ReactNode;
 }) {
   const kinds = useMemo(() => storyKinds(wrapped), [wrapped]);
   const durations = useMemo(() => kinds.map(slideMs), [kinds]);
@@ -1004,6 +1030,8 @@ export function WrappedStory({
       : { width: "min(100vw, calc(100dvh * 9 / 16))", maxHeight: "100dvh" }),
   };
 
+  const hasExtra = mode === "live" && kinds[index] === "summary" && endActions != null;
+
   return (
     <div ref={frameRef} style={frameStyle} className="font-sans">
       <Embers t={mode === "live" && reduced ? 0 : t + index * 3000} seed={index} />
@@ -1036,11 +1064,22 @@ export function WrappedStory({
         ) : null}
       </div>
 
-      {Renderer ? <Renderer w={wrapped} f={wrapped.facts} t={shownT} mode={mode} /> : null}
+      {Renderer ? (
+        <Renderer
+          w={wrapped}
+          f={wrapped.facts}
+          t={shownT}
+          mode={mode}
+          extra={hasExtra ? endActions : undefined}
+        />
+      ) : null}
 
       {mode === "live" ? (
         <div
-          style={{ position: "absolute", inset: 0, zIndex: 2, display: "flex" }}
+          // Normally above the slide, so a tap anywhere moves on. With
+          // controls on the closing slide it goes underneath: the slide passes
+          // taps through (pointer-events none) except on its controls.
+          style={{ position: "absolute", inset: 0, zIndex: hasExtra ? 0 : 2, display: "flex" }}
           onPointerDown={() => setPaused(true)}
           onPointerUp={() => setPaused(false)}
           onPointerLeave={() => setPaused(false)}

@@ -1,6 +1,14 @@
 /** Year-end Wrapped reads (disc web_api/routes/wrapped.py). */
-import { WrappedSchema, MyWrappedSchema, type Wrapped, type MyWrapped } from "../wrapped";
-import { ApiError, apiGet } from "./_client";
+import {
+  WrappedSchema,
+  MyWrappedSchema,
+  WrappedMediaSchema,
+  type Wrapped,
+  type MyWrapped,
+  type WrappedMedia,
+  type WrappedMediaKind,
+} from "../wrapped";
+import { ApiError, apiGet, apiSend } from "./_client";
 
 export const wrappedApi = {
   /**
@@ -38,5 +46,25 @@ export const wrappedApi = {
       if (err instanceof ApiError && (err.status === 404 || err.status === 401)) return null;
       throw err;
     }
+  },
+
+  /** The story's GIF and video: made, on the way, or askable. */
+  async wrappedMedia(year: number, playerId: number): Promise<WrappedMedia | null> {
+    try {
+      return WrappedMediaSchema.parse(
+        await apiGet(`/wrapped/${year}/players/${playerId}/media`, { authed: true, revalidate: 0 }),
+      );
+    } catch (err) {
+      if (err instanceof ApiError && (err.status === 404 || err.status === 401)) return null;
+      throw err;
+    }
+  },
+
+  /** Ask for the GIF or video. Throws ApiError with the backend's wording. */
+  async requestWrappedMedia(year: number, playerId: number, kind: WrappedMediaKind) {
+    const out = (await apiSend("POST", `/wrapped/${year}/players/${playerId}/media/${kind}`, {})) as {
+      media?: unknown;
+    };
+    return WrappedMediaSchema.shape.media.parse(out?.media ?? {});
   },
 };

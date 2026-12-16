@@ -19,5 +19,6 @@ export default async function WrappedPlayerPage({ params }: { params: Params }) 
   if (!Number.isInteger(y) || !Number.isInteger(pid)) notFound();
   const wrapped = await api.wrapped(y, pid);
   if (!wrapped) notFound();
-  return <WrappedStoryPage wrapped={wrapped} />;
+  const media = await api.wrappedMedia(y, pid);
+  return <WrappedStoryPage wrapped={wrapped} media={media} />;
 }

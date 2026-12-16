@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { captureAllowed, captureSignature } from "../lib/wrapped-capture";
 import {
   WrappedSchema,
   countUp,
@@ -82,4 +83,27 @@ test("no visible copy helper produces an em dash", () => {
   ]) {
     assert.ok(!s.includes("—"), s);
   }
+});
+
+// The same vector is asserted in disc tests/unit/test_wrapped_media.py: the
+// API mints this signature and this page checks it, in two languages.
+const VECTOR = "1c8b546784062dcdcfc4fcf97ee76f58b83f275f94553f8496bcda20f6ebba27";
+
+test("capture signature matches the Python minter", () => {
+  assert.equal(captureSignature("tok", 6959, 2026, 2_000_000_000), VECTOR);
+});
+
+test("capture page: token, signed URL, expiry and scope", () => {
+  const now = 1_900_000_000;
+  assert.equal(captureAllowed("tok", { k: "tok" }, 6959, 2026, now), true);
+  assert.equal(captureAllowed("tok", { k: "nope" }, 6959, 2026, now), false);
+  assert.equal(captureAllowed("", { k: "" }, 6959, 2026, now), false);
+  const signed = { exp: "2000000000", sig: VECTOR };
+  assert.equal(captureAllowed("tok", signed, 6959, 2026, now), true);
+  // Another player's or another year's story is not covered.
+  assert.equal(captureAllowed("tok", signed, 6960, 2026, now), false);
+  assert.equal(captureAllowed("tok", signed, 6959, 2025, now), false);
+  // Expired.
+  assert.equal(captureAllowed("tok", signed, 6959, 2026, 2_000_000_001), false);
+  assert.equal(captureAllowed("tok", { exp: "2000000000" }, 6959, 2026, now), false);
 });
