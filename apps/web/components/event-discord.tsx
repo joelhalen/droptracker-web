@@ -1545,6 +1545,12 @@ export function EventDiscordSettings({
               checked={messages.leaderboard.lootboard}
               onChange={(v) => patchLeaderboard({ lootboard: v })}
             />
+            <ToggleRow
+              label={t("Attach the board picture")}
+              hint={t("The bingo grid, game board or race standings image shown on the live board and the start and end posts. Off posts the text standings only.")}
+              checked={messages.leaderboard.board_image}
+              onChange={(v) => patchLeaderboard({ board_image: v })}
+            />
           </div>
         </CollapsibleSection>
       )}

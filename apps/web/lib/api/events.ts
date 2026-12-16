@@ -734,6 +734,24 @@ export const eventsApi = {
     );
   },
 
+  /** Raise one bonus rule's per-player cap on a running race, or switch it to
+   * "No limit" (ticket #581). The backend only lets a cap go up — lowering it
+   * would take back points players already hold — and keeps every other
+   * competition setting locked. */
+  async raiseCompetitionRuleCap(
+    eventId: number,
+    ruleId: number,
+    change: { max_awards?: number; unlimited?: true },
+  ): Promise<EventDetail> {
+    return withFallback(
+      async () =>
+        EventDetailSchema.parse(
+          await apiSend("PATCH", `/events/${eventId}/competition/rules/${ruleId}`, change),
+        ),
+      () => mockEvent(eventId),
+    );
+  },
+
 
   /** Loot Sweep hover card: per-team receipt ledger (who/when/points/proof)
    * for ONE item of a set. Fetched lazily the first time a cell's card opens. */

@@ -1761,6 +1761,25 @@ export async function createWomCompetitionForEvent(
   }
 }
 
+/** Raise a bonus rule's per-player cap (or switch on "No limit") while the
+ * race runs — the one competition edit allowed after the start. */
+export async function raiseCompetitionRuleCap(
+  groupId: EventGroupId,
+  eventId: number,
+  ruleId: number,
+  change: { max_awards?: number; unlimited?: true },
+) {
+  await assertCanManageEvent(groupId);
+  try {
+    const event = await api.raiseCompetitionRuleCap(eventId, ruleId, change);
+    revalidatePath(eventAdminPath(groupId, eventId));
+    return { ok: true as const, event };
+  } catch (err) {
+    if (err instanceof ApiError) return { ok: false as const, message: err.message };
+    throw err;
+  }
+}
+
 /** The live competition standings (admin surfaces; public pages read it
  * directly in their server components). */
 export async function fetchEventCompetition(groupId: EventGroupId, eventId: number) {
