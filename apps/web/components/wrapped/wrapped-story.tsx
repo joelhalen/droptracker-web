@@ -82,6 +82,13 @@ const DEFAULT_THEME: [string, string] = ["#10120e", "#2a2f22"];
 const GOLD = "#f0c75e";
 const MUTED = "rgba(255,255,255,0.68)";
 
+
+/** "Top 0%" reads as a mistake: the best players show as top 0.1%. */
+function topPercent(p: number): string {
+  if (p < 0.1) return "0.1";
+  return p < 10 ? String(Math.round(p * 10) / 10) : String(Math.round(p));
+}
+
 function cq(n: number): string {
   return `${n}cqw`;
 }
@@ -246,7 +253,7 @@ function TotalLoot({ f, t }: SlideProps) {
       </Rise>
       {rank ? (
         <Rise t={t} at={3300} style={{ marginTop: cq(6) }}>
-          <Big size={9}>Top {rank.top_percent}%</Big>
+          <Big size={9}>Top {topPercent(rank.top_percent)}%</Big>
           <Line>
             #{rank.position.toLocaleString()} of {rank.of.toLocaleString()} players
           </Line>
@@ -820,7 +827,7 @@ function Persona({ f, t }: SlideProps) {
 function Summary({ w, f, t, extra }: SlideProps) {
   const rows: [string, string][] = [];
   rows.push(["Loot", `${formatGp(f.loot.total)} GP`]);
-  if (f.rank) rows.push(["Rank", `Top ${f.rank.top_percent}%`]);
+  if (f.rank) rows.push(["Rank", `Top ${topPercent(f.rank.top_percent)}%`]);
   if (f.loot.biggest_drop?.item_name) rows.push(["Biggest drop", f.loot.biggest_drop.item_name]);
   if (f.luck?.percentile != null) rows.push(["Luck", `${Math.round(f.luck.percentile)}th percentile`]);
   const pets = (f.milestones?.pets as unknown[] | undefined)?.length;
