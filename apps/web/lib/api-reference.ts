@@ -102,7 +102,7 @@ export const SECTIONS: ApiSection[] = [
     key: "points",
     cost: 8,
     category: "Progress",
-    summary: "Lifetime DropTracker points earned.",
+    summary: "Lifetime DropTracker points earned. These are the site's own points, not a clan's points: for those use /v2/groups/{group_id}/points.",
   },
   {
     key: "badges",
@@ -318,6 +318,22 @@ export const ENDPOINTS: ApiEndpoint[] = [
     ],
     example: `curl -H "Authorization: Bearer $DT_API_KEY" \\
   "${API_BASE}/groups/7/events?status=upcoming,active"`,
+  },
+  {
+    method: "GET",
+    path: "/v2/groups/{group_id}/points",
+    title: msg("A group's clan points"),
+    summary:
+      msg("The group's clan points board, ranked, exactly as its points leaderboard on the site shows it: current members only, manual adjustments included, and a Discord user's accounts added together when the clan combines them. Each row has its rank, points, the account it is shown under (player_id and rsn) and every account behind the total. Hidden players are left out but keep their rank, so ranks can skip a number. A group key reads its own board; a global key reads it only when the clan's board is public. Flat cost of 10; cache it for a minute."),
+    auth: true,
+    params: [
+      { name: "period", default: "all", description: "`all`, `month`, `week`, `day`, a month `YYYYMM`, a day `YYYYMMDD`, an ISO week `YYYYwWW`, or `season:<id>`." },
+      { name: "limit", default: "100", description: "Rows per page. Maximum 500." },
+      { name: "page", default: "1", description: "Which page. `pages` and `total` say how many there are." },
+      { name: "player", description: "An RSN or player id. Returns only that player's row as `entry` (null when they have no points in the period)." },
+    ],
+    example: `curl -H "Authorization: Bearer $DT_API_KEY" \\
+  "${API_BASE}/groups/7/points?period=all&limit=500"`,
   },
 ];
 

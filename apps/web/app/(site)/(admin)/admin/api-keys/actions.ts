@@ -37,6 +37,7 @@ export async function mintApiKey(input: {
   deliver_to_user_id?: number | null;
   can_submit?: boolean;
   submit_preapproved?: boolean;
+  can_adjust_points?: boolean;
 }): Promise<Result<ApiKey>> {
   await requireSuperadmin(PATH);
   try {

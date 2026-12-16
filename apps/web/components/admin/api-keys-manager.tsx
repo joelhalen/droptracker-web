@@ -211,6 +211,7 @@ function MintForm({
     deliver_to_user_id?: number | null;
     can_submit?: boolean;
     submit_preapproved?: boolean;
+    can_adjust_points?: boolean;
   }) => void;
 }) {
   const [ownerKind, setOwnerKind] = useState<"group" | "user" | "global">("group");
@@ -218,6 +219,8 @@ function MintForm({
   const [canSubmit, setCanSubmit] = useState(false);
   const [preapproved, setPreapproved] = useState(false);
   const submitting = ownerKind === "group" && canSubmit;
+  // Clan points writes (ticket #591): group keys only, off by default.
+  const [canAdjustPoints, setCanAdjustPoints] = useState(false);
   const [ownerId, setOwnerId] = useState("");
   const [label, setLabel] = useState("");
   const [tier, setTier] = useState(tiers[0]?.tier_key ?? "standard");
@@ -338,6 +341,15 @@ function MintForm({
             Pre-approved: the group reviews what it sends, so its submissions skip the
             group&apos;s review and count like plugin entries on its events
           </label>
+          <label className="text-osrs-parchment-dark/70 flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={canAdjustPoints}
+              onChange={(e) => setCanAdjustPoints(e.target.checked)}
+            />
+            Can add and remove this group&apos;s clan points
+            (POST /v2/groups/&#123;id&#125;/points/adjustments)
+          </label>
         </div>
       )}
       <button
@@ -357,6 +369,9 @@ function MintForm({
                   deliver_link: deliver,
                   ...(submitting
                     ? { can_submit: true, submit_preapproved: preapproved }
+                    : {}),
+                  ...(ownerKind === "group" && canAdjustPoints
+                    ? { can_adjust_points: true }
                     : {}),
                 },
           )
@@ -413,6 +428,7 @@ function KeyCard({
               {apiKey.submit_preapproved ? "submits, pre-approved" : "submits"}
             </span>
           )}
+          {apiKey.can_adjust_points && <span className="text-sky-300">adjusts points</span>}
           <span>used {ago(apiKey.last_used_at)}</span>
         </div>
       </div>
@@ -477,6 +493,18 @@ function KeyCard({
               Remove submit access
             </button>
           </>
+        )}
+
+        {apiKey.can_adjust_points && (
+          <button
+            type="button"
+            disabled={pending}
+            title="Points access can only be granted when a key is created."
+            onClick={() => onChange({ can_adjust_points: false })}
+            className="rounded border border-white/15 px-2 py-1 text-xs hover:bg-white/10 disabled:opacity-40"
+          >
+            Remove points access
+          </button>
         )}
 
         <button

@@ -263,6 +263,8 @@ export const adminApi = {
     can_submit?: boolean;
     /** With can_submit: the group already reviews what it sends. */
     submit_preapproved?: boolean;
+    /** Group keys only: may adjust the group's clan points (ticket #591). */
+    can_adjust_points?: boolean;
   }): Promise<ApiKey> {
     return ApiKeySchema.parse(await apiSend("POST", `/admin/api-keys`, input));
   },

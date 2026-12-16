@@ -3750,6 +3750,10 @@ export const ApiKeySchema = z.object({
   /** The group already reviews what this key sends: no manual-submission
    *  review for that group, plugin-level trust on its events. */
   submit_preapproved: z.boolean().default(false),
+  /** May add/remove the group's clan points via
+   *  POST /v2/groups/{id}/points/adjustments (ticket #591). Group keys only,
+   *  granted at mint; defaulted for older backends. */
+  can_adjust_points: z.boolean().default(false),
   /** Present on the mint response ONLY, and never again. */
   token: z.string().optional(),
   warning: z.string().optional(),

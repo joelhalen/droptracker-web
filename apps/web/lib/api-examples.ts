@@ -40,6 +40,7 @@ const ENDPOINT_EXAMPLES: Record<string, string> = {
   "/v2/players/{id_or_name}": "player",
   "/v2/groups/{group_id}/players": "roster",
   "/v2/groups/{group_id}/events": "group_events",
+  "/v2/groups/{group_id}/points": "group_points",
 };
 
 export function example(id: string): ApiExample | null {
