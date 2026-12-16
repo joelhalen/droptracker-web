@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { plainTextChoice } from "@droptracker/api-types";
 import { api } from "@/lib/api";
-import { getUser, requireGroupAdminPage } from "@/lib/auth";
+import { getUser, requireGroupPermissionPage } from "@/lib/auth";
 import { FeatureGate } from "@/components/feature-gate";
 import { EmbedEditor } from "@/components/embed-editor";
 import { FooterEditor } from "@/components/footer-editor";
@@ -34,7 +34,7 @@ export default async function GroupEmbedsPage({
   const [{ id }, { tab }] = await Promise.all([params, searchParams]);
   const groupId = Number(id);
   if (!Number.isFinite(groupId)) notFound();
-  await requireGroupAdminPage(groupId); // web64a: event managers only reach Events
+  await requireGroupPermissionPage(groupId, "settings.edit");
   const t = await getT();
 
   const eventsTab = tab === "events";

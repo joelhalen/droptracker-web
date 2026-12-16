@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { MeSchema, type Me } from "@droptracker/api-types";
-import { groupManageLink } from "../lib/auth";
+import { groupManageLink, groupPermissions, hasGroupPermission } from "../lib/auth";
+import { forbiddenCopy } from "../lib/forbidden-copy";
 
 /** A signed-in, non-staff user; `groups` is the only thing under test. */
 function me(groups: Me["groups"], overrides: Partial<Me> = {}): Me {
@@ -57,4 +58,52 @@ test("superadmins manage every group, even ones they are not in", () => {
     href: "/groups/101/admin",
     label: "Manage group",
   });
+});
+
+// suggestion #275: custom group roles.
+
+test("a role holder lands on the first page their permissions open", () => {
+  const staff = me([
+    { id: 101, name: "Clan", role: "member", can_manage_events: false, permissions: ["bank.view", "members.view"] },
+  ]);
+  assert.deepEqual(groupManageLink(staff, 101), {
+    href: "/groups/101/members",
+    label: "Manage group",
+  });
+});
+
+test("an event-manager role that also posts announcements is still sent to Events", () => {
+  const manager = me([
+    {
+      id: 101,
+      name: "Clan",
+      role: "member",
+      can_manage_events: true,
+      permissions: ["events.manage", "announcements.post"],
+    },
+  ]);
+  assert.deepEqual(groupManageLink(manager, 101), {
+    href: "/groups/101/events",
+    label: "Manage events",
+  });
+  assert.equal(hasGroupPermission(manager, 101, "events.manage"), true);
+});
+
+test("admins hold the whole catalog; members hold only their roles", () => {
+  const admin = me([{ id: 101, name: "Clan", role: "admin", can_manage_events: true }]);
+  assert.equal(hasGroupPermission(admin, 101, "roles.manage"), true);
+  const staff = me([
+    { id: 101, name: "Clan", role: "member", can_manage_events: false, permissions: ["bank.view"] },
+  ]);
+  assert.equal(hasGroupPermission(staff, 101, "bank.view"), true);
+  assert.equal(hasGroupPermission(staff, 101, "bank.manage"), false);
+  assert.equal(groupPermissions(staff, 7).size, 0);
+});
+
+test("a role holder on a page outside their role is pointed at their own pages", () => {
+  const staff = me([
+    { id: 101, name: "Clan", role: "member", can_manage_events: false, permissions: ["bank.view"] },
+  ]);
+  const copy = forbiddenCopy("/groups/101/settings", staff);
+  assert.equal(copy.back?.href, "/groups/101/bank");
 });

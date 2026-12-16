@@ -1166,6 +1166,10 @@ export const MeSchema = z.object({
          * OR a granted event-manager) without necessarily being a group admin.
          * Drives canManageEvents; a pure manager has role "member" + this true. */
         can_manage_events: z.boolean().default(false),
+        /** suggestion #275: the group permissions the user holds here (the
+         * whole catalog for admins). Drives which admin tabs and pages show;
+         * the backend checks every request itself. */
+        permissions: z.array(z.string()).optional(),
         /** web86a: the group's single owner. Three-valued on purpose —
          * `undefined` means the viewer doesn't administer this group and isn't
          * told; `null` means the group genuinely has NO owner (the migration

@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { requireGroupAdminPage } from "@/lib/auth";
+import { requireGroupPermissionPage } from "@/lib/auth";
 import { api } from "@/lib/api";
 import { PointsManager } from "@/components/points-manager";
 import { getT } from "@/lib/i18n/server";
@@ -14,7 +14,7 @@ export async function generateMetadata() {
 export default async function GroupPointsPage({ params }: { params: Params }) {
   const { id } = await params;
   const groupId = Number(id);
-  await requireGroupAdminPage(groupId); // web64a: event managers only reach Events
+  await requireGroupPermissionPage(groupId, "points.manage");
   if (!Number.isFinite(groupId)) notFound();
 
   // Layout guards admin access. Reads work without the entitlement so a lapsed

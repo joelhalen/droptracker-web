@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { requireGroupAdminPage } from "@/lib/auth";
+import { requireGroupPermissionPage } from "@/lib/auth";
 import { api } from "@/lib/api";
 import { GroupBankManager } from "@/components/group-bank-manager";
 import { rich } from "@/lib/i18n";
@@ -13,7 +13,7 @@ type Params = Promise<{ id: string }>;
 export default async function GroupBankPage({ params }: { params: Params }) {
   const { id } = await params;
   const groupId = Number(id);
-  await requireGroupAdminPage(groupId); // web64a: event managers only reach Events
+  await requireGroupPermissionPage(groupId, "bank.view");
   if (!Number.isFinite(groupId)) notFound();
   const t = await getT();
 

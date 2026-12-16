@@ -9,7 +9,7 @@ import {
   type SavedHofLayout,
 } from "@droptracker/api-types";
 import { api, ApiError } from "@/lib/api";
-import { getUser, canAdminGroup } from "@/lib/auth";
+import { getUser, hasGroupPermission } from "@/lib/auth";
 import { hasEntitlement } from "@/lib/entitlements";
 import type { Translator } from "@/lib/i18n";
 import { getT } from "@/lib/i18n/server";
@@ -37,7 +37,7 @@ function errorText(err: unknown, t: Translator): string {
 
 async function assertAdmin(groupId: number) {
   const user = await getUser();
-  if (!user || !canAdminGroup(user, groupId)) return null;
+  if (!user || !hasGroupPermission(user, groupId, "settings.edit")) return null;
   return user;
 }
 

@@ -7,6 +7,7 @@
 // i18n-area: common
 import type { Me } from "@droptracker/api-types";
 import { msg } from "@/lib/i18n";
+import { firstPermittedGroupPage } from "@/lib/group-permissions";
 
 export type ForbiddenCopy = {
   title: string;
@@ -38,6 +39,19 @@ export function forbiddenCopy(pathname: string, me?: Me | null): ForbiddenCopy {
           "You're an event manager for this group, which lets you create, run and configure its events — but this page belongs to the group's owner and admins. Ask one of them if you need something changed here.",
         ),
         back: { href: `/groups/${groupId}/events`, label: msg("Go to the group's events") },
+      };
+    }
+    // suggestion #275: someone holding a group role (Staff or a custom one)
+    // whose permissions don't cover this page.
+    const roleHome =
+      entry && entry.role === "member" ? firstPermittedGroupPage(groupId, entry.permissions ?? []) : null;
+    if (roleHome) {
+      return {
+        title: msg("Not part of your role"),
+        message: msg(
+          "Your role in this group doesn't include this page. Ask the group's owner or an admin if you need it.",
+        ),
+        back: { href: roleHome, label: msg("Go to the pages you can manage") },
       };
     }
     return {

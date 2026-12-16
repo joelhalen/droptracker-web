@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { api } from "@/lib/api";
-import { requireGroupAdminPage } from "@/lib/auth";
+import { requireGroupPermissionPage } from "@/lib/auth";
 import { EventManagersManager } from "@/components/event-managers-manager";
 import { rich } from "@/lib/i18n";
 import { getT } from "@/lib/i18n/server";
@@ -18,7 +18,7 @@ export default async function EventManagersPage({ params }: { params: Params }) 
   if (!Number.isFinite(groupId)) notFound();
 
   // Only full group admins may appoint event managers (web64a).
-  await requireGroupAdminPage(groupId);
+  await requireGroupPermissionPage(groupId, "roles.manage");
   const initial = await api.groupEventManagers(groupId);
   const t = await getT();
 

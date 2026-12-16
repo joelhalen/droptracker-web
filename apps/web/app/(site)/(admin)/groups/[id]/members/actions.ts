@@ -2,12 +2,12 @@
 
 import { revalidatePath } from "next/cache";
 import { api } from "@/lib/api";
-import { getUser, canAdminGroup } from "@/lib/auth";
+import { getUser, hasGroupPermission } from "@/lib/auth";
 import { getT } from "@/lib/i18n/server";
 
 async function assertAdmin(groupId: number) {
   const user = await getUser();
-  if (!user || !canAdminGroup(user, groupId)) {
+  if (!user || !hasGroupPermission(user, groupId, "members.manage")) {
     const t = await getT();
     throw new Error(t("Forbidden: you do not administer this group."));
   }

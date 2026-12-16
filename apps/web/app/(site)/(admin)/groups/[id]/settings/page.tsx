@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import type { GroupMemberDeathMessages, NotificationBlacklist } from "@droptracker/api-types";
 import { api } from "@/lib/api";
-import { getUser, requireGroupAdminPage } from "@/lib/auth";
+import { getUser, requireGroupPermissionPage } from "@/lib/auth";
 import { ConfigEditor } from "@/components/config-editor";
 import { GroupIconPanel } from "@/components/group-icon-card";
 import { MemberDeathMessagesReview } from "@/components/member-death-messages-review";
@@ -26,7 +26,7 @@ export default async function GroupSettingsPage({ params }: { params: Params }) 
   const { id } = await params;
   const groupId = Number(id);
   if (!Number.isFinite(groupId)) notFound();
-  await requireGroupAdminPage(groupId); // web64a: event managers only reach Events
+  await requireGroupPermissionPage(groupId, "settings.edit");
   const t = await getT();
 
   const noMemberMessages = (): GroupMemberDeathMessages => ({ enabled: false, members: [] });

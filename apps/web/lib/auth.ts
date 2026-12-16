@@ -14,6 +14,7 @@
  *    the visitor home.
  */
 import { forbidden, redirect, unauthorized } from "next/navigation";
+import { GROUP_PERMISSIONS, GROUP_PAGE_PERMISSIONS, type GroupPermission } from "@/lib/group-permissions";
 import type { Me } from "@droptracker/api-types";
 import { api } from "./api";
 
@@ -106,17 +107,45 @@ export async function requireGroupOwnerPage(groupId: number): Promise<Me> {
   return user;
 }
 
+export { GROUP_PERMISSIONS, GROUP_PAGE_PERMISSIONS, type GroupPermission };
+
+const ALL_GROUP_PERMISSIONS: ReadonlySet<string> = new Set(GROUP_PERMISSIONS);
+const NO_PERMISSIONS: ReadonlySet<string> = new Set();
+
+/**
+ * Every permission the user holds on the group, from the `/me` payload.
+ * Admins (owner, admin, MANAGE_GUILD) and superadmins hold the whole catalog;
+ * anyone else holds what their roles give them. Decides what to render only:
+ * the backend checks every request itself.
+ */
+export function groupPermissions(user: Me, groupId: number): ReadonlySet<string> {
+  if (canAdminGroup(user, groupId)) return ALL_GROUP_PERMISSIONS;
+  const entry = user.groups.find((g) => g.id === groupId);
+  if (!entry) return NO_PERMISSIONS;
+  const perms = new Set(entry.permissions ?? []);
+  // An older API without permissions[] still sends the web64a flag.
+  if (entry.can_manage_events) perms.add("events.manage");
+  return perms;
+}
+
+export function hasGroupPermission(user: Me, groupId: number, perm: GroupPermission): boolean {
+  return groupPermissions(user, groupId).has(perm);
+}
+
+/** Whether the user has any admin surface on the group at all. */
+export function canEnterGroupAdmin(user: Me, groupId: number): boolean {
+  return groupPermissions(user, groupId).size > 0;
+}
+
 /**
  * Whether the user may manage this group's EVENTS (web64a): any group admin, or
- * a member granted the event-manager role (`can_manage_events` on the `/me`
- * group entry). Event managers reach the Events admin surface WITHOUT full
- * group-admin access — every non-events admin page still gates on
- * `canAdminGroup`, and the backend independently enforces both.
+ * anyone whose roles carry `events.manage` (the Event manager role or a custom
+ * one). The backend independently enforces it.
  */
 export function canManageEvents(user: Me, groupId: number): boolean {
-  if (canAdminGroup(user, groupId)) return true;
-  return user.groups.find((g) => g.id === groupId)?.can_manage_events === true;
+  return hasGroupPermission(user, groupId, "events.manage");
 }
+
 
 /**
  * Where a group's PUBLIC profile should send this viewer to manage it, or null
@@ -137,8 +166,16 @@ export function groupManageLink(
   if (!user) return null;
   if (canAdminGroup(user, groupId))
     return { href: `/groups/${groupId}/admin`, label: "Manage group" };
-  if (canManageEvents(user, groupId))
-    return { href: `/groups/${groupId}/events`, label: "Manage events" };
+  const perms = groupPermissions(user, groupId);
+  // Anyone who runs events lands on Events (web64a); the Event manager role
+  // keeps its wording. Any other role lands on the first page it can open
+  // (suggestion #275).
+  if (perms.has("events.manage")) {
+    const eventsOnly = [...perms].every((p) => p === "events.manage" || p === "announcements.post");
+    return { href: `/groups/${groupId}/events`, label: eventsOnly ? "Manage events" : "Manage group" };
+  }
+  const first = GROUP_PAGE_PERMISSIONS.find((p) => perms.has(p.perm));
+  if (first) return { href: `/groups/${groupId}/${first.path}`, label: "Manage group" };
   return null;
 }
 
@@ -151,5 +188,18 @@ export function groupManageLink(
 export async function requireGroupAdminPage(groupId: number): Promise<Me> {
   const user = await requireUser(`/groups/${groupId}/admin`);
   if (!canAdminGroup(user, groupId)) forbidden();
+  return user;
+}
+
+/**
+ * Guard a group-admin page that a role can open (suggestion #275): passes for
+ * admins and for anyone whose roles carry `perm`, else the 403 interrupt.
+ */
+export async function requireGroupPermissionPage(
+  groupId: number,
+  perm: GroupPermission,
+): Promise<Me> {
+  const user = await requireUser(`/groups/${groupId}/admin`);
+  if (!hasGroupPermission(user, groupId, perm)) forbidden();
   return user;
 }

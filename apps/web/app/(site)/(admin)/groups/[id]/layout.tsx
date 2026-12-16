@@ -3,7 +3,14 @@ import type { Route } from "next";
 import { SetupBanner } from "@/components/group-setup-checklist";
 import { forbidden, notFound } from "next/navigation";
 import { api } from "@/lib/api";
-import { requireUser, canAdminGroup, canManageEvents, isGroupOwnerless } from "@/lib/auth";
+import {
+  requireUser,
+  canAdminGroup,
+  canEnterGroupAdmin,
+  groupPermissions,
+  GROUP_PAGE_PERMISSIONS,
+  isGroupOwnerless,
+} from "@/lib/auth";
 import { hasEntitlement } from "@/lib/entitlements";
 import { TabNavShell, type NavArea, type NavTab } from "@/components/tab-nav";
 import { Alert, NameTile, SubscriptionStatusBadge, TierBadge } from "@/components/ui";
@@ -32,12 +39,13 @@ export default async function GroupAdminLayout({
   // a signed-in non-admin gets the 403 interrupt page (web57a) — which links
   // back to the group's public profile — instead of a silent bounce there.
   const user = await requireUser(`/groups/${groupId}/admin`);
-  // web64a: full group admins reach every tab; event managers reach ONLY the
-  // Events subtree. Every non-events admin page re-gates on canAdminGroup (and
-  // the backend independently enforces both), so admitting a manager here can
-  // never expose a group-admin action.
+  // Full group admins reach every tab. Anyone holding a group role reaches
+  // the tabs its permissions open (suggestion #275; web64a did this for
+  // events only). Every page re-gates on its own permission and the backend
+  // checks every request, so admitting a role holder here exposes nothing.
   const isAdmin = canAdminGroup(user, groupId);
-  if (!isAdmin && !canManageEvents(user, groupId)) forbidden();
+  if (!canEnterGroupAdmin(user, groupId)) forbidden();
+  const perms = groupPermissions(user, groupId);
 
   const group = await api.group(groupId);
   const t = await getT();
@@ -50,7 +58,7 @@ export default async function GroupAdminLayout({
     api.subscriptionTiers().catch(() => []),
     api.manualSubmissions(groupId).catch(() => null),
     // Pending-donation count for the Bank tab badge (web131a).
-    isAdmin ? api.groupBank(groupId).catch(() => null) : null,
+    perms.has("bank.view") ? api.groupBank(groupId).catch(() => null) : null,
     // Setup health for the red banner (web138a).
     isAdmin ? api.groupSetupStatus(groupId).catch(() => null) : null,
   ]);
@@ -62,10 +70,9 @@ export default async function GroupAdminLayout({
     locked: !hasEntitlement(subscription, "events", { isSuperadmin: user.is_superadmin }),
   };
 
-  // A pure event manager (not a full admin) only ever sees the Events tab; the
-  // group-admin tabs are hidden and their pages 403.
-  const tabs: NavTab[] = isAdmin
-    ? [
+  // Role holders (not full admins) see only the tabs their permissions open;
+  // the rest are hidden and their pages 403.
+  const allTabs: NavTab[] = [
         { href: `/groups/${groupId}/admin`, label: t("Overview") },
         { href: `/groups/${groupId}/settings`, label: t("Settings") },
         // The recap designer (web154a): what the monthly card shows, and
@@ -122,8 +129,11 @@ export default async function GroupAdminLayout({
         { href: `/groups/${groupId}/subscription`, label: t("Subscription") },
         { href: `/groups/${groupId}/diagnostics`, label: t("Diagnostics") },
         { href: `/groups/${groupId}/api`, label: t("API access") },
-      ]
-    : [eventsTab];
+      ];
+  const permittedPaths = new Set(
+    GROUP_PAGE_PERMISSIONS.filter((p) => perms.has(p.perm)).map((p) => `/groups/${groupId}/${p.path}`),
+  );
+  const tabs: NavTab[] = isAdmin ? allTabs : allTabs.filter((tab) => permittedPaths.has(tab.href));
 
   /* Nineteen tabs in one row were a wall of equal-weight links. Admins get
      them grouped by what they're for: six areas on top, the current area's
@@ -134,7 +144,7 @@ export default async function GroupAdminLayout({
     label,
     tabs: paths.map(byPath).filter((tab): tab is NavTab => tab != null),
   });
-  const areas: NavArea[] | undefined = isAdmin
+  const areas: NavArea[] | undefined = tabs.length > 1
     ? [
         area(t("Overview"), ["admin"]),
         area(t("Settings"), ["settings", "recaps", "embeds"]),
@@ -142,10 +152,10 @@ export default async function GroupAdminLayout({
         area(t("Activities"), ["events", "points/manage", "hall-of-fame", "announcements", "bank"]),
         area(t("Branding"), ["page-builder", "website", "bot"]),
         area(t("Plan & tools"), ["subscription", "diagnostics", "api"]),
-      ]
+      ].filter((a) => a.tabs.length > 0)
     : undefined;
   // A tab added above but not placed in an area must not become unreachable.
-  if (areas) {
+  if (areas && areas.length > 0) {
     const placed = new Set(areas.flatMap((a) => a.tabs.map((tab) => tab.href)));
     areas[areas.length - 1]!.tabs.push(...tabs.filter((tab) => !placed.has(tab.href)));
   }
@@ -222,8 +232,7 @@ export default async function GroupAdminLayout({
         areas={areas}
         collapse={{
           href: `/groups/${groupId}/events`,
-          // An event manager only has the Events tab, so there is nothing to
-          // drop down — and /admin would 403 for them.
+          // A role holder has no overview: /admin would 403 for them.
           root: isAdmin ? { href: `/groups/${groupId}/admin`, label: t("Dashboard") } : undefined,
         }}
       >

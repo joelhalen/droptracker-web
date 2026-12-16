@@ -8,7 +8,7 @@ import {
   type SavedNotificationLayout,
 } from "@droptracker/api-types";
 import { api, ApiError } from "@/lib/api";
-import { getUser, canAdminGroup } from "@/lib/auth";
+import { getUser, hasGroupPermission } from "@/lib/auth";
 import { hasEntitlement } from "@/lib/entitlements";
 import type { Translator } from "@/lib/i18n";
 import { getT } from "@/lib/i18n/server";
@@ -50,7 +50,7 @@ export async function saveGroupNotificationLayoutAction(
   const t = await getT();
   try {
     const user = await getUser();
-    if (!user || !canAdminGroup(user, groupId)) {
+    if (!user || !hasGroupPermission(user, groupId, "settings.edit")) {
       return { ok: false, error: t("Forbidden: you do not administer this group.") };
     }
     if (!user.is_superadmin) {
@@ -79,7 +79,7 @@ export async function resetGroupNotificationLayoutAction(
   const t = await getT();
   try {
     const user = await getUser();
-    if (!user || !canAdminGroup(user, groupId)) {
+    if (!user || !hasGroupPermission(user, groupId, "settings.edit")) {
       return { ok: false, error: t("Forbidden: you do not administer this group.") };
     }
     await api.deleteGroupNotificationLayout(groupId, notificationType);

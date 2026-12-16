@@ -10,7 +10,7 @@ import {
   type EventMessageLayoutInput,
 } from "@droptracker/api-types";
 import { api, ApiError } from "@/lib/api";
-import { getUser, canAdminGroup, canManageEvents } from "@/lib/auth";
+import { getUser, canManageEvents, hasGroupPermission } from "@/lib/auth";
 import { hasEntitlement } from "@/lib/entitlements";
 import type { Translator } from "@/lib/i18n";
 import { getT } from "@/lib/i18n/server";
@@ -42,7 +42,7 @@ export async function saveGroupEventLayoutAction(
   const t = await getT();
   try {
     const user = await getUser();
-    if (!user || !canAdminGroup(user, groupId)) {
+    if (!user || !hasGroupPermission(user, groupId, "events.manage")) {
       return { ok: false, error: t("Forbidden: you do not administer this group.") };
     }
     if (!user.is_superadmin) {
@@ -68,7 +68,7 @@ export async function resetGroupEventLayoutAction(
   const t = await getT();
   try {
     const user = await getUser();
-    if (!user || !canAdminGroup(user, groupId)) {
+    if (!user || !hasGroupPermission(user, groupId, "events.manage")) {
       return { ok: false, error: t("Forbidden: you do not administer this group.") };
     }
     await api.deleteGroupEventLayout(groupId, messageType);

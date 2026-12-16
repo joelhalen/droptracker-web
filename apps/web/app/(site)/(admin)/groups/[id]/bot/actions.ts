@@ -9,7 +9,7 @@ import {
   type BotProfileInput,
 } from "@droptracker/api-types";
 import { api, ApiError } from "@/lib/api";
-import { getUser, canAdminGroup } from "@/lib/auth";
+import { getUser, hasGroupPermission } from "@/lib/auth";
 import type { Translator } from "@/lib/i18n";
 import { getT } from "@/lib/i18n/server";
 
@@ -42,7 +42,7 @@ async function run(groupId: number, fn: () => Promise<BotProfile>): Promise<BotP
   const t = await getT();
   try {
     const user = await getUser();
-    if (!user || !canAdminGroup(user, groupId)) {
+    if (!user || !hasGroupPermission(user, groupId, "integrations.manage")) {
       return { ok: false, error: t("Forbidden: you do not administer this group.") };
     }
     const data = await fn();
