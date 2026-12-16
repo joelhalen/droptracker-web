@@ -9386,6 +9386,7 @@ export * from "./group-config";
 export * from "./member-messages";
 export * from "./entitlements";
 export * from "./tier-flair";
+export * from "./platform-infra";
 
 // Group mini-sites (sites-v1)
 export * from "./sites";

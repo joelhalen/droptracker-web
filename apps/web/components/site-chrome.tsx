@@ -5,6 +5,7 @@ import { LiveDropTicker } from "@/components/live-drop-ticker";
 import { SiteHeader } from "@/components/site-header";
 import { SiteNotices } from "@/components/site-notices/site-notices";
 import { FeedbackPrompt } from "@/components/feedback/feedback-prompt";
+import { AnalyticsBeacon } from "@/components/analytics/analytics-beacon";
 import type { NavTab } from "@/components/tab-nav";
 import { LocaleProvider } from "@/lib/i18n/client";
 import { getT } from "@/lib/i18n/server";
@@ -129,6 +130,7 @@ export async function SiteChrome({ children }: { children: React.ReactNode }) {
       <SiteNotices />
       {/* Feedback card for people staff asked at /admin/feedback (web155a). */}
       <FeedbackPrompt />
+      <AnalyticsBeacon />
     </LocaleProvider>
   );
 }

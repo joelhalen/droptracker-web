@@ -111,6 +111,8 @@ export const ADMIN_SECTIONS: AdminNavSection[] = [
     items: [
       { href: "/admin/services", minRole: "developer", label: "Services", desc: "Live service health; superadmins can start, stop, or restart." },
       { href: "/admin/status", minRole: "developer", label: "Status & issues", desc: "Live pipeline health and the known-issues board shown in Discord." },
+      { href: "/admin/flags", label: "Feature flags", desc: "Roll features out to staff, chosen groups, a share of users, then everyone." },
+      { href: "/admin/analytics", label: "Product analytics", desc: "Sign-up paths, page and feature use, and clan retention by signup month." },
       { href: "/admin/backups", label: "Backups", desc: "Nightly database backup status and offsite copies." },
       { href: "/admin/b2", label: "B2 usage", desc: "Bucket storage usage and estimated monthly cost." },
       { href: "/admin/api-keys", minRole: "developer", label: "Data API keys", desc: "Keys for the external /v2 API — usage, tier promotion, per-key limits." },

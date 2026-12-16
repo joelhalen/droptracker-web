@@ -55,6 +55,7 @@ import { dataRemovalApi } from "./data-removal";
 import { apiAccessApi } from "./api-access";
 import { botProfileApi } from "./bot-profile";
 import { rankRolesApi } from "./rank-roles";
+import { platformInfraApi } from "./platform-infra";
 
 export const api = {
   ...leaderboardsApi,
@@ -106,6 +107,7 @@ export const api = {
   ...testerBuildsApi,
   ...botProfileApi,
   ...rankRolesApi,
+  ...platformInfraApi,
 };
 
 export * from "./types";
