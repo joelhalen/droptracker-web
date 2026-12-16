@@ -452,10 +452,10 @@ export function EventGeneralSetup({
           <Check
             checked={draft.partialPoints}
             onChange={(v) => set("partialPoints", v)}
-            label={t("Give partial points for unfinished points tasks")}
+            label={t("Give partial points for unfinished list tasks")}
             help={
               <>
-                {t("Applies to \"Points from a list\" tasks. When the event ends, a team that didn't reach the points goal still gets its share of the task's points. Example: a 10 point task with a 10 point goal pays 6 to a team that collected 6. Off by default, where an unfinished task scores nothing.")}
+                {t("Applies to \"Points from a list\", \"All items from a list\" and \"Different items from a list\" tasks. When the event ends, a team that didn't finish still gets its share of the task's points. Example: a 10 point task with a 10 point goal pays 6 to a team that collected 6, and a 10 point task needing 10 different items pays 4 to a team that got 4 of them. An item task can set its own points per item instead. Off by default, where an unfinished task scores nothing.")}
                 {event.status === "past" && ` ${t("Changing this now updates the final scores.")}`}
               </>
             }

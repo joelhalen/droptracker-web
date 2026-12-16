@@ -117,8 +117,8 @@ export function partialPoints(team: {
     projected,
     separate,
     title: separate
-      ? t("+{pts} partial points: what unfinished points tasks would pay if the event ended now", { pts })
-      : t("Includes {pts} partial points: what unfinished points tasks would pay if the event ended now", { pts }),
+      ? t("+{pts} partial points: what unfinished tasks would pay if the event ended now", { pts })
+      : t("Includes {pts} partial points: what unfinished tasks would pay if the event ended now", { pts }),
   };
 }
 
@@ -367,6 +367,16 @@ export function taskConfig(task: Pick<EventTask, "config">): Record<string, unkn
     return {};
   }
 }
+
+/**
+ * Per-item partial points on "each item counts once" list tasks
+ * (config.partial_item_points). With the event's partial points on, a team
+ * that ends without the full set gets this much per different item instead
+ * of a share of the task points. Mirrors the backend's utils/partial_points.py.
+ */
+export const PARTIAL_ITEM_POINTS_MIN = 1;
+export const PARTIAL_ITEM_POINTS_MAX = 100_000;
+export const PARTIAL_ITEM_MODES: readonly string[] = ["all_of", "any_of_distinct"];
 
 // ── Repeatable tasks (mirrors the backend's utils/task_repeat.py) ──────────
 // A repeatable task keeps a running total: every whole multiple of its goal is

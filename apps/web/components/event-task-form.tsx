@@ -48,6 +48,9 @@ import {
   isVestigeName,
   pbRequirement,
   REPEAT_MAX_MAX,
+  PARTIAL_ITEM_MODES,
+  PARTIAL_ITEM_POINTS_MAX,
+  PARTIAL_ITEM_POINTS_MIN,
   REPEAT_MAX_MIN,
   repeatEligible,
   slayerRequirement,
@@ -688,6 +691,13 @@ export function EventTaskForm({
   const [repeatMax, setRepeatMax] = useState<number | null>(
     typeof initialConfig.max_completions === "number" ? initialConfig.max_completions : null,
   );
+  // Per-item partial points (config.partial_item_points): on an "all items" /
+  // "different items" list, what each different item pays a team that ends
+  // the event without finishing, when the event's partial points are on.
+  // Empty = the default share of the task's points.
+  const [partialItemPoints, setPartialItemPoints] = useState<number | null>(
+    typeof initialConfig.partial_item_points === "number" ? initialConfig.partial_item_points : null,
+  );
   const initialDuplicatePets = initial ? duplicatePetsCount(initial) : null;
   const [duplicatePetsChoice, setDuplicatePetsChoice] = useState<boolean | null>(
     typeof initialConfig.duplicate_pets === "boolean" ? initialConfig.duplicate_pets : null,
@@ -1084,6 +1094,7 @@ export function EventTaskForm({
   const itemName = singleItem[0]?.name ?? "";
   const npcName = npcSel[0]?.name ?? "";
 
+  const partialItemApplies = type === "item_collection" && PARTIAL_ITEM_MODES.includes(itemMode);
   /** null ⇒ valid; otherwise the reason the submit button is disabled. */
   const validate = (): string | null => {
     if (
@@ -1095,6 +1106,16 @@ export function EventTaskForm({
       return t("The most times per team must be {min} to {max}, or empty for no limit.", {
         min: REPEAT_MAX_MIN,
         max: REPEAT_MAX_MAX.toLocaleString(),
+      });
+    }
+    if (
+      partialItemApplies &&
+      partialItemPoints != null &&
+      (partialItemPoints < PARTIAL_ITEM_POINTS_MIN || partialItemPoints > PARTIAL_ITEM_POINTS_MAX)
+    ) {
+      return t("Points per item must be {min} to {max}, or empty.", {
+        min: PARTIAL_ITEM_POINTS_MIN,
+        max: PARTIAL_ITEM_POINTS_MAX.toLocaleString(),
       });
     }
     switch (type) {
@@ -1539,6 +1560,20 @@ export function EventTaskForm({
       itemMode,
       pbMode: pbChoice === "once" ? "times" : pbChoice,
     });
+  /** Fold the per-item partial value into the built config, only on the list
+   * modes that read it (the server drops it elsewhere too). */
+  const withPartialItemPoints = (input: EventTaskInput): EventTaskInput => {
+    if (!partialItemApplies || partialItemPoints == null) return input;
+    let cfg: Record<string, unknown> = {};
+    if (input.config) {
+      try {
+        cfg = JSON.parse(input.config) as Record<string, unknown>;
+      } catch {
+        return input;
+      }
+    }
+    return { ...input, config: JSON.stringify({ ...cfg, partial_item_points: partialItemPoints }) };
+  };
   const withRepeat = (input: EventTaskInput): EventTaskInput => {
     if (!repeatApplies || !repeatable) return input;
     let cfg: Record<string, unknown> = {};
@@ -1625,8 +1660,8 @@ export function EventTaskForm({
       return;
     }
     setError(null);
-    const input = withRepeat(
-      withDuplicatePets(withVestigeRings(withProgressNotify(buildInput()))),
+    const input = withPartialItemPoints(
+      withRepeat(withDuplicatePets(withVestigeRings(withProgressNotify(buildInput())))),
     );
     if (onDraftSubmit) {
       onDraftSubmit(input);
@@ -1810,6 +1845,35 @@ export function EventTaskForm({
             ) : null}
           </div>
           <p className="text-osrs-parchment-dark/50 text-xs">{t(ITEM_MODE_HELP[itemMode])}</p>
+          {partialItemApplies && (
+            <div className="grid gap-1">
+              <label className="flex flex-wrap items-center gap-2 text-sm">
+                <span className="text-osrs-parchment-dark/80">{t("Partial points per item")}</span>
+                <input
+                  type="number"
+                  min={PARTIAL_ITEM_POINTS_MIN}
+                  max={PARTIAL_ITEM_POINTS_MAX}
+                  step={1}
+                  value={partialItemPoints ?? ""}
+                  placeholder={t("Share of task points")}
+                  onChange={(e) => {
+                    const raw = e.target.value.trim();
+                    if (!raw) {
+                      setPartialItemPoints(null);
+                      return;
+                    }
+                    const n = Math.floor(Number(raw));
+                    if (Number.isFinite(n)) setPartialItemPoints(n);
+                  }}
+                  disabled={pending}
+                  className={`${field} w-40`}
+                />
+              </label>
+              <p className="text-osrs-parchment-dark/50 text-xs">
+                {t("Used when partial points is on in the General tab. A team that doesn't finish gets this many points for each different item it collected, up to the task's points. For a point per item plus a bonus for the full set, set the task's points to the number of items plus the bonus. Leave empty to pay a share of the task's points instead.")}
+              </p>
+            </div>
+          )}
           {itemMode === "groups" ? (
             <GroupListEditor
               groups={groups}
