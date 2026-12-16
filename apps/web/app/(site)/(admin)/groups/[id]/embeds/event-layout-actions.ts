@@ -42,7 +42,7 @@ export async function saveGroupEventLayoutAction(
   const t = await getT();
   try {
     const user = await getUser();
-    if (!user || !hasGroupPermission(user, groupId, "events.manage")) {
+    if (!user || !hasGroupPermission(user, groupId, "settings.edit")) {
       return { ok: false, error: t("Forbidden: you do not administer this group.") };
     }
     if (!user.is_superadmin) {
@@ -68,7 +68,7 @@ export async function resetGroupEventLayoutAction(
   const t = await getT();
   try {
     const user = await getUser();
-    if (!user || !hasGroupPermission(user, groupId, "events.manage")) {
+    if (!user || !hasGroupPermission(user, groupId, "settings.edit")) {
       return { ok: false, error: t("Forbidden: you do not administer this group.") };
     }
     await api.deleteGroupEventLayout(groupId, messageType);
