@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Roles & access manager (group admin → "Roles & access" tab).
+ * Ownership & access manager (group admin → "Ownership & access" tab).
  *
  * One OWNER plus N ADMINS (web86a). Admins configure everything about the
  * group; only the owner changes who is on this list or hands the group on.

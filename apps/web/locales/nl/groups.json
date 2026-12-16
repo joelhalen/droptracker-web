@@ -2954,5 +2954,9 @@
   "Drops, pets, new collection log slots and PBs recorded from clan chat broadcasts (for members who don't run the plugin) earn points like plugin submissions. The points go to that player alone: a broadcast doesn't say who else was there, so nothing is shared, and with \"No solo content\" on, chat drops earn nothing.": "Drops, pets, nieuwe collection log-slots en PB's die uit clanchat-broadcasts worden vastgelegd (voor leden die de plugin niet gebruiken) leveren punten op zoals plugin-inzendingen. De punten gaan alleen naar die speler: een broadcast zegt niet wie er nog meer bij was, dus er wordt niets gedeeld, en met \"Geen solocontent\" aan leveren chatdrops niets op.",
   "No XP or kill counts recorded for this clan in this period yet.": "Nog geen XP of kill counts vastgelegd voor deze clan in deze periode.",
   "<note>Note</note> XP and kill counts may be missing for part of this period.": "<note>Let op</note> XP en kill counts kunnen voor een deel van deze periode ontbreken.",
-  "Categories nobody scored in are left out.": "Categorieën waarin niemand heeft gescoord, worden weggelaten."
+  "Categories nobody scored in are left out.": "Categorieën waarin niemand heeft gescoord, worden weggelaten.",
+  "Ownership & access": "Eigendom en toegang",
+  "This group has no owner, so nobody can currently add or remove admins. <a>Claim ownership on the Ownership & access tab</a>.": "Deze groep heeft geen eigenaar, dus niemand kan op dit moment beheerders toevoegen of verwijderen. <a>Claim het eigenaarschap op het tabblad Eigendom en toegang</a>.",
+  "Your admins enter it in RuneLite to manage the group from the game. Keep it within your leadership team. You can see it again under Ownership & access.": "Je beheerders vullen deze in RuneLite in om de groep vanuit de game te beheren. Houd hem binnen je leiding. Je vindt hem later terug onder Eigendom en toegang.",
+  "Roles": "Rollen"
 }

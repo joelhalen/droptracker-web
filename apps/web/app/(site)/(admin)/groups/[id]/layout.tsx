@@ -114,8 +114,10 @@ export default async function GroupAdminLayout({
         // Route kept as /authorized so existing links and bookmarks survive;
         // the tab covers the owner seat and the Discord policy now, not just a
         // flat list of authorized users.
-        { href: `/groups/${groupId}/authorized`, label: t("Roles & access") },
-        { href: `/groups/${groupId}/event-managers`, label: t("Event managers") },
+        { href: `/groups/${groupId}/authorized`, label: t("Ownership & access") },
+        // suggestion #275: named roles with permissions; replaced the
+        // Event managers tab (that URL now redirects here).
+        { href: `/groups/${groupId}/roles`, label: t("Roles") },
         eventsTab,
         {
           // /points/manage, not /points: the XF-era /groups/:id/points URL was
@@ -148,7 +150,7 @@ export default async function GroupAdminLayout({
     ? [
         area(t("Overview"), ["admin"]),
         area(t("Settings"), ["settings", "recaps", "embeds"]),
-        area(t("Members"), ["members", "submissions", "authorized", "event-managers"]),
+        area(t("Members"), ["members", "roles", "submissions", "authorized"]),
         area(t("Activities"), ["events", "points/manage", "hall-of-fame", "announcements", "bank"]),
         area(t("Branding"), ["page-builder", "website", "bot"]),
         area(t("Plan & tools"), ["subscription", "diagnostics", "api"]),
@@ -211,7 +213,7 @@ export default async function GroupAdminLayout({
         <Alert variant="info">
           {rich(
             t,
-            "This group has no owner, so nobody can currently add or remove admins. <a>Claim ownership on the Roles & access tab</a>.",
+            "This group has no owner, so nobody can currently add or remove admins. <a>Claim ownership on the Ownership & access tab</a>.",
             {
               a: (c) => (
                 <Link href={`/groups/${groupId}/authorized`} className="underline">

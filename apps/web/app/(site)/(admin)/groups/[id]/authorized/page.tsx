@@ -12,7 +12,7 @@ type Params = Promise<{ id: string }>;
 
 export async function generateMetadata() {
   const t = await getT();
-  return { title: t("Roles & access") };
+  return { title: t("Ownership & access") };
 }
 
 export default async function AuthorizedUsersPage({ params }: { params: Params }) {

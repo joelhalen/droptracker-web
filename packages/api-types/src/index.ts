@@ -9289,3 +9289,4 @@ export * from "./pvp";
 export * from "./group-stats";
 export * from "./recap-design";
 export * from "./plugin-registration";
+export * from "./group-roles";
