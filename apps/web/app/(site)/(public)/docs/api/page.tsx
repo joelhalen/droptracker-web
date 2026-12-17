@@ -654,7 +654,7 @@ done`}
       <Heading id="clan-points">{t("Changing clan points")}</Heading>
       <p className="ink-muted text-sm">
         {t(
-          "A group key with points access can add or remove clan points for the group's members, for example from a Discord bot that rewards event attendance once your staff approve it. Each change is saved like an adjustment made on the website: it shows in your points history and counts on your points board straight away. Points access is switched on by DropTracker staff; open a support ticket to ask for it.",
+          "A group key with points access can add or remove clan points for the group's members, for example from a Discord bot that rewards event attendance once your staff approve it. Each change is saved like an adjustment made on the website: it shows in your points history and counts on your points board straight away. A group admin switches points access on for a key on the group's API access page, under the key itself.",
         )}
       </p>
       <CodeBlock

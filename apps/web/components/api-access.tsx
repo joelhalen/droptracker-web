@@ -17,6 +17,7 @@ import {
   cancelApiKeyRequest,
   requestApiKey,
   revokeApiKey,
+  setApiKeyPointsAccess,
 } from "@/app/(site)/api-access-actions";
 import {
   LABEL_MAX,
@@ -228,14 +229,17 @@ function KeyRow({
   apiKey,
   groupId,
   onRevoked,
+  onUpdated,
 }: {
   apiKey: ApiKey;
   groupId?: number;
   onRevoked: (id: number) => void;
+  onUpdated: (key: ApiKey) => void;
 }) {
   const t = useT();
   const [confirming, setConfirming] = useState(false);
   const [pending, start] = useTransition();
+  const [pointsPending, startPoints] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const active = apiKey.state === "active";
   const lastUsed = isoToUnix(apiKey.last_used_at);
@@ -256,6 +260,30 @@ function KeyRow({
             {lastUsed ? t("last used {when}", { when: formatRelativeTime(lastUsed, t) }) : t("never used")}
             {apiKey.can_submit ? ` · ${t("can submit")}` : ""}
           </div>
+          {groupId != null && active && (
+            <label className="text-osrs-parchment-dark/80 mt-1 flex items-center gap-2 text-xs">
+              <input
+                type="checkbox"
+                checked={apiKey.can_adjust_points}
+                disabled={pointsPending}
+                onChange={(e) => {
+                  const on = e.target.checked;
+                  startPoints(async () => {
+                    setError(null);
+                    try {
+                      const res = unwrapActionResult(
+                        await setApiKeyPointsAccess(groupId, apiKey.id, on),
+                      );
+                      onUpdated(res.key);
+                    } catch (err) {
+                      setError(getErrorMessage(err));
+                    }
+                  });
+                }}
+              />
+              {t("Can add and remove this group's clan points")}
+            </label>
+          )}
         </div>
         {active &&
           (confirming ? (
@@ -391,6 +419,9 @@ export function ApiAccessPanel({
                   setKeys((prev) =>
                     prev.map((p) => (p.id === id ? { ...p, state: "revoked" as const } : p)),
                   )
+                }
+                onUpdated={(key) =>
+                  setKeys((prev) => prev.map((p) => (p.id === key.id ? key : p)))
                 }
               />
             ))}

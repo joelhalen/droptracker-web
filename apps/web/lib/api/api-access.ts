@@ -3,8 +3,10 @@ import {
   AdminApiKeyRequestListSchema,
   ApiKeyRequestListSchema,
   ApiKeyRequestSchema,
+  ApiKeySchema,
   OwnedApiKeyListSchema,
   type AdminApiKeyRequestList,
+  type ApiKey,
   type ApiKeyRequest,
   type ApiKeyRequestList,
   type OwnedApiKeyList,
@@ -77,6 +79,13 @@ export const apiAccessApi = {
 
   async revokeGroupApiKey(groupId: number, keyId: number): Promise<void> {
     await apiSend("DELETE", `/groups/${groupId}/api-keys/${keyId}`, {});
+  },
+
+  /** Switch a group key's clan points access (ticket #591). Group admins. */
+  async setGroupApiKeyPoints(groupId: number, keyId: number, on: boolean): Promise<ApiKey> {
+    return ApiKeySchema.parse(
+      await apiSend("PATCH", `/groups/${groupId}/api-keys/${keyId}`, { can_adjust_points: on }),
+    );
   },
 
   async adminApiKeyRequests(): Promise<AdminApiKeyRequestList> {

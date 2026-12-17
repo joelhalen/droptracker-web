@@ -512,16 +512,19 @@ export function KeyCard({
           </>
         )}
 
-        {apiKey.can_adjust_points && (
-          <button
-            type="button"
-            disabled={pending}
-            title="Points access can only be granted when a key is created."
-            onClick={() => onChange({ can_adjust_points: false })}
-            className="rounded border border-white/15 px-2 py-1 text-xs hover:bg-white/10 disabled:opacity-40"
+        {apiKey.scope === "group" && (
+          <label
+            className="text-osrs-parchment-dark/70 flex items-center gap-2 text-xs"
+            title="May add and remove this group's clan points (POST /v2/groups/{id}/points/adjustments). The group's admins can switch this too."
           >
-            Remove points access
-          </button>
+            <input
+              type="checkbox"
+              checked={apiKey.can_adjust_points}
+              disabled={pending}
+              onChange={(e) => onChange({ can_adjust_points: e.target.checked })}
+            />
+            Points access
+          </label>
         )}
 
         <button
