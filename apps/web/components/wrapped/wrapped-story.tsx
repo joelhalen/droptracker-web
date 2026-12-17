@@ -28,6 +28,7 @@ import {
   countUp,
   dayLabel,
   formatMs,
+  formatXp,
   hourLabel,
   itemIcon,
   luckHeadline,
@@ -35,8 +36,10 @@ import {
   npcIcon,
   prog,
   sinceLabel,
+  skillIcon,
   slideMs,
   PlayerEventsSchema,
+  PlayerSkillsSchema,
   type AnyWrapped,
   type PlayerEvents,
   type Wrapped,
@@ -456,6 +459,51 @@ function Pets({ f, t }: SlideProps) {
   );
 }
 
+function Skills({ f, t }: SlideProps) {
+  const parsed = PlayerSkillsSchema.safeParse((f as Record<string, unknown>).skills);
+  if (!parsed.success || !parsed.data.xp) return null;
+  const sk = parsed.data;
+  const top = sk.skills ?? [];
+  const nines = sk.new_99s ?? [];
+  const last = sk.months?.[sk.months.length - 1];
+  return (
+    <Center>
+      <Rise t={t} at={100}>
+        <Kicker>Experience earned</Kicker>
+        <Big size={15}><span style={{ color: GOLD }}>{formatXp(countUp(sk.xp ?? 0, prog(t, 200, 1400)))}</span></Big>
+        <Line>XP{sk.levels ? `, ${sk.levels.toLocaleString()} levels gained` : ""}</Line>
+      </Rise>
+      <div style={{ display: "grid", gap: cq(2.4), width: "100%", marginTop: cq(5) }}>
+        {top.map((x, i) => (
+          <Rise key={x.slug} t={t} at={1400 + i * 400}>
+            <Panel style={{ display: "flex", alignItems: "center", gap: cq(3) }}>
+              <Icon src={skillIcon(x.slug)} size={8} t={t} at={1400 + i * 400} />
+              <div style={{ flex: 1, fontSize: cq(4.2), fontWeight: 700, textAlign: "left" }}>{x.skill}</div>
+              <div style={{ fontSize: cq(4), color: GOLD }}>{formatXp(x.xp)}</div>
+            </Panel>
+          </Rise>
+        ))}
+      </div>
+      {sk.maxed ? (
+        <Rise t={t} at={3000} style={{ marginTop: cq(4) }}>
+          <Big size={7}><span style={{ color: GOLD }}>Maxed out</span></Big>
+        </Rise>
+      ) : nines.length ? (
+        <Rise t={t} at={3000} style={{ marginTop: cq(4) }}>
+          <Line size={4} color="#fff">
+            New 99{nines.length > 1 ? "s" : ""}: {nines.map((n) => n.skill).join(", ")}
+          </Line>
+        </Rise>
+      ) : null}
+      {last && !last.endsWith("-12") ? (
+        <Rise t={t} at={3400} style={{ marginTop: cq(3) }}>
+          <Line size={2.9}>Through {monthLabel(last, true)} · from Wise Old Man</Line>
+        </Rise>
+      ) : null}
+    </Center>
+  );
+}
+
 function Habits({ f, t }: SlideProps) {
   const h = f.habits;
   if (!h?.days_active) return null;
@@ -856,6 +904,7 @@ const RENDERERS: Record<string, (p: SlideProps) => React.ReactNode> = {
   driest: Dry,
   spooned: Spoon,
   pets: Pets,
+  skills: Skills,
   habits: Habits,
   best_day: BestDay,
   pbs: Pbs,

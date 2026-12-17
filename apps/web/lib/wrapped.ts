@@ -209,6 +209,41 @@ const Moment = z
   .passthrough();
 export type Moment = z.infer<typeof Moment>;
 
+const SkillXp = z.object({ skill: z.string(), slug: z.string(), xp: z.number() }).passthrough();
+
+const ClanSkills = z
+  .object({
+    months: z.array(z.string()),
+    measured: z.number(),
+    xp: z.number(),
+    skills: z.array(SkillXp.extend({ top: z.object({ name: Str, xp: z.number() }) })),
+    top_xp: z.array(z.object({ name: Str, xp: z.number(), top_skill: Str })),
+    levels: z.number(),
+    top_levels: z.array(z.object({ name: Str, levels: z.number() })),
+    new_99s: z.object({
+      count: z.number(),
+      top_skill: Str,
+      list: z.array(z.object({ name: Str, skill: z.string(), month: z.string() })),
+    }),
+    maxed: z.array(z.object({ name: Str, month: z.string() })),
+  })
+  .partial();
+export type ClanSkills = z.infer<typeof ClanSkills>;
+
+/** A player's own skilling year (disc services/wrapped_skills.player_skills). */
+export const PlayerSkillsSchema = z
+  .object({
+    months: z.array(z.string()),
+    xp: z.number(),
+    levels: z.number(),
+    skills: z.array(SkillXp),
+    new_99s: z.array(z.object({ skill: z.string(), month: z.string() })),
+    maxed: z.boolean(),
+  })
+  .partial()
+  .passthrough();
+export type PlayerSkills = z.infer<typeof PlayerSkillsSchema>;
+
 export const GroupWrappedSchema = z
   .object({
     scope: z.literal("group_wrapped"),
@@ -238,7 +273,7 @@ export const GroupWrappedSchema = z
             peak_month: z.object({ period: z.string(), loot: z.number() }).nullable().optional(),
             biggest_drops: z
               .array(
-                z.object({ player: Str, item_id: Num, item: Str, source: Str, value: z.number(), date: Str, image_url: Str }).passthrough(),
+                z.object({ player: Str, item_id: Num, item: Str, source: Str, value: z.number(), date: Str, image_url: Str, count: Num }).passthrough(),
               )
               .optional(),
             top_npcs: z.array(z.object({ npc_id: z.number(), name: Str, loot: z.number(), kills: Num }).passthrough()).optional(),
@@ -259,8 +294,37 @@ export const GroupWrappedSchema = z
           })
           .partial()
           .optional(),
-        pets: z.array(z.object({ player: Str, pet: Str, item_id: Num, date: Str })).optional(),
-        pets_total: Num,
+        pets: z
+          .object({
+            total: z.number(),
+            kinds: z.number(),
+            list: z.array(z.object({ item_id: z.number(), pet: Str, count: z.number(), first: Str, date: Str })),
+          })
+          .partial()
+          .optional(),
+        grind: z
+          .array(
+            z.object({
+              player: Str, item_id: z.number(), item: Str, source: Str, kc: z.number(),
+              one_in: z.number(), ratio: z.number(), account_label: Str, date: Str,
+            }).passthrough(),
+          )
+          .optional(),
+        deaths: z
+          .object({
+            total: z.number(),
+            pvp: z.number(),
+            safe: z.number(),
+            members: z.number(),
+            since: Str,
+            planker: z.object({ name: Str, deaths: z.number(), favourite: Str }).nullable(),
+            runners_up: z.array(z.object({ name: Str, deaths: z.number() })),
+            places: z.array(z.object({ name: Str, deaths: z.number() })),
+            foes: z.array(z.object({ name: Str, deaths: z.number() })),
+          })
+          .partial()
+          .optional(),
+        skills: ClanSkills.optional(),
         achievements: z.record(z.string(), z.number()).optional(),
         awards: z.array(z.object({ key: z.string(), label: Str, name: Str, value: z.number() }).passthrough()).optional(),
         events: z.array(GroupEvent).optional(),
@@ -345,6 +409,11 @@ export const SLIDE_MS: Record<string, number> = {
   achievements: 6500,
   awards: 8500,
   event: 9000,
+  grind: 9000,
+  deaths: 8500,
+  skills: 8000,
+  skill_leaders: 8000,
+  nines: 8000,
 };
 export const DEFAULT_SLIDE_MS = 6000;
 
@@ -428,3 +497,12 @@ export function luckHeadline(percentile: number, basis: "players" | "rates" | un
 
 export const itemIcon = (id: number | null | undefined) => (id ? `/img/itemdb/${id}.png` : null);
 export const npcIcon = (id: number | null | undefined) => (id ? `/img/npcdb/${id}.png` : null);
+export const skillIcon = (slug: string | null | undefined) => (slug ? `/img/metrics/${slug}.png` : null);
+
+/** 1_234_567_890 -> "1.23B", 45_600_000 -> "45.6M", 98_765 -> "98.8K". */
+export function formatXp(xp: number): string {
+  if (xp >= 1e9) return `${Math.round(xp / 1e7) / 100}B`;
+  if (xp >= 1e6) return `${Math.round(xp / 1e5) / 10}M`;
+  if (xp >= 1e3) return `${Math.round(xp / 100) / 10}K`;
+  return String(Math.round(xp));
+}

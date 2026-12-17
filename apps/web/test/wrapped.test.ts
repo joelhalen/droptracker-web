@@ -5,6 +5,8 @@ import {
   GroupWrappedSchema,
   MyWrappedSchema,
   PlayerEventsSchema,
+  PlayerSkillsSchema,
+  formatXp,
   WrappedSchema,
   countUp,
   isGroupWrapped,
@@ -200,4 +202,38 @@ test("a version-1 events block drops its slide instead of drawing an empty one",
     facts: { ...base.facts, milestones: { events: { count: 2, tasks: 4, ehe_hours: null, list: [] } } },
   });
   assert.deepEqual(storyKinds(now), ["intro", "events", "summary"]);
+});
+
+test("v2 clan facts: unique pets, grind, deaths, skills", () => {
+  const w = GroupWrappedSchema.parse({
+    ...groupStory,
+    version: 2,
+    facts: {
+      ...groupStory.facts,
+      pets: { total: 5, kinds: 2, list: [
+        { item_id: 13262, pet: "Abyssal orphan", count: 4, first: "a", date: "2026-02-01" },
+        { item_id: 13225, pet: "Tzrek-jad", count: 1, first: "b", date: "2026-03-01" },
+      ] },
+      grind: [{ player: "a", item_id: 1, item: "X", source: "Y", kc: 3000, one_in: 512, ratio: 5.9, date: "2026-04-01" }],
+      deaths: { total: 900, pvp: 3, safe: 200, since: "2026-07", planker: { name: "a", deaths: 120, favourite: "Wildy" },
+        runners_up: [], places: [{ name: "Wildy", deaths: 40 }], foes: [] },
+      skills: { months: ["2026-01", "2026-11"], measured: 200, xp: 5e9, levels: 4000,
+        skills: [{ skill: "Sailing", slug: "sailing", xp: 1e9, top: { name: "a", xp: 9e7 } }],
+        top_xp: [{ name: "a", xp: 2e8, top_skill: "Sailing" }], top_levels: [{ name: "a", levels: 90 }],
+        new_99s: { count: 3, top_skill: "Sailing", list: [{ name: "a", skill: "Sailing", month: "2026-05" }] },
+        maxed: [{ name: "a", month: "2026-05" }] },
+    },
+  });
+  assert.equal(w.facts.pets?.list?.[0]?.count, 4);
+  assert.equal(w.facts.skills?.new_99s?.count, 3);
+  assert.equal(w.facts.deaths?.planker?.name, "a");
+  assert.equal(formatXp(5e9), "5B");
+  assert.equal(formatXp(45_600_000), "45.6M");
+  for (const k of ["grind", "deaths", "skills", "skill_leaders", "nines"]) assert.ok(slideMs(k) > DEFAULT_SLIDE_MS);
+});
+
+test("a player's skills block parses", () => {
+  const s = PlayerSkillsSchema.parse({ months: ["2026-03"], xp: 1e7, levels: 12,
+    skills: [{ skill: "Mining", slug: "mining", xp: 1e7 }], new_99s: [], maxed: false });
+  assert.equal(s.skills?.[0]?.slug, "mining");
 });

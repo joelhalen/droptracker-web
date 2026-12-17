@@ -12,11 +12,13 @@ import { formatGp } from "@/lib/format";
 import {
   countUp,
   dayLabel,
+  formatXp,
   hourLabel,
   itemIcon,
   monthLabel,
   npcIcon,
   prog,
+  skillIcon,
   type GroupEvent,
   type GroupWrapped,
   type GroupWrappedFacts,
@@ -201,6 +203,7 @@ function BiggestDrops({ f, t }: GroupSlideProps) {
         <Line size={3.6}>
           {[top.player, top.source ? `from ${top.source}` : null, top.date ? dayLabel(top.date) : null].filter(Boolean).join(" · ")}
         </Line>
+        {top.count && top.count > 1 ? <Line size={3.4} color="#fff">The clan got {top.count} this year</Line> : null}
       </Rise>
       <div style={{ width: "100%", marginTop: cq(5), display: "grid", gap: cq(1.8) }}>
         {rest.slice(0, 4).map((d, i) => (
@@ -209,7 +212,9 @@ function BiggestDrops({ f, t }: GroupSlideProps) {
               <Icon src={itemIcon(d.item_id)} size={8} t={t} at={2600 + i * 350} />
               <div style={{ flex: 1, minWidth: 0, fontSize: cq(3.6) }}>
                 <div style={{ fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{d.item}</div>
-                <div style={{ color: MUTED, fontSize: cq(3) }}>{d.player}</div>
+                <div style={{ color: MUTED, fontSize: cq(3) }}>
+                  {d.player}{d.count && d.count > 1 ? ` · ${d.count} in the clan` : ""}
+                </div>
               </div>
               <div style={{ fontSize: cq(3.6), fontWeight: 700 }}>{formatGp(d.value)}</div>
             </div>
@@ -330,27 +335,274 @@ function ClanLog({ f, t }: GroupSlideProps) {
   );
 }
 
+/** Every distinct pet the clan got, most-received first, with a count. */
 function Pets({ f, t }: GroupSlideProps) {
-  const pets = f.pets ?? [];
-  if (!pets.length) return null;
-  const total = f.pets_total ?? pets.length;
+  const pets = f.pets;
+  const list = pets?.list ?? [];
+  if (!pets?.total || !list.length) return null;
+  const cols = list.length > 9 ? 4 : 3;
   return (
     <Center>
       <Rise t={t} at={100}>
         <Kicker>New friends</Kicker>
       </Rise>
       <Rise t={t} at={300}>
-        <Big size={15}>{countUp(total, prog(t, 300, 1100))}</Big>
-        <Line>{total === 1 ? "pet" : "pets"} joined the clan</Line>
+        <Big size={14}>{countUp(pets.total, prog(t, 300, 1100))}</Big>
+        <Line>
+          {pets.total === 1 ? "pet" : "pets"} joined the clan
+          {pets.kinds && pets.kinds > 1 ? `, ${pets.kinds} different kinds` : ""}
+        </Line>
       </Rise>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: cq(2.4), width: "100%", marginTop: cq(6) }}>
-        {pets.slice(0, 12).map((p, i) => (
-          <div key={`${p.item_id}-${p.player}-${i}`} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: cq(0.6) }}>
-            <Icon src={itemIcon(p.item_id)} size={12} t={t} at={1400 + i * 160} />
-            <Rise t={t} at={1500 + i * 160}>
-              <div style={{ fontSize: cq(2.6), color: MUTED, maxWidth: cq(20), whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{p.player}</div>
+      <div style={{ display: "grid", gridTemplateColumns: `repeat(${cols}, 1fr)`, gap: cq(2.4), width: "100%", marginTop: cq(5) }}>
+        {list.map((p, i) => (
+          <div key={p.item_id} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: cq(0.4), position: "relative" }}>
+            <Icon src={itemIcon(p.item_id)} size={cols === 4 ? 11 : 13} t={t} at={1400 + i * 120} />
+            {p.count > 1 ? (
+              <Rise t={t} at={1500 + i * 120} style={{ position: "absolute", top: 0, right: cq(1) }}>
+                <div style={{ fontSize: cq(3), fontWeight: 700, color: "#1a1408", background: GOLD, borderRadius: cq(2), padding: `0 ${cq(1)}` }}>
+                  x{p.count}
+                </div>
+              </Rise>
+            ) : null}
+            <Rise t={t} at={1500 + i * 120}>
+              <div style={{ fontSize: cq(2.5), color: MUTED, maxWidth: cq(22), whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{p.pet}</div>
             </Rise>
           </div>
+        ))}
+      </div>
+      {pets.kinds && pets.kinds > list.length ? (
+        <Rise t={t} at={1600 + list.length * 120} style={{ marginTop: cq(3) }}>
+          <Line size={3.2}>and {pets.kinds - list.length} more kinds</Line>
+        </Rise>
+      ) : null}
+    </Center>
+  );
+}
+
+/** Log slots that took far longer than the drop rate says they should. */
+function Grind({ f, t }: GroupSlideProps) {
+  const rows = f.grind ?? [];
+  const top = rows[0];
+  if (!top) return null;
+  return (
+    <Center>
+      <Rise t={t} at={100}>
+        <Kicker>Earned the hard way</Kicker>
+      </Rise>
+      <div style={{ margin: `${cq(4)} 0 ${cq(1)}` }}>
+        <Icon src={itemIcon(top.item_id)} size={20} t={t} at={400} />
+      </div>
+      <Rise t={t} at={1000}>
+        <Big size={7.5}>{top.item}</Big>
+        <Line size={4.6} color="#fff">{top.player}{top.account_label ? ` · ${top.account_label}` : ""}</Line>
+      </Rise>
+      <Rise t={t} at={1700}>
+        <Line size={6} color={GOLD}>
+          {countUp(top.kc, prog(t, 1700, 1300)).toLocaleString()} kc
+        </Line>
+        <Line size={3.6}>
+          for a 1 in {top.one_in.toLocaleString()} drop{top.source ? ` at ${top.source}` : ""}: {top.ratio}x the rate
+        </Line>
+      </Rise>
+      <div style={{ width: "100%", marginTop: cq(5), display: "grid", gap: cq(1.6) }}>
+        {rows.slice(1, 5).map((g, i) => (
+          <Rise key={`${g.item_id}-${i}`} t={t} at={3200 + i * 400}>
+            <Panel style={{ display: "flex", alignItems: "center", gap: cq(2.4), padding: `${cq(1.6)} ${cq(2.6)}` }}>
+              <Icon src={itemIcon(g.item_id)} size={8} t={t} at={3200 + i * 400} />
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: cq(3.7), fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                  {g.item} <span style={{ color: MUTED, fontWeight: 400 }}>· {g.player}</span>
+                </div>
+                <div style={{ fontSize: cq(2.9), color: GOLD }}>
+                  {g.kc.toLocaleString()} kc for 1 in {g.one_in.toLocaleString()} · {g.ratio}x
+                </div>
+              </div>
+            </Panel>
+          </Rise>
+        ))}
+      </div>
+    </Center>
+  );
+}
+
+function Deaths({ f, t }: GroupSlideProps) {
+  const d = f.deaths;
+  if (!d?.total || !d.planker) return null;
+  return (
+    <Center>
+      <Rise t={t} at={100}>
+        <Kicker>Oh dear, you are dead</Kicker>
+        <Big size={13}>{countUp(d.total, prog(t, 200, 1200)).toLocaleString()}</Big>
+        <Line>deaths across the clan{d.since ? ` since ${monthLabel(d.since, true)}` : ""}</Line>
+      </Rise>
+      <Rise t={t} at={1500} style={{ width: "100%", marginTop: cq(4) }}>
+        <Panel style={{ borderColor: "rgba(240,199,94,0.6)", textAlign: "center" }}>
+          <Line size={3} color={GOLD}>PLANKER OF THE YEAR</Line>
+          <div className="font-display" style={{ fontSize: cq(7), fontWeight: 700 }}>{d.planker.name}</div>
+          <Line size={3.6} color="#fff">
+            {d.planker.deaths.toLocaleString()} deaths{d.planker.favourite ? `, mostly at ${d.planker.favourite}` : ""}
+          </Line>
+          {d.runners_up?.length ? (
+            <Line size={3}>Runners up: {d.runners_up.map((r) => `${r.name} (${r.deaths.toLocaleString()})`).join(", ")}</Line>
+          ) : null}
+        </Panel>
+      </Rise>
+      <div style={{ display: "grid", gridTemplateColumns: d.foes?.length ? "1fr 1fr" : "1fr", gap: cq(3), width: "100%", marginTop: cq(4), textAlign: "left" }}>
+        {d.places?.length ? (
+          <Rise t={t} at={2600}>
+            <Line size={3} color={GOLD}>DEADLIEST PLACES</Line>
+            {d.places.map((p) => (
+              <div key={p.name} style={{ display: "flex", justifyContent: "space-between", gap: cq(1), fontSize: cq(3.3) }}>
+                <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{p.name}</span>
+                <b>{p.deaths.toLocaleString()}</b>
+              </div>
+            ))}
+          </Rise>
+        ) : null}
+        {d.foes?.length ? (
+          <Rise t={t} at={3200}>
+            <Line size={3} color={GOLD}>DEADLIEST FOES</Line>
+            {d.foes.map((p) => (
+              <div key={p.name} style={{ display: "flex", justifyContent: "space-between", gap: cq(1), fontSize: cq(3.3) }}>
+                <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{p.name}</span>
+                <b>{p.deaths.toLocaleString()}</b>
+              </div>
+            ))}
+          </Rise>
+        ) : null}
+      </div>
+      {d.safe || d.pvp ? (
+        <Rise t={t} at={3900} style={{ marginTop: cq(4) }}>
+          <Line size={3.2}>
+            {[d.safe ? `${d.safe.toLocaleString()} in safe content` : null, d.pvp ? `${d.pvp.toLocaleString()} to other players` : null]
+              .filter(Boolean).join(" · ")}
+          </Line>
+        </Rise>
+      ) : null}
+    </Center>
+  );
+}
+
+function skillsThrough(months: string[] | undefined): string | null {
+  if (!months?.length) return null;
+  const last = months[months.length - 1]!;
+  return last.endsWith("-12") ? null : `Through ${monthLabel(last, true)}`;
+}
+
+function Skills({ f, t }: GroupSlideProps) {
+  const sk = f.skills;
+  if (!sk?.xp || !sk.skills?.length) return null;
+  const max = sk.skills[0]?.xp || 1;
+  return (
+    <Center>
+      <Rise t={t} at={100}>
+        <Kicker>Experience earned</Kicker>
+        <Big size={14}><span style={{ color: GOLD }}>{formatXp(countUp(sk.xp, prog(t, 200, 1600)))}</span></Big>
+        <Line>XP between {sk.measured} members{sk.levels ? `, ${sk.levels.toLocaleString()} levels` : ""}</Line>
+      </Rise>
+      <div style={{ width: "100%", marginTop: cq(5), display: "grid", gap: cq(1.8) }}>
+        {sk.skills.slice(0, 6).map((x, i) => (
+          <Rise key={x.slug} t={t} at={1500 + i * 300}>
+            <div style={{ display: "flex", alignItems: "center", gap: cq(2.4), textAlign: "left" }}>
+              <Icon src={skillIcon(x.slug)} size={7} t={t} at={1500 + i * 300} />
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: cq(3.7) }}>
+                  <b>{x.skill}</b>
+                  <span>{formatXp(x.xp)}</span>
+                </div>
+                <div style={{ height: cq(1), borderRadius: cq(1), background: "rgba(255,255,255,0.15)" }}>
+                  <div style={{ width: `${(x.xp / max) * 100 * prog(t, 1700 + i * 300, 800)}%`, height: "100%", borderRadius: cq(1), background: i === 0 ? GOLD : "rgba(255,255,255,0.55)" }} />
+                </div>
+                <div style={{ fontSize: cq(2.7), color: MUTED }}>led by {x.top.name} ({formatXp(x.top.xp)})</div>
+              </div>
+            </div>
+          </Rise>
+        ))}
+      </div>
+      {skillsThrough(sk.months) ? (
+        <Rise t={t} at={3600} style={{ marginTop: cq(3) }}>
+          <Line size={2.9}>{skillsThrough(sk.months)} · from Wise Old Man</Line>
+        </Rise>
+      ) : null}
+    </Center>
+  );
+}
+
+function SkillLeaders({ f, t }: GroupSlideProps) {
+  const sk = f.skills;
+  const rows = sk?.top_xp ?? [];
+  if (rows.length < 3) return null;
+  return (
+    <Center>
+      <Rise t={t} at={100}>
+        <Kicker>The XP leaders</Kicker>
+      </Rise>
+      <div style={{ width: "100%", marginTop: cq(6), display: "grid", gap: cq(2.4) }}>
+        {rows.map((m, i) => (
+          <Rise key={`${m.name}-${i}`} t={t} at={400 + i * 400}>
+            <div style={{ display: "flex", alignItems: "center", gap: cq(3), textAlign: "left" }}>
+              <div className="font-display" style={{ width: cq(7), fontSize: cq(i === 0 ? 8 : 6), color: GOLD }}>{i + 1}</div>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: cq(i === 0 ? 5.4 : 4.4), fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{m.name}</div>
+                {m.top_skill ? <div style={{ fontSize: cq(3), color: MUTED }}>mostly {m.top_skill}</div> : null}
+              </div>
+              <div style={{ fontSize: cq(4.2), fontWeight: 700 }}>{formatXp(m.xp)}</div>
+            </div>
+          </Rise>
+        ))}
+      </div>
+      {sk?.top_levels?.length ? (
+        <Rise t={t} at={2800} style={{ marginTop: cq(5), width: "100%" }}>
+          <Panel>
+            <Line size={3} color={GOLD}>MOST LEVELS GAINED</Line>
+            <Line size={3.8} color="#fff">
+              {sk.top_levels.map((l) => `${l.name} (${l.levels})`).join(" · ")}
+            </Line>
+          </Panel>
+        </Rise>
+      ) : null}
+    </Center>
+  );
+}
+
+function Nines({ f, t }: GroupSlideProps) {
+  const sk = f.skills;
+  const n = sk?.new_99s;
+  if (!n?.count) return null;
+  const maxed = sk?.maxed ?? [];
+  return (
+    <Center>
+      <Rise t={t} at={100}>
+        <Kicker>Level 99</Kicker>
+        <Big size={15}>{countUp(n.count, prog(t, 200, 1100))}</Big>
+        <Line>new 99s{n.top_skill ? `, most often ${n.top_skill}` : ""}</Line>
+      </Rise>
+      {maxed.length ? (
+        <Rise t={t} at={1400} style={{ width: "100%", marginTop: cq(4) }}>
+          <Panel style={{ borderColor: "rgba(240,199,94,0.7)", textAlign: "center" }}>
+            <Line size={3} color={GOLD}>{maxed.length === 1 ? "MAXED THIS YEAR" : `${maxed.length} MAXED THIS YEAR`}
+            </Line>
+            <Line size={2.7}>
+              every skill at 99, Sailing included</Line>
+            {maxed.slice(0, 4).map((m) => (
+              <div key={`${m.name}-${m.month}`} className="font-display" style={{ fontSize: cq(5.6), fontWeight: 700 }}>
+                {m.name} <span style={{ fontSize: cq(3.2), color: MUTED, fontWeight: 400 }}>{monthLabel(m.month, true)}</span>
+              </div>
+            ))}
+          </Panel>
+        </Rise>
+      ) : null}
+      <div style={{ width: "100%", marginTop: cq(4), display: "grid", gridTemplateColumns: "1fr 1fr", gap: cq(1.6) }}>
+        {n.list.slice(-8).reverse().map((x, i) => (
+          <Rise key={`${x.name}-${x.skill}-${i}`} t={t} at={2400 + i * 200}>
+            <div style={{ display: "flex", alignItems: "center", gap: cq(1.4), textAlign: "left" }}>
+              <Icon src={skillIcon(x.skill.toLowerCase())} size={6} t={t} at={2400 + i * 200} />
+              <div style={{ minWidth: 0, fontSize: cq(3) }}>
+                <div style={{ fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{x.name}</div>
+                <div style={{ color: MUTED }}>{x.skill} · {monthLabel(x.month)}</div>
+              </div>
+            </div>
+          </Rise>
         ))}
       </div>
     </Center>
@@ -589,7 +841,8 @@ function Summary({ w, f, t, extra }: GroupSlideProps) {
   const moment = f.moments?.[0];
   if (moment?.item) rows.push(["Moment of the year", `${moment.item}`]);
   if (f.events?.length) rows.push(["Events", String(f.events.length)]);
-  if (f.pets_total) rows.push(["Pets", String(f.pets_total)]);
+  if (f.pets?.total) rows.push(["Pets", String(f.pets.total)]);
+  if (f.skills?.xp) rows.push(["XP gained", formatXp(f.skills.xp)]);
   if (f.persona) rows.push(["Persona", f.persona.title]);
   return (
     <Center>
@@ -635,11 +888,16 @@ export const GROUP_RENDERERS: Record<string, (p: GroupSlideProps) => React.React
   mvps: Mvps,
   biggest_drops: BiggestDrops,
   moments: Moments,
+  grind: Grind,
   top_bosses: TopBosses,
   clan_log: ClanLog,
   pets: Pets,
+  skills: Skills,
+  skill_leaders: SkillLeaders,
+  nines: Nines,
   achievements: Achievements,
   awards: Awards,
+  deaths: Deaths,
   events: Events,
   event: EventSlide,
   habits: Habits,
