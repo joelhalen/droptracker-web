@@ -4,7 +4,8 @@ import type { Route } from "next";
 import { api } from "@/lib/api";
 
 /**
- * The signed-in user's way into their Wrapped: one card per linked account.
+ * The signed-in user's way into their Wrapped: one card per linked account,
+ * then one per clan that has a story.
  * Signed out, it asks them to sign in. Before launch, only staff get past the
  * API, so everyone else sees a 404.
  */
@@ -61,6 +62,27 @@ export default async function WrappedYearPage({ params }: { params: Params }) {
           ))}
         </ul>
       )}
+      {mine.clans.length ? (
+        <section className="mt-10 text-left">
+          <h2 className="text-center text-sm uppercase tracking-[0.2em] text-osrs-gold">Your clans</h2>
+          <ul className="mt-4 grid gap-3">
+            {mine.clans.map((c) => (
+              <li key={c.group_id}>
+                <Link
+                  href={`/wrapped/${y}/groups/${c.group_id}` as Route}
+                  className="flex items-center gap-3 rounded-xl border border-white/15 bg-white/5 px-5 py-4 hover:border-osrs-gold/60"
+                >
+                  {c.icon_url ? (
+                    <img src={c.icon_url} alt="" className="h-8 w-8 shrink-0 rounded object-contain" />
+                  ) : null}
+                  <span className="min-w-0 flex-1 truncate text-lg font-semibold">{c.name ?? `Clan ${c.group_id}`}</span>
+                  <span className="text-sm text-osrs-gold">Watch</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
     </main>
   );
 }

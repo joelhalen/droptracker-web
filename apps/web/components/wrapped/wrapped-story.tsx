@@ -36,17 +36,27 @@ import {
   prog,
   sinceLabel,
   slideMs,
+  PlayerEventsSchema,
+  type AnyWrapped,
+  type PlayerEvents,
   type Wrapped,
   type WrappedFacts,
+  type WrappedSlide,
+  isGroupWrapped,
 } from "@/lib/wrapped";
+import {
+  Big, Center, cq, GOLD, hoursLabel, Icon, ItemRow, Kicker, Line, MUTED, ordinal, Panel, Rise, StatGrid, topPercent,
+} from "./primitives";
+import { GROUP_RENDERERS } from "./group-slides";
 
-type Mode = "live" | "capture";
+export type Mode = "live" | "capture";
 
 type SlideProps = {
   w: Wrapped;
   f: WrappedFacts;
   t: number;
   mode: Mode;
+  slide: WrappedSlide;
   /** Live-only controls the closing slide shows in place of its footer. */
   extra?: React.ReactNode;
 };
@@ -76,77 +86,17 @@ const THEMES: Record<string, [string, string]> = {
   best_day: ["#1a1308", "#4d3610"],
   persona: ["#140a1a", "#4a1a52"],
   summary: ["#0d0f0b", "#2b2a16"],
+  events: ["#0c1418", "#1c3d4d"],
+  // Clan stories
+  mvps: ["#1a1308", "#4d3610"],
+  biggest_drops: ["#1d1306", "#5a3a0c"],
+  moments: ["#120a1c", "#3f1d5e"],
+  clan_log: ["#0c1a14", "#1d5b40"],
+  achievements: ["#0d1418", "#16404a"],
+  awards: ["#1a0c0c", "#4a1717"],
+  event: ["#0c1418", "#1c3d4d"],
 };
 const DEFAULT_THEME: [string, string] = ["#10120e", "#2a2f22"];
-
-const GOLD = "#f0c75e";
-const MUTED = "rgba(255,255,255,0.68)";
-
-
-/** "Top 0%" reads as a mistake: the best players show as top 0.1%. */
-function topPercent(p: number): string {
-  if (p < 0.1) return "0.1";
-  return p < 10 ? String(Math.round(p * 10) / 10) : String(Math.round(p));
-}
-
-function cq(n: number): string {
-  return `${n}cqw`;
-}
-
-function Rise({ t, at = 0, dur = 600, children, style }: {
-  t: number;
-  at?: number;
-  dur?: number;
-  children: React.ReactNode;
-  style?: React.CSSProperties;
-}) {
-  const p = prog(t, at, dur);
-  return (
-    <div style={{ opacity: p, transform: `translateY(${(1 - p) * 4}cqw)`, ...style }}>
-      {children}
-    </div>
-  );
-}
-
-function Kicker({ children }: { children: React.ReactNode }) {
-  return (
-    <div style={{ fontSize: cq(3.6), letterSpacing: "0.18em", textTransform: "uppercase", color: GOLD }}>
-      {children}
-    </div>
-  );
-}
-
-function Big({ children, size = 13 }: { children: React.ReactNode; size?: number }) {
-  return (
-    <div className="font-display" style={{ fontSize: cq(size), lineHeight: 1.05, fontWeight: 700 }}>
-      {children}
-    </div>
-  );
-}
-
-function Line({ children, size = 4.6, color = MUTED }: { children: React.ReactNode; size?: number; color?: string }) {
-  return <div style={{ fontSize: cq(size), lineHeight: 1.35, color }}>{children}</div>;
-}
-
-function Icon({ src, size = 14, t, at = 0 }: { src: string | null; size?: number; t: number; at?: number }) {
-  if (!src) return null;
-  const p = prog(t, at, 700);
-  return (
-    <img
-      src={src}
-      alt=""
-      style={{
-        width: cq(size),
-        height: cq(size),
-        objectFit: "contain",
-        imageRendering: "pixelated",
-        opacity: p,
-        transform: `scale(${0.4 + 0.6 * p})`,
-        filter: "drop-shadow(0 0.6cqw 1.2cqw rgba(0,0,0,0.6))",
-      }}
-    />
-  );
-}
 
 /** Drifting embers behind every slide, positioned from the clock so a
  *  captured frame is reproducible. */
@@ -609,20 +559,6 @@ function Pbs({ f, t }: SlideProps) {
   );
 }
 
-function StatGrid({ items, t, at = 400 }: { items: { label: string; value: number; note?: string | null }[]; t: number; at?: number }) {
-  return (
-    <div style={{ display: "grid", gridTemplateColumns: items.length > 1 ? "1fr 1fr" : "1fr", gap: cq(5), width: "100%", marginTop: cq(6) }}>
-      {items.map((it, i) => (
-        <Rise key={it.label} t={t} at={at + i * 400}>
-          <Big size={11}>{countUp(it.value, prog(t, at + i * 400, 1000)).toLocaleString()}</Big>
-          <Line size={3.8}>{it.label}</Line>
-          {it.note ? <Line size={3}>{it.note}</Line> : null}
-        </Rise>
-      ))}
-    </div>
-  );
-}
-
 function Collection({ f, t }: SlideProps) {
   const m = f.milestones ?? {};
   const items = [
@@ -695,21 +631,55 @@ function Deaths({ f, t }: SlideProps) {
 }
 
 function Events({ f, t }: SlideProps) {
-  const e = f.milestones?.events as { count: number; tasks: number; wins: number; podiums: number } | undefined;
-  if (!e) return null;
-  const items = [
-    { label: e.count === 1 ? "event played" : "events played", value: e.count },
-    e.tasks ? { label: "event tasks completed", value: e.tasks } : null,
-    e.wins ? { label: e.wins === 1 ? "event won" : "events won", value: e.wins } : null,
-    !e.wins && e.podiums ? { label: "podium finishes", value: e.podiums } : null,
-  ].filter(Boolean) as { label: string; value: number }[];
+  const parsed = PlayerEventsSchema.safeParse(f.milestones?.events);
+  if (!parsed.success) return null;
+  const e = parsed.data;
+  const head = [
+    `${e.tasks.toLocaleString()} ${e.tasks === 1 ? "contribution" : "contributions"}`,
+    e.ehe_hours ? `${hoursLabel(e.ehe_hours)} of efficient play` : null,
+  ].filter(Boolean).join(" · ");
   return (
     <Center>
       <Rise t={t} at={100}>
         <Kicker>Team player</Kicker>
+        <Big size={10}>{e.count} events</Big>
+        <Line size={3.6}>{head}</Line>
       </Rise>
-      <StatGrid items={items} t={t} />
+      <div style={{ display: "grid", gap: cq(2.4), width: "100%", marginTop: cq(5) }}>
+        {e.list.map((ev, i) => (
+          <Rise key={ev.id} t={t} at={700 + i * 700}>
+            <EventCard ev={ev} t={t} at={900 + i * 700} />
+          </Rise>
+        ))}
+      </div>
     </Center>
+  );
+}
+
+function EventCard({ ev, t, at }: { ev: PlayerEvents["list"][number]; t: number; at: number }) {
+  const place = ev.team?.place
+    ? `${ordinal(ev.team.place)} of ${ev.team.of}${ev.team.name ? ` · ${ev.team.name}` : ""}`
+    : ev.individual?.place
+      ? `${ordinal(ev.individual.place)} of ${ev.individual.of}`
+      : null;
+  const bits = [
+    ev.drops.count ? `${ev.drops.count.toLocaleString()} ${ev.drops.count === 1 ? "drop" : "drops"} counted, ${formatGp(ev.drops.value)} GP` : null,
+    ev.ehe_hours ? `${hoursLabel(ev.ehe_hours)} efficient` : null,
+  ].filter(Boolean);
+  return (
+    <Panel>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: cq(2) }}>
+        <div style={{ fontSize: cq(4.3), fontWeight: 700, lineHeight: 1.15 }}>{ev.name}</div>
+        {place ? <div style={{ fontSize: cq(3.4), color: GOLD, whiteSpace: "nowrap" }}>{place.split(" · ")[0]}</div> : null}
+      </div>
+      <Line size={3}>{[ev.kind_label, ev.host, ev.team?.name].filter(Boolean).join(" · ")}</Line>
+      {bits.length ? <Line size={3.2} color="#fff">{bits.join(" · ")}</Line> : null}
+      {ev.drops.top.length ? (
+        <div style={{ marginTop: cq(1) }}>
+          <ItemRow items={ev.drops.top} t={t} at={at} size={7} />
+        </div>
+      ) : null}
+    </Panel>
   );
 }
 
@@ -876,22 +846,6 @@ function Summary({ w, f, t, extra }: SlideProps) {
   );
 }
 
-function Center({ children }: { children: React.ReactNode }) {
-  return (
-    <div
-      style={{
-        // pointer-events none: taps fall through to the tap zones; only the
-        // closing slide's controls take them back (see `extra`).
-        position: "relative", zIndex: 1, height: "100%", display: "flex", flexDirection: "column",
-        pointerEvents: "none",
-        alignItems: "center", justifyContent: "center", textAlign: "center", padding: `${cq(14)} ${cq(8)} ${cq(10)}`,
-      }}
-    >
-      {children}
-    </div>
-  );
-}
-
 const RENDERERS: Record<string, (p: SlideProps) => React.ReactNode> = {
   intro: Intro,
   total_loot: TotalLoot,
@@ -918,8 +872,31 @@ const RENDERERS: Record<string, (p: SlideProps) => React.ReactNode> = {
   summary: Summary,
 };
 
-export function storyKinds(w: Wrapped): string[] {
-  return w.slides.map((s) => s.kind).filter((k) => k in RENDERERS);
+/** The slides this story can draw, in order. A kind this build doesn't know
+ *  (a newer payload) is skipped. */
+export function storySlides(w: AnyWrapped): WrappedSlide[] {
+  if (isGroupWrapped(w)) return w.slides.filter((s) => s.kind in GROUP_RENDERERS);
+  return w.slides.filter((s) => {
+    if (!(s.kind in RENDERERS)) return false;
+    // A version-1 story carries the old events block (count and wins), which
+    // the per-event slide can't draw: skip it rather than show an empty frame.
+    if (s.kind === "events") return PlayerEventsSchema.safeParse(w.facts.milestones?.events).success;
+    return true;
+  });
+}
+
+export function storyKinds(w: AnyWrapped): string[] {
+  return storySlides(w).map((s) => s.kind);
+}
+
+function renderSlide(w: AnyWrapped, slide: WrappedSlide | undefined, t: number, mode: Mode, extra?: React.ReactNode) {
+  if (!slide) return null;
+  if (isGroupWrapped(w)) {
+    const R = GROUP_RENDERERS[slide.kind];
+    return R ? <R w={w} f={w.facts} t={t} mode={mode} slide={slide} extra={extra} /> : null;
+  }
+  const R = RENDERERS[slide.kind];
+  return R ? <R w={w} f={w.facts} t={t} mode={mode} slide={slide} extra={extra} /> : null;
 }
 
 // --------------------------------------------------------------------------
@@ -933,7 +910,7 @@ export function WrappedStory({
   onClose,
   endActions,
 }: {
-  wrapped: Wrapped;
+  wrapped: AnyWrapped;
   mode?: Mode;
   initialSlide?: number;
   /** Fixed frame width in px (capture). Live mode fills the viewport. */
@@ -942,7 +919,8 @@ export function WrappedStory({
   /** Live only: shown on the closing slide (the video and GIF controls). */
   endActions?: React.ReactNode;
 }) {
-  const kinds = useMemo(() => storyKinds(wrapped), [wrapped]);
+  const slides = useMemo(() => storySlides(wrapped), [wrapped]);
+  const kinds = useMemo(() => slides.map((s) => s.kind), [slides]);
   const durations = useMemo(() => kinds.map(slideMs), [kinds]);
   const [index, setIndex] = useState(Math.min(initialSlide, Math.max(0, kinds.length - 1)));
   const [t, setT] = useState(mode === "capture" ? 0 : 0);
@@ -1020,7 +998,6 @@ export function WrappedStory({
   }, [mode, index, go, onClose]);
 
   const kind = kinds[index] ?? "";
-  const Renderer = RENDERERS[kind];
   const shownT = mode === "live" && reduced ? 60_000 : t;
   const [c0, c1] = THEMES[kind] ?? DEFAULT_THEME;
 
@@ -1071,15 +1048,7 @@ export function WrappedStory({
         ) : null}
       </div>
 
-      {Renderer ? (
-        <Renderer
-          w={wrapped}
-          f={wrapped.facts}
-          t={shownT}
-          mode={mode}
-          extra={hasExtra ? endActions : undefined}
-        />
-      ) : null}
+      {renderSlide(wrapped, slides[index], shownT, mode, hasExtra ? endActions : undefined)}
 
       {mode === "live" ? (
         <div

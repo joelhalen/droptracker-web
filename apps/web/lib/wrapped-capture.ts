@@ -9,8 +9,9 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 /** Must match disc services/wrapped_media.capture_signature. */
-export function captureSignature(token: string, playerId: number, year: number, exp: number): string {
-  return createHmac("sha256", token).update(`wrapped-image:${playerId}:${year}:${exp}`).digest("hex");
+/** `subject` is a player id, or `g{groupId}` for a clan story. */
+export function captureSignature(token: string, subject: number | string, year: number, exp: number): string {
+  return createHmac("sha256", token).update(`wrapped-image:${subject}:${year}:${exp}`).digest("hex");
 }
 
 function sameHex(a: string, b: string): boolean {
@@ -21,7 +22,7 @@ function sameHex(a: string, b: string): boolean {
 export function captureAllowed(
   token: string | undefined,
   q: { k?: string; exp?: string; sig?: string },
-  playerId: number,
+  subject: number | string,
   year: number,
   nowSeconds: number,
 ): boolean {
@@ -29,5 +30,5 @@ export function captureAllowed(
   if (q.k) return sameHex(q.k, token);
   const exp = Number(q.exp);
   if (!q.sig || !Number.isInteger(exp) || exp < nowSeconds) return false;
-  return sameHex(q.sig, captureSignature(token, playerId, year, exp));
+  return sameHex(q.sig, captureSignature(token, subject, year, exp));
 }

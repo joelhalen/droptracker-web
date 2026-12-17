@@ -27,6 +27,9 @@ const LuckLine = z
   })
   .passthrough();
 
+const Slide = z.object({ kind: z.string(), score: z.number().optional(), index: z.number().optional() });
+export type WrappedSlide = z.infer<typeof Slide>;
+
 export const WrappedSchema = z
   .object({
     scope: z.literal("wrapped"),
@@ -36,7 +39,7 @@ export const WrappedSchema = z
     complete: z.boolean(),
     calibrated: z.boolean().optional(),
     subject: z.object({ id: z.number(), name: z.string().nullable().optional() }),
-    slides: z.array(z.object({ kind: z.string(), score: z.number().optional() })),
+    slides: z.array(Slide),
     facts: z
       .object({
         loot: z
@@ -127,11 +130,170 @@ export type Wrapped = z.infer<typeof WrappedSchema>;
 export type WrappedFacts = Wrapped["facts"];
 export type LuckLine = z.infer<typeof LuckLine>;
 
+// --------------------------------------------------------------------------
+// Clan Wrapped (disc services/wrapped_group.py)
+// --------------------------------------------------------------------------
+const Str = z.string().nullable().optional();
+
+const EventDrops = z.object({
+  count: z.number(),
+  value: z.number(),
+  top: z.array(
+    z.object({ item_id: Num, name: Str, value: z.number(), count: z.number(), player: Str }).passthrough(),
+  ),
+});
+
+/** One event as a clan saw it. Optional blocks appear when they apply:
+ *  `finish` for multi-clan events, `winner` for internal ones, `podium` for
+ *  competitions, `ehe` only when the event shows effort publicly. */
+const GroupEvent = z
+  .object({
+    id: z.number(),
+    name: z.string(),
+    kind: Str,
+    kind_label: z.string(),
+    host: Str,
+    hosted: z.boolean(),
+    start: Str,
+    end: Str,
+    finished: z.boolean(),
+    multi_clan: z.boolean(),
+    teams: z.number(),
+    participants: z.number(),
+    tasks: z.number(),
+    drops: EventDrops,
+    mvp: z.object({ name: Str, tasks: z.number() }).optional(),
+    ehe: z.object({ total: z.number(), top: z.object({ name: Str, hours: z.number() }) }).optional(),
+    finish: z.object({ place: Num, of: z.number(), team: Str }).optional(),
+    winner: z.object({ team: Str }).optional(),
+    podium: z.array(Str).optional(),
+  })
+  .passthrough();
+export type GroupEvent = z.infer<typeof GroupEvent>;
+
+/** A player's event, as the player Wrapped's Events slide shows it. */
+const PlayerEvent = z
+  .object({
+    id: z.number(),
+    name: z.string(),
+    kind_label: z.string(),
+    host: Str,
+    finished: z.boolean().optional(),
+    tasks: z.number(),
+    drops: EventDrops,
+    ehe_hours: Num,
+    team: z.object({ name: Str, place: Num, of: z.number() }).optional(),
+    individual: z.object({ place: Num, of: z.number() }).optional(),
+  })
+  .passthrough();
+export const PlayerEventsSchema = z
+  .object({ count: z.number(), tasks: z.number(), ehe_hours: Num, list: z.array(PlayerEvent) })
+  .passthrough();
+export type PlayerEvents = z.infer<typeof PlayerEventsSchema>;
+
+const Moment = z
+  .object({
+    player: Str,
+    item_id: z.number(),
+    item: Str,
+    source: Str,
+    date: Str,
+    value: z.number(),
+    one_in: Num,
+    mega: z.boolean(),
+    account_label: Str,
+    first: z.boolean(),
+    clan_first: z.boolean(),
+    image_url: Str,
+  })
+  .passthrough();
+export type Moment = z.infer<typeof Moment>;
+
+export const GroupWrappedSchema = z
+  .object({
+    scope: z.literal("group_wrapped"),
+    version: z.number(),
+    year: z.number(),
+    through: z.string(),
+    complete: z.boolean(),
+    subject: z.object({ id: z.number(), name: Str }),
+    slides: z.array(Slide),
+    facts: z
+      .object({
+        clan: z
+          .object({
+            id: z.number(),
+            name: Str,
+            icon_url: Str,
+            members_total: z.number(),
+            members_active: z.number(),
+            iron_members: Num,
+          })
+          .passthrough(),
+        loot: z
+          .object({
+            total: z.number(),
+            drops: z.number(),
+            by_month: z.array(z.object({ period: z.string(), loot: z.number() })).optional(),
+            peak_month: z.object({ period: z.string(), loot: z.number() }).nullable().optional(),
+            biggest_drops: z
+              .array(
+                z.object({ player: Str, item_id: Num, item: Str, source: Str, value: z.number(), date: Str, image_url: Str }).passthrough(),
+              )
+              .optional(),
+            top_npcs: z.array(z.object({ npc_id: z.number(), name: Str, loot: z.number(), kills: Num }).passthrough()).optional(),
+            raid_share: Num,
+            ehb: Num,
+            item_floor: Num,
+            item_floor_mixed: z.boolean().optional(),
+            months_missing: z.array(z.string()).optional(),
+          })
+          .passthrough(),
+        members: z.array(z.object({ player_id: z.number(), name: Str, loot: z.number(), share: z.number() })).optional(),
+        moments: z.array(Moment).optional(),
+        clan_log: z
+          .object({
+            count: z.number(),
+            total: z.number(),
+            rarest: z.array(z.object({ item_id: z.number(), item: Str, player: Str, one_in: Num, mega: z.boolean() })),
+          })
+          .partial()
+          .optional(),
+        pets: z.array(z.object({ player: Str, pet: Str, item_id: Num, date: Str })).optional(),
+        pets_total: Num,
+        achievements: z.record(z.string(), z.number()).optional(),
+        awards: z.array(z.object({ key: z.string(), label: Str, name: Str, value: z.number() }).passthrough()).optional(),
+        events: z.array(GroupEvent).optional(),
+        habits: z
+          .object({ prime_hour: Num, night_share: Num, by_hour: z.array(z.number()).optional(), top_weekday: Str })
+          .passthrough()
+          .optional(),
+        rank: z.object({ position: z.number(), of: z.number(), top_percent: Num }).nullable().optional(),
+        persona: z
+          .object({ key: z.string(), title: z.string(), blurb: z.string(), reasons: z.array(z.string()) })
+          .passthrough()
+          .optional(),
+      })
+      .passthrough(),
+  })
+  .passthrough();
+export type GroupWrapped = z.infer<typeof GroupWrappedSchema>;
+export type GroupWrappedFacts = GroupWrapped["facts"];
+export type AnyWrapped = Wrapped | GroupWrapped;
+
+export function isGroupWrapped(w: AnyWrapped): w is GroupWrapped {
+  return w.scope === "group_wrapped";
+}
+
 export const MyWrappedSchema = z.object({
   year: z.number(),
   public: z.boolean(),
   staff: z.boolean(),
   accounts: z.array(z.object({ player_id: z.number(), name: z.string().nullable(), ready: z.boolean() })),
+  clans: z
+    .array(z.object({ group_id: z.number(), name: z.string().nullable(), icon_url: z.string().nullable().optional() }))
+    .optional()
+    .default([]),
 });
 export type MyWrapped = z.infer<typeof MyWrappedSchema>;
 
@@ -172,8 +334,17 @@ export const SLIDE_MS: Record<string, number> = {
   best_day: 5500,
   pbs: 6000,
   collection: 6000,
+  events: 8000,
   persona: 7500,
   summary: 9000,
+  // Clan stories
+  mvps: 7500,
+  biggest_drops: 8000,
+  moments: 9500,
+  clan_log: 7500,
+  achievements: 6500,
+  awards: 8500,
+  event: 9000,
 };
 export const DEFAULT_SLIDE_MS = 6000;
 

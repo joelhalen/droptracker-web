@@ -1,8 +1,10 @@
 /** Year-end Wrapped reads (disc web_api/routes/wrapped.py). */
 import {
+  GroupWrappedSchema,
   WrappedSchema,
   MyWrappedSchema,
   WrappedMediaSchema,
+  type GroupWrapped,
   type Wrapped,
   type MyWrapped,
   type WrappedMedia,
@@ -25,6 +27,27 @@ export const wrappedApi = {
     try {
       return WrappedSchema.parse(
         await apiGet(`/wrapped/${year}/players/${playerId}`, {
+          authed: true,
+          revalidate: 0,
+          internalToken: opts.internalToken,
+        }),
+      );
+    } catch (err) {
+      if (err instanceof ApiError && (err.status === 404 || err.status === 401)) return null;
+      throw err;
+    }
+  },
+
+  /** One clan's story, or null when there is none to show (a quiet year,
+   *  or before launch, not visible to this viewer). */
+  async groupWrapped(
+    year: number,
+    groupId: number,
+    opts: { internalToken?: string } = {},
+  ): Promise<GroupWrapped | null> {
+    try {
+      return GroupWrappedSchema.parse(
+        await apiGet(`/wrapped/${year}/groups/${groupId}`, {
           authed: true,
           revalidate: 0,
           internalToken: opts.internalToken,
