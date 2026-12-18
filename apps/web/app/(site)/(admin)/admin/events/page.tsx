@@ -41,6 +41,9 @@ export default async function AdminEventsPage() {
             <Link href={"/admin/event-limits" as Route} className="hover:text-osrs-gold-bright">
               Tier limits →
             </Link>
+            <Link href={"/admin/event-servers" as Route} className="hover:text-osrs-gold-bright">
+              Event servers →
+            </Link>
             {templates.length > 0 && (
               <a href="#templates" className="hover:text-osrs-gold-bright">
                 Saved templates ({templates.length}) →
