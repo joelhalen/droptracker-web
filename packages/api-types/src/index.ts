@@ -1278,6 +1278,13 @@ export const AccountSettingsSchema = z.object({
   dm_delivery_issue: z.boolean().default(false),
   /** Resolved user-level entitlements (read-only; drives the DM section gate). */
   supporter_entitlements: UserEntitlementsSchema.optional(),
+  /**
+   * The account picked as "main" (used for the Discord nickname and voice
+   * time points), or null for automatic. Set via PUT /me/main-account.
+   */
+  main_player_id: z.number().int().nullable().optional(),
+  /** Whether the main-account picker is shown (behind a rollout switch). */
+  main_account_available: z.boolean().optional(),
   players: z.array(SettingsPlayerSchema).default([]),
 });
 export type AccountSettings = z.infer<typeof AccountSettingsSchema>;
@@ -1285,6 +1292,8 @@ export type AccountSettings = z.infer<typeof AccountSettingsSchema>;
 export const AccountSettingsPatchSchema = AccountSettingsSchema.omit({
   players: true,
   supporter_entitlements: true,
+  main_player_id: true,
+  main_account_available: true,
 }).partial();
 export type AccountSettingsPatch = z.infer<typeof AccountSettingsPatchSchema>;
 
@@ -9418,3 +9427,4 @@ export * from "./group-stats";
 export * from "./recap-design";
 export * from "./plugin-registration";
 export * from "./group-roles";
+export * from "./guildtracker";

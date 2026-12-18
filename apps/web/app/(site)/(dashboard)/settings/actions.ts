@@ -95,3 +95,16 @@ export async function saveMyDeathMessages(
     throw err;
   }
 }
+
+/** Server Action: pick the account used for the Discord nickname and voice
+ * time points (null = automatic). */
+export async function setMainAccount(playerId: number | null): Promise<AccountSettings> {
+  try {
+    const settings = await api.setMainAccount(playerId);
+    revalidatePath("/settings");
+    return settings;
+  } catch (err) {
+    if (err instanceof ApiError) throw new Error(err.message);
+    throw err;
+  }
+}

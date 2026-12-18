@@ -27,6 +27,7 @@ export type ConfigCategory =
   | "clan_log"
   | "bank"
   | "points_board"
+  | "guildtracker"
   | "clan_chat"
   | "voice"
   | "hardcore"
@@ -177,6 +178,7 @@ export const CONFIG_CATEGORIES: { id: ConfigCategory; label: string }[] = [
   { id: "clan_log", label: "Clan Log" },
   { id: "bank", label: "Clan bank" },
   { id: "points_board", label: "Points board" },
+  { id: "guildtracker", label: "GuildTracker" },
   { id: "clan_chat", label: "Clan chat" },
   { id: "voice", label: "Voice channel counters" },
   { id: "hardcore", label: "Hardcore Worlds" },
@@ -668,6 +670,13 @@ export const GROUP_CONFIG_FIELDS: ConfigField[] = [
   { key: "vc_to_display_droptracker_users_text", label: "Member count channel text", category: "voice", group: "Member count", type: "string", help: "Template for the member-count voice channel name. Placeholder: {member_count}.", default: "{member_count} members", templateTokens: [{ token: "{member_count}", sample: "345", required: true }] },
   { key: "vc_to_display_bank_balance", label: "Clan bank voice channel", category: "voice", group: "Clan bank", type: "channel", channelKind: "voice", help: "Voice channel renamed every 10 minutes to show your clan bank balance, the same figure as the Bank tab. Nobody needs to be able to talk in it — the name is the display. Give the bot Manage Channel on it.", default: null },
   { key: "vc_to_display_bank_balance_text", label: "Clan bank channel text", category: "voice", group: "Clan bank", type: "string", help: "Template for the clan bank voice channel name. Placeholders: {gp_amount} (GP balance), {bonds} (bonds held, if you record them).", default: "Clan bank: {gp_amount} gp", templateTokens: [{ token: "{gp_amount}", sample: "67.35M", required: true }, { token: "{bonds}", sample: "12" }] },
+  // GuildTracker link (backend dev-tracker #47): shown only while the clan has it.
+  { key: "voice_points_enabled", label: "Award points for voice time", category: "guildtracker", group: "Voice time points", type: "boolean", help: "Give clan points for time members spend in your Discord voice channels. Time in the AFK channel never counts.", default: false },
+  { key: "voice_points_per_hour", label: "Points per hour", category: "guildtracker", group: "Voice time points", type: "int", help: "Whole points for each hour of counted voice time. Shorter visits add up: three 20 minute visits make an hour.", default: 1, min: 0, max: 1000 },
+  { key: "voice_points_daily_cap", label: "Daily limit per member", category: "guildtracker", group: "Voice time points", type: "int", help: "The most voice time points one member can earn in a day (UTC). 0 means no limit.", default: 0, min: 0, max: 100000 },
+  { key: "voice_count_alone", label: "Count time alone", category: "guildtracker", group: "Voice time points", type: "boolean", help: "Count time a member spends in a voice channel with nobody else there. Bots don't count as company.", default: false },
+  { key: "voice_count_deafened", label: "Count deafened time", category: "guildtracker", group: "Voice time points", type: "boolean", help: "Count time a member spends deafened.", default: true },
+  { key: "voice_excluded_channels", label: "Channels that don't count", category: "guildtracker", group: "Voice time points", type: "csv", help: "Voice channels where time never earns points. Paste channel IDs, separated by commas.", default: "" },
   { key: "vc_join_to_create", label: "Join-to-create voice channel", category: "voice", group: "Join-to-create", type: "channel", channelKind: "voice", help: "Members who join this voice channel get their own temporary voice channel next to it and are moved into it. Anyone can join them there, and it is deleted once it is empty. On the hub's category, allow the DropTracker bot's role View Channel, Manage Channels, Connect, Move Members and Manage Permissions (or give it Administrator). If one is missing, the bot says which in the hub's chat.", default: null, advanced: true },
   { key: "vc_join_to_create_name", label: "Temporary channel name", category: "voice", group: "Join-to-create", type: "string", help: "Name for each temporary voice channel. Placeholders: {name}, the member's server name, and {number}, the room's slot (01, 02, ...) for generic names like \"Channel {number}\".", default: "{name}'s Channel", templateTokens: [{ token: "{name}", sample: "Zezima" }, { token: "{number}", sample: "01" }], advanced: true },
 

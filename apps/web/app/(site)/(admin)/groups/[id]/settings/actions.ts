@@ -316,3 +316,34 @@ export async function fetchGroupPetCatalog(groupId: number) {
   }
   return api.eventPetCategories();
 }
+
+/** Server Action: make this clan the one whose accounts set Discord nicknames
+ * on its server (a server shared by two clans). */
+export async function setGuildTrackerNamesClan(groupId: number) {
+  const user = await getUser();
+  if (!user || !hasGroupPermission(user, groupId, "settings.edit")) {
+    const t = await getT();
+    throw new Error(t("Forbidden: you do not administer this group."));
+  }
+  try {
+    return await api.setGuildTrackerNamesClan(groupId);
+  } catch (err) {
+    if (err instanceof ApiError) throw new Error(err.message);
+    throw err;
+  }
+}
+
+/** Server Action: queue a full nickname re-sync (once per 10 minutes). */
+export async function resyncGuildTrackerNames(groupId: number) {
+  const user = await getUser();
+  if (!user || !hasGroupPermission(user, groupId, "settings.edit")) {
+    const t = await getT();
+    throw new Error(t("Forbidden: you do not administer this group."));
+  }
+  try {
+    return await api.resyncGuildTrackerNames(groupId);
+  } catch (err) {
+    if (err instanceof ApiError) throw new Error(err.message);
+    throw err;
+  }
+}

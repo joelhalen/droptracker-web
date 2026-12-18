@@ -56,6 +56,7 @@ import { apiAccessApi } from "./api-access";
 import { botProfileApi } from "./bot-profile";
 import { rankRolesApi } from "./rank-roles";
 import { platformInfraApi } from "./platform-infra";
+import { guildTrackerApi } from "./guildtracker";
 
 export const api = {
   ...leaderboardsApi,
@@ -108,6 +109,7 @@ export const api = {
   ...botProfileApi,
   ...rankRolesApi,
   ...platformInfraApi,
+  ...guildTrackerApi,
 };
 
 export * from "./types";

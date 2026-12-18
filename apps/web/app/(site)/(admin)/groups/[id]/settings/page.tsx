@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import type { GroupMemberDeathMessages, NotificationBlacklist } from "@droptracker/api-types";
+import type { GroupMemberDeathMessages, GuildTrackerCard, NotificationBlacklist } from "@droptracker/api-types";
 import { api } from "@/lib/api";
 import { getUser, requireGroupPermissionPage } from "@/lib/auth";
 import { ConfigEditor } from "@/components/config-editor";
@@ -12,6 +12,7 @@ import {
 } from "@/components/notification-blacklist-card";
 import { TimeframeBoardPanel } from "@/components/timeframe-board-card";
 import { BoardRepostPanel } from "@/components/board-repost-card";
+import { GuildTrackerPanel } from "@/components/guildtracker-card";
 import { getT } from "@/lib/i18n/server";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -44,6 +45,7 @@ export default async function GroupSettingsPage({ params }: { params: Params }) 
     memberClogMessages,
     memberPbMessages,
     startingValues,
+    guildTracker,
   ] = await Promise.all([
     api.groupConfig(groupId),
     api.groupSubscription(groupId).catch(() => null),
@@ -67,6 +69,8 @@ export default async function GroupSettingsPage({ params }: { params: Params }) 
     // What a new group starts with, for "changed from default". Null until the
     // backend serves it; the editor then compares against registry defaults.
     api.groupConfigStartingValues(groupId).catch(() => null),
+    // Hidden unless rolled out to this group; a failed read hides it too.
+    api.groupGuildTracker(groupId).catch((): GuildTrackerCard => ({ available: false, connected: false, shared_with: [], issues: {} })),
   ]);
 
   // One page, one column of sections: the editor lays out every section —
@@ -93,7 +97,9 @@ export default async function GroupSettingsPage({ params }: { params: Params }) 
           blacklist: blacklist.entries.length > 0,
           always: alwaysList.entries.length > 0,
         }}
+        hiddenSections={guildTracker.available ? [] : ["guildtracker"]}
         extras={{
+          guildtrackerCard: <GuildTrackerPanel groupId={groupId} initial={guildTracker} />,
           groupIcon: <GroupIconPanel groupId={groupId} initialIconUrl={group?.icon_url} />,
           blacklist: <NotificationBlacklistPanel groupId={groupId} initial={blacklist} />,
           always: <NotificationAlwaysListPanel groupId={groupId} initial={alwaysList} />,

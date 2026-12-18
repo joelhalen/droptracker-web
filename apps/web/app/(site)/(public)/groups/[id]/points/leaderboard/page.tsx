@@ -65,6 +65,10 @@ export default async function GroupPointsLeaderboardPage({
 
   const group = await orNotFound(api.group(groupId));
 
+  // The signed-in member's voice time this month, when the clan awards it.
+  // Best-effort: signed-out viewers and clans without it get nothing.
+  const voiceTime = api.myVoiceTime(groupId).catch(() => null);
+
   let board;
   try {
     board = await api.groupPointsLeaderboard(groupId, { period, q, page, limit: 50 });
@@ -88,6 +92,7 @@ export default async function GroupPointsLeaderboardPage({
   }
 
   const totalPages = Math.max(1, Math.ceil(board.meta.total / board.meta.limit));
+  const myVoice = await voiceTime;
   const activeSeason = board.period.startsWith("season:")
     ? board.seasons.find((s) => `season:${s.id}` === board.period)
     : null;
@@ -152,6 +157,13 @@ export default async function GroupPointsLeaderboardPage({
         <p className="text-osrs-parchment-dark/60 text-sm">
           {activeSeason.name}: {new Date(activeSeason.start_at).toLocaleString(intlLocale(t.locale))} →{" "}
           {new Date(activeSeason.end_at).toLocaleString(intlLocale(t.locale))}
+        </p>
+      )}
+
+      {myVoice?.enabled && myVoice.label && (
+        <p className="text-osrs-parchment-dark/70 text-sm">
+          {t("Your voice time this month: {time}", { time: myVoice.label })}
+          {myVoice.points ? ` · ${t("{n} points", { n: myVoice.points.toLocaleString() })}` : ""}
         </p>
       )}
 

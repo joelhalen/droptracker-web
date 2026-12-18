@@ -124,6 +124,10 @@ const CATEGORY_META: Record<ConfigCategory, { nav: SettingsNav; blurb: string }>
     nav: msg("Integrations"),
     blurb: msg("Voice channels the bot renames every 10 minutes to show live totals."),
   },
+  guildtracker: {
+    nav: msg("Integrations"),
+    blurb: msg("Keep members' Discord nicknames matched to their accounts and award clan points for voice time."),
+  },
   integration: {
     nav: msg("Integrations"),
     blurb: msg("WiseOldMan syncing and the keys other tools use to read your group's data."),
@@ -178,6 +182,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   category("points_board"),
   category("clan_chat"),
   category("voice"),
+  category("guildtracker"),
   category("integration"),
   category("hardcore"),
   {
@@ -208,7 +213,8 @@ export type SettingsInsertId =
   | "pvpLootboardRepost"
   | "clanLogRepost"
   | "bankBoardRepost"
-  | "pointsBoardRepost";
+  | "pointsBoardRepost"
+  | "guildtrackerCard";
 
 export interface SettingsInsert {
   id: SettingsInsertId;
@@ -226,6 +232,13 @@ export interface SettingsInsert {
 }
 
 export const SETTINGS_INSERTS: readonly SettingsInsert[] = [
+  {
+    id: "guildtrackerCard",
+    section: "guildtracker",
+    position: "top",
+    label: "GuildTracker",
+    keywords: ["guildtracker", "connect", "nickname", "nicknames", "re-sync", "resync", "discord name"],
+  },
   {
     id: "groupIcon",
     section: "profile",
@@ -548,6 +561,9 @@ export interface SettingsViewOptions {
   /** List editors (blacklist, always-announce) that hold entries, which is
    * what "changed" means for them. */
   panelsWithContent?: ReadonlySet<SettingsPanelId>;
+  /** Sections this group cannot use yet (a feature still being rolled out):
+   * left off the page, the sidebar and the filter entirely. */
+  hiddenSections?: ReadonlySet<SettingsSectionId>;
 }
 
 export interface SettingsView {
@@ -571,12 +587,13 @@ const registryField = (key: string) => GROUP_CONFIG_FIELDS.find((f) => f.key ===
  */
 export function settingsView(query: string, opts: SettingsViewOptions = {}): SettingsView {
   const q = normalizeQuery(query);
-  const { showAdvanced = false, expanded, changedOnly = false, isChanged, panelsWithContent } = opts;
+  const { showAdvanced = false, expanded, changedOnly = false, isChanged, panelsWithContent, hiddenSections } = opts;
   const changed = (field: ConfigField, key: string) => Boolean(isChanged?.(field, key));
   const out: VisibleSection[] = [];
   let hiddenTotal = 0;
 
   for (const section of SETTINGS_SECTIONS) {
+    if (hiddenSections?.has(section.id)) continue;
     const whole = sectionMatches(section, q);
 
     if (section.kind === "panel") {
