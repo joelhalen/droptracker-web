@@ -29,6 +29,7 @@ const LABELS: Record<EventServerChannelKey, { label: string; hint: string }> = {
   completions: { label: "Drop feed", hint: "Drops and tasks that count" },
   admin: { label: "Staff channel", hint: "Reviews and sync problems" },
   team_category: { label: "Team category", hint: "Where each team's private channel goes" },
+  register: { label: "Registration", hint: "Clan leaders ask to join here" },
 };
 
 function ServerCard({
@@ -45,6 +46,7 @@ function ServerCard({
   const [pending, start] = useTransition();
   const [name, setName] = useState(server.name);
   const [voice, setVoice] = useState(server.team_voice);
+  const [staffRole, setStaffRole] = useState(server.staff_role_id ?? "");
   const [channels, setChannels] = useState<Record<string, string>>(
     Object.fromEntries(EVENT_SERVER_CHANNEL_KEYS.map((k) => [k, server.channels[k] ?? ""])),
   );
@@ -69,6 +71,7 @@ function ServerCard({
         saveEventServer(server.guild_id, {
           name: name.trim(),
           team_voice: voice,
+          staff_role_id: staffRole.trim() || null,
           channels: Object.fromEntries(
             EVENT_SERVER_CHANNEL_KEYS.map((k) => [k, channels[k]?.trim() || null]),
           ),
@@ -179,6 +182,22 @@ function ServerCard({
             <label className="space-y-1">
               <span className="text-osrs-parchment-dark/60 block text-xs">Name</span>
               <Input value={name} onChange={(e) => setName(e.target.value)} className="w-64" />
+            </label>
+            <label className="space-y-1">
+              <span className="text-osrs-parchment-dark/60 block text-xs">
+                Staff role
+                {server.staff_role_name ? (
+                  <span className="text-osrs-parchment ml-1">@{server.staff_role_name}</span>
+                ) : null}
+                <span className="text-osrs-parchment-dark/40 ml-1">· Approves clans that ask to join</span>
+              </span>
+              <Input
+                value={staffRole}
+                onChange={(e) => setStaffRole(e.target.value)}
+                inputMode="numeric"
+                placeholder="Role id"
+                className="w-56 font-mono"
+              />
             </label>
             <label className="text-osrs-parchment-dark/80 flex items-center gap-2 pb-2">
               <input type="checkbox" checked={voice} onChange={(e) => setVoice(e.target.checked)} />

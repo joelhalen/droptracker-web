@@ -10,6 +10,7 @@ export const EVENT_SERVER_CHANNEL_KEYS = [
   "completions",
   "admin",
   "team_category",
+  "register",
 ] as const;
 export type EventServerChannelKey = (typeof EVENT_SERVER_CHANNEL_KEYS)[number];
 
@@ -23,6 +24,8 @@ export const EventServerSchema = z.object({
   team_voice: z.boolean(),
   channels: z.record(z.string(), Snowflake),
   channel_names: z.record(z.string(), z.string().nullable()),
+  staff_role_id: z.string().nullable().optional(),
+  staff_role_name: z.string().nullable().optional(),
   updated_at: z.string().nullable(),
 });
 export type EventServer = z.infer<typeof EventServerSchema>;
@@ -44,6 +47,7 @@ export type EventServersListing = z.infer<typeof EventServersListingSchema>;
 export type EventServerInput = {
   name: string;
   team_voice: boolean;
+  staff_role_id?: string | null;
   channels: Partial<Record<EventServerChannelKey, string | null>>;
 };
 
