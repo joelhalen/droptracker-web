@@ -419,11 +419,13 @@ export function EventBoardView({
           const isRequired = bt.tile_kind === "required";
           // Required stops stay visible even when the art draws the tiles —
           // a checkpoint nobody can see is a trap, not a rule.
-          if (render.mode === "invisible" && !isEndpoint && !isRequired) return null;
+          // Every other tile draws nothing over the art but keeps an
+          // invisible hit target, so hover/tap still shows what it asks for.
+          const hiddenTile = render.mode === "invisible" && !isEndpoint && !isRequired;
           // The rune-icon tiles grow with the configured icon size; every
           // other tile keeps the fixed 28px circle.
           const showsRune = render.mode === "rune" && !!bt.difficulty;
-          const dim = showsRune ? iconSize + 12 : 28;
+          const dim = showsRune ? iconSize + 12 : hiddenTile ? 36 : 28;
           // Positioning lives on the interactive anchor; the visual circle
           // fills it. `z-10` keeps the hit target above the background image.
           const anchorStyle: React.CSSProperties = {
@@ -443,7 +445,9 @@ export function EventBoardView({
             circleStyle.border = `${Math.max(2, render.outline_width)}px solid #e05c4d`;
             circleStyle.boxShadow = "0 0 0 2px rgba(0,0,0,0.5)";
           }
-          const circle = (
+          const circle = hiddenTile ? (
+            <div className="size-full cursor-pointer rounded-full" />
+          ) : (
             <div
               className="flex size-full cursor-pointer items-center justify-center rounded-full bg-black/35 text-[9px] text-white/90"
               style={circleStyle}
