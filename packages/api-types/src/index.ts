@@ -7251,6 +7251,9 @@ export const EventMetaEntrySchema = z.object({
   /** NPC search only (web105a): the WOM hiscores boss slug, or null when the
    * boss isn't on the hiscores (a botw race stays plugin-only for it). */
   wom_metric: z.string().nullable().optional(),
+  /** NPC search only: a one-line note on what this NPC counts for, where that
+   * isn't obvious (Doom of Mokhaiotl's kill count, its per-level rows). */
+  hint: z.string().nullable().optional(),
 });
 export type EventMetaEntry = z.infer<typeof EventMetaEntrySchema>;
 
