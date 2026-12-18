@@ -72,6 +72,11 @@ export const ADMIN_SECTIONS: AdminNavSection[] = [
       { href: "/admin/redirects", label: "Redirects", desc: "Manage vanity short links (e.g. /discord)." },
       { href: "/admin/badges", label: "Badges", desc: "Define badges and award them manually." },
       {
+        href: "/admin/seasonal-boards",
+        label: "Seasonal boards",
+        desc: "Holiday lootboards: when each one shows, turn them on or off, add new art.",
+      },
+      {
         href: "/admin/embeds",
         label: "Default embeds",
         desc: "Preview and edit the notification embeds, event messages and component layouts groups get by default.",

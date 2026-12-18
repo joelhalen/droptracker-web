@@ -9399,6 +9399,7 @@ export * from "./member-messages";
 export * from "./entitlements";
 export * from "./tier-flair";
 export * from "./platform-infra";
+export * from "./lootboard-seasons";
 
 // Group mini-sites (sites-v1)
 export * from "./sites";
