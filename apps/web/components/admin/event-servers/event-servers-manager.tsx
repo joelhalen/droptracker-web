@@ -14,7 +14,7 @@ import {
   type EventServer,
   type EventServerChannelKey,
   type EventServersListing,
-} from "@/lib/api/event-servers";
+} from "@/lib/event-servers";
 import {
   applyEventServer,
   removeEventServer,
