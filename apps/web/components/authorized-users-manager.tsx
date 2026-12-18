@@ -114,7 +114,7 @@ export function AuthorizedUsersManager({
 
   const onTransfer = () => {
     const target = transferTo;
-    if (!target?.user_id) return;
+    if (target?.user_id == null) return; // user_id 0 is a real account
     run(
       async () => {
         const result = await transferOwnership(groupId, target.user_id!);
