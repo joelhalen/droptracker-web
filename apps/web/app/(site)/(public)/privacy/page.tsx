@@ -229,12 +229,6 @@ privacy policy:
   RSNs to look up public account data.
 - **GitHub**: the plugin downloads item lists and settings from our GitHub
   Pages site, which sees your IP address.
-- **GuildTracker** ([guildtracker.app](https://guildtracker.app)): only for
-  clans that connect it on their Discord server. We send it the account names
-  each member has claimed in that clan (their main account and up to 10
-  others) so it can set their Discord nickname, and it tells us how long
-  members spent in that server's voice channels so the clan can award points
-  for it. Hidden accounts are never sent.
 
 We may also disclose data if the law requires it.`),
   msg(`## Where your data is processed
@@ -253,7 +247,6 @@ for this.`),
 | 3D character models | Your latest outfits, plus any linked to a PB or that you've pinned |
 | Stat history | 90 days in full, then one reading per day, kept while the service runs |
 | Nearby-player name samples | 30 days |
-| Voice time (clans using GuildTracker) | This month's total per member per clan. Points it earns are kept like other clan points |
 | Clan chat bridge | Game-to-Discord messages pass through our servers within seconds (copies kept for at most 3 minutes, to stop duplicates). Discord-to-game messages wait up to 24 hours for a member's client to collect them. Messages posted in a clan's Discord channel stay there under that server's control |
 | Submissions that fail to process | Held in a capped error queue until we review and replay or discard them |
 | Support tickets | Kept as support history. If your account is removed, they are kept as the record of the request, under "Removed user" |

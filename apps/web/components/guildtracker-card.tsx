@@ -9,6 +9,7 @@ import {
 import { Badge, Button } from "@/components/ui";
 import { LocalTime } from "@/components/local-time";
 import { getErrorMessage } from "@/lib/errors";
+import { rich } from "@/lib/i18n";
 import { useT } from "@/lib/i18n/areas/groups";
 import {
   resyncGuildTrackerNames,
@@ -24,7 +25,16 @@ import {
  * Wording rule: describe features only. Nothing here says API, app, key,
  * webhook or developer, and no em-dashes.
  */
-export function GuildTrackerPanel({ groupId, initial }: { groupId: number; initial: GuildTrackerCard }) {
+const GT_PRIVACY_URL = "https://guildtracker.app/privacy";
+const GT_TERMS_URL = "https://guildtracker.app/terms";
+
+export function GuildTrackerPanel({
+  groupId,
+  initial,
+}: {
+  groupId: number;
+  initial: GuildTrackerCard;
+}) {
   const t = useT();
   const [card, setCard] = useState(initial);
   const [pending, startTransition] = useTransition();
@@ -65,12 +75,42 @@ export function GuildTrackerPanel({ groupId, initial }: { groupId: number; initi
         <p className="text-osrs-parchment-dark/70">{blurb}</p>
         <p className="text-osrs-parchment-dark/60 mt-2 text-xs">
           {card.disconnected_at
-            ? t("GuildTracker was disconnected from your Discord server. Connect it again to carry on.")
+            ? t(
+                "GuildTracker was disconnected from your Discord server. Connect it again to carry on.",
+              )
             : t(
                 "Add GuildTracker to your Discord server, then turn on The DropTracker in its settings. This page updates within a few minutes.",
               )}
         </p>
         <div className="mt-3">{connectLink}</div>
+        <p className="text-osrs-parchment-dark/60 mt-2 text-xs">
+          {rich(
+            t,
+            "By connecting GuildTracker, you accept GuildTracker's <privacy>privacy policy</privacy> and <terms>terms of service</terms>.",
+            {
+              privacy: (chunks) => (
+                <a
+                  href={GT_PRIVACY_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline underline-offset-2"
+                >
+                  {chunks}
+                </a>
+              ),
+              terms: (chunks) => (
+                <a
+                  href={GT_TERMS_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline underline-offset-2"
+                >
+                  {chunks}
+                </a>
+              ),
+            },
+          )}
+        </p>
       </div>
     );
   }
@@ -80,9 +120,13 @@ export function GuildTrackerPanel({ groupId, initial }: { groupId: number; initi
   const namesClan = card.shared_with.find((g) => g.names_clan);
   const issues = card.issues ?? {};
   const issueCount = GUILDTRACKER_ISSUE_KINDS.reduce((n, k) => n + (issues[k]?.length ?? 0), 0);
-  const toUnix = (iso: string | null | undefined) => (iso ? Math.floor(Date.parse(iso) / 1000) : null);
+  const toUnix = (iso: string | null | undefined) =>
+    iso ? Math.floor(Date.parse(iso) / 1000) : null;
 
-  function run(fn: () => Promise<{ card: GuildTrackerCard; previous_group_name?: string | null }>, done: string) {
+  function run(
+    fn: () => Promise<{ card: GuildTrackerCard; previous_group_name?: string | null }>,
+    done: string,
+  ) {
     setError(null);
     setNotice(null);
     startTransition(async () => {
@@ -114,7 +158,10 @@ export function GuildTrackerPanel({ groupId, initial }: { groupId: number; initi
   }
 
   function onResync() {
-    run(() => resyncGuildTrackerNames(groupId), t("Re-sync queued. Nicknames update within a few minutes."));
+    run(
+      () => resyncGuildTrackerNames(groupId),
+      t("Re-sync queued. Nicknames update within a few minutes."),
+    );
   }
 
   return (
@@ -130,7 +177,9 @@ export function GuildTrackerPanel({ groupId, initial }: { groupId: number; initi
       </div>
       {card.bot_present === false && (
         <p className="text-osrs-red text-xs">
-          {t("GuildTracker is no longer in your Discord server. Add it back to keep things working.")}
+          {t(
+            "GuildTracker is no longer in your Discord server. Add it back to keep things working.",
+          )}
         </p>
       )}
 
@@ -154,7 +203,13 @@ export function GuildTrackerPanel({ groupId, initial }: { groupId: number; initi
         )}
         <div className="mt-2 flex flex-wrap gap-2">
           {names?.allowed && !names.this_clan && card.shared_with.length > 0 && (
-            <Button variant="secondary" size="sm" type="button" disabled={pending} onClick={onTakeNames}>
+            <Button
+              variant="secondary"
+              size="sm"
+              type="button"
+              disabled={pending}
+              onClick={onTakeNames}
+            >
               {t("Set Discord nicknames from this clan's accounts")}
             </Button>
           )}
@@ -176,7 +231,9 @@ export function GuildTrackerPanel({ groupId, initial }: { groupId: number; initi
         <span className="block font-medium">{t("Voice time points")}</span>
         <span className="text-osrs-parchment-dark/60 block text-xs">
           {!voice?.allowed
-            ? t("Turned off in GuildTracker. Allow The DropTracker to see voice time there to use this.")
+            ? t(
+                "Turned off in GuildTracker. Allow The DropTracker to see voice time there to use this.",
+              )
             : !voice.points_active
               ? t("Clan points are off for this clan, so voice time isn't awarded.")
               : voice.awarding
@@ -194,7 +251,9 @@ export function GuildTrackerPanel({ groupId, initial }: { groupId: number; initi
               if (rows.length === 0) return null;
               return (
                 <div key={kind}>
-                  <span className="text-osrs-parchment-dark/70 block text-xs">{issueLabel(t, kind)}</span>
+                  <span className="text-osrs-parchment-dark/70 block text-xs">
+                    {issueLabel(t, kind)}
+                  </span>
                   <ul className="mt-1 flex flex-wrap gap-1.5">
                     {rows.map((r) => (
                       <li key={r.discord_id}>
