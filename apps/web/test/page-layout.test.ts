@@ -8,11 +8,13 @@ import {
   PLAYER_TEMPLATES,
   defaultGroupLayout,
   defaultPlayerLayout,
+  defaultEventLayout,
   defsForScope,
+  EVENT_TEMPLATES,
   makeBlock,
 } from "../lib/page-layout/catalog";
 
-function assertLayout(name: string, layout: unknown, kind: "group" | "player") {
+function assertLayout(name: string, layout: unknown, kind: "group" | "player" | "event") {
   const parsed = PageLayoutSchema.parse(layout);
   const ids = new Set<string>();
   for (const raw of parsed.blocks) {
@@ -59,6 +61,18 @@ test("scopes keep their own blocks", () => {
   for (const shared of ["markdown", "image", "buttons", "divider"] as const) {
     assert.ok(group.has(shared) && player.has(shared));
   }
+});
+
+test("event sites (web186a): their own blocks plus the basics, and valid starting pages", () => {
+  assertLayout("event standard", defaultEventLayout(), "event");
+  for (const t of EVENT_TEMPLATES) assertLayout(`event template ${t.key}`, t.build(), "event");
+  const event = new Set(defsForScope("event").map((d) => d.type));
+  const group = new Set(defsForScope("group").map((d) => d.type));
+  for (const shared of ["markdown", "image", "buttons", "divider"] as const) assert.ok(event.has(shared));
+  assert.ok(event.has("event_board") && !group.has("event_board"));
+  // The group page keeps its own "Event standings" block (with an event id).
+  assert.ok(group.has("event_standings") && !event.has("event_standings"));
+  assert.ok(!event.has("support_card") && !event.has("player_showcase"));
 });
 
 test("new block ids are unique and backend-safe", () => {

@@ -43,13 +43,24 @@ export default async function ManageEventPage({ params }: { params: Params }) {
   // it without its own paid tier — only the host pays. Don't paywall them.
   const isParticipant = event.mode === "clan_vs_clan" && event.group_id !== groupId;
 
+  if (isParticipant) {
+    return (
+      <div className="max-w-3xl">
+        <EventManager groupId={groupId} event={event} />
+      </div>
+    );
+  }
+
+  // Event sites (web186a) are host-only. The link shows once the pilot is
+  // open to this group, or when the event already has an address.
+  const site = await api.eventSiteState(evId).catch(() => null);
+  const siteHref =
+    site && (site.blocked_reason !== "pilot" || site.site) ? `/groups/${groupId}/events/${evId}/site` : null;
   const manager = (
     <div className="max-w-3xl">
-      <EventManager groupId={groupId} event={event} />
+      <EventManager groupId={groupId} event={event} siteHref={siteHref} />
     </div>
   );
-
-  if (isParticipant) return manager;
 
   return (
     <FeatureGate

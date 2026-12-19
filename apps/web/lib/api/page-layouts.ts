@@ -17,6 +17,7 @@ export const layoutTag = (scope: "group" | "player", id: number) => `layout:${sc
 
 function builderBase(scope: LayoutScope, id: number): string {
   if (scope === "player") return `/players/${id}/page-layout`;
+  if (scope === "event") return `/events/${id}/page-layout`;
   if (scope === "member_default") return `/groups/${id}/member-layout`;
   return `/groups/${id}/page-layout`;
 }

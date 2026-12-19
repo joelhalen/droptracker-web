@@ -11,7 +11,8 @@
  */
 import { z } from "zod";
 
-export const LAYOUT_SCOPES = ["group", "member_default", "player"] as const;
+/** "event" (web186a): an event site on {sub}.SITES_DOMAIN; subject = event id. */
+export const LAYOUT_SCOPES = ["group", "member_default", "player", "event"] as const;
 export type LayoutScope = (typeof LAYOUT_SCOPES)[number];
 
 export const BLOCK_WIDTHS = ["full", "two_thirds", "half", "third"] as const;
@@ -278,6 +279,33 @@ export const PageBlockSchema = z.discriminatedUnion("type", [
   z.object({ ...base, type: z.literal("player_pvp") }),
   z.object({ ...base, type: z.literal("player_recent_drops"), limit: limit(10) }),
   z.object({ ...base, type: z.literal("player_badges") }),
+  // event sites (web186a): the event is the page's subject, so no block
+  // carries an event id.
+  z.object({
+    ...base,
+    type: z.literal("event_hero"),
+    tagline: z.string().catch(""),
+    show_dates: z.boolean().catch(true),
+    show_countdown: z.boolean().catch(true),
+    align: z.enum(ALIGNS).catch("center"),
+  }),
+  z.object({ ...base, type: z.literal("event_team_standings"), limit: limit(10), show_progress: z.boolean().catch(true) }),
+  z.object({ ...base, type: z.literal("event_board"), show_legend: z.boolean().catch(true) }),
+  z.object({ ...base, type: z.literal("event_leaderboard"), limit: limit(10) }),
+  z.object({ ...base, type: z.literal("event_feed"), limit: limit(10) }),
+  z.object({ ...base, type: z.literal("event_teams"), show_members: z.boolean().catch(false) }),
+  z.object({
+    ...base,
+    type: z.literal("event_rules"),
+    body: z.string().catch(""),
+    show_description: z.boolean().catch(true),
+  }),
+  z.object({
+    ...base,
+    type: z.literal("event_signup"),
+    label: z.string().catch("Sign up"),
+    align: z.enum(ALIGNS).catch("center"),
+  }),
 ]);
 export type PageBlock = z.infer<typeof PageBlockSchema>;
 export type PageBlockType = PageBlock["type"];

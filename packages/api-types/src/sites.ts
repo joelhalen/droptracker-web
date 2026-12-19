@@ -1,3 +1,4 @@
+import { PageLayoutSchema } from "./page-layouts";
 import { z } from "zod";
 
 /**
@@ -205,7 +206,8 @@ export const SiteNavItemSchema = z.object({
 export type SiteNavItem = z.infer<typeof SiteNavItemSchema>;
 
 /** `GET /sites/resolve?host={sub}` — the tenant layout's one fetch. */
-export const SITE_MODES = ["builder", "group_page", "redirect"] as const;
+/** "event" (web186a): an event address rendering the event's page layout. */
+export const SITE_MODES = ["builder", "group_page", "redirect", "event"] as const;
 export type SiteMode = (typeof SITE_MODES)[number];
 
 export const SiteResolveSchema = z.object({
@@ -228,8 +230,60 @@ export const SiteResolveSchema = z.object({
   pages: z
     .array(z.object({ slug: z.string(), title: z.string(), position: z.number().int() }))
     .optional(),
+  /** "event" (web186a): the address belongs to one event (see event_id). */
+  kind: z.enum(["group", "event"]).catch("group"),
+  event_id: z.number().int().nullish(),
+  event_name: z.string().optional(),
+  event_status: z.string().optional(),
+  event_url: z.string().optional(),
+  archived: z.boolean().optional(),
 });
 export type SiteResolve = z.infer<typeof SiteResolveSchema>;
+
+// --- event sites (web186a) ------------------------------------------------
+
+/** `GET /sites/{sub}/event-layout`: the published layout of an event address. */
+export const EventSiteLayoutSchema = z.object({
+  event_id: z.number().int(),
+  layout: PageLayoutSchema.nullable(),
+});
+export type EventSiteLayout = z.infer<typeof EventSiteLayoutSchema>;
+
+export const EVENT_SITE_BLOCKED_REASONS = ["pilot", "entitlement", "limit", "private"] as const;
+
+/** `GET /events/{id}/site`: the address, the limits, and why a claim would fail. */
+export const EventSiteStateSchema = z.object({
+  event: z.object({
+    id: z.number().int(),
+    name: z.string(),
+    kind: z.string().nullish(),
+    status: z.string(),
+    group_id: z.number().int().nullable(),
+    ends_at: z.string().nullable(),
+  }),
+  site: z
+    .object({
+      site_id: z.number().int(),
+      subdomain: z.string(),
+      site_url: z.string(),
+      published: z.boolean(),
+      needs_review: z.boolean(),
+      suspended: z.boolean(),
+      suspend_reason: z.string().nullish(),
+      archived: z.boolean(),
+      released: z.boolean(),
+      expires_at: z.string().nullable(),
+      released_at: z.string().nullable(),
+      created_at: z.string().nullable(),
+    })
+    .nullable(),
+  sites_domain: z.string(),
+  limit: z.object({ used: z.number().int(), max: z.number().int(), global_event: z.boolean() }),
+  can_claim: z.boolean(),
+  blocked_reason: z.enum(EVENT_SITE_BLOCKED_REASONS).nullable().catch(null),
+  tos_version: z.string(),
+});
+export type EventSiteState = z.infer<typeof EventSiteStateSchema>;
 
 /** `GET /sites/{sub}/pages/{slug}` — blocks stay loosely typed here; the
  *  renderer narrows each entry with SiteBlockSchema.safeParse and skips

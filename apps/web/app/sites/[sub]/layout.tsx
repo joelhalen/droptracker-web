@@ -44,6 +44,18 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   if (!site || site.status !== "ok") {
     return { robots: { index: false, follow: false } };
   }
+  if (site.kind === "event") {
+    // Event sites (web186a): titled by the event, indexable once published.
+    const name = site.event_name ?? sub;
+    return {
+      metadataBase: new URL(`https://${sub}.${SITES_DOMAIN}`),
+      title: { default: name, template: `%s — ${name}` },
+      description: site.group_name ? `${name}, hosted by ${site.group_name}` : name,
+      robots: site.needs_review ? { index: false, follow: false } : undefined,
+      icons: site.icon_url ? { icon: site.icon_url } : undefined,
+      openGraph: { siteName: name, images: site.icon_url ? [site.icon_url] : undefined },
+    };
+  }
   return {
     metadataBase: new URL(`https://${sub}.${SITES_DOMAIN}`),
     title: { default: site.group_name ?? sub, template: `%s — ${site.group_name ?? sub}` },
@@ -143,6 +155,16 @@ export default async function TenantSiteLayout({
 
   if (site.status !== "ok") {
     const suspended = site.status === "suspended";
+    const isEvent = site.kind === "event";
+    // Where a parked address sends its visitor: the event, else the clan.
+    const onward =
+      suspended
+        ? null
+        : isEvent && site.event_id
+          ? { href: `https://www.droptracker.io/events/${site.event_id}`, label: "See the event on DropTracker" }
+          : site.group_id
+            ? { href: `https://www.droptracker.io/groups/${site.group_id}`, label: "Visit the clan on DropTracker" }
+            : null;
     return (
       <div
         style={sitePaletteStyle("dusk", undefined)}
@@ -155,19 +177,14 @@ export default async function TenantSiteLayout({
           <p className="text-osrs-parchment-dark/80 mt-3">
             {suspended
               ? "This site has been suspended for violating the DropTracker hosted-content terms."
-              : "This clan site is not currently available."}
+              : isEvent
+                ? "This event site is not currently available."
+                : "This clan site is not currently available."}
           </p>
-          {/* A lapsed or switched-off address still has a group behind it:
-              send the visitor there rather than dead-ending. */}
-          <a
-            className="text-osrs-gold mt-6 inline-block underline"
-            href={
-              !suspended && site.group_id
-                ? `https://www.droptracker.io/groups/${site.group_id}`
-                : "https://www.droptracker.io/"
-            }
-          >
-            {!suspended && site.group_id ? "Visit the clan on DropTracker" : "DropTracker.io"}
+          {/* A lapsed or switched-off address still has an event or a group
+              behind it: send the visitor there rather than dead-ending. */}
+          <a className="text-osrs-gold mt-6 inline-block underline" href={onward?.href ?? "https://www.droptracker.io/"}>
+            {onward?.label ?? "DropTracker.io"}
           </a>
         </div>
       </div>
@@ -183,6 +200,40 @@ export default async function TenantSiteLayout({
     // typedRoutes types redirect() to internal routes; these are external
     // absolute URLs by definition.
     redirect(site.redirect_target as Route);
+  }
+
+  if (site.kind === "event") {
+    // Event sites (web186a): the page layout carries its own theme and
+    // header, so the shell is only the width, the archived notice and the
+    // host footer (outside #site-root, as for clan sites).
+    return (
+      <div className="bg-osrs-surface-0 text-osrs-parchment flex min-h-screen flex-col">
+        {site.archived && (
+          <div className="bg-osrs-surface-2 text-osrs-parchment-dark/90 px-4 py-2 text-center text-sm">
+            This event has finished. Final results are shown below.
+          </div>
+        )}
+        <main id="site-root" className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
+          {children}
+        </main>
+        <footer className="border-osrs-bronze/30 bg-osrs-surface-1/80 border-t">
+          <div className="text-osrs-parchment-dark/70 mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs">
+            <span>
+              {site.group_name ? <>Hosted by {site.group_name} on </> : <>Hosted on </>}
+              <a href={site.event_url ?? "https://www.droptracker.io/"} className="hover:text-osrs-gold underline">
+                DropTracker
+              </a>
+            </span>
+            <a
+              href={`https://www.droptracker.io/report?site=${encodeURIComponent(sub)}`}
+              className="hover:text-osrs-gold underline"
+            >
+              Report this site
+            </a>
+          </div>
+        </footer>
+      </div>
+    );
   }
 
   const nav = site.nav ?? [];

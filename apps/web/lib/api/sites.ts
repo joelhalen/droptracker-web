@@ -1,6 +1,10 @@
 import { apiGet, apiSend } from "./_client";
 import {
   SiteResolveSchema,
+  EventSiteLayoutSchema,
+  EventSiteStateSchema,
+  type EventSiteLayout,
+  type EventSiteState,
   SitePagePayloadSchema,
   WomAchievementsPayloadSchema,
   type WomAchievementsPayload,
@@ -17,6 +21,10 @@ import {
   type SitePageDetail,
   type SitePageSummary,
 } from "@droptracker/api-types";
+
+/** Cache tag over everything an event address reads (web186a); the page
+ * builder's publish and the Site tab revalidate it. */
+export const eventSiteTag = (eventId: number) => `event-site:${eventId}`;
 
 export const sitesApi = {
 
@@ -177,6 +185,32 @@ export const sitesApi = {
     );
   },
 
+
+  /** An event address's published layout (web186a). Tagged per address so a
+   *  publish shows within seconds. */
+  async eventSiteLayout(sub: string, eventId: number): Promise<EventSiteLayout> {
+    return EventSiteLayoutSchema.parse(
+      await apiGet(`/sites/${encodeURIComponent(sub)}/event-layout`, {
+        revalidate: 30,
+        tags: [`site:${sub}`, eventSiteTag(eventId)],
+      }),
+    );
+  },
+
+  /** Event site builder state: the address, the limits, why a claim would fail. */
+  async eventSiteState(eventId: number): Promise<EventSiteState> {
+    return EventSiteStateSchema.parse(await apiGet(`/events/${eventId}/site`, { authed: true }));
+  },
+
+  async claimEventSite(eventId: number, subdomain: string): Promise<EventSiteState> {
+    return EventSiteStateSchema.parse(
+      await apiSend("POST", `/events/${eventId}/site/claim`, { subdomain, accept_tos: true }),
+    );
+  },
+
+  async releaseEventSite(eventId: number): Promise<EventSiteState> {
+    return EventSiteStateSchema.parse(await apiSend("DELETE", `/events/${eventId}/site`, {}));
+  },
 
   /** One tenant page's stored blocks. With a preview token the backend
    *  returns draft blocks; never cached (the token is single-purpose). */

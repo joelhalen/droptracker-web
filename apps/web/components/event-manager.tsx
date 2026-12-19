@@ -268,9 +268,12 @@ function ReadinessPanel({
 export function EventManager({
   groupId,
   event: initialEvent,
+  siteHref = null,
 }: {
   groupId: number | null;
   event: EventDetail;
+  /** The event's site settings (web186a); null hides the link. */
+  siteHref?: string | null;
 }) {
   const t = useT();
   const [event, setEvent] = useState(initialEvent);
@@ -821,6 +824,15 @@ export function EventManager({
                   title={t("Who's actually putting time into this event's bosses — and who has gone quiet")}
                 >
                   {t("Effort report")}
+                </Link>
+              )}
+              {siteHref && (
+                <Link
+                  href={siteHref as Route}
+                  className="text-osrs-parchment-dark/70 hover:text-osrs-gold-bright text-sm"
+                  title={t("Give this event its own address with a page you design")}
+                >
+                  {t("Event site")}
                 </Link>
               )}
               <Link

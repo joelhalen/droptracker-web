@@ -18,7 +18,7 @@ import type {
   PageTheme,
 } from "@droptracker/api-types";
 
-export type BlockCategory = "basics" | "clan" | "loot" | "records" | "community" | "profile";
+export type BlockCategory = "basics" | "clan" | "loot" | "records" | "community" | "profile" | "event";
 
 export type BlockDef = {
   type: PageBlockType;
@@ -27,7 +27,8 @@ export type BlockDef = {
   description: string;
   icon: string;
   category: BlockCategory;
-  scope: "group" | "player" | "both";
+  /** "both" = the shared basics, which event pages (web186a) take too. */
+  scope: "group" | "player" | "event" | "both";
   /** Surface a fresh block starts in. */
   surface: BlockSurface;
   /** Initial props for a fresh block. */
@@ -43,6 +44,7 @@ export const BLOCK_CATEGORIES: { key: BlockCategory; label: string }[] = [
   { key: "loot", label: msg("Loot") },
   { key: "records", label: msg("Records") },
   { key: "community", label: msg("Community") },
+  { key: "event", label: msg("Event") },
 ];
 
 export const BLOCK_DEFS: BlockDef[] = [
@@ -92,6 +94,15 @@ export const BLOCK_DEFS: BlockDef[] = [
   { type: "player_recent_drops", label: msg("Recent drops"), description: msg("Your latest tracked loot."), icon: "◈", category: "loot", scope: "player", surface: "card", props: { limit: 10 } },
   { type: "player_groups", label: msg("Groups"), description: msg("The clans you're in."), icon: "⛨", category: "profile", scope: "player", surface: "plain", props: {}, single: true },
   { type: "player_badges", label: msg("Badges"), description: msg("Badges you've earned."), icon: "✪", category: "profile", scope: "player", surface: "plain", props: {}, single: true },
+  // event sites (web186a)
+  { type: "event_hero", label: msg("Event header"), description: msg("Name, dates, status and a countdown."), icon: "🚩", category: "event", scope: "event", surface: "plain", props: { tagline: "", show_dates: true, show_countdown: true, align: "center" }, single: true },
+  { type: "event_team_standings", label: msg("Team standings"), description: msg("Teams ranked by score."), icon: "🏆", category: "event", scope: "event", surface: "card", props: { limit: 10, show_progress: true } },
+  { type: "event_board", label: msg("Board"), description: msg("The bingo grid, game board or conquest map."), icon: "▦", category: "event", scope: "event", surface: "card", props: { show_legend: true }, single: true },
+  { type: "event_leaderboard", label: msg("Player leaderboard"), description: msg("Top players in the event."), icon: "♛", category: "event", scope: "event", surface: "card", props: { limit: 10 } },
+  { type: "event_feed", label: msg("Recent completions"), description: msg("Tasks as they're completed."), icon: "⚡", category: "event", scope: "event", surface: "card", props: { limit: 10 } },
+  { type: "event_teams", label: msg("Teams"), description: msg("Every team and its players."), icon: "👥", category: "event", scope: "event", surface: "card", props: { show_members: false } },
+  { type: "event_rules", label: msg("Rules"), description: msg("Your rules, with the event description."), icon: "📜", category: "event", scope: "event", surface: "card", props: { body: "", show_description: true } },
+  { type: "event_signup", label: msg("Sign-up button"), description: msg("Sends visitors to sign up on DropTracker."), icon: "✚", category: "event", scope: "event", surface: "plain", props: { label: "Sign up", align: "center" } },
   { type: "player_pvp", label: msg("PvP record"), description: msg("Kills, deaths and loot from PvP."), icon: "☠", category: "profile", scope: "player", surface: "plain", props: {}, single: true },
 ];
 
@@ -106,9 +117,11 @@ export function boardPeriods<T extends string>(period: T, switchable: boolean, o
   return offered.includes(period) ? [...offered] : [period, ...offered];
 }
 
+export type LayoutKind = "group" | "player" | "event";
+
 /** member_default layouts are player profiles. */
-export function layoutKind(scope: LayoutScope): "group" | "player" {
-  return scope === "group" ? "group" : "player";
+export function layoutKind(scope: LayoutScope): LayoutKind {
+  return scope === "group" || scope === "event" ? scope : "player";
 }
 
 export function defsForScope(scope: LayoutScope): BlockDef[] {
@@ -186,8 +199,27 @@ export function defaultPlayerLayout(): PageLayout {
   };
 }
 
+/** A new event site: mirrors the backend's per-kind template
+ * (disc/web_api/event_sites.template_for) closely enough for "start over". */
+export function defaultEventLayout(): PageLayout {
+  return {
+    version: 1,
+    theme: { ...DEFAULT_THEME, preset: "dusk", background: "stone" },
+    blocks: [
+      std("std-ehero", "event_hero"),
+      std("std-estandings", "event_team_standings"),
+      std("std-eboard", "event_board"),
+      std("std-efeed", "event_feed", { width: "two_thirds" }),
+      std("std-erules", "event_rules", { width: "third" }),
+      std("std-esignup", "event_signup"),
+    ],
+  };
+}
+
 export function defaultLayout(scope: LayoutScope): PageLayout {
-  return layoutKind(scope) === "group" ? defaultGroupLayout() : defaultPlayerLayout();
+  const kind = layoutKind(scope);
+  if (kind === "event") return defaultEventLayout();
+  return kind === "group" ? defaultGroupLayout() : defaultPlayerLayout();
 }
 
 export type LayoutTemplate = {
@@ -292,8 +324,45 @@ export const PLAYER_TEMPLATES: LayoutTemplate[] = [
   },
 ];
 
+export const EVENT_TEMPLATES: LayoutTemplate[] = [
+  { key: "standard", label: msg("Standard"), description: msg("Header, standings, board, live completions and rules."), build: defaultEventLayout },
+  {
+    key: "board-first",
+    label: msg("Board first"),
+    description: msg("A banner header, then the board at full width."),
+    build: () => ({
+      version: 1,
+      theme: { ...DEFAULT_THEME, preset: "wilderness", background: "stone", header_style: "banner" },
+      blocks: [
+        makeBlock("event_hero", { align: "left" }),
+        makeBlock("event_board", { surface: "stone" }),
+        makeBlock("event_team_standings", { title: "Standings", surface: "stone", width: "half" }),
+        makeBlock("event_feed", { title: "Latest completions", surface: "stone", width: "half" }),
+        makeBlock("event_signup"),
+      ],
+    }),
+  },
+  {
+    key: "race",
+    label: msg("Leaderboard race"),
+    description: msg("For skill or boss races: players ranked, rules beside."),
+    build: () => ({
+      version: 1,
+      theme: { ...DEFAULT_THEME, preset: "dusk", background: "starry" },
+      blocks: [
+        makeBlock("event_hero"),
+        makeBlock("event_leaderboard", { title: "Leaderboard", width: "two_thirds", limit: 25 }),
+        makeBlock("event_rules", { title: "Rules", width: "third", surface: "scroll" }),
+        makeBlock("event_signup"),
+      ],
+    }),
+  },
+];
+
 export function templatesFor(scope: LayoutScope): LayoutTemplate[] {
-  return layoutKind(scope) === "group" ? GROUP_TEMPLATES : PLAYER_TEMPLATES;
+  const kind = layoutKind(scope);
+  if (kind === "event") return EVENT_TEMPLATES;
+  return kind === "group" ? GROUP_TEMPLATES : PLAYER_TEMPLATES;
 }
 
 export const SURFACE_LABELS: Record<BlockSurface, { label: string; hint: string }> = {
