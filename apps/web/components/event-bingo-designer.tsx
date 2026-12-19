@@ -31,7 +31,7 @@ import {
   type DragStartEvent,
 } from "@dnd-kit/core";
 import { BingoTile } from "@/components/bingo-tile";
-import { BoardTaskPalette, PALETTE_DROP_ID } from "@/components/event-board-task-palette";
+import { BoardTaskPalette, PALETTE_DROP_ID, DESIGNER_AUTO_SCROLL } from "@/components/event-board-task-palette";
 import {
   bingoClear,
   bingoDrop,
@@ -581,6 +581,8 @@ export function EventBingoDesigner({
 
       <DndContext
         sensors={sensors}
+        // Gentler than dnd-kit's default, which flung the page (see the constant).
+        autoScroll={DESIGNER_AUTO_SCROLL}
         collisionDetection={pointerWithin}
         onDragStart={onDragStart}
         onDragEnd={onDragEnd}

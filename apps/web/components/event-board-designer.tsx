@@ -59,7 +59,7 @@ import { QuantityInput } from "@/components/quantity-input";
 import { BoardLinksOverlay } from "@/components/board-links-overlay";
 import { BoardTileList } from "@/components/event-board-tile-list";
 import { BingoTile } from "@/components/bingo-tile";
-import { BoardTaskPalette, PALETTE_DROP_ID } from "@/components/event-board-task-palette";
+import { BoardTaskPalette, PALETTE_DROP_ID, DESIGNER_AUTO_SCROLL } from "@/components/event-board-task-palette";
 import {
   applyDrop,
   nearestTile,
@@ -1267,6 +1267,8 @@ export function EventBoardDesigner({
 
       <DndContext
         sensors={sensors}
+        // Gentler than dnd-kit's default, which flung the page (see the constant).
+        autoScroll={DESIGNER_AUTO_SCROLL}
         // Only the palette is a dnd-kit droppable (the unpin zone); tile
         // targets are resolved by nearestTile from the pointer position.
         collisionDetection={pointerWithin}

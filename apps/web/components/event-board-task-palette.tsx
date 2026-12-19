@@ -17,7 +17,7 @@
  * them when hunting for what is left.
  */
 import { useMemo, useState, type ReactNode } from "react";
-import { useDraggable, useDroppable } from "@dnd-kit/core";
+import { useDraggable, useDroppable, type AutoScrollOptions } from "@dnd-kit/core";
 import {
   EVENT_TASK_DIFFICULTIES,
   type EventTask,
@@ -33,6 +33,33 @@ import {
 import { TASK_DIFFICULTY_LABELS } from "@/lib/events";
 import { payloadId, type AssignPayload } from "@/lib/board-assign";
 import { useT } from "@/lib/i18n/areas/events";
+
+/**
+ * Auto-scroll for both designers' DndContext while a task is dragged.
+ *
+ * dnd-kit's default scrolls once the pointer is in the outer 20% of the
+ * window, at up to 10 px every 5 ms (~2,000 px/s). A board's top row usually
+ * sits inside that zone, so reaching for a top tile flung the page and pushed
+ * the board off-screen (measured: ~700 px/s with the pointer 12% from the top).
+ *
+ * Here scrolling starts only within the outer 10% (you have to mean it) and
+ * tops out at ~500 px/s (5 px every 10 ms) right at the edge. dnd-kit moves
+ * `acceleration × closeness` px per tick and Chromium drops sub-pixel scrolls,
+ * so a coarser tick (10 ms, not 5) is what keeps the slow outer part of the
+ * zone moving at all.
+ *
+ * Only the window scrolls: the palette's task list is a scroll container too,
+ * and dnd-kit scrolls it faster the further the pointer is ABOVE it (its
+ * speed has no cap outside the container), which is exactly where a task
+ * dragged to the board goes.
+ */
+export const DESIGNER_AUTO_SCROLL: AutoScrollOptions = {
+  threshold: { x: 0.05, y: 0.1 },
+  acceleration: 5,
+  interval: 10,
+  canScroll: (el) =>
+    el === document.scrollingElement || el === document.documentElement || el === document.body,
+};
 
 export const PALETTE_DROP_ID = "board-task-palette";
 
