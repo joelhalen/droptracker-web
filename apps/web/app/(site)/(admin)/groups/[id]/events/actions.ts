@@ -43,6 +43,9 @@ import {
   type TaskGeneratorCriteria,
   type TaskGeneratorOptions,
   type TaskGeneratorResult,
+  type TaskExport,
+  type TaskImportFormat,
+  type TaskImportResult,
   type EventParticipant,
   type EventPrizePot,
   type EventPayouts,
@@ -880,6 +883,58 @@ export async function addGeneratedEventTasks(
       revalidatePath(`/events/${eventId}`);
     }
     return { ok: true as const, created: res.created, skipped: res.skipped };
+  } catch (err) {
+    if (err instanceof ApiError) return { ok: false as const, error: err.message };
+    throw err;
+  }
+}
+
+// --- Task import / export (spreadsheet CSV) --------------------------------
+
+/** The import guide: columns, type names, examples and the blank template. */
+export async function fetchTaskImportFormat(
+  groupId: EventGroupId,
+): Promise<{ ok: true; format: TaskImportFormat } | { ok: false; error: string }> {
+  await assertCanManageEvent(groupId);
+  try {
+    return { ok: true as const, format: await api.eventTaskImportFormat() };
+  } catch (err) {
+    if (err instanceof ApiError) return { ok: false as const, error: err.message };
+    throw err;
+  }
+}
+
+/** The event's tasks as a CSV file, for the browser to save. */
+export async function exportEventTasks(
+  groupId: EventGroupId,
+  eventId: number,
+): Promise<{ ok: true; file: TaskExport } | { ok: false; error: string }> {
+  await assertCanManageEvent(groupId);
+  try {
+    return { ok: true as const, file: await api.exportEventTasks(eventId) };
+  } catch (err) {
+    if (err instanceof ApiError) return { ok: false as const, error: err.message };
+    throw err;
+  }
+}
+
+/** Check an uploaded CSV row by row (`apply: false`), or add the rows that
+ * pass (`apply: true`). The Web API re-checks every row on apply. */
+export async function importEventTasks(
+  groupId: EventGroupId,
+  eventId: number,
+  csv: string,
+  apply: boolean,
+): Promise<{ ok: true; result: TaskImportResult } | { ok: false; error: string }> {
+  await assertCanManageEvent(groupId);
+  if (typeof csv !== "string") return { ok: false as const, error: "No file was sent." };
+  try {
+    const result = await api.importEventTasks(eventId, csv, apply === true);
+    if (result.created) {
+      revalidatePath(eventAdminPath(groupId, eventId));
+      revalidatePath(`/events/${eventId}`);
+    }
+    return { ok: true as const, result };
   } catch (err) {
     if (err instanceof ApiError) return { ok: false as const, error: err.message };
     throw err;

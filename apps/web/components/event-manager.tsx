@@ -76,6 +76,7 @@ import { EventSignupTools } from "@/components/event-signup-tools";
 import { EventTaskFormWithAi } from "@/components/event-task-form-ai";
 import { EventTaskLibraryPicker } from "@/components/event-task-library-picker";
 import { EventTaskGenerator } from "@/components/event-task-generator";
+import { EventTaskExportButton, EventTaskImportPanel } from "@/components/event-task-import";
 import { TaskRequirementsDisclosure } from "@/components/task-requirements";
 import {
   EMPTY_TASK_FILTER,
@@ -528,6 +529,8 @@ export function EventManager({
   const [libraryOpen, setLibraryOpen] = useState(false);
   /** "Fill for me" task generator panel. */
   const [generatorOpen, setGeneratorOpen] = useState(false);
+  /** Spreadsheet import panel. */
+  const [importOpen, setImportOpen] = useState(false);
   const [teamName, setTeamName] = useState("");
   const [teamGroupId, setTeamGroupId] = useState<number | "">("");
   const [participants, setParticipants] = useState<EventParticipant[]>([]);
@@ -1254,6 +1257,7 @@ export function EventManager({
                 onClick={() => {
                   setGeneratorOpen(true);
                   setLibraryOpen(false);
+                  setImportOpen(false);
                   setTaskFormFor(null);
                 }}
                 className="border-osrs-gold/50 text-osrs-gold hover:border-osrs-gold hover:text-osrs-gold-bright rounded border px-3 py-1.5 text-sm font-medium"
@@ -1262,11 +1266,33 @@ export function EventManager({
                 {t("Fill for me")}
               </button>
             )}
+            {!importOpen && !structuralFrozen && !isCompetitionKind(event.kind) && (
+              <button
+                onClick={() => {
+                  setImportOpen(true);
+                  setLibraryOpen(false);
+                  setGeneratorOpen(false);
+                  setTaskFormFor(null);
+                }}
+                className="border-osrs-bronze/40 text-osrs-parchment-dark/80 hover:border-osrs-gold hover:text-osrs-gold-bright rounded border px-3 py-1.5 text-sm font-medium"
+                title={t("Add tasks from a spreadsheet (CSV)")}
+              >
+                {t("Import")}
+              </button>
+            )}
+            {tasks.length > 0 && !isCompetitionKind(event.kind) && (
+              <EventTaskExportButton
+                groupId={groupId}
+                eventId={event.id}
+                className="border-osrs-bronze/40 text-osrs-parchment-dark/80 hover:border-osrs-gold hover:text-osrs-gold-bright rounded border px-3 py-1.5 text-sm font-medium disabled:opacity-60"
+              />
+            )}
             {!libraryOpen && !structuralFrozen && (
               <button
                 onClick={() => {
                   setLibraryOpen(true);
                   setGeneratorOpen(false);
+                  setImportOpen(false);
                   setTaskFormFor(null);
                 }}
                 className="border-osrs-bronze/40 text-osrs-parchment-dark/80 hover:border-osrs-gold hover:text-osrs-gold-bright rounded border px-3 py-1.5 text-sm font-medium"
@@ -1283,6 +1309,7 @@ export function EventManager({
                   setTaskFormFor(-1);
                   setLibraryOpen(false);
                   setGeneratorOpen(false);
+                  setImportOpen(false);
                 }}
               >
                 {t("New task")}
@@ -1297,6 +1324,16 @@ export function EventManager({
               eventId={event.id}
               onAdded={(added) => setTasks((prev) => [...prev, ...added])}
               onClose={() => setGeneratorOpen(false)}
+            />
+          </div>
+        )}
+        {importOpen && (
+          <div className="mb-4">
+            <EventTaskImportPanel
+              groupId={groupId}
+              eventId={event.id}
+              onImported={async () => applyDetail(await reloadGroupEvent(groupId, event.id))}
+              onClose={() => setImportOpen(false)}
             />
           </div>
         )}

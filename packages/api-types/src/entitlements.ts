@@ -122,6 +122,24 @@ export const ENTITLEMENT_FIELDS: EntitlementField[] = [
     default: false,
   },
   {
+    key: "event_site",
+    label: "Event sites",
+    category: "features",
+    help: "Give an event its own website on an osrs.site address: board, teams, standings and live drops, designed in the page builder.",
+    default: true,
+  },
+  {
+    // Live = claimed and not yet released. Paid tiers get 5 (set on their
+    // tier rows by migration web186a; editable on /admin/tiers).
+    key: "event_sites_max_live",
+    label: "Live event sites",
+    category: "features",
+    help: "How many events may have their own site at the same time. A site stops counting once it is released, 30 days after its event ends.",
+    kind: "int",
+    unit: "sites",
+    default: 1,
+  },
+  {
     key: "custom_bot_profile",
     label: "Custom bot appearance",
     category: "features",

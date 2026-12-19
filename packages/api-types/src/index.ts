@@ -9432,3 +9432,4 @@ export * from "./recap-design";
 export * from "./plugin-registration";
 export * from "./group-roles";
 export * from "./guildtracker";
+export * from "./event-task-io";

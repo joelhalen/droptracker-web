@@ -1485,6 +1485,8 @@ export function mockGroupSubscription(groupId: number): GroupSubscription {
       custom_points: true,
       ai_task_gen_daily: 75,
       custom_site: true,
+      event_site: true,
+      event_sites_max_live: 5,
       custom_bot_profile: true,
       custom_footer: true,
     },

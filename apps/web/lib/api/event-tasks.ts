@@ -37,6 +37,12 @@ import {
   type EventTaskLibraryItemInput,
   type EventTaskLibraryItemPatch,
   type EventTaskPatch,
+  TaskExportSchema,
+  type TaskExport,
+  TaskImportFormatSchema,
+  type TaskImportFormat,
+  TaskImportResultSchema,
+  type TaskImportResult,
 } from "@droptracker/api-types";
 import {
   mockEventTaskLibrary,
@@ -134,6 +140,25 @@ export const eventTasksApi = {
   ): Promise<BulkLibraryTasksResult> {
     return BulkLibraryTasksResultSchema.parse(
       await apiSend("POST", `/events/${eventId}/tasks/bulk`, { tasks }),
+    );
+  },
+
+  // --- Import / export (spreadsheet CSV) -------------------------------------
+  /** The import screen's guide: columns, type names, examples, the template. */
+  async eventTaskImportFormat(): Promise<TaskImportFormat> {
+    return TaskImportFormatSchema.parse(await apiGet(`/event-tasks/import-format`, { revalidate: 300 }));
+  },
+
+  /** The event's tasks as a CSV file (event admins). */
+  async exportEventTasks(eventId: number): Promise<TaskExport> {
+    return TaskExportSchema.parse(await apiGet(`/events/${eventId}/tasks/export`, { authed: true }));
+  },
+
+  /** Check a CSV file row by row (`apply: false`, writes nothing), or create
+   * the rows that pass (`apply: true`). */
+  async importEventTasks(eventId: number, csv: string, apply: boolean): Promise<TaskImportResult> {
+    return TaskImportResultSchema.parse(
+      await apiSend("POST", `/events/${eventId}/tasks/import`, { csv, apply }),
     );
   },
 
