@@ -23,6 +23,7 @@ import { eventUsesPoints } from "@/lib/events";
 import { isLargeField, isSoloEvent } from "@/lib/event-scale";
 import { EmptyState, StatTile } from "@/components/ui";
 import { getT } from "@/lib/i18n/server";
+import { publicEventTasks } from "@/lib/board-tasks";
 import { EventPageHeader, loadEventForView } from "./_shared";
 
 export const revalidate = 30;
@@ -88,6 +89,10 @@ export default async function EventDetailPage({ params }: { params: Params }) {
 
   const players = user ? user.players.map((p) => ({ id: p.id, name: p.name })) : null;
 
+  // Only tasks actually on the board (a bingo cell, a board-game tile or a
+  // team's drawn copy) are listed and counted; the rest can't be scored.
+  const shownTasks = publicEventTasks(event, board?.tiles);
+
   // An all-zero-points event shows EHE where the score would be.
   const showPoints = eventUsesPoints(event);
   // Free-for-all (formation_mode "solo"): one team per entrant, so the page
@@ -122,7 +127,7 @@ export default async function EventDetailPage({ params }: { params: Params }) {
           eventId={event.id}
           teams={event.teams}
           progress={event.progress}
-          taskCount={event.tasks.length}
+          taskCount={shownTasks.length}
           viewerTeamId={event.viewer?.team_id}
           viewerTeamRole={event.viewer?.team_role ?? null}
           canManage={event.can_manage}
@@ -391,9 +396,9 @@ export default async function EventDetailPage({ params }: { params: Params }) {
                 <h2 className="heading-rule text-osrs-gold mb-3 pb-1 text-lg font-semibold">
                   {t("Tasks")}
                 </h2>
-                {event.tasks.length ? (
+                {shownTasks.length ? (
                   <EventTaskBoard
-                    tasks={event.tasks}
+                    tasks={shownTasks}
                     // Original (unsorted) team order — keeps per-team colors in
                     // sync with the bingo board's index-based palette.
                     teams={event.teams.map((team) => ({ id: team.id, name: team.name, color: team.color }))}
@@ -423,7 +428,7 @@ export default async function EventDetailPage({ params }: { params: Params }) {
 
       {/* Centralized completion history — every task completion / point award
           in one auditable, filterable timeline (web57a). */}
-      {event.status !== "draft" && (event.teams.length > 0 || event.tasks.length > 0) && (
+      {event.status !== "draft" && (event.teams.length > 0 || shownTasks.length > 0) && (
         <section>
           <h2 className="heading-rule text-osrs-gold mb-3 pb-1 text-lg font-semibold">
             {t("Completion history")}
@@ -442,7 +447,7 @@ export default async function EventDetailPage({ params }: { params: Params }) {
             // Solo: each team is its player, so the team filter and column
             // would repeat the player name (and list hundreds of options).
             teams={solo ? [] : event.teams.map((team) => ({ id: team.id, name: team.name }))}
-            taskTypes={event.tasks.map((task) => task.type)}
+            taskTypes={shownTasks.map((task) => task.type)}
           />
         </section>
       )}

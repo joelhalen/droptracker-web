@@ -84,3 +84,40 @@ export type BoardPinRequest = { idx: number; taskId: number; nonce: number };
 
 export const bingoCellName = (idx: number, size: number): string =>
   `Row ${Math.floor(idx / size) + 1}, column ${(idx % size) + 1}`;
+
+/**
+ * The tasks a public task list shows: only those actually on the event's board.
+ *
+ * - Bingo (any event with a bingo grid): tasks bound to a cell. A task in the
+ *   list but on no cell can never be completed — the engine only matches
+ *   cell-bound tasks (services/event_engine.py, "bingo_board") — so listing
+ *   it just advertises something nobody can score.
+ * - Board game: tasks pinned to a tile, plus the per-team copies the game
+ *   made as teams landed on tiles (where all the progress lives). Pool tasks a
+ *   difficulty tile hasn't drawn yet stay off the list. Without the board
+ *   (it failed to load), every task shows, as before.
+ * - Every other kind: all tasks.
+ *
+ * The manager keeps the full list; this is for the public page and Activity.
+ */
+export function publicEventTasks<T extends Pick<EventTask, "id" | "config">>(
+  event: {
+    kind?: string | null;
+    tasks: T[];
+    bingo?: { cells: { task_id?: number | null }[] } | null;
+  },
+  boardTiles?: Pick<BoardTile, "task_id">[] | null,
+): T[] {
+  if (event.kind === "board_game") {
+    if (!boardTiles) return event.tasks;
+    const pinned = new Set(boardTiles.map((t) => t.task_id).filter((id): id is number => id != null));
+    return event.tasks.filter((task) => pinned.has(task.id) || isBoardInstance(task));
+  }
+  if (event.bingo) {
+    const onBoard = new Set(
+      event.bingo.cells.map((c) => c.task_id).filter((id): id is number => id != null),
+    );
+    return event.tasks.filter((task) => onBoard.has(task.id));
+  }
+  return event.tasks;
+}

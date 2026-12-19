@@ -7,6 +7,7 @@ import { EventTeamsBoard } from "@/components/event-teams-board";
 import { CompetitionStandings } from "@/components/competition-standings";
 import { isCompetitionKind, isTeamRace } from "@/lib/competition";
 import { eventUsesPoints } from "@/lib/events";
+import { publicEventTasks } from "@/lib/board-tasks";
 import { EventPageHeader, loadEventForView } from "../_shared";
 
 export const revalidate = 15;
@@ -62,6 +63,11 @@ export default async function EventTeamsIndexPage({ params }: { params: Params }
   const teamsData = user
     ? await api.eventTeamsAuthed(eventId).catch(() => null)
     : await api.eventTeams(eventId).catch(() => null);
+  // The meter's total counts only tasks on the board, as the event page lists.
+  const gameBoard =
+    event.kind === "board_game" && !event.tasks_hidden
+      ? await api.eventBoard(eventId).catch(() => null)
+      : null;
 
   return (
     <div className="space-y-8">
@@ -70,7 +76,7 @@ export default async function EventTeamsIndexPage({ params }: { params: Params }
         eventId={eventId}
         kind={event.kind}
         data={teamsData}
-        taskCount={event.tasks_hidden ? null : event.tasks.length}
+        taskCount={event.tasks_hidden ? null : publicEventTasks(event, gameBoard?.tiles).length}
         potEnabled={event.prize_pot?.enabled}
         viewerTeamId={event.viewer?.team_id ?? null}
         showPoints={eventUsesPoints(event)}

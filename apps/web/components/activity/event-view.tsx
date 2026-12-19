@@ -15,6 +15,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { BoardDetail, EventDetail, LootSweepBoard, Me } from "@droptracker/api-types";
 import { BingoBoard } from "@/components/bingo-board";
+import { publicEventTasks } from "@/lib/board-tasks";
 import { EventBoardView, type BoardActions } from "@/components/event-board-view";
 import { EventJoinPanel } from "@/components/event-join-panel";
 import { EventStandingsStrip } from "@/components/event-standings-strip";
@@ -397,6 +398,8 @@ export function EventView({
   // own ranking and colouring.
   const standings = [...event.teams].sort((a, b) => b.score - a.score);
   const teamRefs = event.teams.map((team) => ({ id: team.id, name: team.name, color: team.color }));
+  // Only tasks actually on the board are listed (as on the site's event page).
+  const shownTasks = publicEventTasks(event, board?.tiles);
   // Free-for-all: a team per entrant; the shared boards go compact and say "players".
   const solo = event.formation_mode === "solo";
   // SOTW/BOTW: the race board replaces the standings strip and task list. An
@@ -692,12 +695,12 @@ export function EventView({
       {/* Loot Sweep sets are shown by the matrix above, not as flat tasks; a
           race's one managed task is the race board; Conquest's tasks raise
           troops on the map (the site shows no task list for it either). */}
-      {!isLootSweep && !isRace && !isConquest && event.tasks.length > 0 && (
+      {!isLootSweep && !isRace && !isConquest && shownTasks.length > 0 && (
         <div>
           <h2 className="heading-rule text-osrs-gold mb-2 pb-1 text-base font-semibold">{t("Tasks")}</h2>
           <EventTaskBoard
             key={`tasks-${refreshKey}`}
-            tasks={event.tasks}
+            tasks={shownTasks}
             teams={teamRefs}
             progress={event.progress}
             eventId={event.id}
@@ -717,7 +720,7 @@ export function EventView({
       )}
 
       {/* The centralized "where the points came from" timeline (web57a). */}
-      {event.status !== "draft" && (event.teams.length > 0 || event.tasks.length > 0) && (
+      {event.status !== "draft" && (event.teams.length > 0 || shownTasks.length > 0) && (
         <section>
           <h2 className="heading-rule text-osrs-gold mb-2 pb-1 text-base font-semibold">
             {isRace ? t("Bonus history") : t("Completion history")}
@@ -725,7 +728,7 @@ export function EventView({
           <EventCompletionHistory
             eventId={event.id}
             teams={event.teams.map((team) => ({ id: team.id, name: team.name }))}
-            taskTypes={event.tasks.map((task) => task.type)}
+            taskTypes={shownTasks.map((task) => task.type)}
             fetchHistory={fetchHistory}
             openLink={openLink}
           />
