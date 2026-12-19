@@ -73,3 +73,34 @@ export const TOKEN_SAMPLE_ICONS: Readonly<Record<string, string>> = {
 export function sampleIconFor(token: string): string | undefined {
   return TOKEN_SAMPLE_ICONS[token];
 }
+
+export type MarkdownSegment = { kind: "text" | "code"; text: string };
+
+/**
+ * Split message text on Discord's fenced code blocks (```), for the preview.
+ *
+ * What is inside a fence is shown as-is, with no markdown. A language tag on
+ * the opening line (```py) is not shown, the line break right before an
+ * opening fence and right after a closing one belong to the block, and an
+ * unclosed fence stays plain text, all as Discord renders them
+ * (suggestion #289).
+ */
+export function splitCodeBlocks(text: string): MarkdownSegment[] {
+  const segments: MarkdownSegment[] = [];
+  const fence = /```(?:[A-Za-z0-9_+-]+\n|\n)?([\s\S]*?)```/g;
+  let pos = 0;
+  for (let m = fence.exec(text); m; m = fence.exec(text)) {
+    const inner = m[1] ?? "";
+    if (inner.trim() === "") continue; // ``` ``` with nothing inside is text
+    let before = text.slice(pos, m.index);
+    if (segments.length > 0) before = before.replace(/^\n/, "");
+    before = before.replace(/\n$/, "");
+    if (before) segments.push({ kind: "text", text: before });
+    segments.push({ kind: "code", text: inner.replace(/\n$/, "") });
+    pos = m.index + m[0].length;
+  }
+  let rest = text.slice(pos);
+  if (segments.length > 0) rest = rest.replace(/^\n/, "");
+  if (rest || segments.length === 0) segments.push({ kind: "text", text: rest });
+  return segments;
+}

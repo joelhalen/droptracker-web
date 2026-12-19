@@ -39,7 +39,7 @@ import {
   resetEmbedDefaultAction,
   saveEmbedDefaultAction,
 } from "@/app/(site)/(admin)/admin/embeds/actions";
-import { flattenTitleMarkdown, sampleIconFor, tidyTitle } from "@/lib/embeds";
+import { flattenTitleMarkdown, sampleIconFor, splitCodeBlocks, tidyTitle } from "@/lib/embeds";
 import { getErrorMessage } from "@/lib/errors";
 import { DEATH_EMBED_PLACEHOLDERS } from "@/lib/death-placeholders";
 import { defaultReach, type DefaultUsage } from "@/lib/notification-defaults";
@@ -503,15 +503,27 @@ export function PreviewText({
   className?: string;
   useSamples: boolean;
 }) {
-  const lines = text.split("\n");
   return (
     <span className={className}>
-      {lines.map((line, i) => (
-        <span key={i}>
-          {i > 0 && <br />}
-          {formatInline(line, `l${i}`, useSamples)}
-        </span>
-      ))}
+      {splitCodeBlocks(text).map((segment, s) =>
+        segment.kind === "code" ? (
+          <code
+            key={`c${s}`}
+            className="my-1 block rounded border border-black/40 bg-black/40 p-2 font-mono text-[0.85em] whitespace-pre-wrap"
+          >
+            {segment.text}
+          </code>
+        ) : (
+          <span key={`t${s}`}>
+            {segment.text.split("\n").map((line, i) => (
+              <span key={i}>
+                {i > 0 && <br />}
+                {formatInline(line, `l${s}-${i}`, useSamples)}
+              </span>
+            ))}
+          </span>
+        ),
+      )}
     </span>
   );
 }
