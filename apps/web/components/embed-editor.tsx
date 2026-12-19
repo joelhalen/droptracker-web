@@ -18,6 +18,7 @@ import { useMemo, useState, useTransition } from "react";
 import {
   EMBED_CONTENT_MAX,
   EMBED_CONTENT_TYPES,
+  EMBED_PLAIN_TEXT_OPTION,
   EMBED_TYPES,
   EMBED_TYPE_LABELS,
   MASS_MENTION_RE,
@@ -32,6 +33,7 @@ import {
 import {
   resetGroupEmbedAction,
   saveGroupEmbedAction,
+  setEmbedTypeTextOnlyAction,
 } from "@/app/(site)/(admin)/groups/[id]/embeds/actions";
 import {
   resetEmbedDefaultAction,
@@ -652,7 +654,8 @@ export function EmbedEditor({
   scope,
   initial,
   footers,
-  plainText = null,
+  plainText: initialPlainText = null,
+  liveLayoutTypes = [],
 }: {
   scope: EmbedEditorScope;
   initial: GroupEmbedsResponse;
@@ -660,9 +663,13 @@ export function EmbedEditor({
   footers?: NotificationFooters | null;
   /** The group's plain-text choices (Notification style settings). */
   plainText?: PlainTextChoice | null;
+  /** Types with a live Message style (components) layout, which is sent instead. */
+  liveLayoutTypes?: readonly string[];
 }) {
   const t = useT();
   const staff = scope.kind === "defaults";
+  // Local, so the text-only switch below takes effect without a reload.
+  const [plainText, setPlainText] = useState<PlainTextChoice | null>(initialPlainText);
   const isPlain = (type: EmbedType) => !staff && isPlainTextEmbedType(type, plainText);
   const byType = useMemo(() => {
     const map = new Map(initial.embeds.map((e) => [e.embed_type, e]));
@@ -832,6 +839,44 @@ export function EmbedEditor({
     void navigator.clipboard?.writeText(token);
   };
 
+  // Types that share the selected type's plain-text option switch with it.
+  const plainOption = EMBED_PLAIN_TEXT_OPTION[selected];
+  const sharesSwitchWith = EMBED_TYPES.filter(
+    (type) => type !== selected && plainOption !== null && EMBED_PLAIN_TEXT_OPTION[type] === plainOption,
+  );
+
+  const setTextOnly = (on: boolean) => {
+    if (scope.kind !== "group") return;
+    if (dirty && !window.confirm(t("Discard unsaved changes to this embed?"))) return;
+    startTransition(async () => {
+      try {
+        const res = await setEmbedTypeTextOnlyAction(scope.groupId, selected, on);
+        if (!res.ok) {
+          setMessage({ tone: "error", text: res.error });
+          return;
+        }
+        const next: PlainTextChoice = { all: plainText?.all ?? false, options: res.data };
+        setPlainText(next);
+        // The default message text differs between the two modes.
+        const e = byType.get(selected);
+        const stored = selected in customByType ? customByType[selected] : e?.custom;
+        const nextDefault = isPlainTextEmbedType(selected, next)
+          ? (e?.plain_default_content ?? e?.default_content)
+          : e?.default_content;
+        setDraft(draftFrom(stored, e?.default, nextDefault));
+        setDirty(false);
+        setMessage({
+          tone: "success",
+          text: on
+            ? t("Text only: new notifications are sent as the message text and the screenshot, with no embed.")
+            : t("Embed on: new notifications are sent with the embed again."),
+        });
+      } catch (err) {
+        setMessage({ tone: "error", text: getErrorMessage(err) });
+      }
+    });
+  };
+
   if (scope.kind === "group" && plainText?.all) {
     return (
       <PlainTextMessages
@@ -879,21 +924,48 @@ export function EmbedEditor({
 
       {message && <Alert variant={message.tone}>{message.text}</Alert>}
 
-      {plainSelected && scope.kind === "group" && (
-        <Alert variant="info">
-          {rich(
-            t,
-            "{type} are sent as plain text: just the message text and the screenshot. The embed below isn't used until you turn embeds back on for this type in <a>Notification style</a>.",
-            {
-              a: (c) => (
-                <a href={`/groups/${scope.groupId}/settings`} className="text-osrs-gold hover:underline">
-                  {c}
-                </a>
-              ),
-            },
-            { type: t(EMBED_TYPE_LABELS[selected]) },
+      {scope.kind === "group" && plainOption !== null && (
+        <Card padding="p-4" className="space-y-1">
+          <label className="text-osrs-parchment flex items-center gap-2 text-sm font-medium">
+            <input
+              type="checkbox"
+              checked={plainSelected}
+              disabled={pending}
+              onChange={(e) => setTextOnly(e.target.checked)}
+              className="accent-osrs-gold"
+            />
+            {t("Text only, no embed")}
+          </label>
+          <p className="text-osrs-parchment-dark/60 text-xs">
+            {plainSelected
+              ? t("Sent as just the message text and the player's screenshot. The embed below isn't used while this is on.")
+              : t("Send this type as just the message text and the player's screenshot, without the embed.")}
+            {sharesSwitchWith.length > 0
+              ? " " +
+                t("Also switches {types}.", {
+                  types: sharesSwitchWith.map((type) => t(EMBED_TYPE_LABELS[type])).join(", "),
+                })
+              : null}
+          </p>
+          {plainSelected && liveLayoutTypes.includes(selected) && (
+            <p className="text-osrs-parchment-dark/80 text-xs">
+              {rich(
+                t,
+                "A <a>Message style</a> layout is live for this type and is sent instead, inside a Discord container. Turn that layout off to send text only.",
+                {
+                  a: (c) => (
+                    <a
+                      href={`/groups/${scope.groupId}/embeds?tab=components`}
+                      className="text-osrs-gold hover:underline"
+                    >
+                      {c}
+                    </a>
+                  ),
+                },
+              )}
+            </p>
           )}
-        </Alert>
+        </Card>
       )}
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">

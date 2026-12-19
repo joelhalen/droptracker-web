@@ -187,6 +187,9 @@ export default async function GroupEmbedsPage({
             initial={embeds}
             footers={footers}
             plainText={plainText}
+            liveLayoutTypes={(notificationLayouts?.layouts ?? [])
+              .filter((l) => l.active)
+              .map((l) => l.notification_type)}
           />
         ) : (
           <p className="text-osrs-parchment-dark/70 text-sm">
