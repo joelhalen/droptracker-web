@@ -57,6 +57,9 @@ export function HeaderSearch({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!triggerRef.current?.offsetParent) return;
+      // A page-level search answered first (the event manager's settings
+      // search, components/event-settings-search.tsx): it owns the shortcut there.
+      if (e.defaultPrevented) return;
       const slash = e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey && !isEditable(e.target);
       const cmdK = e.key.toLowerCase() === "k" && (e.ctrlKey || e.metaKey);
       if (slash || cmdK) {

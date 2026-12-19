@@ -542,7 +542,7 @@ export function CompetitionSetup({
         )}
 
       {/* ---- Metric ------------------------------------------------------- */}
-      <fieldset className="space-y-2" disabled={disabled || metricLocked}>
+      <fieldset data-setting="competition-metric" className="space-y-2" disabled={disabled || metricLocked}>
         <legend className="text-osrs-gold text-sm font-semibold">
           {isBoss ? t("Which boss?") : t("Which skill?")}
         </legend>
@@ -651,7 +651,7 @@ export function CompetitionSetup({
       </fieldset>
 
       {/* ---- Source ------------------------------------------------------- */}
-      <fieldset className="space-y-2" disabled={disabled}>
+      <fieldset data-setting="competition-where" className="space-y-2" disabled={disabled}>
         <legend className="text-osrs-gold text-sm font-semibold">{t("Where does it run?")}</legend>
         {partial && (
           <div
@@ -863,7 +863,7 @@ export function CompetitionSetup({
       </fieldset>
 
       {/* ---- Ranking ------------------------------------------------------ */}
-      <fieldset className="space-y-2" disabled={disabled}>
+      <fieldset data-setting="competition-rank" className="space-y-2" disabled={disabled}>
         <legend className="text-osrs-gold text-sm font-semibold">{t("Rank by")}</legend>
         <div className="space-y-2" role="radiogroup">
           <label className="flex items-start gap-2 text-sm">
@@ -940,7 +940,7 @@ export function CompetitionSetup({
 
       {/* ---- Group content ------------------------------------------------ */}
       {isBoss && (
-        <fieldset className="space-y-2" disabled={disabled}>
+        <fieldset data-setting="competition-group-content" className="space-y-2" disabled={disabled}>
           <legend className="text-osrs-gold text-sm font-semibold">{t("Group content")}</legend>
           <label className="flex items-start gap-2 text-sm">
             <input
@@ -1043,7 +1043,7 @@ export function CompetitionSetup({
       )}
 
       {/* ---- Bonus rules -------------------------------------------------- */}
-      <fieldset className="space-y-2" disabled={disabled}>
+      <fieldset data-setting="competition-bonus" className="space-y-2" disabled={disabled}>
         <legend className="text-osrs-gold text-sm font-semibold">{t("Bonus points")}</legend>
         <p className="text-osrs-parchment-dark/50 text-xs">
           {t("The DropTracker extras WiseOldMan can't do — awarded live from plugin submissions, with the proof attached.")}
@@ -1518,7 +1518,7 @@ export function CompetitionSetup({
       </fieldset>
 
       {/* ---- Format ------------------------------------------------------- */}
-      <fieldset className="space-y-2" disabled={disabled || linked}>
+      <fieldset data-setting="competition-format" className="space-y-2" disabled={disabled || linked}>
         <legend className="text-osrs-gold text-sm font-semibold">{t("Individuals or teams?")}</legend>
         {linked && (
           <p className="text-osrs-parchment-dark/50 text-xs">
@@ -1548,7 +1548,7 @@ export function CompetitionSetup({
 
       {raceFormat === "teams" ? (
         /* ---- Team scoring ---------------------------------------------- */
-        <fieldset className="space-y-2" disabled={disabled}>
+        <fieldset data-setting="competition-team-scoring" className="space-y-2" disabled={disabled}>
           <legend className="text-osrs-gold text-sm font-semibold">{t("How do teams score?")}</legend>
           <div className="space-y-2" role="radiogroup">
             {COMPETITION_TEAM_SCORING_MODES.map((m) => (
@@ -1580,7 +1580,7 @@ export function CompetitionSetup({
         </fieldset>
       ) : (
         /* ---- Participation (individual races) -------------------------- */
-        <fieldset className="space-y-2" disabled={disabled}>
+        <fieldset data-setting="competition-who" className="space-y-2" disabled={disabled}>
           <legend className="text-osrs-gold text-sm font-semibold">{t("Who competes?")}</legend>
           <div className="space-y-2" role="radiogroup">
             <label className="flex items-start gap-2 text-sm">

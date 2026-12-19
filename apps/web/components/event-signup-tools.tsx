@@ -739,6 +739,7 @@ export function EventSignupTools({
       <div className="mb-4 flex items-center justify-between">
         <h3 className="heading-rule text-osrs-gold pb-1 text-lg font-semibold">{t("Sign-ups")}</h3>
         <button
+          data-setting="signups-post"
           onClick={onPostDiscord}
           disabled={pending || !signupsOpen}
           className="border-osrs-bronze/40 text-osrs-parchment-dark/80 hover:border-osrs-gold hover:text-osrs-gold-bright rounded border px-3 py-1.5 text-sm disabled:opacity-50"

@@ -255,7 +255,7 @@ export function EventClanPointsManager({
 
       {/* ---- Config ------------------------------------------------------ */}
       <Card className="space-y-4">
-        <label className="flex items-start gap-2 text-sm">
+        <label data-setting="points-enable" className="flex items-start gap-2 text-sm">
           <Checkbox
             checked={draft.enabled}
             disabled={!canEdit}
@@ -272,7 +272,7 @@ export function EventClanPointsManager({
 
         {draft.enabled && (
           <div className="space-y-5">
-            <fieldset className="space-y-1.5">
+            <fieldset data-setting="points-when" className="space-y-1.5">
               <legend className="text-osrs-parchment-dark/70 mb-1 text-xs font-semibold uppercase">
                 {t("When to award")}
               </legend>
@@ -299,7 +299,7 @@ export function EventClanPointsManager({
               ))}
             </fieldset>
 
-            <fieldset className="space-y-2">
+            <fieldset data-setting="points-placement" className="space-y-2">
               <legend className="text-osrs-parchment-dark/70 mb-1 text-xs font-semibold uppercase">
                 {t("Placement")}
               </legend>
@@ -377,7 +377,7 @@ export function EventClanPointsManager({
               )}
             </fieldset>
 
-            <fieldset className="space-y-2">
+            <fieldset data-setting="points-participation" className="space-y-2">
               <legend className="text-osrs-parchment-dark/70 mb-1 text-xs font-semibold uppercase">
                 {t("Participation")}
               </legend>

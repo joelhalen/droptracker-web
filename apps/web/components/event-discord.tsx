@@ -140,7 +140,10 @@ function ToggleRow({
   checked,
   onChange,
   disabled = false,
+  setting,
 }: {
+  /** Settings-search anchor (lib/event-settings-search.ts). */
+  setting?: string;
   label: string;
   hint?: string;
   checked: boolean;
@@ -151,6 +154,7 @@ function ToggleRow({
     <button
       type="button"
       role="switch"
+      data-setting={setting}
       aria-checked={checked}
       disabled={disabled}
       onClick={() => onChange(!checked)}
@@ -863,7 +867,7 @@ export function EventDiscordSettings({
       {scope === null && copySources && copySources.length > 0 && (
         <div className="border-osrs-bronze/20 space-y-2 rounded border p-3">
           <div className="flex flex-wrap items-end gap-2">
-            <label className="block min-w-0 flex-1 text-sm sm:max-w-md">
+            <label data-setting="discord-copy" className="block min-w-0 flex-1 text-sm sm:max-w-md">
               <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
                 {t("Copy from another event")}
               </span>
@@ -897,13 +901,14 @@ export function EventDiscordSettings({
       )}
 
       <CollapsibleSection
+        revealKey="discord-channels"
         title={t("Server & channels")}
         hint={t("Post this event's happenings to a Discord server you manage — including a dedicated event server you've added the bot to. Kinds without a channel fall back to Announcements; with nothing set, nothing is posted.")}
         defaultOpen
         badge={sectionDirty("channels") ? <UnsavedBadge /> : undefined}
       >
         <div className="space-y-4">
-          <label className="block text-sm sm:max-w-md">
+          <label data-setting="discord-server" className="block text-sm sm:max-w-md">
             <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">{t("Server")}</span>
             {useManualGuild ? (
               <div className="space-y-1">
@@ -966,7 +971,7 @@ export function EventDiscordSettings({
           </label>
 
           {hasGuild && (
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div data-setting="discord-channel-kinds" className="grid gap-3 sm:grid-cols-2">
               {EVENT_CHANNEL_KINDS.map((kind) => (
                 <label key={kind} className="block text-sm">
                   <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
@@ -995,6 +1000,7 @@ export function EventDiscordSettings({
       </CollapsibleSection>
 
       <CollapsibleSection
+        revealKey="discord-team-channels"
         title={t("Team channels & roles")}
         hint={t("Auto-provision a private channel and a mentionable role for every team on this event's server. The bot creates them, keeps them in sync with rosters, and can clean them up after the event. Saves with the button at the bottom.")}
         badge={teamDirty ? <UnsavedBadge /> : undefined}
@@ -1008,6 +1014,7 @@ export function EventDiscordSettings({
               </p>
             )}
             <ToggleRow
+              setting="discord-team-roles"
               label={t("Create team roles")}
               hint={t("Auto-creates one mentionable role per team (team name + color); the bot keeps membership in sync with rosters.")}
               checked={teamDiscord.roles_enabled}
@@ -1015,6 +1022,7 @@ export function EventDiscordSettings({
               disabled={!hasGuild && !teamDiscord.roles_enabled}
             />
             <ToggleRow
+              setting="discord-team-text"
               label={t("Create team channels")}
               hint={t("A private text channel per team (visible to the team role) — optionally grouped under a category — or non-private threads inside a forum channel.")}
               checked={teamDiscord.channels_enabled}
@@ -1022,6 +1030,7 @@ export function EventDiscordSettings({
               disabled={!hasGuild && !teamDiscord.channels_enabled}
             />
             <ToggleRow
+              setting="discord-team-voice"
               label={t("Create team voice channels")}
               hint={t("A temporary voice channel per team, restricted to the team role (with roles on) and grouped under the same category as the text channels. Cleaned up under the same after-event rules.")}
               checked={teamDiscord.voice_enabled}
@@ -1091,7 +1100,7 @@ export function EventDiscordSettings({
               </div>
             )}
 
-            <label className="block text-sm sm:max-w-md">
+            <label data-setting="discord-team-cleanup" className="block text-sm sm:max-w-md">
               <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
                 {t("After the event ends")}
               </span>
@@ -1111,6 +1120,7 @@ export function EventDiscordSettings({
             </label>
 
             <ToggleRow
+              setting="discord-captain-notifications"
               label={t("Team captains can configure notifications")}
               hint={t("Leaders and co-leaders can tune which notifications their team's channel receives, from their team page. Only meaningful when the leadership feature is enabled for this event.")}
               checked={teamDiscord.captain_config}
@@ -1180,12 +1190,16 @@ export function EventDiscordSettings({
 
       {hasGuild && scope === null && (
         <CollapsibleSection
+          revealKey="discord-scheduled"
           title={t("Scheduled event")}
           hint={t("The bot mirrors this event as a native Discord scheduled event on the server.")}
           badge={sectionDirty("scheduled") ? <UnsavedBadge /> : undefined}
         >
           <div className="space-y-4">
-            <fieldset className="border-osrs-bronze/20 space-y-2 rounded border p-3 sm:max-w-md">
+            <fieldset
+              data-setting="discord-scheduled"
+              className="border-osrs-bronze/20 space-y-2 rounded border p-3 sm:max-w-md"
+            >
               <legend className="text-osrs-parchment-dark/70 px-1 text-xs">
                 {t("Discord scheduled event")}
               </legend>
@@ -1283,11 +1297,12 @@ export function EventDiscordSettings({
 
       {hasGuild && scope === null && (
         <CollapsibleSection
+          revealKey="discord-pings"
           title={t("Announcements & pings")}
           hint={t("Roles mentioned as real pings on the start and final-standings announcements (posted to the Announcements channel).")}
           badge={sectionDirty("pings") ? <UnsavedBadge /> : undefined}
         >
-          <fieldset className="border-osrs-bronze/20 space-y-3 rounded border p-3">
+          <fieldset data-setting="discord-pings" className="border-osrs-bronze/20 space-y-3 rounded border p-3">
             <legend className="text-osrs-parchment-dark/70 px-1 text-xs">{t("Role pings")}</legend>
             {/* The scoring-window ping only exists for scheduled events
                 (web82a) — offering it on a continuous one would advertise a
@@ -1314,6 +1329,7 @@ export function EventDiscordSettings({
 
       {messages && (
         <CollapsibleSection
+          revealKey="discord-verbosity"
           title={t("Message verbosity")}
           hint={t("Choose which notifications this event posts. Applies to this event. Messages post to the channels configured above.")}
           badge={sectionDirty("verbosity") ? <UnsavedBadge /> : undefined}
@@ -1322,22 +1338,26 @@ export function EventDiscordSettings({
             <div className="space-y-2">
               <ToggleGroupLabel>{t("Lifecycle")}</ToggleGroupLabel>
               <ToggleRow
+                setting="msg-started"
                 label={t("Event started announcement")}
                 checked={messages.toggles.event_started}
                 onChange={(v) => setToggle("event_started", v)}
               />
               <ToggleRow
+                setting="msg-ended"
                 label={t("Event ended + final standings")}
                 checked={messages.toggles.event_ended}
                 onChange={(v) => setToggle("event_ended", v)}
               />
               <ToggleRow
+                setting="msg-starting-soon"
                 label={t("Starting soon reminder")}
                 hint={t("A heads-up shortly before the event starts.")}
                 checked={boardToggle("event_starting_soon", true)}
                 onChange={(v) => setToggle("event_starting_soon", v)}
               />
               <ToggleRow
+                setting="msg-ending-soon"
                 label={t("Ending soon reminder")}
                 hint={t("A heads-up shortly before the event ends, with the top 3 so far.")}
                 checked={boardToggle("event_ending_soon", true)}
@@ -1349,6 +1369,7 @@ export function EventDiscordSettings({
               <div className="space-y-2">
                 <ToggleGroupLabel>{t("Competition")}</ToggleGroupLabel>
                 <ToggleRow
+                  setting="msg-bonus"
                   label={t("Bonus awards")}
                   hint={t("A post whenever a player earns bonus points (a pet, a fast kill, a milestone). Also sends the in-game message to the player who earned it.")}
                   checked={boardToggle("event_competition_bonus", true)}
@@ -1360,12 +1381,14 @@ export function EventDiscordSettings({
             <div className="space-y-2">
               <ToggleGroupLabel>{t("Progress")}</ToggleGroupLabel>
               <ToggleRow
+                setting="msg-completions"
                 label={t("Task completions")}
                 hint={t("One post per completed task, including which bingo tile it marked (Completions channel).")}
                 checked={messages.toggles.event_completion}
                 onChange={(v) => setToggle("event_completion", v)}
               />
               <ToggleRow
+                setting="msg-item-details"
                 label={t("Item & contribution details")}
                 hint={t("On completion posts, name the item that finished the task and how much of the requirement it filled. Contributors are always listed.")}
                 checked={messages.item_details}
@@ -1373,6 +1396,7 @@ export function EventDiscordSettings({
                 disabled={!messages.toggles.event_completion}
               />
               <ToggleRow
+                setting="msg-progress"
                 label={t("Task progress updates")}
                 hint={t("Posts while a task is still in progress — pick how often below.")}
                 checked={messages.toggles.event_task_progress}
@@ -1398,16 +1422,19 @@ export function EventDiscordSettings({
             <div className="space-y-2">
               <ToggleGroupLabel>{t("Bingo & board")}</ToggleGroupLabel>
               <ToggleRow
+                setting="msg-lines"
                 label={t("Line bonuses")}
                 checked={messages.toggles.event_line}
                 onChange={(v) => setToggle("event_line", v)}
               />
               <ToggleRow
+                setting="msg-blackout"
                 label={t("Blackout")}
                 checked={messages.toggles.event_blackout}
                 onChange={(v) => setToggle("event_blackout", v)}
               />
               <ToggleRow
+                setting="msg-board"
                 label={t("Board: dice rolls")}
                 hint={t("Board-game events: a post whenever a team rolls and moves.")}
                 checked={boardToggle("event_board_turn", true)}
@@ -1431,6 +1458,7 @@ export function EventDiscordSettings({
               <div className="space-y-2">
                 <ToggleGroupLabel>{t("Conquest")}</ToggleGroupLabel>
                 <ToggleRow
+                  setting="msg-conquest"
                   label={t("Tiles taken")}
                   hint={t("A team claimed an empty tile or captured a rival's.")}
                   checked={boardToggle("event_conquest_capture", true)}
@@ -1472,6 +1500,7 @@ export function EventDiscordSettings({
             <div className="space-y-2">
               <ToggleGroupLabel>{t("Leaderboard")}</ToggleGroupLabel>
               <ToggleRow
+                setting="msg-lead-change"
                 label={t("Lead changes")}
                 hint={t("Posted to the Leaderboard channel when a new team takes first place.")}
                 checked={messages.toggles.event_lead_change}
@@ -1482,12 +1511,14 @@ export function EventDiscordSettings({
             <div className="space-y-2">
               <ToggleGroupLabel>{t("Admin")}</ToggleGroupLabel>
               <ToggleRow
+                setting="msg-pending"
                 label={t("Pending review alerts")}
                 hint={t("Completions awaiting review, posted to the Admin channel.")}
                 checked={messages.toggles.event_pending}
                 onChange={(v) => setToggle("event_pending", v)}
               />
               <ToggleRow
+                setting="msg-activation-failed"
                 label={t("Activation failure alerts")}
                 checked={messages.toggles.event_activation_failed}
                 onChange={(v) => setToggle("event_activation_failed", v)}
@@ -1499,12 +1530,14 @@ export function EventDiscordSettings({
 
       {messages && (
         <CollapsibleSection
+          revealKey="discord-live"
           title={t("Live leaderboard")}
           hint={t("A standings board posted to the Leaderboard channel when the event starts and edited in place as scores change.")}
           badge={sectionDirty("leaderboard") ? <UnsavedBadge /> : undefined}
         >
           <div className="space-y-3 sm:max-w-xl">
             <ToggleRow
+              setting="discord-live-board"
               label={t("Post a live standings board")}
               hint={t("Requires a Leaderboard channel above (falls back to Announcements).")}
               checked={messages.leaderboard.live}
@@ -1557,6 +1590,7 @@ export function EventDiscordSettings({
 
       {scope === null && (
         <CollapsibleSection
+          revealKey="discord-layouts"
           title={t("Message layouts")}
           hint={t("Customize how this event's Discord messages look — overrides your group's default layouts for this event only. Saved instantly, separate from the config below.")}
         >
