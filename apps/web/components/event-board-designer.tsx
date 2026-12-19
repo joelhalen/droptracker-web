@@ -17,6 +17,18 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  DndContext,
+  DragOverlay,
+  PointerSensor,
+  pointerWithin,
+  useDraggable,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+  type DragMoveEvent,
+  type DragStartEvent,
+} from "@dnd-kit/core";
 import type {
   BoardDetail,
   BoardInput,
@@ -46,6 +58,17 @@ import { ItemDbIcon } from "@/components/item-db-icon";
 import { QuantityInput } from "@/components/quantity-input";
 import { BoardLinksOverlay } from "@/components/board-links-overlay";
 import { BoardTileList } from "@/components/event-board-tile-list";
+import { BingoTile } from "@/components/bingo-tile";
+import { BoardTaskPalette, PALETTE_DROP_ID } from "@/components/event-board-task-palette";
+import {
+  applyDrop,
+  nearestTile,
+  paletteTasks,
+  payloadId,
+  placements as tilePlacements,
+  unpinTile,
+  type AssignPayload,
+} from "@/lib/board-assign";
 import type { BoardLayoutSummary, BoardPinRequest } from "@/lib/board-tasks";
 import { relinkAfterDelete, suggestLinks, validateBoardLinks } from "@/lib/board-links";
 import type { LinkTile } from "@/lib/board-links";
@@ -176,6 +199,15 @@ export function EventBoardDesigner({
   // on for an empty board and off once there are tiles, so a misclick on a
   // generated grid no longer drops a stray tile.
   const [placeMode, setPlaceMode] = useState(false);
+  // What dragging a tile does: "layout" moves it on the image, "assign"
+  // carries its task / tier to another tile (a swap) or back to the palette
+  // (an unpin). Dropping palette chips onto tiles works in both modes.
+  const [mode, setMode] = useState<"layout" | "assign">("layout");
+  // Tap-to-place: a palette chip tapped (not dragged) arms it; each tile then
+  // tapped receives it until it is disarmed (Esc / tap the chip again).
+  const [armed, setArmed] = useState<AssignPayload | null>(null);
+  const [activeDrag, setActiveDrag] = useState<AssignPayload | null>(null);
+  const [dropIdx, setDropIdx] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<"idle" | "dirty" | "saving" | "saved" | "error">(
     "idle",
@@ -413,7 +445,7 @@ export function EventBoardDesigner({
   const imgRef = useRef<HTMLDivElement | null>(null);
   const dragIdx = useRef<number | null>(null);
 
-  const fractionAt = (e: React.MouseEvent): { x: number; y: number } | null => {
+  const fractionAt = (e: { clientX: number; clientY: number }): { x: number; y: number } | null => {
     const el = imgRef.current;
     if (!el) return null;
     const rect = el.getBoundingClientRect();
@@ -426,6 +458,7 @@ export function EventBoardDesigner({
   const onBoardClick = (e: React.MouseEvent) => {
     if (!editable) return;
     if (dragIdx.current != null) return; // drag end, not a place
+    if (armed) return; // placing a palette pick: only tiles take it
     if (linkPickFor != null) {
       // Clicking empty board while picking a link target = cancel the pick.
       setLinkPickFor(null);
@@ -458,15 +491,17 @@ export function EventBoardDesigner({
     markDirty();
   };
 
-  const onTileMouseDown = (idx: number) => (e: React.MouseEvent) => {
-    if (!editable) return;
+  // Pointer (not mouse) events, so tiles can be moved by touch as well. In
+  // assign mode the tile's drag belongs to dnd-kit instead.
+  const onTilePointerDown = (idx: number) => (e: React.PointerEvent) => {
+    if (!editable || mode !== "layout" || e.button !== 0) return;
     e.stopPropagation();
     dragIdx.current = null;
     // Snapshot the layout BEFORE any drag movement; pushed once on mouseup if
     // the pointer actually moved (a plain click never mutates tiles).
     const beforeDrag = tilesRef.current;
     const start = { x: e.clientX, y: e.clientY };
-    const move = (ev: MouseEvent) => {
+    const move = (ev: PointerEvent) => {
       if (Math.abs(ev.clientX - start.x) + Math.abs(ev.clientY - start.y) < 4) return;
       dragIdx.current = idx;
       const el = imgRef.current;
@@ -477,8 +512,9 @@ export function EventBoardDesigner({
       setTiles((prev) => prev.map((t, i) => (i === idx ? { ...t, x, y } : t)));
     };
     const up = () => {
-      window.removeEventListener("mousemove", move);
-      window.removeEventListener("mouseup", up);
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
       if (dragIdx.current != null) {
         pushHistory(beforeDrag);
         markDirty();
@@ -488,8 +524,9 @@ export function EventBoardDesigner({
         }, 0);
       }
     };
-    window.addEventListener("mousemove", move);
-    window.addEventListener("mouseup", up);
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
   };
 
   const updateTile = (idx: number, patch: Partial<DesignerTile>) => {
@@ -497,6 +534,71 @@ export function EventBoardDesigner({
     setTiles((prev) => prev.map((t, i) => (i === idx ? { ...t, ...patch } : t)));
     markDirty();
   };
+
+  // --- Drag-and-drop task placement -----------------------------------------
+  /** Commit a whole-array transform from lib/board-assign as ONE undo step
+   * (a swap touches two tiles). null = the drop changed nothing. */
+  const commitTiles = (next: DesignerTile[] | null) => {
+    if (!next) return;
+    pushHistory();
+    setTiles(next);
+    markDirty();
+  };
+  const dropOnTile = (payload: AssignPayload, idx: number) =>
+    commitTiles(applyDrop(tilesRef.current, payload, idx));
+
+  const sensors = useSensors(
+    // A few px of travel before a drag starts, so a plain tap stays a click
+    // (arming a chip / opening a tile).
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+  );
+  /** Where the pointer is now, as a board fraction (PointerSensor's
+   * activator is always a PointerEvent; delta is the travel since). */
+  const dragPoint = (e: DragMoveEvent | DragEndEvent) => {
+    const start = e.activatorEvent as PointerEvent;
+    return fractionAt({ clientX: start.clientX + e.delta.x, clientY: start.clientY + e.delta.y });
+  };
+  /** The tile under the pointer: nearest centre within ~28px. */
+  const tileUnder = (e: DragMoveEvent | DragEndEvent): number | null => {
+    const pos = dragPoint(e);
+    const rect = imgRef.current?.getBoundingClientRect();
+    if (!pos || !rect) return null;
+    return nearestTile(pos, tilesRef.current, rect.width, rect.height, 28);
+  };
+  const onDragStart = (e: DragStartEvent) => {
+    setActiveDrag((e.active.data.current as AssignPayload | undefined) ?? null);
+    setArmed(null);
+  };
+  const onDragMove = (e: DragMoveEvent) => {
+    const idx = tileUnder(e);
+    const payload = e.active.data.current as AssignPayload | undefined;
+    // A tile is never its own target.
+    setDropIdx(payload?.kind === "tile" && payload.idx === idx ? null : idx);
+  };
+  const onDragEnd = (e: DragEndEvent) => {
+    const payload = e.active.data.current as AssignPayload | undefined;
+    setActiveDrag(null);
+    setDropIdx(null);
+    if (!payload || !editable) return;
+    if (payload.kind === "tile" && e.over?.id === PALETTE_DROP_ID) {
+      commitTiles(unpinTile(tilesRef.current, payload.idx, cycleDifficulty(payload.idx)));
+      return;
+    }
+    const idx = tileUnder(e);
+    if (idx != null) dropOnTile(payload, idx);
+  };
+  const onDragCancel = () => {
+    setActiveDrag(null);
+    setDropIdx(null);
+  };
+
+  // Esc disarms tap-to-place.
+  useEffect(() => {
+    if (!armed) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setArmed(null);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [armed]);
 
   const deleteTile = (idx: number) => {
     pushHistory();
@@ -767,6 +869,8 @@ export function EventBoardDesigner({
 
   const render = board?.settings.tile_render;
   const taskById = useMemo(() => new Map(tasks.map((t) => [t.id, t])), [tasks]);
+  const placeable = useMemo(() => paletteTasks(tasks), [tasks]);
+  const placed = useMemo(() => tilePlacements(tiles), [tiles]);
   const aspect =
     board?.bg_width && board?.bg_height ? board.bg_width / board.bg_height : 16 / 10;
 
@@ -921,6 +1025,41 @@ export function EventBoardDesigner({
           ))}
         </div>
         {view === "board" && editable && (
+          <div
+            className="border-osrs-bronze/40 inline-flex overflow-hidden rounded border text-sm"
+            role="group"
+            aria-label={t("What dragging a tile does")}
+          >
+            {(["layout", "assign"] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => {
+                  setMode(m);
+                  // Placing new tiles is a layout job; don't leave it on
+                  // under the assign mode's tile clicks.
+                  if (m === "assign") setPlaceMode(false);
+                }}
+                aria-pressed={mode === m}
+                title={
+                  m === "layout"
+                    ? t("Drag tiles to move them on the board")
+                    : t(
+                        "Drag a tile onto another to swap their tasks, or onto the task list to unpin",
+                      )
+                }
+                className={`px-3 py-1.5 ${
+                  mode === m
+                    ? "bg-osrs-bronze text-osrs-parchment"
+                    : "text-osrs-parchment-dark/70 hover:text-osrs-gold-bright"
+                }`}
+              >
+                {m === "layout" ? t("Move tiles") : t("Assign tasks")}
+              </button>
+            ))}
+          </div>
+        )}
+        {view === "board" && editable && mode === "layout" && (
           <label
             className="flex items-center gap-1.5 text-sm"
             title={t("While on, clicking an empty spot on the board adds a tile there")}
@@ -936,9 +1075,13 @@ export function EventBoardDesigner({
         <span className="text-osrs-parchment-dark/50 text-xs">
           {view === "list"
             ? t("Pick each tile's task in order. Open a tile for links, tile type and points.")
-            : placeMode
-              ? t("Click an empty spot to add a tile. Click a tile to edit it.")
-              : t("Click a tile to edit it.")}
+            : editable && mode === "assign"
+              ? t(
+                  "Drag a tile onto another to swap their tasks, or onto the task list to unpin it.",
+                )
+              : placeMode
+                ? t("Click an empty spot to add a tile. Click a tile to edit it.")
+                : t("Click a tile to edit it.")}
         </span>
       </div>
 
@@ -1122,76 +1265,117 @@ export function EventBoardDesigner({
         />
       )}
 
-      {/* The board surface */}
-      <div
-        hidden={view !== "board"}
-        ref={imgRef}
-        onClick={onBoardClick}
-        className="border-osrs-bronze/30 relative w-full overflow-hidden rounded border bg-black/30 select-none"
-        style={{ aspectRatio: `${aspect}` }}
-        role="application"
-        aria-label={
-          linkPickFor != null
-            ? t("Board designer — click the tile that tile {idx} should link to", { idx: linkPickFor })
-            : placeMode
-              ? t("Board designer: click to place a tile")
-              : t("Board designer: click a tile to edit it")
-        }
+      <DndContext
+        sensors={sensors}
+        // Only the palette is a dnd-kit droppable (the unpin zone); tile
+        // targets are resolved by nearestTile from the pointer position.
+        collisionDetection={pointerWithin}
+        onDragStart={onDragStart}
+        onDragMove={onDragMove}
+        onDragEnd={onDragEnd}
+        onDragCancel={onDragCancel}
       >
-        {board.background_url ? (
-          <img
-            src={board.background_url}
-            alt=""
-            className="pointer-events-none absolute inset-0 h-full w-full object-fill"
-            draggable={false}
-          />
-        ) : (
-          <div className="text-osrs-parchment-dark/40 pointer-events-none absolute inset-0 flex items-center justify-center text-sm">
-            {t("Upload a board image, or use the zig-zag layout on a plain background.")}
+        <div
+          hidden={view !== "board"}
+          className={editable ? "grid gap-3 lg:grid-cols-[minmax(0,1fr)_17rem] lg:items-start" : ""}
+        >
+          {/* The board surface */}
+          <div
+            ref={imgRef}
+            onClick={onBoardClick}
+            className="border-osrs-bronze/30 relative w-full overflow-hidden rounded border bg-black/30 select-none"
+            style={{ aspectRatio: `${aspect}` }}
+            role="application"
+            aria-label={
+              linkPickFor != null
+                ? t("Board designer — click the tile that tile {idx} should link to", {
+                    idx: linkPickFor,
+                  })
+                : placeMode
+                  ? t("Board designer: click to place a tile")
+                  : t("Board designer: click a tile to edit it")
+            }
+          >
+            {board.background_url ? (
+              <img
+                src={board.background_url}
+                alt=""
+                className="pointer-events-none absolute inset-0 h-full w-full object-fill"
+                draggable={false}
+              />
+            ) : (
+              <div className="text-osrs-parchment-dark/40 pointer-events-none absolute inset-0 flex items-center justify-center text-sm">
+                {t("Upload a board image, or use the zig-zag layout on a plain background.")}
+              </div>
+            )}
+            <BoardLinksOverlay
+              tiles={tiles.map((t, i) => ({
+                idx: i,
+                x: t.x,
+                y: t.y,
+                jump_to: t.jumpTo,
+                jump_when: t.jumpWhen,
+              }))}
+              width={board.bg_width ?? 1600}
+              height={board.bg_height ?? 1000}
+              highlight={selected}
+            />
+            {linkPickFor != null && (
+              <div className="text-osrs-gold pointer-events-none absolute inset-x-0 top-0 z-30 bg-black/75 px-3 py-1.5 text-center text-xs">
+                {t("Click the tile that tile {idx} should link to — click the board to cancel.", {
+                  idx: linkPickFor,
+                })}
+              </div>
+            )}
+            {tiles.map((tile, i) => (
+              <TileMarker
+                key={i}
+                tile={tile}
+                idx={i}
+                renderMode={render?.mode ?? "rune"}
+                outlineWidth={render?.outline_width ?? 2}
+                outlineColor={render?.outline_color ?? "#ffcc33"}
+                iconSize={render?.icon_size ?? 20}
+                selected={selected === i}
+                editable={editable}
+                assignMode={editable && mode === "assign"}
+                dropTarget={dropIdx === i || (activeDrag?.kind === "tile" && activeDrag.idx === i)}
+                taskLabel={tile.taskId != null ? (taskById.get(tile.taskId)?.label ?? null) : null}
+                onPointerDown={onTilePointerDown(i)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (dragIdx.current != null) return;
+                  if (armed && editable) {
+                    dropOnTile(armed, i);
+                    return;
+                  }
+                  if (linkPickFor != null) {
+                    if (i !== linkPickFor) updateTile(linkPickFor, { jumpTo: i });
+                    setLinkPickFor(null);
+                    return;
+                  }
+                  setSelected((prev) => (prev === i ? null : i));
+                }}
+              />
+            ))}
           </div>
-        )}
-        <BoardLinksOverlay
-          tiles={tiles.map((t, i) => ({
-            idx: i,
-            x: t.x,
-            y: t.y,
-            jump_to: t.jumpTo,
-            jump_when: t.jumpWhen,
-          }))}
-          width={board.bg_width ?? 1600}
-          height={board.bg_height ?? 1000}
-          highlight={selected}
-        />
-        {linkPickFor != null && (
-          <div className="text-osrs-gold pointer-events-none absolute inset-x-0 top-0 z-30 bg-black/75 px-3 py-1.5 text-center text-xs">
-            {t("Click the tile that tile {idx} should link to — click the board to cancel.", { idx: linkPickFor })}
-          </div>
-        )}
-        {tiles.map((tile, i) => (
-          <TileMarker
-            key={i}
-            tile={tile}
-            idx={i}
-            renderMode={render?.mode ?? "rune"}
-            outlineWidth={render?.outline_width ?? 2}
-            outlineColor={render?.outline_color ?? "#ffcc33"}
-            iconSize={render?.icon_size ?? 20}
-            selected={selected === i}
-            editable={editable}
-            onMouseDown={onTileMouseDown(i)}
-            onClick={(e) => {
-              e.stopPropagation();
-              if (dragIdx.current != null) return;
-              if (linkPickFor != null) {
-                if (i !== linkPickFor) updateTile(linkPickFor, { jumpTo: i });
-                setLinkPickFor(null);
-                return;
-              }
-              setSelected((prev) => (prev === i ? null : i));
-            }}
-          />
-        ))}
-      </div>
+          {editable && (
+            <BoardTaskPalette
+              tasks={placeable}
+              placements={placed}
+              armed={armed}
+              onArm={setArmed}
+              unpinActive={activeDrag?.kind === "tile"}
+              tierIcon={(d) => <ItemDbIcon itemId={RUNE_ITEM_IDS[d]} size={20} />}
+            />
+          )}
+        </div>
+        <DragOverlay dropAnimation={null}>
+          {activeDrag ? (
+            <DragPreview payload={activeDrag} tiles={tiles} taskById={taskById} />
+          ) : null}
+        </DragOverlay>
+      </DndContext>
 
       {view === "board" && selected != null && tiles[selected] && (
         <TileEditor
@@ -1266,7 +1450,10 @@ function TileMarker({
   iconSize,
   selected,
   editable,
-  onMouseDown,
+  assignMode,
+  dropTarget,
+  taskLabel,
+  onPointerDown,
   onClick,
 }: {
   tile: DesignerTile;
@@ -1277,10 +1464,21 @@ function TileMarker({
   iconSize: number;
   selected: boolean;
   editable: boolean;
-  onMouseDown: (e: React.MouseEvent) => void;
+  /** Dragging the tile carries its binding (dnd-kit) instead of moving it. */
+  assignMode: boolean;
+  /** Highlight: the tile a drag would land on (or the tile being dragged). */
+  dropTarget: boolean;
+  /** The pinned task's name, for the tooltip. */
+  taskLabel: string | null;
+  onPointerDown: (e: React.PointerEvent) => void;
   onClick: (e: React.MouseEvent) => void;
 }) {
   const t = useT();
+  const drag = useDraggable({
+    id: `tile:${idx}`,
+    data: { kind: "tile", idx } satisfies AssignPayload,
+    disabled: !assignMode,
+  });
   const isEndpoint = tile.tileKind === "start" || tile.tileKind === "finish";
   const isRequired = tile.tileKind === "required";
   // Only difficulty tiles in "rune" mode actually render a rune icon; the
@@ -1298,6 +1496,8 @@ function TileMarker({
     width: dim,
     height: dim,
     cursor: editable ? "grab" : "pointer",
+    // Both drag paths are pointer-driven; stop the browser panning instead.
+    touchAction: editable ? "none" : undefined,
   };
   if (renderMode === "outline" || isEndpoint) {
     style.border = `${outlineWidth}px solid ${isEndpoint ? "#ffd700" : outlineColor}`;
@@ -1308,6 +1508,7 @@ function TileMarker({
   // has to be visible to be fair.
   if (isRequired) style.border = `${Math.max(2, outlineWidth)}px solid #e05c4d`;
   if (selected) style.boxShadow = "0 0 0 3px rgba(255, 215, 0, 0.7)";
+  if (dropTarget) style.boxShadow = "0 0 0 4px rgba(110, 231, 140, 0.85)";
   const linkNote =
     tile.jumpTo != null
       ? tile.jumpTo > idx
@@ -1317,25 +1518,71 @@ function TileMarker({
 
   return (
     <button
+      ref={drag.setNodeRef}
       type="button"
       className={`${base} bg-black/45 text-white hover:bg-black/70`}
       style={style}
-      onMouseDown={onMouseDown}
+      {...(assignMode ? drag.listeners : { onPointerDown })}
       onClick={onClick}
       title={[
         isRequired ? t("Tile {idx} (required stop)", { idx }) : t("Tile {idx}", { idx }),
         linkNote,
+        taskLabel,
         tile.label,
       ]
         .filter(Boolean)
         .join(" — ")}
     >
+      {tile.taskId != null && (
+        // Pinned-task marker: a small gold dot, so placed tiles read at a glance.
+        <span
+          aria-hidden
+          className="bg-osrs-gold absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full ring-1 ring-black"
+        />
+      )}
       {showsRune ? (
         <ItemDbIcon itemId={RUNE_ITEM_IDS[tile.difficulty!]} size={iconSize} />
       ) : (
         <span>{tile.tileKind === "start" ? "S" : tile.tileKind === "finish" ? "F" : idx}</span>
       )}
     </button>
+  );
+}
+
+/** What follows the pointer while dragging: the task's tile art, or the
+ * tier's rune (a dragged tile shows whatever it carries). */
+function DragPreview({
+  payload,
+  tiles,
+  taskById,
+}: {
+  payload: AssignPayload;
+  tiles: DesignerTile[];
+  taskById: ReadonlyMap<number, EventTask>;
+}) {
+  const t = useT();
+  let taskId: number | null = null;
+  let difficulty: EventTaskDifficulty | null = null;
+  if (payload.kind === "task") taskId = payload.taskId;
+  else if (payload.kind === "tier") difficulty = payload.difficulty;
+  else {
+    taskId = tiles[payload.idx]?.taskId ?? null;
+    difficulty = tiles[payload.idx]?.difficulty ?? null;
+  }
+  const task = taskId != null ? taskById.get(taskId) : undefined;
+  return (
+    <div
+      key={payloadId(payload)}
+      className="border-osrs-gold bg-osrs-brown-dark/90 pointer-events-none flex h-16 w-16 cursor-grabbing items-center justify-center rounded border shadow-lg"
+    >
+      {task ? (
+        <BingoTile label={task.label} task={task} />
+      ) : difficulty ? (
+        <ItemDbIcon itemId={RUNE_ITEM_IDS[difficulty]} size={32} />
+      ) : (
+        <span className="text-osrs-parchment-dark/60 text-[10px]">{t("Empty")}</span>
+      )}
+    </div>
   );
 }
 

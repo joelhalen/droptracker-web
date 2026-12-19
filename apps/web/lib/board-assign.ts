@@ -1,0 +1,139 @@
+/**
+ * Drag-and-drop task placement for the board-game designer: the pure rules.
+ *
+ * The designer's task palette lets an admin drop a task (or a difficulty
+ * tier) onto a tile, drag one tile's binding onto another tile (a swap), or
+ * drag it back to the palette (an unpin). Every one of those is a plain
+ * tiles-array transform, kept here so it is unit-tested and the component
+ * only routes pointer events.
+ *
+ * A tile holds exactly one binding: a pinned task (`taskId`), a difficulty
+ * tier (`difficulty`: the tile rolls a random pool task of that tier per
+ * landing), or nothing. Pinning clears the tier and vice versa, matching the
+ * tile editor and buildInput (task_id wins over difficulty on save).
+ */
+import type { EventTask, EventTaskDifficulty } from "@droptracker/api-types";
+import { isBoardInstance } from "@/lib/board-tasks";
+
+export type TileBinding = {
+  taskId: number | null;
+  difficulty: EventTaskDifficulty | null;
+};
+
+/** What is being dragged (or armed by tap-to-place). */
+export type AssignPayload =
+  | { kind: "task"; taskId: number }
+  | { kind: "tier"; difficulty: EventTaskDifficulty }
+  | { kind: "tile"; idx: number };
+
+export const payloadId = (p: AssignPayload): string =>
+  p.kind === "task"
+    ? `task:${p.taskId}`
+    : p.kind === "tier"
+      ? `tier:${p.difficulty}`
+      : `tile:${p.idx}`;
+
+const sameBinding = (a: TileBinding, b: TileBinding): boolean =>
+  a.taskId === b.taskId && (a.taskId != null || a.difficulty === b.difficulty);
+
+const withBinding = <T extends TileBinding>(tile: T, b: TileBinding): T => ({
+  ...tile,
+  taskId: b.taskId,
+  difficulty: b.taskId != null ? null : b.difficulty,
+});
+
+/**
+ * Apply a drop of `payload` onto tile `target`. Returns the new tiles, or
+ * null when nothing would change (bad index, same tile, same binding) so the
+ * caller can skip the undo entry and the autosave.
+ *
+ * - task → pin it (the tier is cleared). A task may sit on several tiles.
+ * - tier → set the tier (any pin is cleared).
+ * - tile → swap the two tiles' bindings. Only bindings move: position,
+ *   label, tile kind and chute/ladder links stay with their tile.
+ */
+export function applyDrop<T extends TileBinding>(
+  tiles: readonly T[],
+  payload: AssignPayload,
+  target: number,
+): T[] | null {
+  const dest = tiles[target];
+  if (!dest) return null;
+  if (payload.kind === "tile") {
+    const src = tiles[payload.idx];
+    if (!src || payload.idx === target || sameBinding(src, dest)) return null;
+    return tiles.map((t, i) =>
+      i === target ? withBinding(t, src) : i === payload.idx ? withBinding(t, dest) : t,
+    );
+  }
+  const next: TileBinding =
+    payload.kind === "task"
+      ? { taskId: payload.taskId, difficulty: null }
+      : { taskId: null, difficulty: payload.difficulty };
+  if (sameBinding(dest, next)) return null;
+  return tiles.map((t, i) => (i === target ? withBinding(t, next) : t));
+}
+
+/**
+ * Take a tile's pinned task off (dragged back to the palette). The tile falls
+ * back to `fallback` — the designer passes its easy→elite cycle for that
+ * position, so an unpinned tile still rolls something rather than going
+ * dead. A tile with no pin is left alone (null = no change).
+ */
+export function unpinTile<T extends TileBinding>(
+  tiles: readonly T[],
+  idx: number,
+  fallback: EventTaskDifficulty,
+): T[] | null {
+  const tile = tiles[idx];
+  if (!tile || tile.taskId == null) return null;
+  return tiles.map((t, i) =>
+    i === idx ? withBinding(t, { taskId: null, difficulty: fallback }) : t,
+  );
+}
+
+/**
+ * The tile a pointer is over, in a board laid out at `width` × `height`
+ * pixels: the nearest tile centre within `radius` px, or null. Tiles are
+ * small circles at fractional positions, so a nearest-within-radius test is
+ * far more forgiving than requiring the pointer to be exactly on a marker.
+ */
+export function nearestTile(
+  point: { x: number; y: number },
+  tiles: readonly { x: number; y: number }[],
+  width: number,
+  height: number,
+  radius: number,
+): number | null {
+  if (width <= 0 || height <= 0) return null;
+  let best: number | null = null;
+  let bestD = radius * radius;
+  tiles.forEach((t, i) => {
+    const dx = (t.x - point.x) * width;
+    const dy = (t.y - point.y) * height;
+    const d = dx * dx + dy * dy;
+    if (d <= bestD) {
+      bestD = d;
+      best = i;
+    }
+  });
+  return best;
+}
+
+/** Tasks the palette offers: real tasks only. Per-team board instances are
+ * engine clones of a tile's task, and managed (SOTW/BOTW race) tasks are
+ * owned by the competition settings — neither belongs on a tile by hand. */
+export const paletteTasks = (tasks: readonly EventTask[]): EventTask[] =>
+  tasks.filter((t) => !t.managed && !isBoardInstance(t));
+
+/** taskId → the tile indexes it is pinned to, ascending. */
+export function placements(tiles: readonly TileBinding[]): Map<number, number[]> {
+  const out = new Map<number, number[]>();
+  tiles.forEach((t, i) => {
+    if (t.taskId == null) return;
+    const list = out.get(t.taskId) ?? [];
+    list.push(i);
+    out.set(t.taskId, list);
+  });
+  return out;
+}
