@@ -4256,6 +4256,9 @@ export const EventTaskSchema = z.object({
   visibility: z.enum(EVENT_TASK_VISIBILITIES).default("public"),
   /** Board-game tier (web44a); null on tasks that never set one. */
   difficulty: z.enum(EVENT_TASK_DIFFICULTIES).nullable().optional(),
+  /** web187a: the key of the event tab this task shows under (EventSummary
+   * `task_tabs`); null, or a key the event no longer has, shows under "Other". */
+  tab: z.string().nullable().optional(),
   /** JSON string: any_of/assembly/point_collection item lists etc. */
   config: z.string().nullable().optional(),
   /** SOTW/BOTW race task (web105a): managed by the event's Competition
@@ -5796,6 +5799,27 @@ export const EventScheduleStateSchema = z.object({
 });
 export type EventScheduleState = z.infer<typeof EventScheduleStateSchema>;
 
+/** web187a: an event's tasks split into named tabs (Easy / Medium / Hard, or
+ * "Raids", "Bonus"…). Kept while switched off, so the names survive. */
+export const EventTaskTabSchema = z.object({ key: z.string(), label: z.string() });
+export type EventTaskTab = z.infer<typeof EventTaskTabSchema>;
+export const EventTaskTabsSchema = z.object({
+  enabled: z.boolean().default(false),
+  tabs: z.array(EventTaskTabSchema).default([]),
+});
+export type EventTaskTabs = z.infer<typeof EventTaskTabsSchema>;
+export const EVENT_TASK_TAB_LIMITS = { maxTabs: 12, labelMax: 40 } as const;
+/** PATCH /events/{id} `task_tabs`: either key alone; tabs without a key get one
+ * from their label server-side, and a sent key keeps tasks through a rename. */
+export const EventTaskTabsPatchSchema = z.object({
+  enabled: z.boolean().optional(),
+  tabs: z
+    .array(z.object({ key: z.string().max(24).optional(), label: z.string().trim().min(1).max(40) }))
+    .max(12)
+    .optional(),
+});
+export type EventTaskTabsPatch = z.infer<typeof EventTaskTabsPatchSchema>;
+
 export const EventSummarySchema = z.object({
   id: z.number().int(),
   group_id: z.number().int().nullable(),
@@ -5820,6 +5844,8 @@ export const EventSummarySchema = z.object({
    * must not fail every event list it appears in. */
   kind: z.enum(EVENT_KINDS).catch("standard"),
   formation_mode: z.enum(EVENT_FORMATION_MODES).default("admin_assign"),
+  /** web187a: task tabs; absent on older payloads (= off). */
+  task_tabs: EventTaskTabsSchema.catch({ enabled: false, tabs: [] }).optional(),
   /** Event-level force: all completions queue for admin review. */
   requires_confirmation: z.boolean().default(false),
   submission_policy: z.enum(EVENT_SUBMISSION_POLICIES).default("all"),
@@ -6723,6 +6749,8 @@ export const EventTaskInputSchema = z.object({
   visibility: z.enum(EVENT_TASK_VISIBILITIES).optional(),
   /** Board-game tier (web44a): tags the task into difficulty-tile roll pools. */
   difficulty: z.enum(EVENT_TASK_DIFFICULTIES).nullable().optional(),
+  /** web187a: the event tab the task shows under (a key from task_tabs). */
+  tab: z.string().max(24).nullable().optional(),
   /** JSON string: any_of/assembly/point_collection item lists, and per-type
    * keys the backend validator whitelists — e.g. loot_value's `min_value`
    * (drops under it still count but skip review) and `min_value_strict`. */
@@ -6742,6 +6770,8 @@ export const EventTaskPatchSchema = z.object({
   visibility: z.enum(EVENT_TASK_VISIBILITIES).optional(),
   /** Board-game tier (web44a); explicit null clears it. */
   difficulty: z.enum(EVENT_TASK_DIFFICULTIES).nullable().optional(),
+  /** web187a: the event tab; explicit null takes it out of every tab. */
+  tab: z.string().max(24).nullable().optional(),
   /** JSON string — replaces the item-list / source-NPC config (revalidated
    * server-side). Explicit null switches an item_collection back to
    * single-item semantics; absent ⇒ unchanged. */

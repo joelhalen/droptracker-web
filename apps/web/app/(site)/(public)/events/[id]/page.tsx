@@ -403,6 +403,7 @@ export default async function EventDetailPage({ params }: { params: Params }) {
                     viewerTeamId={event.viewer?.team_id}
                     eventKind={event.kind ?? "standard"}
                     solo={solo}
+                    tabs={event.task_tabs}
                   />
                 ) : (
                   <EmptyState title={t("No tasks yet")} />

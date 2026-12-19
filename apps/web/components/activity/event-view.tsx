@@ -102,6 +102,8 @@ export function EventView({
   const [refreshKey, setRefreshKey] = useState(0);
   // The task list's difficulty filter lives here, so the remount keeps it.
   const [taskDifficulty, setTaskDifficulty] = useState<TaskDifficultyBucket | null>(null);
+  // web187a: the open task tab, kept here for the same reason (re-keyed board).
+  const [taskTab, setTaskTab] = useState<string | null>(null);
 
   // Per-team task breakdown loads through the Activity BFF with the in-memory
   // bearer (the site's cookie BFF isn't reachable inside the iframe).
@@ -707,6 +709,9 @@ export function EventView({
             onDifficultyChange={setTaskDifficulty}
             eventKind={event.kind ?? "standard"}
             solo={solo}
+            tabs={event.task_tabs}
+            tab={taskTab}
+            onTabChange={setTaskTab}
           />
         </div>
       )}

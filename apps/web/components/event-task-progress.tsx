@@ -15,13 +15,14 @@
  * The progress-state hook and bar primitive are shared with the team page
  * (`event-team-view.tsx`), which shows the same numbers scoped to one team.
  */
-import { useMemo, useState } from "react";
-import type { EventProgress, EventTask } from "@droptracker/api-types";
+import { useEffect, useMemo, useState } from "react";
+import type { EventProgress, EventTask, EventTaskTabs } from "@droptracker/api-types";
 import { useEventStream } from "@/lib/use-event-stream";
 import {
   TASK_DIFFICULTY_BUCKET_LABELS,
   TASK_TYPE_LABELS,
   groupTasksByDifficulty,
+  groupTasksByTab,
   pbRequirement,
   repeatBadge,
   taskConfig,
@@ -419,6 +420,9 @@ export function EventTaskBoard({
   onDifficultyChange,
   eventKind,
   solo = false,
+  tabs,
+  tab: controlledTab,
+  onTabChange,
 }: {
   tasks: EventTask[];
   teams: TeamRef[];
@@ -441,9 +445,34 @@ export function EventTaskBoard({
   eventKind?: string | null;
   /** Free-for-all: the teams are players, so the copy says players. */
   solo?: boolean;
+  /** The event's task tabs (web187a). Switched on, they replace the
+   * difficulty chips: one tab open at a time, "done / total" on each. */
+  tabs?: EventTaskTabs | null;
+  /** Controlled open tab (a tab key, or "other"), for a host that remounts
+   * the board; omit both to keep it locally and in the page's ?tab=. */
+  tab?: string | null;
+  onTabChange?: (next: string) => void;
 }) {
   const t = useT();
   const progressMap = useLiveProgress(eventId, live, progress);
+  const tabSections = useMemo(() => groupTasksByTab(tasks, tabs, t("Other")), [tasks, tabs, t]);
+  const [localTab, setLocalTab] = useState<string | null>(null);
+  // Uncontrolled: open the tab a shared link names (?tab=hard), like the
+  // URL the bar keeps up to date below. Read after mount: the server render
+  // has no URL to read, and both must agree.
+  useEffect(() => {
+    if (onTabChange || !tabSections) return;
+    const wanted = new URLSearchParams(window.location.search).get("tab");
+    if (wanted) setLocalTab(wanted);
+  }, [onTabChange, tabSections]);
+  const openTab = onTabChange ? (controlledTab ?? null) : localTab;
+  const selectTab = (next: string) => {
+    if (onTabChange) return onTabChange(next);
+    setLocalTab(next);
+    const url = new URL(window.location.href);
+    url.searchParams.set("tab", next);
+    window.history.replaceState(window.history.state, "", url);
+  };
   const [expanded, setExpanded] = useState<number | null>(null);
   const [localDifficulty, setLocalDifficulty] = useState<TaskDifficultyBucket | null>(null);
   const difficulty = onDifficultyChange ? (controlledDifficulty ?? null) : localDifficulty;
@@ -565,6 +594,59 @@ export function EventTaskBoard({
       })}
     </ul>
   );
+
+  if (tabSections) {
+    // A tab can empty out under the viewer (its last task moved or deleted),
+    // and a shared link can name one that's gone: open the first instead.
+    const keyOf = (section: { key: string | null }) => section.key ?? "other";
+    const active = tabSections.find((section) => keyOf(section) === openTab) ?? tabSections[0]!;
+    const doneIn = (list: EventTask[]) =>
+      viewerTeamId == null
+        ? null
+        : list.filter((task) => {
+            const cell = progressMap.get(key(task.id, viewerTeamId));
+            return cell?.completed || (cell?.completions ?? 0) > 0;
+          }).length;
+    return (
+      <div className="space-y-3">
+        <div
+          role="tablist"
+          aria-label={t("Task tabs")}
+          className="border-osrs-bronze/30 -mx-1 flex gap-1 overflow-x-auto border-b px-1"
+        >
+          {tabSections.map((section) => {
+            const selected = section === active;
+            const done = doneIn(section.tasks);
+            return (
+              <button
+                key={keyOf(section)}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                onClick={() => selectTab(keyOf(section))}
+                className={`-mb-px shrink-0 rounded-t-md border-b-2 px-3 py-2 text-sm font-medium whitespace-nowrap transition-colors ${
+                  selected
+                    ? "border-osrs-gold text-osrs-gold-bright bg-osrs-surface-2/60"
+                    : "text-osrs-parchment-dark/70 hover:text-osrs-parchment border-transparent"
+                }`}
+              >
+                {section.label}
+                <span
+                  className={`ml-2 text-xs tabular-nums ${selected ? "text-osrs-parchment/80" : "text-osrs-parchment-dark/50"}`}
+                  title={done == null ? undefined : t("Done by your team")}
+                >
+                  {done == null ? section.tasks.length : `${done} / ${section.tasks.length}`}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        <div role="tabpanel" aria-label={active.label}>
+          {taskList(active.tasks)}
+        </div>
+      </div>
+    );
+  }
 
   // All tasks in one tier, or none tiered: nothing to filter, so keep the
   // plain list.

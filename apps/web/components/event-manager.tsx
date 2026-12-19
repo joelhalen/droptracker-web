@@ -73,6 +73,7 @@ import { EventParticipantsPanel } from "@/components/event-participants-panel";
 import { EventClanRosterLimits } from "@/components/event-clan-roster-limits";
 import { formatProgressValue, taskThreshold } from "@/components/event-task-progress";
 import { EventSignupTools } from "@/components/event-signup-tools";
+import { EventTaskTabsEditor } from "@/components/event-task-tabs-editor";
 import { EventTaskFormWithAi } from "@/components/event-task-form-ai";
 import { EventTaskLibraryPicker } from "@/components/event-task-library-picker";
 import { EventTaskGenerator } from "@/components/event-task-generator";
@@ -288,6 +289,16 @@ export function EventManager({
   const [boardLayout, setBoardLayout] = useState<BoardLayoutSummary | null>(null);
   const [pinRequest, setPinRequest] = useState<BoardPinRequest | null>(null);
   const [newTaskSlot, setNewTaskSlot] = useState<number | null>(null);
+  // web187a: tasks per tab for the tab editor ("" = no tab, or a removed one).
+  const taskCountByTab = useMemo(() => {
+    const keys = new Set((event.task_tabs?.tabs ?? []).map((tab) => tab.key));
+    const counts = new Map<string, number>();
+    for (const task of tasks) {
+      const k = task.tab && keys.has(task.tab) ? task.tab : "";
+      counts.set(k, (counts.get(k) ?? 0) + 1);
+    }
+    return counts;
+  }, [tasks, event.task_tabs]);
   const slotTags = useMemo(
     () =>
       boardLayout?.kind === "board"
@@ -1317,6 +1328,22 @@ export function EventManager({
             )}
           </span>
         </div>
+        {/* web187a: split the public task list into tabs. A sweep shows its
+            matrix and a race its board, not the task list, so neither gets tabs. */}
+        {event.kind !== "loot_sweep" && !isCompetitionKind(event.kind) && (
+          <EventTaskTabsEditor
+            groupId={groupId}
+            eventId={event.id}
+            initial={event.task_tabs}
+            taskCountByTab={taskCountByTab}
+            onSaved={(saved) => {
+              setEvent((prev) => ({ ...prev, task_tabs: saved.task_tabs }));
+              // Tasks in a removed tab came back with no tab.
+              const tabById = new Map(saved.tasks.map((x) => [x.id, x.tab ?? null]));
+              setTasks((prev) => prev.map((x) => ({ ...x, tab: tabById.has(x.id) ? tabById.get(x.id) : x.tab })));
+            }}
+          />
+        )}
         {generatorOpen && (
           <div className="mb-4">
             <EventTaskGenerator
@@ -1386,6 +1413,7 @@ export function EventManager({
               liveEvent={liveTaskEvent}
               eventTasks={tasks}
               repeatAllowed={(event.kind ?? "standard") === "standard"}
+              taskTabs={event.task_tabs?.tabs}
               onSaved={(t) => {
                 setTasks((prev) => [...prev, t]);
                 setTaskFormFor(null);
@@ -1423,6 +1451,7 @@ export function EventManager({
                     liveEvent={liveTaskEvent}
                     eventTasks={tasks}
                     repeatAllowed={(event.kind ?? "standard") === "standard"}
+                    taskTabs={event.task_tabs?.tabs}
                     onSaved={(updated) => {
                       setTasks((prev) => prev.map((x) => (x.id === task.id ? updated : x)));
                       setTaskFormFor(null);
@@ -1462,6 +1491,14 @@ export function EventManager({
                           </span>
                         ) : null;
                       })()}
+                      {(event.task_tabs?.tabs.length ?? 0) > 0 && (
+                        <span
+                          className="border-osrs-gold/30 text-osrs-gold/80 ml-2 rounded border px-1 text-[10px]"
+                          title={t("The tab this task is listed under on the event page")}
+                        >
+                          {event.task_tabs?.tabs.find((tab) => tab.key === task.tab)?.label ?? t("Other")}
+                        </span>
+                      )}
                       {task.visibility === "private" && (
                         <span
                           className="border-osrs-bronze/40 text-osrs-parchment-dark/70 ml-2 rounded border px-1 text-[10px] uppercase"

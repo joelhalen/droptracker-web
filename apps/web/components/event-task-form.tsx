@@ -29,6 +29,7 @@ import {
   type EventSlayerCatalog,
   type EventTask,
   type EventTaskInput,
+  type EventTaskTab,
 } from "@droptracker/api-types";
 import {
   GOLD_RING_ITEM_ID,
@@ -598,6 +599,7 @@ export function EventTaskForm({
   liveEvent,
   eventTasks,
   repeatAllowed,
+  taskTabs,
 }: {
   groupId: number | null;
   eventId: number;
@@ -630,6 +632,8 @@ export function EventTaskForm({
    * turns and Conquest tiles finish once; sweeps and races already score
    * every receipt (the server ignores the flag on those kinds too). */
   repeatAllowed?: boolean;
+  /** The event's task tabs (web187a); a "Tab" picker shows when any exist. */
+  taskTabs?: EventTaskTab[];
 }) {
   const t = useT();
   const draftMode = onDraftSubmit != null;
@@ -655,6 +659,7 @@ export function EventTaskForm({
   const [label, setLabel] = useState(initial?.label ?? "");
   const [points, setPoints] = useState(initial?.points ?? 0);
   const [requiresReview, setRequiresReview] = useState(initial?.requires_confirmation ?? false);
+  const [taskTab, setTaskTab] = useState<string | null>(initial?.tab ?? null);
   const [difficulty, setDifficulty] = useState<"air" | "water" | "earth" | "fire" | null>(
     initial?.difficulty ?? null,
   );
@@ -1306,6 +1311,9 @@ export function EventTaskForm({
       requires_confirmation: requiresReview,
       visibility,
       difficulty,
+      // Only sent when the event has tabs, so an untabbed form never
+      // touches the field.
+      ...(taskTabs?.length ? { tab: taskTab } : {}),
     };
     switch (type) {
       case "item_collection":
@@ -1630,6 +1638,7 @@ export function EventTaskForm({
           requires_confirmation: input.requires_confirmation,
           visibility: input.visibility,
           difficulty: input.difficulty ?? null,
+          ...(input.tab !== undefined ? { tab: input.tab } : {}),
           // Explicit null clears a list config (e.g. back to single item);
           // the API revalidates the whole goal either way.
           config: input.config ?? null,
@@ -2694,6 +2703,24 @@ export function EventTaskForm({
           <label className="grid gap-1 text-sm">
             <span className="text-osrs-parchment-dark/80">{t("Points")}</span>
             <QuantityInput min={0} value={points} onChange={setPoints} className={`${field} w-24`} />
+          </label>
+        )}
+        {taskTabs && taskTabs.length > 0 && (
+          <label className="grid gap-1 text-sm">
+            <span className="text-osrs-parchment-dark/80">{t("Tab")}</span>
+            <select
+              value={taskTab ?? ""}
+              onChange={(e) => setTaskTab(e.target.value || null)}
+              className={field}
+              title={t("Which tab this task is listed under on the event page")}
+            >
+              <option value="">{t("— Other —")}</option>
+              {taskTabs.map((tab) => (
+                <option key={tab.key} value={tab.key}>
+                  {tab.label}
+                </option>
+              ))}
+            </select>
           </label>
         )}
         {!hideDifficulty && (

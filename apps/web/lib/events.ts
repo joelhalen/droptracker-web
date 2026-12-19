@@ -6,6 +6,7 @@ import type {
   EventMemberLastContribution,
   EventSummary,
   EventTask,
+  EventTaskTabs,
   EventTaskDifficulty,
   EventTeam,
   EventTeamRole,
@@ -307,6 +308,34 @@ export function groupTasksByDifficulty<T extends Pick<EventTask, "difficulty">>(
     const list = byBucket.get(difficulty);
     return list ? [{ difficulty, tasks: list }] : [];
   });
+}
+
+/** One tab of an event's task list (web187a): an organiser's tab, or the
+ * "Other" catch-all (key null) for tasks with no tab or a removed one. */
+export type TaskTabSection<T> = { key: string | null; label: string; tasks: T[] };
+
+/** The tabs the event page shows, when the organisers switched them on:
+ * their tabs in their order, then "Other" if any task is outside them.
+ * A tab with no tasks is left out, so visitors never open an empty one.
+ * Null when tabs are off or would split nothing (every task in one tab). */
+export function groupTasksByTab<T extends { tab?: string | null }>(
+  tasks: readonly T[],
+  config: EventTaskTabs | null | undefined,
+  otherLabel: string,
+): TaskTabSection<T>[] | null {
+  if (!config?.enabled || config.tabs.length === 0) return null;
+  const byKey = new Map<string, T[]>(config.tabs.map((tab) => [tab.key, []]));
+  const other: T[] = [];
+  for (const task of tasks) {
+    const list = task.tab ? byKey.get(task.tab) : undefined;
+    if (list) list.push(task);
+    else other.push(task);
+  }
+  const sections: TaskTabSection<T>[] = config.tabs
+    .map((tab) => ({ key: tab.key as string | null, label: tab.label, tasks: byKey.get(tab.key) ?? [] }))
+    .filter((section) => section.tasks.length > 0);
+  if (other.length) sections.push({ key: null, label: otherLabel, tasks: other });
+  return sections.length > 1 ? sections : null;
 }
 
 /** Pet categories the engine can gate on (utils/osrs_pets.py). `misc` is

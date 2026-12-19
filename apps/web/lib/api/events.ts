@@ -3,6 +3,7 @@ import { apiGet, apiSend, apiSendForm, withFallback } from "./_client";
 import { CompletionHistorySchema, EventAuditSchema, type CompletionHistory, type CompletionHistoryMode, type EventAudit, type EventAuditParams } from "./types";
 import { ScoreChangeFieldSchema, type EventScoreChange } from "../event-credit-receipt";
 import {
+  type EventTaskTabsPatch,
   LootRushBoardSchema,
   LootRushConfigSchema,
   LootRushQueueSchema,
@@ -452,6 +453,11 @@ export const eventsApi = {
     );
   },
 
+
+  /** web187a: save an event's task tabs (names/order and/or the switch). */
+  async updateEventTaskTabs(eventId: number, taskTabs: EventTaskTabsPatch): Promise<EventDetail> {
+    return EventDetailSchema.parse(await apiSend("PATCH", `/events/${eventId}`, { task_tabs: taskTabs }));
+  },
 
   async updateEvent(
     eventId: number,

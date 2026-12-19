@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import {
+  EventTaskTabsPatchSchema,
+  type EventTaskTabsPatch,
   BingoBoardInputSchema,
   BoardInputSchema,
   type BoardInput,
@@ -226,6 +228,27 @@ export async function updateGroupEvent(
     const event = await api.updateEvent(eventId, parsed);
     revalidatePath(eventsIndexPath(groupId));
     revalidatePath(eventAdminPath(groupId, eventId));
+    return { ok: true, event };
+  } catch (err) {
+    const failure = apiFailure(err);
+    if (failure) return failure;
+    throw err;
+  }
+}
+
+/** web187a: save the event's task tabs. Tasks in a dropped tab go back to
+ * no tab (the Web API does that in the same write). */
+export async function saveEventTaskTabs(
+  groupId: EventGroupId,
+  eventId: number,
+  patch: EventTaskTabsPatch,
+): Promise<{ ok: true; event: EventDetail } | ActionFailure> {
+  await assertCanManageEvent(groupId);
+  const parsed = EventTaskTabsPatchSchema.parse(patch);
+  try {
+    const event = await api.updateEventTaskTabs(eventId, parsed);
+    revalidatePath(eventAdminPath(groupId, eventId));
+    revalidatePath(`/events/${eventId}`);
     return { ok: true, event };
   } catch (err) {
     const failure = apiFailure(err);
