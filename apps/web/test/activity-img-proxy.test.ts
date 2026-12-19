@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { activityImgUrl, proxiedBoardImg } from "../lib/activity/img-proxy";
+import { activityImgUrl, proxiedBoardImg, withActivityProofUrls } from "../lib/activity/img-proxy";
 import { externalUrl } from "../lib/activity/external-url";
 
 // The Activity iframe's CSP only loads same-origin images. These pin how a
@@ -41,4 +41,16 @@ test("a proxied image still opens at its public address", () => {
     externalUrl(activityImgUrl("https://www.droptracker.io/img/npcdb/8061.png")),
     "https://www.droptracker.io/img/npcdb/8061.png",
   );
+});
+
+test("review-queue proof screenshots on B2 are proxied for the iframe", () => {
+  const b2 = "https://video.droptracker.io/dt_img/user-upload/1/proof/proof_9_ab.png";
+  const rows = withActivityProofUrls([
+    { id: 1, proof_url: b2 },
+    { id: 2, proof_url: null },
+    { id: 3, proof_url: "/img/npcdb/1.png" },
+  ]);
+  assert.equal(rows[0]?.proof_url, `/api/activity/board-img?u=${encodeURIComponent(b2)}`);
+  assert.equal(rows[1]?.proof_url, null);
+  assert.equal(rows[2]?.proof_url, "/img/npcdb/1.png");
 });

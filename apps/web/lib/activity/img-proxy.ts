@@ -64,3 +64,12 @@ export function activityImgUrl(url: string | null | undefined): string | null | 
   }
   return proxiedBoardImg(url);
 }
+
+/**
+ * Completion rows with `proof_url` mapped for the Activity iframe. Proof
+ * screenshots live on the B2 CDN (video.droptracker.io), which the iframe CSP
+ * blocks, so a raw address renders as an empty thumbnail on the review screen.
+ */
+export function withActivityProofUrls<T extends { proof_url?: string | null }>(rows: T[]): T[] {
+  return rows.map((r) => (r.proof_url ? { ...r, proof_url: activityImgUrl(r.proof_url) ?? null } : r));
+}
