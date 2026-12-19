@@ -670,6 +670,12 @@ function GridCell({
   const isFree = cell.taskId == null && !cell.library && !cell.newTask;
   const points = cellPoints(cell, tasks);
   const over = drop.isOver && !drag.isDragging;
+  // A cell bound to an event task draws the same tile art as the public board
+  // and the palette chip it was dragged from (BingoTile: icons, badge, value;
+  // it falls back to the label when the task has no art). Library picks and
+  // inline new tasks have no EventTask yet, so they stay text until saved.
+  const task = cell.taskId != null ? tasks.find((x) => x.id === cell.taskId) : undefined;
+  const label = cellDisplayLabel(cell, tasks, t);
   return (
     <button
       ref={(el) => {
@@ -680,7 +686,10 @@ function GridCell({
       {...drag.listeners}
       onClick={onClick}
       title={cellBindingSummary(cell, tasks, t)}
-      className={`flex aspect-square touch-none flex-col items-center justify-center rounded border p-1 text-center text-[11px] leading-tight transition-colors select-none ${
+      aria-label={label}
+      className={`relative flex aspect-square touch-none flex-col items-center justify-center rounded border text-center text-[11px] leading-tight transition-colors select-none ${
+        task ? "p-0" : "p-1"
+      } ${
         over
           ? "border-osrs-green bg-osrs-green/10 text-osrs-parchment"
           : selected
@@ -690,15 +699,35 @@ function GridCell({
               : "border-osrs-bronze/40 bg-osrs-brown-dark/40 text-osrs-parchment-dark/90 hover:border-osrs-gold/60"
       } ${drag.isDragging ? "opacity-40" : ""}`}
     >
-      <span className="line-clamp-3">{cellDisplayLabel(cell, tasks, t)}</span>
-      {isFree ? (
-        <span className="mt-0.5 text-[9px] uppercase opacity-60">{t("free")}</span>
+      {isFree && !cell.label.trim() ? (
+        // The public board's free tile (star + FREE); a free cell with its own
+        // label keeps showing that label below.
+        <BingoTile label="" free />
+      ) : task ? (
+        <>
+          <BingoTile label={label} task={task} />
+          {points != null && (
+            <span
+              className="bg-osrs-brown-dark/85 text-osrs-gold-bright/90 absolute top-0.5 right-0.5 rounded px-1 text-[9px] tabular-nums"
+              aria-hidden
+            >
+              {t("{points} pts", { points })}
+            </span>
+          )}
+        </>
       ) : (
-        points != null && (
-          <span className="text-osrs-gold-bright/80 mt-0.5 text-[9px] tabular-nums">
-            {t("{points} pts", { points })}
-          </span>
-        )
+        <>
+          <span className="line-clamp-3">{label}</span>
+          {isFree ? (
+            <span className="mt-0.5 text-[9px] uppercase opacity-60">{t("free")}</span>
+          ) : (
+            points != null && (
+              <span className="text-osrs-gold-bright/80 mt-0.5 text-[9px] tabular-nums">
+                {t("{points} pts", { points })}
+              </span>
+            )
+          )}
+        </>
       )}
     </button>
   );
