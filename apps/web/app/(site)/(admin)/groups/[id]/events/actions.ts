@@ -1130,6 +1130,23 @@ export async function awardEventCompletion(
   }
 }
 
+/** Undo a revoke (backend `POST /events/{id}/completions/{cid}/restore`). */
+export async function restoreEventCompletion(
+  groupId: EventGroupId,
+  eventId: number,
+  completionId: number,
+) {
+  await assertCanManageEvent(groupId);
+  try {
+    const result = await api.restoreEventCompletion(eventId, completionId);
+    return { ok: true as const, status: result.status, score_change: result.score_change };
+  } catch (err) {
+    const failure = apiFailure(err);
+    if (failure) return failure;
+    throw err;
+  }
+}
+
 export async function revokeEventCompletion(
   groupId: EventGroupId,
   eventId: number,

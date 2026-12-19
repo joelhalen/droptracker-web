@@ -1160,6 +1160,28 @@ export const eventsApi = {
   },
 
 
+  /** Undo a revoke: the row goes back to the status it had and is re-applied. */
+  async restoreEventCompletion(
+    eventId: number,
+    completionId: number,
+  ): Promise<{ ok: true; status: string; score_change: EventScoreChange | null }> {
+    return withFallback(
+      async () => {
+        const res = (await apiSend(
+          "POST",
+          `/events/${eventId}/completions/${completionId}/restore`,
+          {},
+        )) as { status?: unknown; score_change?: unknown } | null;
+        return {
+          ok: true as const,
+          status: typeof res?.status === "string" ? res.status : "confirmed",
+          score_change: ScoreChangeFieldSchema.parse(res?.score_change) ?? null,
+        };
+      },
+      () => ({ ok: true as const, status: "confirmed", score_change: null }),
+    );
+  },
+
   async revokeEventCompletion(eventId: number, input: EventRevokeInput): Promise<{ ok: true }> {
     return withFallback(
       async () => {

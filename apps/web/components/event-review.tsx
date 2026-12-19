@@ -27,6 +27,7 @@ import {
   fetchEventBoard,
   listEventCompletions,
   rejectEventCompletion,
+  restoreEventCompletion,
   revokeEventCompletion,
 } from "@/app/(site)/(admin)/groups/[id]/events/actions";
 import { useT } from "@/lib/i18n/areas/events";
@@ -56,6 +57,7 @@ const ACTION_FAILED: Record<string, string> = {
   confirm: msg("Couldn't confirm #{id} — {reason}"),
   reject: msg("Couldn't reject #{id} — {reason}"),
   revoke: msg("Couldn't revoke #{id} — {reason}"),
+  restore: msg("Couldn't restore #{id} — {reason}"),
 };
 // The unpaged ledger read returns at most this many rows (newest first) —
 // GET /events/<id>/completions caps it server-side.
@@ -247,6 +249,28 @@ export function EventReview({
     actOnRow(row, "revoked", "revoke", async () =>
       unwrapActionResult(await revokeEventCompletion(groupId, eventId, { completion_id: row.id })),
     );
+
+  // Undo a revoke. The row returns to whatever status it had before (auto,
+  // confirmed or manual), which only the server knows: show it as confirmed
+  // meanwhile and correct it from the reply.
+  const onRestore = (row: EventCompletion) =>
+    actOnRow(row, "confirmed", "restore", async () => {
+      const result = unwrapActionResult(await restoreEventCompletion(groupId, eventId, row.id));
+      setRows((prev) =>
+        prev === null
+          ? prev
+          : prev.map((r) => (r.id === row.id ? { ...r, status: result.status as EventCompletion["status"] } : r)),
+      );
+      if (result.score_change) {
+        setReceipt({
+          from: "confirm",
+          title: row.task_label
+            ? t("Restored #{id}: {task}", { id: row.id, task: row.task_label })
+            : t("Restored #{id}", { id: row.id }),
+          change: result.score_change,
+        });
+      }
+    });
 
   const onConfirmAll = () => {
     const ids = (rows ?? []).filter((r) => r.status === "pending").map((r) => r.id);
@@ -629,6 +653,15 @@ export function EventReview({
                   className="text-osrs-red hover:bg-osrs-red/10 shrink-0 rounded px-2 py-1 text-xs disabled:opacity-50"
                 >
                   {t("Revoke")}
+                </button>
+              ) : c.status === "revoked" && c.source_type !== "bonus" ? (
+                <button
+                  onClick={() => onRestore(c)}
+                  disabled={busy.has(c.id)}
+                  title={t("Undo the revoke: count this completion again")}
+                  className="text-osrs-gold hover:bg-osrs-gold/10 shrink-0 rounded px-2 py-1 text-xs disabled:opacity-50"
+                >
+                  {t("Restore")}
                 </button>
               ) : null}
             </li>
