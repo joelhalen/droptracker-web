@@ -45,7 +45,7 @@ export default async function ManageEventPage({ params }: { params: Params }) {
 
   if (isParticipant) {
     return (
-      <div className="max-w-3xl">
+      <div>
         <EventManager groupId={groupId} event={event} />
       </div>
     );
@@ -57,7 +57,7 @@ export default async function ManageEventPage({ params }: { params: Params }) {
   const siteHref =
     site && (site.blocked_reason !== "pilot" || site.site) ? `/groups/${groupId}/events/${evId}/site` : null;
   const manager = (
-    <div className="max-w-3xl">
+    <div>
       <EventManager groupId={groupId} event={event} siteHref={siteHref} />
     </div>
   );

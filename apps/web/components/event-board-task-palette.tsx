@@ -1,9 +1,10 @@
 "use client";
 
 /**
- * Task palette for the board-game designer: the side list of difficulty
- * tiers and event tasks an admin drags onto tiles (the old site's bingo
- * board designer, rebuilt on @dnd-kit so it works with touch too).
+ * Task palette for the board-game and bingo designers: the side list of
+ * event tasks (plus, on a board game, the difficulty tiers) an admin drags
+ * onto tiles or cells — the old site's bingo board designer, rebuilt on
+ * @dnd-kit so it works with touch too.
  *
  * Must render inside the designer's DndContext. Every chip is both
  * draggable and a button: tapping one "arms" it, and the next tile tapped on
@@ -35,6 +36,8 @@ import { useT } from "@/lib/i18n/areas/events";
 
 export const PALETTE_DROP_ID = "board-task-palette";
 
+const hashTag = (idx: number): string => `#${idx}`;
+
 export function BoardTaskPalette({
   tasks,
   placements,
@@ -42,6 +45,8 @@ export function BoardTaskPalette({
   onArm,
   unpinActive,
   tierIcon,
+  kind = "board",
+  slotTag = hashTag,
 }: {
   /** Already palette-filtered (no instances / managed tasks). */
   tasks: EventTask[];
@@ -52,7 +57,13 @@ export function BoardTaskPalette({
   onArm: (payload: AssignPayload | null) => void;
   /** A board tile is being dragged — show the panel as an unpin target. */
   unpinActive: boolean;
-  tierIcon: (difficulty: EventTaskDifficulty) => ReactNode;
+  /** Board games only: render the tier chips with this icon. Omitted (bingo)
+   * = no tier row. */
+  tierIcon?: (difficulty: EventTaskDifficulty) => ReactNode;
+  /** Which designer: drives the help text ("tile" vs "cell"). */
+  kind?: "board" | "bingo";
+  /** Short name of a slot for the "placed on" badge. */
+  slotTag?: (idx: number) => string;
 }) {
   const t = useT();
   const [filter, setFilter] = useState<TaskFilter>(EMPTY_TASK_FILTER);
@@ -61,9 +72,9 @@ export function BoardTaskPalette({
 
   const tags = useMemo(() => {
     const m = new Map<number, string>();
-    for (const [id, idxs] of placements) m.set(id, idxs.map((i) => `#${i}`).join(", "));
+    for (const [id, idxs] of placements) m.set(id, idxs.map(slotTag).join(", "));
     return m;
-  }, [placements]);
+  }, [placements, slotTag]);
   const shown = useMemo(() => {
     const list = filterTasks(tasks, filter, tags);
     return unplacedOnly ? list.filter((task) => !placements.has(task.id)) : list;
@@ -97,33 +108,41 @@ export function BoardTaskPalette({
         )}
       </div>
       <p className="text-osrs-parchment-dark/60 mb-3 text-xs">
-        {unpinActive
-          ? t("Drop here to unpin the tile's task.")
-          : armed
-            ? t("Now tap tiles on the board to place it. Esc to stop.")
-            : t("Drag onto a tile, or tap one here and then tap tiles.")}
+        {kind === "bingo"
+          ? unpinActive
+            ? t("Drop here to clear the cell.")
+            : armed
+              ? t("Now tap cells on the board to place it. Esc to stop.")
+              : t("Drag onto a cell, or tap one here and then tap cells.")
+          : unpinActive
+            ? t("Drop here to unpin the tile's task.")
+            : armed
+              ? t("Now tap tiles on the board to place it. Esc to stop.")
+              : t("Drag onto a tile, or tap one here and then tap tiles.")}
       </p>
 
-      <div className="mb-3 grid grid-cols-4 gap-1.5">
-        {EVENT_TASK_DIFFICULTIES.map((d) => {
-          const p: AssignPayload = { kind: "tier", difficulty: d };
-          return (
-            <PaletteChip
-              key={d}
-              payload={p}
-              armed={armedId === payloadId(p)}
-              onClick={() => toggle(p)}
-              title={t("{tier} tier — the tile rolls a random {tier} task on each landing", {
-                tier: t(TASK_DIFFICULTY_LABELS[d]),
-              })}
-              className="flex flex-col items-center gap-0.5 py-1.5"
-            >
-              {tierIcon(d)}
-              <span className="text-[10px]">{t(TASK_DIFFICULTY_LABELS[d])}</span>
-            </PaletteChip>
-          );
-        })}
-      </div>
+      {tierIcon && (
+        <div className="mb-3 grid grid-cols-4 gap-1.5">
+          {EVENT_TASK_DIFFICULTIES.map((d) => {
+            const p: AssignPayload = { kind: "tier", difficulty: d };
+            return (
+              <PaletteChip
+                key={d}
+                payload={p}
+                armed={armedId === payloadId(p)}
+                onClick={() => toggle(p)}
+                title={t("{tier} tier — the tile rolls a random {tier} task on each landing", {
+                  tier: t(TASK_DIFFICULTY_LABELS[d]),
+                })}
+                className="flex flex-col items-center gap-0.5 py-1.5"
+              >
+                {tierIcon(d)}
+                <span className="text-[10px]">{t(TASK_DIFFICULTY_LABELS[d])}</span>
+              </PaletteChip>
+            );
+          })}
+        </div>
+      )}
 
       <TaskSearchBar
         tasks={tasks}
@@ -144,7 +163,7 @@ export function BoardTaskPalette({
       <div className="-mr-1 min-h-0 flex-1 overflow-y-auto pr-1">
         {tasks.length === 0 ? (
           <p className="text-osrs-parchment-dark/50 text-xs">
-            {t("No tasks yet — add some in the Tasks tab, then drag them onto tiles.")}
+            {t("No tasks yet — add some in the Tasks tab, then drag them onto the board.")}
           </p>
         ) : shown.length === 0 ? (
           <p className="text-osrs-parchment-dark/50 text-xs">{t("No tasks match.")}</p>
@@ -159,7 +178,7 @@ export function BoardTaskPalette({
                     payload={p}
                     armed={armedId === payloadId(p)}
                     onClick={() => toggle(p)}
-                    title={[task.label, tag ? t("On tile {tiles}", { tiles: tag }) : ""]
+                    title={[task.label, tag ? t("On the board: {tiles}", { tiles: tag }) : ""]
                       .filter(Boolean)
                       .join(" — ")}
                     className="flex w-full flex-col"
@@ -167,7 +186,9 @@ export function BoardTaskPalette({
                     <span className="aspect-square w-full">
                       <BingoTile label={task.label} task={task} />
                     </span>
-                    <span className="truncate px-1 text-[10px] leading-tight">{task.label}</span>
+                    <span className="line-clamp-2 min-h-[2.5em] px-1 pt-0.5 text-[11px] leading-tight break-words">
+                      {task.label}
+                    </span>
                     <span
                       className={`px-1 pb-0.5 text-[9px] ${tag ? "text-osrs-gold" : "text-osrs-parchment-dark/40"}`}
                     >

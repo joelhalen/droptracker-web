@@ -126,8 +126,8 @@ export function nearestTile(
 export const paletteTasks = (tasks: readonly EventTask[]): EventTask[] =>
   tasks.filter((t) => !t.managed && !isBoardInstance(t));
 
-/** taskId → the tile indexes it is pinned to, ascending. */
-export function placements(tiles: readonly TileBinding[]): Map<number, number[]> {
+/** taskId → the tile (or bingo cell) indexes it is pinned to, ascending. */
+export function placements(tiles: readonly { taskId: number | null }[]): Map<number, number[]> {
   const out = new Map<number, number[]>();
   tiles.forEach((t, i) => {
     if (t.taskId == null) return;
@@ -136,4 +136,65 @@ export function placements(tiles: readonly TileBinding[]): Map<number, number[]>
     out.set(t.taskId, list);
   });
   return out;
+}
+
+// --- Bingo cells --------------------------------------------------------------
+// A bingo cell has no tier and no position to move; its whole content (task
+// binding, library pick, inline custom task, label) belongs together. So a
+// drag between cells swaps whole cells, and dragging one to the palette
+// clears it to a free cell.
+
+export type BingoCellBinding = {
+  label: string;
+  taskId: number | null;
+  library: unknown;
+  points: number | null;
+  newTask: unknown;
+};
+
+const bingoIsFree = (c: BingoCellBinding): boolean =>
+  c.taskId == null && !c.library && !c.newTask && !c.label.trim();
+
+/**
+ * Apply a drop onto bingo cell `target`; null = nothing changes.
+ *
+ * - task → bind it (clearing a library pick / custom task, like the cell
+ *   editor's task picker does; the cell's own label is kept).
+ * - tile (another cell) → swap the two cells whole.
+ * - tier → not a bingo concept; ignored.
+ */
+export function bingoDrop<T extends BingoCellBinding>(
+  cells: readonly T[],
+  payload: AssignPayload,
+  target: number,
+): T[] | null {
+  const dest = cells[target];
+  if (!dest) return null;
+  if (payload.kind === "task") {
+    if (dest.taskId === payload.taskId && !dest.library && !dest.newTask) return null;
+    return cells.map((c, i) =>
+      i === target
+        ? { ...c, taskId: payload.taskId, library: null, newTask: null, points: null }
+        : c,
+    );
+  }
+  if (payload.kind === "tile") {
+    const src = cells[payload.idx];
+    if (!src || payload.idx === target) return null;
+    if (bingoIsFree(src) && bingoIsFree(dest)) return null;
+    return cells.map((c, i) => (i === target ? src : i === payload.idx ? dest : c));
+  }
+  return null;
+}
+
+/** Clear a bingo cell (dragged back to the palette) to `free`; null when it
+ * already is one. */
+export function bingoClear<T extends BingoCellBinding>(
+  cells: readonly T[],
+  idx: number,
+  free: T,
+): T[] | null {
+  const cell = cells[idx];
+  if (!cell || bingoIsFree(cell)) return null;
+  return cells.map((c, i) => (i === idx ? { ...free } : c));
 }

@@ -755,7 +755,10 @@ export function EventManager({
   };
 
   return (
-    <div className="space-y-10">
+    // The manager sets its own width (the pages no longer cap it): the Board
+    // tab spreads out so the board and its task palette both have room,
+    // every other tab keeps the readable form column.
+    <div className={`space-y-10 ${tab === "board" ? "max-w-7xl" : "max-w-3xl"}`}>
         <div className="space-y-3">
           <div className="flex items-center justify-between">
             <div>

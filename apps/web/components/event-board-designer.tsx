@@ -1277,7 +1277,7 @@ export function EventBoardDesigner({
       >
         <div
           hidden={view !== "board"}
-          className={editable ? "grid gap-3 lg:grid-cols-[minmax(0,1fr)_17rem] lg:items-start" : ""}
+          className={editable ? "grid gap-3 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_24rem] lg:items-start" : ""}
         >
           {/* The board surface */}
           <div

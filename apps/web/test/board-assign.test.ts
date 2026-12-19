@@ -7,6 +7,8 @@ import { test } from "node:test";
 import type { EventTask } from "@droptracker/api-types";
 import {
   applyDrop,
+  bingoClear,
+  bingoDrop,
   nearestTile,
   paletteTasks,
   payloadId,
@@ -148,5 +150,51 @@ test("placements maps tasks to their tiles; payload ids are distinct", () => {
       payloadId({ kind: "tile", idx: 1 }),
     ],
     ["task:1", "tier:air", "tile:1"],
+  );
+});
+
+// --- Bingo cells ---------------------------------------------------------------
+
+type Cell = {
+  label: string;
+  taskId: number | null;
+  library: { id: number } | null;
+  points: number | null;
+  newTask: { label: string } | null;
+};
+const FREE: Cell = { label: "", taskId: null, library: null, points: null, newTask: null };
+const cell = (over: Partial<Cell> = {}): Cell => ({ ...FREE, ...over });
+
+test("bingo: dropping a task binds it, clearing library/custom picks but keeping the label", () => {
+  const cells = [cell({ label: "Big one", library: { id: 4 }, points: 9 })];
+  const next = bingoDrop(cells, { kind: "task", taskId: 7 }, 0)!;
+  assert.deepEqual(next[0], {
+    label: "Big one",
+    taskId: 7,
+    library: null,
+    points: null,
+    newTask: null,
+  });
+  assert.equal(bingoDrop(next, { kind: "task", taskId: 7 }, 0), null, "same task again");
+});
+
+test("bingo: cell onto cell swaps whole cells; tiers are ignored", () => {
+  const a = cell({ label: "A", taskId: 1 });
+  const b = cell({ newTask: { label: "custom" } });
+  const next = bingoDrop([a, b, cell()], { kind: "tile", idx: 0 }, 1)!;
+  assert.deepEqual(next, [b, a, cell()]);
+  assert.equal(bingoDrop([a, b], { kind: "tile", idx: 0 }, 0), null, "onto itself");
+  assert.equal(bingoDrop([cell(), cell()], { kind: "tile", idx: 0 }, 1), null, "two free cells");
+  assert.equal(bingoDrop([a], { kind: "tier", difficulty: "air" }, 0), null);
+});
+
+test("bingo: clearing resets to a free cell; free cells are left alone", () => {
+  const next = bingoClear([cell({ label: "x", taskId: 3 }), cell()], 0, FREE)!;
+  assert.deepEqual(next[0], FREE);
+  assert.equal(bingoClear([cell()], 0, FREE), null);
+  assert.notEqual(
+    bingoClear([cell({ label: "Free space" })], 0, FREE),
+    null,
+    "a labelled free cell clears",
   );
 });
