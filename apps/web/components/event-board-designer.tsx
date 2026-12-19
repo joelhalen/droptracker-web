@@ -45,6 +45,7 @@ import {
   generateEventBoard,
   saveEventBoard,
   saveEventBoardSettings,
+  updateEventTask,
   updateEventTeam,
   uploadEventBoardBackground,
 } from "@/app/(site)/(admin)/groups/[id]/events/actions";
@@ -59,13 +60,21 @@ import { QuantityInput } from "@/components/quantity-input";
 import { BoardLinksOverlay } from "@/components/board-links-overlay";
 import { BoardTileList } from "@/components/event-board-tile-list";
 import { BingoTile } from "@/components/bingo-tile";
-import { BoardTaskPalette, PALETTE_DROP_ID, DESIGNER_AUTO_SCROLL } from "@/components/event-board-task-palette";
+import {
+  BoardTaskPalette,
+  DESIGNER_AUTO_SCROLL,
+  HOLD_DROP_ID,
+  PALETTE_DROP_ID,
+} from "@/components/event-board-task-palette";
 import {
   applyDrop,
+  holdAction,
   nearestTile,
   paletteTasks,
   payloadId,
   placements as tilePlacements,
+  rampTiers,
+  unpinTask,
   unpinTile,
   type AssignPayload,
 } from "@/lib/board-assign";
@@ -225,7 +234,9 @@ export function EventBoardDesigner({
     regions: number;
     tiles: number;
     style: "path" | "filled" | "grid";
-  }>({ seed: "", regions: 8, tiles: 60, style: "path" });
+    /** Suggestion #284: "rising" = easy at the start, elite at the finish. */
+    difficultyOrder: "mixed" | "rising";
+  }>({ seed: "", regions: 8, tiles: 60, style: "path", difficultyOrder: "mixed" });
   // --- Chutes & ladders (2026-09) -------------------------------------------
   // Pick-on-board: the tile whose link target the next tile click sets.
   const [linkPickFor, setLinkPickFor] = useState<number | null>(null);
@@ -544,8 +555,34 @@ export function EventBoardDesigner({
     setTiles(next);
     markDirty();
   };
-  const dropOnTile = (payload: AssignPayload, idx: number) =>
+  const dropOnTile = (payload: AssignPayload, idx: number) => {
+    // A parked task pinned onto a tile is in play again.
+    const hold = holdAction(payload, "tile", tilesRef.current, isSetAside);
+    if (hold) void setTaskAside(hold.taskId, false);
     commitTiles(applyDrop(tilesRef.current, payload, idx));
+  };
+
+  // --- Holding area (suggestion #284) ---------------------------------------
+  // Parking a task sets it aside on the server (no difficulty tile draws it)
+  // and takes it off every tile it was pinned to. The flag is saved BEFORE
+  // the tiles change: the board's autosave deletes a designer-created pin
+  // that has left the board unless it is already set aside.
+  const isSetAside = (taskId: number) => taskById.get(taskId)?.set_aside === true;
+  const setTaskAside = async (taskId: number, value: boolean): Promise<boolean> => {
+    const task = taskById.get(taskId);
+    if (!task) return false;
+    const res = await updateEventTask(groupId, event.id, taskId, { set_aside: value });
+    if (!res.ok) {
+      setError(res.error || t("Couldn't move the task. Please try again."));
+      return false;
+    }
+    onTaskUpdated?.({ ...task, set_aside: value });
+    return true;
+  };
+  const parkTask = async (taskId: number) => {
+    if (!(await setTaskAside(taskId, true))) return;
+    commitTiles(unpinTask(tilesRef.current, taskId, cycleDifficulty));
+  };
 
   const sensors = useSensors(
     // A few px of travel before a drag starts, so a plain tap stays a click
@@ -580,8 +617,18 @@ export function EventBoardDesigner({
     setActiveDrag(null);
     setDropIdx(null);
     if (!payload || !editable) return;
-    if (payload.kind === "tile" && e.over?.id === PALETTE_DROP_ID) {
-      commitTiles(unpinTile(tilesRef.current, payload.idx, cycleDifficulty(payload.idx)));
+    // The holding area sits inside the palette, so a drop on it collides
+    // with both: look for it first.
+    if (e.collisions?.some((c) => c.id === HOLD_DROP_ID)) {
+      const hold = holdAction(payload, "hold", tilesRef.current, isSetAside);
+      if (hold) void parkTask(hold.taskId);
+      return;
+    }
+    if (e.over?.id === PALETTE_DROP_ID) {
+      const hold = holdAction(payload, "palette", tilesRef.current, isSetAside);
+      if (hold) void setTaskAside(hold.taskId, false);
+      else if (payload.kind === "tile")
+        commitTiles(unpinTile(tilesRef.current, payload.idx, cycleDifficulty(payload.idx)));
       return;
     }
     const idx = tileUnder(e);
@@ -792,6 +839,7 @@ export function EventBoardDesigner({
         regions: gen.regions,
         tiles: gen.tiles,
         style: gen.style,
+        difficulty_order: gen.difficultyOrder,
         ...(gen.style === "grid" ? { title: "Chutes & Ladders", subtitle: event.name } : {}),
       });
       // Panel intentionally stays open so the admin can re-roll until happy.
@@ -839,6 +887,7 @@ export function EventBoardDesigner({
         seed: null,
         tiles: 100,
         style: "grid",
+        difficulty_order: gen.difficultyOrder,
         title: "Chutes & Ladders",
         subtitle: event.name,
       });
@@ -869,7 +918,9 @@ export function EventBoardDesigner({
 
   const render = board?.settings.tile_render;
   const taskById = useMemo(() => new Map(tasks.map((t) => [t.id, t])), [tasks]);
-  const placeable = useMemo(() => paletteTasks(tasks), [tasks]);
+  const paletteAll = useMemo(() => paletteTasks(tasks), [tasks]);
+  const placeable = useMemo(() => paletteAll.filter((x) => !x.set_aside), [paletteAll]);
+  const parked = useMemo(() => paletteAll.filter((x) => x.set_aside), [paletteAll]);
   const placed = useMemo(() => tilePlacements(tiles), [tiles]);
   const aspect =
     board?.bg_width && board?.bg_height ? board.bg_width / board.bg_height : 16 / 10;
@@ -928,6 +979,15 @@ export function EventBoardDesigner({
               title={t("Generate the classic 10×10 numbered grid — art and 100 tiles")}
             >
               {t("🪜 10×10 grid")}
+            </button>
+            <button
+              type="button"
+              onClick={() => commitTiles(rampTiers(tilesRef.current))}
+              disabled={!editable || tiles.length < 4}
+              className="border-osrs-bronze/40 hover:border-osrs-gold rounded border px-3 py-1.5 text-sm disabled:opacity-50"
+              title={t("Re-tier the board from easy at the start (bottom rows) to elite at the finish (top). Pinned tasks stay put. Undo puts it back.")}
+            >
+              {t("Easy → hard")}
             </button>
             <button
               type="button"
@@ -1090,7 +1150,7 @@ export function EventBoardDesigner({
           <h4 className="text-osrs-gold text-sm font-semibold">{t("Procedural board generator")}</h4>
           <p className="text-osrs-parchment-dark/60 text-xs">
             {t(
-              "Rolls a full board — winding path art plus every tile placed in order (start → finish, difficulty cycling easy → medium → hard → elite). Replaces the current layout and background; you can still edit any tile afterward.",
+              "Rolls a full board — winding path art plus every tile placed in order (start → finish). Difficulty either cycles easy → medium → hard → elite along the track, or climbs from easy at the start to elite at the finish. Replaces the current layout and background; you can still edit any tile afterward.",
             )}
           </p>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -1138,6 +1198,20 @@ export function EventBoardDesigner({
                 <option value="path">{t("Path (winding track)")}</option>
                 <option value="filled">{t("Filled (dense map)")}</option>
                 <option value="grid">{t("Numbered grid (Chutes & Ladders)")}</option>
+              </select>
+            </label>
+            <label className="block text-sm">
+              <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">{t("Difficulty")}</span>
+              <select
+                value={gen.difficultyOrder}
+                onChange={(e) =>
+                  setGen((g) => ({ ...g, difficultyOrder: e.target.value as "mixed" | "rising" }))
+                }
+                className="border-osrs-bronze/40 bg-osrs-brown-dark/40 focus:border-osrs-gold w-full rounded border px-2 py-1.5 text-sm outline-none"
+                title={t("On a numbered grid, easy to hard puts the easy tiles on the bottom rows and elite on the top")}
+              >
+                <option value="mixed">{t("Mixed along the track")}</option>
+                <option value="rising">{t("Easy to hard (start to finish)")}</option>
               </select>
             </label>
           </div>
@@ -1369,6 +1443,11 @@ export function EventBoardDesigner({
               onArm={setArmed}
               unpinActive={activeDrag?.kind === "tile"}
               tierIcon={(d) => <ItemDbIcon itemId={RUNE_ITEM_IDS[d]} size={20} />}
+              setAside={parked}
+              holdActive={
+                activeDrag != null &&
+                holdAction(activeDrag, "hold", tiles, isSetAside) != null
+              }
             />
           )}
         </div>

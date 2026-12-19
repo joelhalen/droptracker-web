@@ -74,10 +74,18 @@ export const eventTasksApi = {
    * needs ("12 easy / 30 medium / …"). Separate method rather than a flag so
    * the plain list keeps its bare-array contract. */
   async eventTaskLibraryPage(
-    params: { query?: string; type?: string; difficulty?: string; page?: number } = {},
+    params: {
+      query?: string;
+      type?: string;
+      difficulty?: string;
+      page?: number;
+      /** Only the presets this clan saved, public or private. */
+      ownerGroupId?: number;
+    } = {},
   ): Promise<EventTaskLibraryPage> {
     const q = new URLSearchParams({ envelope: "1" });
     if (params.query) q.set("query", params.query);
+    if (params.ownerGroupId != null) q.set("group_id", String(params.ownerGroupId));
     if (params.type) q.set("type", params.type);
     if (params.difficulty) q.set("difficulty", params.difficulty);
     if (params.page) q.set("page", String(params.page));
@@ -87,7 +95,9 @@ export const eventTasksApi = {
           await apiGet(`/event-task-library?${q}`, { authed: true }),
         ),
       () => ({
-        items: mockEventTaskLibrary(params.query, params.type, params.difficulty),
+        items: mockEventTaskLibrary(params.query, params.type, params.difficulty).filter(
+          (item) => params.ownerGroupId == null || item.group_id === params.ownerGroupId,
+        ),
         difficulty_counts: { air: 0, water: 0, earth: 0, fire: 0 },
         untiered: 0,
       }),

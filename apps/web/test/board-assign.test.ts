@@ -9,10 +9,14 @@ import {
   applyDrop,
   bingoClear,
   bingoDrop,
+  holdAction,
   nearestTile,
   paletteTasks,
   payloadId,
   placements,
+  rampTiers,
+  risingTier,
+  unpinTask,
   unpinTile,
 } from "@/lib/board-assign";
 
@@ -101,6 +105,49 @@ test("unpin falls back to the given tier; unpinned tiles are left alone", () => 
   assert.deepEqual([next[0]!.taskId, next[0]!.difficulty], [null, "water"]);
   assert.equal(unpinTile(tiles, 1, "water"), null);
   assert.equal(unpinTile(tiles, 9, "water"), null);
+});
+
+test("unpinTask takes a task off every tile it sits on", () => {
+  const tiles = [
+    tile({ taskId: 7, difficulty: null }),
+    tile({ difficulty: "air" }),
+    tile({ taskId: 7, difficulty: null, label: "keep" }),
+  ];
+  const next = unpinTask(tiles, 7, (i) => (i === 0 ? "water" : "fire"))!;
+  assert.deepEqual(
+    next.map((t) => [t.taskId, t.difficulty]),
+    [[null, "water"], [null, "air"], [null, "fire"]],
+  );
+  assert.equal(next[2]!.label, "keep");
+  assert.equal(unpinTask(tiles, 8, () => "air"), null);
+});
+
+test("holdAction: parking from the list or a tile, restoring a parked task", () => {
+  const tiles = [tile({ taskId: 7, difficulty: null }), tile({ difficulty: "air" })];
+  const parked = (id: number) => id === 9;
+  assert.deepEqual(holdAction({ kind: "task", taskId: 7 }, "hold", tiles, parked), {
+    kind: "park",
+    taskId: 7,
+  });
+  assert.deepEqual(holdAction({ kind: "tile", idx: 0 }, "hold", tiles, parked), {
+    kind: "park",
+    taskId: 7,
+  });
+  // A tier, a tile with no pin, or an already-parked task: nothing to park.
+  assert.equal(holdAction({ kind: "tier", difficulty: "air" }, "hold", tiles, parked), null);
+  assert.equal(holdAction({ kind: "tile", idx: 1 }, "hold", tiles, parked), null);
+  assert.equal(holdAction({ kind: "task", taskId: 9 }, "hold", tiles, parked), null);
+  // A parked task dragged back to the list or onto a tile is in play again.
+  assert.deepEqual(holdAction({ kind: "task", taskId: 9 }, "palette", tiles, parked), {
+    kind: "restore",
+    taskId: 9,
+  });
+  assert.deepEqual(holdAction({ kind: "task", taskId: 9 }, "tile", tiles, parked), {
+    kind: "restore",
+    taskId: 9,
+  });
+  assert.equal(holdAction({ kind: "task", taskId: 7 }, "palette", tiles, parked), null);
+  assert.equal(holdAction({ kind: "tile", idx: 0 }, "tile", tiles, parked), null);
 });
 
 test("nearestTile picks the closest centre within the pixel radius", () => {
@@ -197,4 +244,25 @@ test("bingo: clearing resets to a free cell; free cells are left alone", () => {
     null,
     "a labelled free cell clears",
   );
+});
+
+test("rampTiers climbs easy to elite along the track, leaving pins and rest tiles", () => {
+  const tiles = Array.from({ length: 8 }, (_, i) =>
+    i === 2 ? tile({ taskId: 5, difficulty: null }) : i === 5 ? tile({ difficulty: null }) : tile({ difficulty: "fire" }),
+  );
+  const next = rampTiers(tiles)!;
+  assert.deepEqual(
+    next.map((t) => (t.taskId != null ? `#${t.taskId}` : t.difficulty)),
+    ["air", "air", "#5", "water", "earth", null, "fire", "fire"],
+  );
+  assert.equal(rampTiers(next), null);
+});
+
+test("risingTier splits the track into four even bands", () => {
+  const tiers = Array.from({ length: 100 }, (_, i) => risingTier(i, 100));
+  assert.deepEqual(
+    ["air", "water", "earth", "fire"].map((d) => tiers.filter((x) => x === d).length),
+    [25, 25, 25, 25],
+  );
+  assert.equal(risingTier(0, 1), "air");
 });

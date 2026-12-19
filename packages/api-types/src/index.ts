@@ -4259,6 +4259,9 @@ export const EventTaskSchema = z.object({
   /** web187a: the key of the event tab this task shows under (EventSummary
    * `task_tabs`); null, or a key the event no longer has, shows under "Other". */
   tab: z.string().nullable().optional(),
+  /** web188a: parked in the board designers' holding area. Still the
+   * event's task, but a board-game difficulty tile never draws it. */
+  set_aside: z.boolean().optional(),
   /** JSON string: any_of/assembly/point_collection item lists etc. */
   config: z.string().nullable().optional(),
   /** SOTW/BOTW race task (web105a): managed by the event's Competition
@@ -6772,6 +6775,8 @@ export const EventTaskPatchSchema = z.object({
   difficulty: z.enum(EVENT_TASK_DIFFICULTIES).nullable().optional(),
   /** web187a: the event tab; explicit null takes it out of every tab. */
   tab: z.string().max(24).nullable().optional(),
+  /** web188a: move the task in or out of the designers' holding area. */
+  set_aside: z.boolean().optional(),
   /** JSON string — replaces the item-list / source-NPC config (revalidated
    * server-side). Explicit null switches an item_collection back to
    * single-item semantics; absent ⇒ unchanged. */

@@ -15,6 +15,12 @@
  * Unlike the old editor, placed tasks stay listed (a task may be pinned on
  * several tiles); each shows the tiles it sits on, and "Unplaced only" hides
  * them when hunting for what is left.
+ *
+ * Board games also get a holding area under the list (suggestion #284): a
+ * task dragged there is set aside, so it stays in the event but no
+ * difficulty tile ever draws it. Dragging it onto a tile or back to the list
+ * puts it in play again. The designer owns the rules (lib/board-assign
+ * holdAction); this panel only renders the zone.
  */
 import { useMemo, useState, type ReactNode } from "react";
 import { useDraggable, useDroppable, type AutoScrollOptions } from "@dnd-kit/core";
@@ -62,6 +68,9 @@ export const DESIGNER_AUTO_SCROLL: AutoScrollOptions = {
 };
 
 export const PALETTE_DROP_ID = "board-task-palette";
+/** The holding area's drop zone. It sits inside the palette's, so a drop
+ * there reports both: check for this id among the collisions first. */
+export const HOLD_DROP_ID = "board-task-hold";
 
 const hashTag = (idx: number): string => `#${idx}`;
 
@@ -74,6 +83,8 @@ export function BoardTaskPalette({
   tierIcon,
   kind = "board",
   slotTag = hashTag,
+  setAside,
+  holdActive = false,
 }: {
   /** Already palette-filtered (no instances / managed tasks). */
   tasks: EventTask[];
@@ -91,6 +102,10 @@ export function BoardTaskPalette({
   kind?: "board" | "bingo";
   /** Short name of a slot for the "placed on" badge. */
   slotTag?: (idx: number) => string;
+  /** The tasks parked in the holding area. Omitted = no holding area. */
+  setAside?: EventTask[];
+  /** Something that can be parked is being dragged: show the zone as a target. */
+  holdActive?: boolean;
 }) {
   const t = useT();
   const [filter, setFilter] = useState<TaskFilter>(EMPTY_TASK_FILTER);
@@ -228,7 +243,83 @@ export function BoardTaskPalette({
           </ul>
         )}
       </div>
+
+      {setAside && (
+        <HoldingArea
+          tasks={setAside}
+          active={holdActive}
+          armedId={armedId}
+          onToggle={toggle}
+        />
+      )}
     </aside>
+  );
+}
+
+/** The holding area: tasks the managers parked. Each chip drags (or taps)
+ * like a palette chip, so a parked task goes straight onto a tile. */
+function HoldingArea({
+  tasks,
+  active,
+  armedId,
+  onToggle,
+}: {
+  tasks: EventTask[];
+  active: boolean;
+  armedId: string | null;
+  onToggle: (p: AssignPayload) => void;
+}) {
+  const t = useT();
+  const { setNodeRef, isOver } = useDroppable({ id: HOLD_DROP_ID });
+  return (
+    <section
+      ref={setNodeRef}
+      aria-label={t("Set aside")}
+      className={`mt-3 shrink-0 rounded border p-2 ${
+        active
+          ? isOver
+            ? "border-osrs-gold bg-osrs-gold/10"
+            : "border-osrs-gold/60 border-dashed"
+          : "border-osrs-bronze/30 bg-black/20"
+      }`}
+    >
+      <h5 className="text-osrs-gold text-xs font-semibold">
+        {t("Set aside")}
+        {tasks.length > 0 && ` (${tasks.length})`}
+      </h5>
+      <p className="text-osrs-parchment-dark/60 mb-2 text-[11px]">
+        {active
+          ? t("Drop here to set the task aside. It comes off the board and no tile will draw it.")
+          : tasks.length
+            ? t("Kept in the event, but no tile draws them. Drag one onto a tile or back to the list to use it.")
+            : t("Drag a task or a tile here to keep a task out of play without deleting it.")}
+      </p>
+      {tasks.length > 0 && (
+        <ul className="grid max-h-40 grid-cols-3 gap-1.5 overflow-y-auto sm:grid-cols-5 lg:grid-cols-3">
+          {tasks.map((task) => {
+            const p: AssignPayload = { kind: "task", taskId: task.id };
+            return (
+              <li key={task.id}>
+                <PaletteChip
+                  payload={p}
+                  armed={armedId === payloadId(p)}
+                  onClick={() => onToggle(p)}
+                  title={task.label}
+                  className="flex w-full flex-col opacity-80"
+                >
+                  <span className="aspect-square w-full">
+                    <BingoTile label={task.label} task={task} />
+                  </span>
+                  <span className="line-clamp-2 min-h-[2.5em] px-1 py-0.5 text-[11px] leading-tight break-words">
+                    {task.label}
+                  </span>
+                </PaletteChip>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
   );
 }
 

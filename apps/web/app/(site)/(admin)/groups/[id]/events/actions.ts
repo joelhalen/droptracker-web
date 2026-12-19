@@ -697,6 +697,7 @@ export async function generateEventBoard(
     title?: string;
     subtitle?: string;
     watermark?: string | null;
+    difficulty_order?: "mixed" | "rising";
   },
 ) {
   await assertCanManageEvent(groupId);
@@ -818,10 +819,21 @@ export async function searchEventTaskLibrary(
  * panel ("12 easy / 30 medium / …"). */
 export async function searchEventTaskLibraryPage(
   groupId: EventGroupId,
-  params: { query?: string; type?: string; difficulty?: string; page?: number } = {},
+  params: {
+    query?: string;
+    type?: string;
+    difficulty?: string;
+    page?: number;
+    /** Only this clan's own saved presets (suggestion #284). */
+    ours?: boolean;
+  } = {},
 ) {
   await assertCanManageEvent(groupId);
-  return api.eventTaskLibraryPage(params);
+  const { ours, ...rest } = params;
+  return api.eventTaskLibraryPage({
+    ...rest,
+    ...(ours && groupId != null ? { ownerGroupId: groupId } : {}),
+  });
 }
 
 /**

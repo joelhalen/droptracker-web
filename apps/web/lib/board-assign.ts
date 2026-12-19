@@ -120,6 +120,70 @@ export function nearestTile(
   return best;
 }
 
+/**
+ * Take a task off every tile it is pinned to (it is being parked in the
+ * holding area). Each of those tiles falls back to `fallback(idx)`, like
+ * `unpinTile`. null = the task is on no tile.
+ */
+export function unpinTask<T extends TileBinding>(
+  tiles: readonly T[],
+  taskId: number,
+  fallback: (idx: number) => EventTaskDifficulty,
+): T[] | null {
+  if (!tiles.some((t) => t.taskId === taskId)) return null;
+  return tiles.map((t, i) =>
+    t.taskId === taskId ? withBinding(t, { taskId: null, difficulty: fallback(i) }) : t,
+  );
+}
+
+/** What a drop means for the holding area (suggestion #284), given where it
+ * landed. "park" = set the task aside (and take it off the board), "restore"
+ * = bring a parked task back into play. null = the holding area is not
+ * involved, or there is no task to move (a tier, a tile with no pin). */
+export function holdAction(
+  payload: AssignPayload,
+  target: "hold" | "palette" | "tile",
+  tiles: readonly { taskId: number | null }[],
+  isSetAside: (taskId: number) => boolean,
+): { kind: "park" | "restore"; taskId: number } | null {
+  const taskId =
+    payload.kind === "task"
+      ? payload.taskId
+      : payload.kind === "tile"
+        ? (tiles[payload.idx]?.taskId ?? null)
+        : null;
+  if (taskId == null) return null;
+  if (target === "hold") return isSetAside(taskId) ? null : { kind: "park", taskId };
+  // Back to the list, or pinned onto a tile: it is in play again.
+  return payload.kind === "task" && isSetAside(taskId) ? { kind: "restore", taskId } : null;
+}
+
+/** The four tiers, easiest first (the stored legacy rune names). */
+const TIER_ORDER: readonly EventTaskDifficulty[] = ["air", "water", "earth", "fire"];
+
+/** The tier of track position `idx` of `count` when difficulty climbs from
+ * the start to the finish: four even bands, easiest first. Matches the
+ * backend generator's "rising" order (services/boardgame_generator.py). */
+export const risingTier = (idx: number, count: number): EventTaskDifficulty =>
+  TIER_ORDER[Math.min(TIER_ORDER.length - 1, Math.floor((Math.max(0, idx) * TIER_ORDER.length) / Math.max(1, count)))]!;
+
+/**
+ * Re-tier the board so difficulty climbs from easy at the start to elite at
+ * the finish (suggestion #284). Only tiles that roll a tier change: pinned
+ * tasks and rest tiles (no tier) keep what they have. null = already so.
+ */
+export function rampTiers<T extends TileBinding>(tiles: readonly T[]): T[] | null {
+  let changed = false;
+  const next = tiles.map((t, i) => {
+    if (t.taskId != null || t.difficulty == null) return t;
+    const tier = risingTier(i, tiles.length);
+    if (tier === t.difficulty) return t;
+    changed = true;
+    return { ...t, difficulty: tier };
+  });
+  return changed ? next : null;
+}
+
 /** Tasks the palette offers: real tasks only. Per-team board instances are
  * engine clones of a tile's task, and managed (SOTW/BOTW race) tasks are
  * owned by the competition settings — neither belongs on a tile by hand. */

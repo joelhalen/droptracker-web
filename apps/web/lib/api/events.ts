@@ -870,6 +870,9 @@ export const eventsApi = {
       title?: string;
       subtitle?: string;
       watermark?: string | null;
+      /** "mixed" cycles the tiers along the track; "rising" runs easy at the
+       * start up to elite at the finish (suggestion #284). */
+      difficulty_order?: "mixed" | "rising";
     },
   ): Promise<BoardDetail> {
     return BoardDetailSchema.parse(
