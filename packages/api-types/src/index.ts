@@ -978,6 +978,11 @@ export const ItemDetailSchema = z.object({
   lifetime: ItemLifetimeStatsSchema.nullable(),
   month: ItemMonthStatsSchema.nullable(),
   top_receivers: z.array(ItemTopReceiverSchema),
+  /**
+   * How `top_receivers` is ranked: by GP, or (zero-value items such as pets) by
+   * times obtained, where `quantity` is that count. Absent = value.
+   */
+  top_receivers_by: z.enum(["value", "count"]).optional(),
   stats_status: z.enum(["ready", "building"]),
   recent_drops: z.array(ItemRecentDropSchema),
   sources: z.object({

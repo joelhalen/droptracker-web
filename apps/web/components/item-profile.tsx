@@ -167,7 +167,7 @@ export function ItemProfile({ item }: { item: ItemDetail }) {
             {building ? (
               <EmptyState title={t("Computing…")} hint={t("Top receivers appear once stats finish building.")} />
             ) : (
-              <TopPlayersList rows={item.top_receivers} />
+              <TopPlayersList rows={item.top_receivers} by={item.top_receivers_by ?? "value"} />
             )}
           </Card>
         </div>
