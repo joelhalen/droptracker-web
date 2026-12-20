@@ -11,8 +11,39 @@ import {
   type WrappedMediaKind,
 } from "../wrapped";
 import { ApiError, apiGet, apiSend } from "./_client";
+import { DesignStateSchema, DesignSaveSchema, type DesignState, type DesignSave, type WrappedDesign } from "../wrapped-design";
 
 export const wrappedApi = {
+  /** Is the year's Wrapped open to this viewer (staff before launch)? */
+  async wrappedOpen(year: number): Promise<boolean> {
+    try {
+      const r = (await apiGet(`/wrapped/${year}/open`, { authed: true, revalidate: 0 })) as { open?: boolean };
+      return Boolean(r?.open);
+    } catch {
+      return false;
+    }
+  },
+
+  /** The clan designer's state: the story (with spares), the saved design,
+   *  the soundtrack list and the video's status. Null when the viewer can't
+   *  design it (not an admin of the clan, or before launch and not staff). */
+  async groupWrappedDesign(year: number, groupId: number): Promise<DesignState | null> {
+    try {
+      return DesignStateSchema.parse(
+        await apiGet(`/wrapped/${year}/groups/${groupId}/design`, { authed: true, revalidate: 0 }),
+      );
+    } catch (err) {
+      if (err instanceof ApiError && [401, 403, 404].includes(err.status)) return null;
+      throw err;
+    }
+  },
+
+  async saveGroupWrappedDesign(year: number, groupId: number, design: WrappedDesign, render: boolean): Promise<DesignSave> {
+    return DesignSaveSchema.parse(
+      await apiSend("PUT", `/wrapped/${year}/groups/${groupId}/design`, { design, render }),
+    );
+  },
+
   /**
    * One player's story, or null when there is none to show: below the
    * activity floor, opted out, or (before launch) not visible to this viewer.

@@ -51,6 +51,8 @@ import {
   Big, Center, cq, GOLD, hoursLabel, Icon, ItemRow, Kicker, Line, MUTED, ordinal, Panel, Rise, StatGrid, topPercent,
 } from "./primitives";
 import { GROUP_RENDERERS } from "./group-slides";
+import { SlideCopyContext } from "./primitives";
+import { applyDesign } from "@/lib/wrapped-design";
 
 export type Mode = "live" | "capture";
 
@@ -98,6 +100,7 @@ const THEMES: Record<string, [string, string]> = {
   achievements: ["#0d1418", "#16404a"],
   awards: ["#1a0c0c", "#4a1717"],
   event: ["#0c1418", "#1c3d4d"],
+  custom: ["#1b120a", "#4a3312"],
 };
 const DEFAULT_THEME: [string, string] = ["#10120e", "#2a2f22"];
 
@@ -942,7 +945,18 @@ function renderSlide(w: AnyWrapped, slide: WrappedSlide | undefined, t: number, 
   if (!slide) return null;
   if (isGroupWrapped(w)) {
     const R = GROUP_RENDERERS[slide.kind];
-    return R ? <R w={w} f={w.facts} t={t} mode={mode} slide={slide} extra={extra} /> : null;
+    if (!R) return null;
+    return (
+      <SlideCopyContext.Provider value={slide.copy ?? null}>
+        <R w={w} f={w.facts} t={t} mode={mode} slide={slide} extra={extra} />
+        {slide.copy?.note ? (
+          <div style={{ position: "absolute", left: cq(6), right: cq(6), bottom: cq(7), zIndex: 1, textAlign: "center",
+            fontSize: cq(3.4), color: "#fff", opacity: prog(t, 2200, 600), whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+            {slide.copy.note}
+          </div>
+        ) : null}
+      </SlideCopyContext.Provider>
+    );
   }
   const R = RENDERERS[slide.kind];
   return R ? <R w={w} f={w.facts} t={t} mode={mode} slide={slide} extra={extra} /> : null;
@@ -958,7 +972,11 @@ export function WrappedStory({
   width,
   onClose,
   endActions,
+  music,
 }: {
+  /** Live only: a soundtrack URL that overrides the clan's pick (the
+   *  designer's preview). Null plays nothing. */
+  music?: string | null;
   wrapped: AnyWrapped;
   mode?: Mode;
   initialSlide?: number;
@@ -968,7 +986,19 @@ export function WrappedStory({
   /** Live only: shown on the closing slide (the video and GIF controls). */
   endActions?: React.ReactNode;
 }) {
-  const slides = useMemo(() => storySlides(wrapped), [wrapped]);
+  // A clan's story is drawn as the clan arranged it (lib/wrapped-design.ts).
+  const view = useMemo(() => (isGroupWrapped(wrapped) ? applyDesign(wrapped) : wrapped), [wrapped]);
+  const slides = useMemo(() => storySlides(view), [view]);
+  const musicUrl =
+    mode !== "live" ? null : music !== undefined ? music : isGroupWrapped(view) ? (view.music?.url ?? null) : null;
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const [muted, setMuted] = useState(false);
+  const [audioStarted, setAudioStarted] = useState(false);
+  // Swapping tracks (the designer) keeps playing if music was already on.
+  useEffect(() => {
+    const a = audioRef.current;
+    if (a && audioStarted && musicUrl) void a.play().catch(() => {});
+  }, [musicUrl, audioStarted]);
   const kinds = useMemo(() => slides.map((s) => s.kind), [slides]);
   const durations = useMemo(() => kinds.map(slideMs), [kinds]);
   const [index, setIndex] = useState(Math.min(initialSlide, Math.max(0, kinds.length - 1)));
@@ -1097,7 +1127,30 @@ export function WrappedStory({
         ) : null}
       </div>
 
-      {renderSlide(wrapped, slides[index], shownT, mode, hasExtra ? endActions : undefined)}
+      {renderSlide(view, slides[index], shownT, mode, hasExtra ? endActions : undefined)}
+
+      {musicUrl ? (
+        <>
+          <audio ref={audioRef} src={musicUrl} loop preload="auto" muted={muted} />
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              const a = audioRef.current;
+              if (a && !audioStarted) {
+                void a.play().catch(() => {});
+                setAudioStarted(true);
+                setMuted(false);
+              } else setMuted((m) => !m);
+            }}
+            aria-label={!audioStarted || muted ? "Play music" : "Mute music"}
+            style={{ position: "absolute", bottom: cq(3), right: cq(4), zIndex: 4, fontSize: cq(3), color: "#fff",
+              background: "rgba(0,0,0,0.35)", border: "1px solid rgba(255,255,255,0.3)", borderRadius: cq(3), padding: `${cq(0.8)} ${cq(2)}`, cursor: "pointer" }}
+          >
+            {!audioStarted || muted ? "♪ Music off" : "♪ Music on"}
+          </button>
+        </>
+      ) : null}
 
       {mode === "live" ? (
         <div
@@ -1105,7 +1158,14 @@ export function WrappedStory({
           // controls on the closing slide it goes underneath: the slide passes
           // taps through (pointer-events none) except on its controls.
           style={{ position: "absolute", inset: 0, zIndex: hasExtra ? 0 : 2, display: "flex" }}
-          onPointerDown={() => setPaused(true)}
+          onPointerDown={() => {
+            setPaused(true);
+            const a = audioRef.current;
+            if (a && !audioStarted) {
+              void a.play().catch(() => {});
+              setAudioStarted(true);
+            }
+          }}
           onPointerUp={() => setPaused(false)}
           onPointerLeave={() => setPaused(false)}
         >

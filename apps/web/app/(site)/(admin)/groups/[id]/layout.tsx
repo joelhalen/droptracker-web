@@ -54,6 +54,11 @@ export default async function GroupAdminLayout({
     // Setup health for the red banner (web138a).
     isAdmin ? api.groupSetupStatus(groupId).catch(() => null) : null,
   ]);
+  // The Wrapped designer tab shows once the year is open to this viewer
+  // (staff only until launch; the switch is WRAPPED_PUBLIC_YEARS on the API).
+  const now = new Date();
+  const wrappedYear = now.getUTCMonth() === 0 ? now.getUTCFullYear() - 1 : now.getUTCFullYear();
+  const wrappedOpen = isAdmin ? await api.wrappedOpen(wrappedYear) : false;
 
   const eventsTab: NavTab = {
     href: `/groups/${groupId}/events`,
@@ -71,6 +76,7 @@ export default async function GroupAdminLayout({
         // The recap designer (web154a): what the monthly card shows, and
         // whether it waits for an admin before posting.
         { href: `/groups/${groupId}/recaps`, label: t("Recaps") },
+        ...(wrappedOpen ? [{ href: `/groups/${groupId}/wrapped`, label: t("Wrapped") }] : []),
         {
           href: `/groups/${groupId}/embeds`,
           label: t("Embeds"),
@@ -137,7 +143,7 @@ export default async function GroupAdminLayout({
   const areas: NavArea[] | undefined = isAdmin
     ? [
         area(t("Overview"), ["admin"]),
-        area(t("Settings"), ["settings", "recaps", "embeds"]),
+        area(t("Settings"), ["settings", "recaps", "wrapped", "embeds"]),
         area(t("Members"), ["members", "submissions", "authorized", "event-managers"]),
         area(t("Activities"), ["events", "points/manage", "hall-of-fame", "announcements", "bank"]),
         area(t("Branding"), ["page-builder", "website", "bot"]),

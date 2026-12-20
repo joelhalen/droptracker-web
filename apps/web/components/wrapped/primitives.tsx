@@ -4,7 +4,12 @@
  * is a pure function of the slide clock `t` (see `prog`), so a captured frame
  * matches the website exactly.
  */
+import { createContext, useContext } from "react";
 import { countUp, prog } from "@/lib/wrapped";
+
+/** A clan's own heading for the slide being drawn (lib/wrapped-design.ts).
+ *  The first Kicker on a slide shows it instead of the built-in one. */
+export const SlideCopyContext = createContext<{ kicker?: string } | null>(null);
 
 export const GOLD = "#f0c75e";
 export const MUTED = "rgba(255,255,255,0.68)";
@@ -37,9 +42,10 @@ export function Rise({ t, at = 0, dur = 600, children, style }: {
 }
 
 export function Kicker({ children }: { children: React.ReactNode }) {
+  const copy = useContext(SlideCopyContext);
   return (
     <div style={{ fontSize: cq(3.6), letterSpacing: "0.18em", textTransform: "uppercase", color: GOLD }}>
-      {children}
+      {copy?.kicker || children}
     </div>
   );
 }

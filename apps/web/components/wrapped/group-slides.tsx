@@ -338,7 +338,7 @@ function ClanLog({ f, t }: GroupSlideProps) {
 /** Every distinct pet the clan got, most-received first, with a count. */
 function Pets({ f, t }: GroupSlideProps) {
   const pets = f.pets;
-  const list = pets?.list ?? [];
+  const list = (pets?.list ?? []).slice(0, 16);
   if (!pets?.total || !list.length) return null;
   const cols = list.length > 9 ? 4 : 3;
   return (
@@ -373,6 +373,34 @@ function Pets({ f, t }: GroupSlideProps) {
       {pets.kinds && pets.kinds > list.length ? (
         <Rise t={t} at={1600 + list.length * 120} style={{ marginTop: cq(3) }}>
           <Line size={3.2}>and {pets.kinds - list.length} more kinds</Line>
+        </Rise>
+      ) : null}
+    </Center>
+  );
+}
+
+/** A page the clan wrote itself (lib/wrapped-design.ts). */
+function Custom({ f, t, slide }: GroupSlideProps) {
+  const pages = (f as { custom_pages?: Record<string, { title: string; body: string; highlight: string }> }).custom_pages;
+  const page = slide?.id ? pages?.[slide.id] : undefined;
+  if (!page || !(page.title || page.body || page.highlight)) return null;
+  return (
+    <Center>
+      {page.highlight ? (
+        <Rise t={t} at={100}>
+          <Kicker>{page.highlight}</Kicker>
+        </Rise>
+      ) : null}
+      {page.title ? (
+        <Rise t={t} at={400}>
+          <Big size={page.title.length > 28 ? 8 : 10}>{page.title}</Big>
+        </Rise>
+      ) : null}
+      {page.body ? (
+        <Rise t={t} at={1100} style={{ marginTop: cq(5), width: "100%" }}>
+          <Panel>
+            <div style={{ fontSize: cq(4), lineHeight: 1.45, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{page.body}</div>
+          </Panel>
         </Rise>
       ) : null}
     </Center>
@@ -898,6 +926,7 @@ export const GROUP_RENDERERS: Record<string, (p: GroupSlideProps) => React.React
   achievements: Achievements,
   awards: Awards,
   deaths: Deaths,
+  custom: Custom,
   events: Events,
   event: EventSlide,
   habits: Habits,

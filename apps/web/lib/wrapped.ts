@@ -27,7 +27,15 @@ const LuckLine = z
   })
   .passthrough();
 
-const Slide = z.object({ kind: z.string(), score: z.number().optional(), index: z.number().optional() });
+const Slide = z.object({
+  kind: z.string(),
+  score: z.number().optional(),
+  index: z.number().optional(),
+  /** A clan's custom page ("custom:1"). */
+  id: z.string().optional(),
+  /** A clan's own words on this page (lib/wrapped-design.ts). */
+  copy: z.object({ kicker: z.string().optional(), note: z.string().optional() }).optional(),
+});
 export type WrappedSlide = z.infer<typeof Slide>;
 
 export const WrappedSchema = z
@@ -339,6 +347,12 @@ export const GroupWrappedSchema = z
           .optional(),
       })
       .passthrough(),
+    /** Every page the clan has data for (the designer's palette). */
+    available: z.array(Slide).optional(),
+    /** The clan's design, applied when the story is drawn. */
+    design: z.unknown().optional(),
+    /** The soundtrack the clan picked (null: none). */
+    music: z.object({ slug: z.string(), name: z.string(), mood: z.string().optional(), url: z.string().nullable() }).nullable().optional(),
   })
   .passthrough();
 export type GroupWrapped = z.infer<typeof GroupWrappedSchema>;
@@ -394,6 +408,7 @@ export const SLIDE_MS: Record<string, number> = {
   driest: 7500,
   spooned: 7500,
   pets: 6500,
+  custom: 7000,
   habits: 7000,
   best_day: 5500,
   pbs: 6000,
