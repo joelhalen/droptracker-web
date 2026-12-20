@@ -23,9 +23,11 @@ export default async function AdminManageEventPage({ params }: { params: Params 
     redirect(`/groups/${event.group_id}/events/${event.id}`);
   }
 
+  // Event sites (web186a): a global event's address is staff-managed here.
+  const siteHref = `/admin/events/${event.id}/site`;
   return (
     <div>
-      <EventManager groupId={null} event={event} />
+      <EventManager groupId={null} event={event} siteHref={siteHref} />
     </div>
   );
 }

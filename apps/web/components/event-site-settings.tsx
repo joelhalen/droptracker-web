@@ -29,7 +29,11 @@ function fmtDate(iso: string | null): string | null {
   return Number.isNaN(d.getTime()) ? null : d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 }
 
-export function EventSiteSettings({ groupId, initial }: { groupId: number; initial: EventSiteState }) {
+/**
+ * ``basePath`` is this page's own path: ``/groups/{id}/events/{eventId}/site``
+ * for a clan event, ``/admin/events/{eventId}/site`` for a global one.
+ */
+export function EventSiteSettings({ basePath, initial }: { basePath: string; initial: EventSiteState }) {
   const t = useT();
   const [state, setState] = useState(initial);
   const [sub, setSub] = useState(() => (initial.site?.subdomain ?? suggestName(initial.event.name)) || "");
@@ -38,7 +42,7 @@ export function EventSiteSettings({ groupId, initial }: { groupId: number; initi
   const [pending, start] = useTransition();
   const eventId = state.event.id;
   const site = state.site && !state.site.released ? state.site : null;
-  const builderHref = `/groups/${groupId}/events/${eventId}/site/builder` as Route;
+  const builderHref = `${basePath}/builder` as Route;
 
   const blockedText: Record<string, string> = {
     pilot: t("Event sites are in an early pilot and not open to this group yet."),
@@ -53,7 +57,7 @@ export function EventSiteSettings({ groupId, initial }: { groupId: number; initi
   const claim = () => {
     setError(null);
     start(async () => {
-      const res = await claimEventSite(groupId, eventId, sub);
+      const res = await claimEventSite(basePath, eventId, sub);
       if (res.ok) setState(res.state);
       else setError(res.error);
     });
@@ -70,7 +74,7 @@ export function EventSiteSettings({ groupId, initial }: { groupId: number; initi
       return;
     setError(null);
     start(async () => {
-      const res = await releaseEventSite(groupId, eventId, site.subdomain);
+      const res = await releaseEventSite(basePath, eventId, site.subdomain);
       if (res.ok) setState(res.state);
       else setError(res.error);
     });

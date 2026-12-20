@@ -16,26 +16,28 @@ function fail(err: unknown): EventSiteResult {
   return { ok: false, error: "Something went wrong. Please try again." };
 }
 
-function refresh(groupId: number, eventId: number, subdomain?: string) {
+// basePath is the settings page's own path (the clan or the staff one); only
+// paths under those two are refreshed.
+function refresh(basePath: string, eventId: number, subdomain?: string) {
   revalidateTag(eventSiteTag(eventId));
   if (subdomain) revalidateTag(`site:${subdomain}`);
-  revalidatePath(`/groups/${groupId}/events/${eventId}/site`);
+  if (/^\/(groups\/\d+|admin)\/events\/\d+\/site$/.test(basePath)) revalidatePath(basePath);
 }
 
-export async function claimEventSite(groupId: number, eventId: number, subdomain: string): Promise<EventSiteResult> {
+export async function claimEventSite(basePath: string, eventId: number, subdomain: string): Promise<EventSiteResult> {
   try {
     const state = await api.claimEventSite(eventId, subdomain.trim().toLowerCase());
-    refresh(groupId, eventId, state.site?.subdomain);
+    refresh(basePath, eventId, state.site?.subdomain);
     return { ok: true, state };
   } catch (err) {
     return fail(err);
   }
 }
 
-export async function releaseEventSite(groupId: number, eventId: number, subdomain: string): Promise<EventSiteResult> {
+export async function releaseEventSite(basePath: string, eventId: number, subdomain: string): Promise<EventSiteResult> {
   try {
     const state = await api.releaseEventSite(eventId);
-    refresh(groupId, eventId, subdomain);
+    refresh(basePath, eventId, subdomain);
     return { ok: true, state };
   } catch (err) {
     return fail(err);

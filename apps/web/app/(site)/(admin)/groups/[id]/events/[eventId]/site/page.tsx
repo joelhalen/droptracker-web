@@ -40,7 +40,7 @@ export default async function EventSitePage({ params }: { params: Params }) {
           {t("Give {name} its own address, with a page you design from live event blocks.", { name: state.event.name })}
         </p>
       </div>
-      <EventSiteSettings groupId={groupId} initial={state} />
+      <EventSiteSettings basePath={`/groups/${groupId}/events/${evId}/site`} initial={state} />
     </div>
   );
 }
