@@ -22,6 +22,8 @@ export const DEATH_PLACEHOLDERS: PlaceholderDoc[] = [
   { token: "{value_lost}", help: msg("GP value of the items lost (blank from plugins older than 6.0.4)"), sample: "4.2M" },
   { token: "{value_kept}", help: msg("GP value of the items kept (blank from plugins older than 6.0.4)"), sample: "18.9M" },
   { token: "{timestamp}", help: msg("When the death occurred"), sample: "today" },
+  // Empty sample for the reason {item_emoji}'s is; see TOKEN_SAMPLE_ICONS.
+  { token: "{account_icon}", help: msg("The player's game-mode icon (ironman helmets). Empty for a normal account"), sample: "" },
   { token: "{plugin_version}", help: msg("RuneLite plugin version that submitted the event (empty if unknown)"), sample: "5.4.0" },
   { token: "{image_url}", help: msg("Screenshot URL (when submitted)"), sample: "" },
   { token: "{video_url}", help: msg("Video URL (when submitted)"), sample: "" },

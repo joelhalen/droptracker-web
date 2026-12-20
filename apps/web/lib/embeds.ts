@@ -67,6 +67,8 @@ export const TOKEN_SAMPLE_ICONS: Readonly<Record<string, string>> = {
   "{pet_emoji}": "https://www.droptracker.io/img/itemdb/12651.png",
   // Slayer, matching the {skill_name} sample.
   "{skill_emoji}": "https://oldschool.runescape.wiki/images/Slayer_icon.png",
+  // An ironman, the most common game mode with an icon.
+  "{account_icon}": "/account-types/ironman.png",
 };
 
 /** The sample icon for a placeholder token, or undefined if it has none. */

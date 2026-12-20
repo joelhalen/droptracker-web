@@ -71,6 +71,13 @@ const PLAYER_MENTION: PlaceholderDoc = {
   sample: "@RuneLite Ron ([RuneLite Ron](https://www.droptracker.io/players/1))",
 };
 
+// Empty sample for the reason {item_emoji}'s is; see TOKEN_SAMPLE_ICONS.
+const ACCOUNT_ICON: PlaceholderDoc = {
+  token: "{account_icon}",
+  help: msg("The player's game-mode icon (ironman helmets). Empty for a normal account"),
+  sample: "",
+};
+
 const PLUGIN_VERSION: PlaceholderDoc = {
   token: "{plugin_version}",
   help: msg("RuneLite plugin version that submitted the event (empty if unknown)"),
@@ -89,6 +96,7 @@ const PET_PLACEHOLDERS: PlaceholderDoc[] = [
   { token: "{milestone}", help: msg("Milestone text"), sample: "1,432 kills" },
   { token: "{duplicate}", help: msg("Whether it's a duplicate"), sample: "No" },
   { token: "{previously_owned}", help: msg("Whether previously owned"), sample: "No" },
+  ACCOUNT_ICON,
   PLUGIN_VERSION,
   ...COMMON_MEDIA,
 ];
@@ -125,7 +133,8 @@ const PLACEHOLDERS: Record<EmbedType, PlaceholderDoc[]> = {
     { token: "{user_count}", help: msg("Tracked members in the group"), sample: "86" },
     { token: "{group_points_awarded}", help: msg("Group points awarded (if enabled)"), sample: "12" },
     { token: "{group_points_receiver_total}", help: msg("Receiver's point total"), sample: "340" },
-    PLUGIN_VERSION,
+    ACCOUNT_ICON,
+  PLUGIN_VERSION,
     ...COMMON_MEDIA,
   ],
   clog: [
@@ -150,7 +159,8 @@ const PLACEHOLDERS: Record<EmbedType, PlaceholderDoc[]> = {
     { token: "{slots_total}", help: msg("Collection log slots in the game"), sample: "1,612" },
     { token: "{player_loot_month}", help: msg("Player's loot total this month"), sample: "48.2M" },
     { token: "{total_tracked}", help: msg("Tracked members in the group"), sample: "86" },
-    PLUGIN_VERSION,
+    ACCOUNT_ICON,
+  PLUGIN_VERSION,
     ...COMMON_MEDIA,
   ],
   pb: [
@@ -166,7 +176,8 @@ const PLACEHOLDERS: Record<EmbedType, PlaceholderDoc[]> = {
     { token: "{total_ranked_global}", help: msg("Players ranked globally"), sample: "4,120" },
     { token: "{group_rank}", help: msg("Rank within the group"), sample: "1" },
     { token: "{total_ranked_group}", help: msg("Group members ranked"), sample: "22" },
-    PLUGIN_VERSION,
+    ACCOUNT_ICON,
+  PLUGIN_VERSION,
     ...COMMON_MEDIA,
   ],
   ca: [
@@ -181,7 +192,8 @@ const PLACEHOLDERS: Record<EmbedType, PlaceholderDoc[]> = {
     { token: "{next_tier_points}", help: msg("Points required for the next tier"), sample: "2,672" },
     { token: "{points_left}", help: msg("Points still needed"), sample: "587" },
     { token: "{progress}", help: msg("Percent toward the next tier (add your own %)"), sample: "19.81" },
-    PLUGIN_VERSION,
+    ACCOUNT_ICON,
+  PLUGIN_VERSION,
     ...COMMON_MEDIA,
   ],
   pet: PET_PLACEHOLDERS,
@@ -200,7 +212,8 @@ const PLACEHOLDERS: Record<EmbedType, PlaceholderDoc[]> = {
     { token: "{total_level}", help: msg("Player's total level"), sample: "2,154" },
     { token: "{total_xp}", help: msg("Player's total XP"), sample: "312,441,092" },
     { token: "{combat_level}", help: msg("Player's combat level"), sample: "126" },
-    PLUGIN_VERSION,
+    ACCOUNT_ICON,
+  PLUGIN_VERSION,
     ...COMMON_MEDIA,
   ],
   quest: [
@@ -214,7 +227,8 @@ const PLACEHOLDERS: Record<EmbedType, PlaceholderDoc[]> = {
     { token: "{total_quest_points}", help: msg("Player's total quest points"), sample: "293" },
     { token: "{qp_percentage}", help: msg("Quest point completion %"), sample: "94%" },
     { token: "{timestamp}", help: msg("Completion time"), sample: "today" },
-    PLUGIN_VERSION,
+    ACCOUNT_ICON,
+  PLUGIN_VERSION,
     ...COMMON_MEDIA,
   ],
   // Shared with the Deaths config section's message-list editor, plus
@@ -226,7 +240,8 @@ const PLACEHOLDERS: Record<EmbedType, PlaceholderDoc[]> = {
     { token: "{diary_name}", help: msg("Achievement diary area"), sample: "Kourend & Kebos" },
     { token: "{diary_tier}", help: msg("Tier completed"), sample: "Elite" },
     { token: "{timestamp}", help: msg("Completion time"), sample: "today" },
-    PLUGIN_VERSION,
+    ACCOUNT_ICON,
+  PLUGIN_VERSION,
     ...COMMON_MEDIA,
   ],
   // Mirrors the backend's slayer TOKEN_DOCS (services/component_layout.py).
@@ -244,7 +259,8 @@ const PLACEHOLDERS: Record<EmbedType, PlaceholderDoc[]> = {
     { token: "{slayer_points_total}", help: msg("The player's Slayer points after this task"), sample: "580" },
     { token: "{slayer_xp}", help: msg("Slayer XP from the task"), sample: "139,468" },
     { token: "{slayer_icon}", help: msg("Link to the Slayer skill icon, for a thumbnail"), sample: "https://www.droptracker.io/img/metrics/slayer.png" },
-    PLUGIN_VERSION,
+    ACCOUNT_ICON,
+  PLUGIN_VERSION,
     ...COMMON_MEDIA,
   ],
   // Mirrors the backend's PvP TOKEN_DOCS (services/component_layout.py).
@@ -267,7 +283,8 @@ const PLACEHOLDERS: Record<EmbedType, PlaceholderDoc[]> = {
     { token: "{pvp_kills_month}", help: msg("The killer's PvP kills this month, counting this one"), sample: "27" },
     { token: "{pvp_loot_month}", help: msg("GP the killer has taken in PvP this month"), sample: "184.20M" },
     { token: "{pvp_rank}", help: msg("The killer's PvP loot rank in your group this month"), sample: "#3" },
-    PLUGIN_VERSION,
+    ACCOUNT_ICON,
+  PLUGIN_VERSION,
     ...COMMON_MEDIA,
   ],
   pvp_death: [
@@ -277,7 +294,8 @@ const PLACEHOLDERS: Record<EmbedType, PlaceholderDoc[]> = {
     { token: "{killer_combat_level}", help: msg("The killer's combat level"), sample: "126" },
     { token: "{location}", help: msg("Where they died"), sample: "Lava Maze" },
     { token: "{value_lost}", help: msg("GP value of the items dropped"), sample: "4.20M" },
-    PLUGIN_VERSION,
+    ACCOUNT_ICON,
+  PLUGIN_VERSION,
     ...COMMON_MEDIA,
   ],
   lb: [
