@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { api } from "@/lib/api";
-import { getUser, requireGroupAdminPage } from "@/lib/auth";
+import { getUser, requireGroupPermissionPage } from "@/lib/auth";
 import { FeatureGate } from "@/components/feature-gate";
 import { HofLayoutEditor } from "@/components/hof-layout-editor";
 import { rich } from "@/lib/i18n";
@@ -21,7 +21,7 @@ export default async function GroupHallOfFamePage({ params }: { params: Params }
   const { id } = await params;
   const groupId = Number(id);
   if (!Number.isFinite(groupId)) notFound();
-  await requireGroupAdminPage(groupId);
+  await requireGroupPermissionPage(groupId, "settings.edit");
   const t = await getT();
 
   const [subscription, tiers, user, layout, meta] = await Promise.all([

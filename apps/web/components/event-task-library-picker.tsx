@@ -145,6 +145,8 @@ export function EventTaskLibraryPicker({
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
   const [difficultyFilter, setDifficultyFilter] = useState("");
+  // Suggestion #284: only the presets this clan saved (public or private).
+  const [oursOnly, setOursOnly] = useState(false);
   const [items, setItems] = useState<EventTaskLibraryItem[] | null>(null);
   const [tierCounts, setTierCounts] = useState<TierCounts>({});
   const [page, setPage] = useState(1);
@@ -173,20 +175,23 @@ export function EventTaskLibraryPicker({
           type: typeFilter || undefined,
           difficulty: difficultyFilter || undefined,
           page: pageNum,
+          ours: oursOnly,
         });
         setItems((prev) => (replace || !prev ? found.items : [...prev, ...found.items]));
         setHasMore(found.items.length === PAGE_SIZE);
         setPage(pageNum);
         // Counts only come back on an unfiltered-by-tier read; keep the last
         // known set so switching the tier filter doesn't blank the panel.
-        if (!difficultyFilter) setTierCounts(found.difficulty_counts as TierCounts);
+        // The stock panel draws from the whole library, so only a whole-library
+        // read may set its counts.
+        if (!difficultyFilter && !oursOnly) setTierCounts(found.difficulty_counts as TierCounts);
       } catch (err) {
         setError(getErrorMessage(err, t("Couldn't load the task library. Please try again.")));
       } finally {
         setLoading(false);
       }
     },
-    [groupId, debouncedQuery, typeFilter, difficultyFilter, t],
+    [groupId, debouncedQuery, typeFilter, difficultyFilter, oursOnly, t],
   );
 
   // List everything on open, and re-list from page 1 whenever a filter changes.
@@ -393,6 +398,17 @@ export function EventTaskLibraryPicker({
             </option>
           ))}
         </select>
+        {groupId != null && (
+          <label className="text-osrs-parchment-dark/80 flex cursor-pointer items-center gap-1.5 text-xs">
+            <input
+              type="checkbox"
+              checked={oursOnly}
+              onChange={(e) => setOursOnly(e.target.checked)}
+              className="size-3.5"
+            />
+            {t("Our clan's tasks only")}
+          </label>
+        )}
       </div>
 
       {items !== null && items.length > 0 && (
@@ -449,6 +465,12 @@ export function EventTaskLibraryPicker({
                     aria-label={t("Select {name}", { name: item.name })}
                   />
                   <span className="min-w-0">
+                    <span
+                      className="text-osrs-parchment-dark/40 mr-1.5 font-mono text-[10px]"
+                      title={t("Library task ID")}
+                    >
+                      #{item.id}
+                    </span>
                     {item.name}
                     <span className="text-osrs-parchment-dark/50 ml-2 text-xs uppercase">
                       {t(TASK_TYPE_LABELS[item.type])}

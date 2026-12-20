@@ -3,14 +3,14 @@
 import { revalidatePath } from "next/cache";
 import { RecapDesignSchema, type RecapDesign, type RecapDesignResponse } from "@droptracker/api-types";
 import { api, ApiError } from "@/lib/api";
-import { getUser, canAdminGroup } from "@/lib/auth";
+import { getUser, hasGroupPermission } from "@/lib/auth";
 import { getT } from "@/lib/i18n/server";
 
 type Result<T = undefined> = { ok: true; data?: T } | { ok: false; error: string };
 
 async function guard(groupId: number) {
   const user = await getUser();
-  if (!user || !canAdminGroup(user, groupId)) {
+  if (!user || !hasGroupPermission(user, groupId, "settings.edit")) {
     const t = await getT();
     throw new Error(t("Forbidden: you do not administer this group."));
   }

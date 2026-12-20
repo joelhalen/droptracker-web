@@ -2,7 +2,7 @@
 
 /**
  * Self-serve data removal (web137a): the account panel on /settings and the
- * group panel on Roles & access.
+ * group panel on Ownership & access.
  *
  * Asking never erases anything by itself. It opens a support ticket where
  * staff check that the person really controls the account (a phrase typed in

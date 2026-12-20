@@ -3,14 +3,17 @@
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import {
+  EMBED_PLAIN_TEXT_OPTION,
   EMBED_TYPES,
   GroupEmbedInputSchema,
+  PLAIN_TEXT_TYPE_OPTIONS,
+  plainTextChoice,
   type EmbedType,
   type GroupEmbed,
   type GroupEmbedInput,
 } from "@droptracker/api-types";
 import { api, ApiError } from "@/lib/api";
-import { getUser, canAdminGroup } from "@/lib/auth";
+import { getUser, hasGroupPermission } from "@/lib/auth";
 import { hasEntitlement } from "@/lib/entitlements";
 import type { Translator } from "@/lib/i18n";
 import { getT } from "@/lib/i18n/server";
@@ -49,7 +52,7 @@ export async function saveGroupEmbedAction(
   try {
     assertEmbedType(embedType);
     const user = await getUser();
-    if (!user || !canAdminGroup(user, groupId)) {
+    if (!user || !hasGroupPermission(user, groupId, "settings.edit")) {
       return { ok: false, error: t("Forbidden: you do not administer this group.") };
     }
     if (!user.is_superadmin) {
@@ -76,12 +79,52 @@ export async function resetGroupEmbedAction(
   try {
     assertEmbedType(embedType);
     const user = await getUser();
-    if (!user || !canAdminGroup(user, groupId)) {
+    if (!user || !hasGroupPermission(user, groupId, "settings.edit")) {
       return { ok: false, error: t("Forbidden: you do not administer this group.") };
     }
     await api.deleteGroupEmbed(groupId, embedType);
     revalidatePath(`/groups/${groupId}/embeds`);
     return { ok: true, data: null };
+  } catch (err) {
+    return { ok: false, error: errorText(err, t) };
+  }
+}
+
+/**
+ * Server Action: send one notification type as text only (the message text and
+ * the screenshot, no embed), or back to the embed.
+ *
+ * This edits the same `plain_text_notification_types` setting as Notification
+ * style, so the two pages can never disagree. Types that share an option (pets
+ * and duplicate pets, PvP kills and deaths) switch together. Not gated by
+ * custom_embeds: Notification style lets any admin do this already.
+ */
+export async function setEmbedTypeTextOnlyAction(
+  groupId: number,
+  embedType: string,
+  textOnly: boolean,
+): Promise<EmbedActionResult<string[]>> {
+  const t = await getT();
+  try {
+    assertEmbedType(embedType);
+    const option = EMBED_PLAIN_TEXT_OPTION[embedType];
+    if (option === null) {
+      return { ok: false, error: t("This notification can't be sent as text only.") };
+    }
+    const user = await getUser();
+    if (!user || !hasGroupPermission(user, groupId, "settings.edit")) {
+      return { ok: false, error: t("Forbidden: you do not administer this group.") };
+    }
+    const current = plainTextChoice(await api.groupConfig(groupId)).options;
+    const next = new Set(current);
+    if (textOnly) next.add(option);
+    else next.delete(option);
+    // Stored in the order Notification style lists them, unknown values dropped.
+    const options = PLAIN_TEXT_TYPE_OPTIONS.map((o) => o.value).filter((v) => next.has(v));
+    await api.updateGroupConfig(groupId, { plain_text_notification_types: options.join(",") });
+    revalidatePath(`/groups/${groupId}/embeds`);
+    revalidatePath(`/groups/${groupId}/settings`);
+    return { ok: true, data: options };
   } catch (err) {
     return { ok: false, error: errorText(err, t) };
   }

@@ -38,7 +38,7 @@ export async function searchGroups(
 /**
  * Server Action: withdraw a group's plugin verification code (web141a), for an
  * owner who lost theirs. Staff never see the code; the owner reveals a new one
- * from Roles & access afterwards.
+ * from Ownership & access afterwards.
  */
 export async function clearVerificationCode(
   groupId: number,

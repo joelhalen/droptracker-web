@@ -346,6 +346,21 @@ test("metricSummary says the team wins on a team race", () => {
   );
 });
 
+test("metricSummary says points win on a points-ranked race (ticket #581)", () => {
+  const block = mockEventCompetitionBlock();
+  const points = { ...block, ranking: { mode: "points" as const } };
+  assert.equal(metricSummary(points), "Zulrah: most points wins");
+  const team = mockEventCompetitionBlock(MOCK_TEAM_RACE_ID);
+  assert.equal(
+    metricSummary({ ...team, ranking: { mode: "points" as const } }),
+    "Mining: the team with the most points per member wins",
+  );
+  assert.equal(
+    metricSummary({ ...team, team_scoring: "total", ranking: { mode: "points" as const } }),
+    "Mining: the team with the most points wins",
+  );
+});
+
 test("competitionBlockToInput keeps the race format and drops participation for teams", () => {
   const team = competitionBlockToInput(mockEventCompetitionBlock(MOCK_TEAM_RACE_ID));
   assert.equal(team.format, "teams");

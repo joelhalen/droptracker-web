@@ -37,6 +37,12 @@ import {
   type EventTaskLibraryItemInput,
   type EventTaskLibraryItemPatch,
   type EventTaskPatch,
+  TaskExportSchema,
+  type TaskExport,
+  TaskImportFormatSchema,
+  type TaskImportFormat,
+  TaskImportResultSchema,
+  type TaskImportResult,
 } from "@droptracker/api-types";
 import {
   mockEventTaskLibrary,
@@ -68,10 +74,18 @@ export const eventTasksApi = {
    * needs ("12 easy / 30 medium / …"). Separate method rather than a flag so
    * the plain list keeps its bare-array contract. */
   async eventTaskLibraryPage(
-    params: { query?: string; type?: string; difficulty?: string; page?: number } = {},
+    params: {
+      query?: string;
+      type?: string;
+      difficulty?: string;
+      page?: number;
+      /** Only the presets this clan saved, public or private. */
+      ownerGroupId?: number;
+    } = {},
   ): Promise<EventTaskLibraryPage> {
     const q = new URLSearchParams({ envelope: "1" });
     if (params.query) q.set("query", params.query);
+    if (params.ownerGroupId != null) q.set("group_id", String(params.ownerGroupId));
     if (params.type) q.set("type", params.type);
     if (params.difficulty) q.set("difficulty", params.difficulty);
     if (params.page) q.set("page", String(params.page));
@@ -81,7 +95,9 @@ export const eventTasksApi = {
           await apiGet(`/event-task-library?${q}`, { authed: true }),
         ),
       () => ({
-        items: mockEventTaskLibrary(params.query, params.type, params.difficulty),
+        items: mockEventTaskLibrary(params.query, params.type, params.difficulty).filter(
+          (item) => params.ownerGroupId == null || item.group_id === params.ownerGroupId,
+        ),
         difficulty_counts: { air: 0, water: 0, earth: 0, fire: 0 },
         untiered: 0,
       }),
@@ -134,6 +150,25 @@ export const eventTasksApi = {
   ): Promise<BulkLibraryTasksResult> {
     return BulkLibraryTasksResultSchema.parse(
       await apiSend("POST", `/events/${eventId}/tasks/bulk`, { tasks }),
+    );
+  },
+
+  // --- Import / export (spreadsheet CSV) -------------------------------------
+  /** The import screen's guide: columns, type names, examples, the template. */
+  async eventTaskImportFormat(): Promise<TaskImportFormat> {
+    return TaskImportFormatSchema.parse(await apiGet(`/event-tasks/import-format`, { revalidate: 300 }));
+  },
+
+  /** The event's tasks as a CSV file (event admins). */
+  async exportEventTasks(eventId: number): Promise<TaskExport> {
+    return TaskExportSchema.parse(await apiGet(`/events/${eventId}/tasks/export`, { authed: true }));
+  },
+
+  /** Check a CSV file row by row (`apply: false`, writes nothing), or create
+   * the rows that pass (`apply: true`). */
+  async importEventTasks(eventId: number, csv: string, apply: boolean): Promise<TaskImportResult> {
+    return TaskImportResultSchema.parse(
+      await apiSend("POST", `/events/${eventId}/tasks/import`, { csv, apply }),
     );
   },
 

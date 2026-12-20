@@ -45,6 +45,7 @@ import {
   fetchWomReadiness,
   linkWomCompetition,
   previewWomCompetition,
+  raiseCompetitionRuleCap,
   searchEventNpcs,
   unlinkWomCompetition,
 } from "@/app/(site)/(admin)/groups/[id]/events/actions";
@@ -147,6 +148,122 @@ function ruleTaskFromDraft(input: EventTaskInput): EmbeddedTask {
     target_value: input.target_value ?? undefined,
     config: input.config ?? null,
   };
+}
+
+/** Ticket #581: a running race may still RAISE a bonus rule's per-player
+ * limit, or switch it to "No limit". Lowering it would take back points
+ * players already earned, so the backend refuses that; drops past the old
+ * limit before the change were not recorded and stay unpaid. */
+function LiveRuleLimits({
+  groupId,
+  event,
+  onEventUpdated,
+}: {
+  groupId: number;
+  event: EventDetail;
+  onEventUpdated: (d: EventDetail) => void;
+}) {
+  const t = useT();
+  const rules = event.competition?.bonus_rules ?? [];
+  const [drafts, setDrafts] = useState<Record<number, number>>({});
+  const [busy, setBusy] = useState<number | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const save = async (ruleId: number, change: { max_awards?: number; unlimited?: true }) => {
+    setBusy(ruleId);
+    setError(null);
+    try {
+      const res = await raiseCompetitionRuleCap(groupId, event.id, ruleId, change);
+      if (res.ok) {
+        setDrafts((d) => {
+          const next = { ...d };
+          delete next[ruleId];
+          return next;
+        });
+        onEventUpdated(res.event);
+      } else {
+        setError(res.message);
+      }
+    } catch {
+      setError(t("Couldn't change the limit."));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <div className="border-osrs-bronze/30 bg-osrs-brown-dark/40 space-y-2 rounded border p-2.5">
+      <p className="text-osrs-gold text-sm font-semibold">{t("Per-player limits")}</p>
+      <p className="text-osrs-parchment-dark/60 text-xs">
+        {t("While the race runs, a bonus's limit can only go up. Drops a player got past the old limit before the change don't count — award those by hand if needed.")}
+      </p>
+      {error && <p className="text-osrs-red text-xs">{error}</p>}
+      <ul className="space-y-1.5">
+        {rules.map((r) => {
+          const current = r.max_awards ?? 1;
+          const draft = drafts[r.id] ?? current;
+          return (
+            <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+              <span className="text-osrs-parchment min-w-0 flex-1">
+                <span aria-hidden>{bonusRuleIcon(r.type)}</span> {r.label}
+              </span>
+              {r.unlimited ? (
+                <span className="text-osrs-parchment-dark/70 text-xs">{t("No limit")}</span>
+              ) : (
+                <span className="flex items-center gap-2 text-xs">
+                  <label className="flex items-center gap-1.5">
+                    {t("Max per player")}
+                    <input
+                      type="number"
+                      min={current}
+                      max={100}
+                      value={draft}
+                      disabled={busy !== null}
+                      onChange={(e) =>
+                        setDrafts((d) => ({
+                          ...d,
+                          [r.id]: Math.min(
+                            Math.max(parseInt(e.target.value || "0", 10) || current, current),
+                            100,
+                          ),
+                        }))
+                      }
+                      className={`${field} w-16`}
+                    />
+                  </label>
+                  {draft > current && (
+                    <button
+                      type="button"
+                      disabled={busy !== null}
+                      onClick={() => save(r.id, { max_awards: draft })}
+                      className="border-osrs-gold text-osrs-gold-bright hover:bg-osrs-brown-dark rounded border px-2 py-0.5"
+                    >
+                      {busy === r.id ? t("Saving…") : t("Raise")}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    disabled={busy !== null}
+                    onClick={() => {
+                      if (
+                        window.confirm(
+                          t("Remove the limit on this bonus? It can't be put back while the race runs."),
+                        )
+                      )
+                        void save(r.id, { unlimited: true });
+                    }}
+                    className="border-osrs-bronze/50 text-osrs-parchment hover:bg-osrs-brown-dark rounded border px-2 py-0.5"
+                  >
+                    {t("Remove limit")}
+                  </button>
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
 }
 
 export function CompetitionSetup({
@@ -415,9 +532,17 @@ export function CompetitionSetup({
           {t("Competition settings are locked while the race runs — you can still edit the end time, description and Discord messages.")}
         </p>
       )}
+      {disabled &&
+        groupId != null &&
+        event &&
+        event.status !== "draft" &&
+        event.status !== "past" &&
+        (event.competition?.bonus_rules.length ?? 0) > 0 && (
+          <LiveRuleLimits groupId={groupId} event={event} onEventUpdated={onEventUpdated} />
+        )}
 
       {/* ---- Metric ------------------------------------------------------- */}
-      <fieldset className="space-y-2" disabled={disabled || metricLocked}>
+      <fieldset data-setting="competition-metric" className="space-y-2" disabled={disabled || metricLocked}>
         <legend className="text-osrs-gold text-sm font-semibold">
           {isBoss ? t("Which boss?") : t("Which skill?")}
         </legend>
@@ -526,7 +651,7 @@ export function CompetitionSetup({
       </fieldset>
 
       {/* ---- Source ------------------------------------------------------- */}
-      <fieldset className="space-y-2" disabled={disabled}>
+      <fieldset data-setting="competition-where" className="space-y-2" disabled={disabled}>
         <legend className="text-osrs-gold text-sm font-semibold">{t("Where does it run?")}</legend>
         {partial && (
           <div
@@ -738,7 +863,7 @@ export function CompetitionSetup({
       </fieldset>
 
       {/* ---- Ranking ------------------------------------------------------ */}
-      <fieldset className="space-y-2" disabled={disabled}>
+      <fieldset data-setting="competition-rank" className="space-y-2" disabled={disabled}>
         <legend className="text-osrs-gold text-sm font-semibold">{t("Rank by")}</legend>
         <div className="space-y-2" role="radiogroup">
           <label className="flex items-start gap-2 text-sm">
@@ -815,7 +940,7 @@ export function CompetitionSetup({
 
       {/* ---- Group content ------------------------------------------------ */}
       {isBoss && (
-        <fieldset className="space-y-2" disabled={disabled}>
+        <fieldset data-setting="competition-group-content" className="space-y-2" disabled={disabled}>
           <legend className="text-osrs-gold text-sm font-semibold">{t("Group content")}</legend>
           <label className="flex items-start gap-2 text-sm">
             <input
@@ -918,7 +1043,7 @@ export function CompetitionSetup({
       )}
 
       {/* ---- Bonus rules -------------------------------------------------- */}
-      <fieldset className="space-y-2" disabled={disabled}>
+      <fieldset data-setting="competition-bonus" className="space-y-2" disabled={disabled}>
         <legend className="text-osrs-gold text-sm font-semibold">{t("Bonus points")}</legend>
         <p className="text-osrs-parchment-dark/50 text-xs">
           {t("The DropTracker extras WiseOldMan can't do — awarded live from plugin submissions, with the proof attached.")}
@@ -1393,7 +1518,7 @@ export function CompetitionSetup({
       </fieldset>
 
       {/* ---- Format ------------------------------------------------------- */}
-      <fieldset className="space-y-2" disabled={disabled || linked}>
+      <fieldset data-setting="competition-format" className="space-y-2" disabled={disabled || linked}>
         <legend className="text-osrs-gold text-sm font-semibold">{t("Individuals or teams?")}</legend>
         {linked && (
           <p className="text-osrs-parchment-dark/50 text-xs">
@@ -1423,7 +1548,7 @@ export function CompetitionSetup({
 
       {raceFormat === "teams" ? (
         /* ---- Team scoring ---------------------------------------------- */
-        <fieldset className="space-y-2" disabled={disabled}>
+        <fieldset data-setting="competition-team-scoring" className="space-y-2" disabled={disabled}>
           <legend className="text-osrs-gold text-sm font-semibold">{t("How do teams score?")}</legend>
           <div className="space-y-2" role="radiogroup">
             {COMPETITION_TEAM_SCORING_MODES.map((m) => (
@@ -1455,7 +1580,7 @@ export function CompetitionSetup({
         </fieldset>
       ) : (
         /* ---- Participation (individual races) -------------------------- */
-        <fieldset className="space-y-2" disabled={disabled}>
+        <fieldset data-setting="competition-who" className="space-y-2" disabled={disabled}>
           <legend className="text-osrs-gold text-sm font-semibold">{t("Who competes?")}</legend>
           <div className="space-y-2" role="radiogroup">
             <label className="flex items-start gap-2 text-sm">

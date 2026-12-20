@@ -67,9 +67,103 @@ export const TOKEN_SAMPLE_ICONS: Readonly<Record<string, string>> = {
   "{pet_emoji}": "https://www.droptracker.io/img/itemdb/12651.png",
   // Slayer, matching the {skill_name} sample.
   "{skill_emoji}": "https://oldschool.runescape.wiki/images/Slayer_icon.png",
+  // An ironman, the most common game mode with an icon.
+  "{account_icon}": "/account-types/ironman.png",
 };
 
 /** The sample icon for a placeholder token, or undefined if it has none. */
 export function sampleIconFor(token: string): string | undefined {
   return TOKEN_SAMPLE_ICONS[token];
+}
+
+export type MarkdownSegment = { kind: "text" | "code"; text: string };
+
+/**
+ * Split message text on Discord's fenced code blocks (```), for the preview.
+ *
+ * What is inside a fence is shown as-is, with no markdown. A language tag on
+ * the opening line (```py) is not shown, the line break right before an
+ * opening fence and right after a closing one belong to the block, and an
+ * unclosed fence stays plain text, all as Discord renders them
+ * (suggestion #289).
+ */
+export function splitCodeBlocks(text: string): MarkdownSegment[] {
+  const segments: MarkdownSegment[] = [];
+  const fence = /```(?:[A-Za-z0-9_+-]+\n|\n)?([\s\S]*?)```/g;
+  let pos = 0;
+  for (let m = fence.exec(text); m; m = fence.exec(text)) {
+    const inner = m[1] ?? "";
+    if (inner.trim() === "") continue; // ``` ``` with nothing inside is text
+    let before = text.slice(pos, m.index);
+    if (segments.length > 0) before = before.replace(/^\n/, "");
+    before = before.replace(/\n$/, "");
+    if (before) segments.push({ kind: "text", text: before });
+    segments.push({ kind: "code", text: inner.replace(/\n$/, "") });
+    pos = m.index + m[0].length;
+  }
+  let rest = text.slice(pos);
+  if (segments.length > 0) rest = rest.replace(/^\n/, "");
+  if (rest || segments.length === 0) segments.push({ kind: "text", text: rest });
+  return segments;
+}
+
+/* ------------------------------------------------------------------ */
+/* Multi-line values ({item_list}, {task_list})                         */
+/* ------------------------------------------------------------------ */
+// Mirrors the backend's utils/format._spread_multiline: Discord ends
+// formatting at a line break, so the markdown a template puts around a list
+// placeholder is repeated on every line. Keep the two in step.
+
+// ">>> " is left out: it already quotes everything after it.
+const LINE_MARKER = /^\s*(?:>|-#|#{1,3}|[-*]|\d+\.)\s+$/;
+// Longest first, so "**" is not read as "*".
+const LINE_WRAPPERS = ["***", "**", "__", "~~", "||", "*", "_", "`"];
+const FENCED_BLOCK = /```[\s\S]*?```/g;
+
+/** A value as it reads inside code: link labels only, no emoji or backticks. */
+export function plainMarkdown(text: string): string {
+  return text
+    .replace(/<a?:\w+:\d+>\s?/g, "")
+    .replace(/\[([^\]]*)\]\(<?https?:\/\/[^)\s>]*>?\)/g, "$1")
+    .replace(/`/g, "");
+}
+
+/** Replace `token` with a multi-line `value`, carrying the template's markdown to every line. */
+export function spreadMultiline(text: string, token: string, value: string): string {
+  const items = value.split("\n");
+  let out = text.replace(FENCED_BLOCK, (block) => {
+    if (!block.includes(token)) return block;
+    let inner = block.slice(3, -3);
+    // "```{item_list}```": the first line would be read as the code language.
+    if (inner.startsWith(token)) inner = "\n" + inner;
+    if (inner.endsWith(token)) inner = inner + "\n";
+    return "```" + inner.split(token).join(plainMarkdown(value)) + "```";
+  });
+  if (!out.includes(token)) return out;
+  out = out
+    .split("\n")
+    .map((original) => {
+      let line = original;
+      let done = "";
+      while (line.includes(token)) {
+        const idx = line.indexOf(token);
+        let before = line.slice(0, idx);
+        line = line.slice(idx + token.length);
+        const wrapper = LINE_WRAPPERS.find((w) => before.endsWith(w) && line.startsWith(w)) ?? "";
+        let pieces = items;
+        if (wrapper) {
+          before = before.slice(0, -wrapper.length);
+          line = line.slice(wrapper.length);
+          pieces = items
+            .map((p) => (wrapper === "`" ? plainMarkdown(p) : p))
+            .map((p) => (p.trim() ? `${wrapper}${p}${wrapper}` : p));
+        }
+        const prefix = done + before;
+        const marker = LINE_MARKER.test(prefix) ? prefix : "";
+        done = prefix + pieces.join("\n" + marker);
+      }
+      return done + line;
+    })
+    .join("\n");
+  return out;
 }

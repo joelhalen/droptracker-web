@@ -868,5 +868,7 @@
   "Leaving…": "Verlaten…",
   "left": "verlaten",
   "Rejoin": "Opnieuw lid worden",
-  "Rejoining doesn't add you straight away: the clan's next member sync does, if its Wise Old Man group still lists you.": "Opnieuw lid worden voegt je niet meteen toe: dat doet de volgende ledensync van de clan, als je nog in de Wise Old Man-groep staat."
+  "Rejoining doesn't add you straight away: the clan's next member sync does, if its Wise Old Man group still lists you.": "Opnieuw lid worden voegt je niet meteen toe: dat doet de volgende ledensync van de clan, als je nog in de Wise Old Man-groep staat.",
+  "Combat achievement tasks": "Combat achievement-taken",
+  "Every combat achievement task: id, name, description, tier, points, monster and type, plus a count per tier. The ids in the ca_tasks section are the keys here. Read from the game cache; game data, not player data, so any valid key may read it. Flat cost of 20; it only changes when new tasks are released, so fetch it once and cache it.": "Elke combat achievement-taak: id, naam, beschrijving, niveau, punten, monster en type, plus een telling per niveau. De ids in de sectie ca_tasks verwijzen hiernaar. Gelezen uit de gamecache; gamegegevens, geen spelersgegevens, dus elke geldige sleutel mag het lezen. Vaste kosten van 20; het verandert alleen wanneer er nieuwe taken uitkomen, dus haal het één keer op en sla het op."
 }

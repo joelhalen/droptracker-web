@@ -5,7 +5,7 @@
  *
  * When an owner loses their code they ask us in Discord. Staff cannot see or
  * hand out a code: they clear it here, the group's Discord is told, and the
- * owner reveals a fresh one from their Roles & access tab.
+ * owner reveals a fresh one from their Ownership & access tab.
  */
 import { useState, useTransition } from "react";
 import type { AdminVerificationCodeStatus } from "@droptracker/api-types";
@@ -58,7 +58,7 @@ export function GroupVerificationCodeAdmin({
       <p className="text-osrs-parchment-dark/70 text-xs">
         {status.owner_user_id === null
           ? "This group has no owner, so nobody can reveal a new code until an admin claims it."
-          : `Owner: user #${status.owner_user_id}. Clearing lets them reveal a new code from Roles & access.`}
+          : `Owner: user #${status.owner_user_id}. Clearing lets them reveal a new code from Ownership & access.`}
         {!status.active && status.cleared_reason ? ` Last cleared: ${status.cleared_reason}.` : ""}
       </p>
       {status.active && (

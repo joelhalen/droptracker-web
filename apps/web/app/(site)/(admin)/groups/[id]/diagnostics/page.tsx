@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { GROUP_DIAGNOSTICS_RANGES } from "@droptracker/api-types";
 import { api } from "@/lib/api";
-import { requireGroupAdminPage } from "@/lib/auth";
+import { requireGroupPermissionPage } from "@/lib/auth";
 import { entityPath } from "@/lib/slug";
 import { formatGp, formatRelativeTime } from "@/lib/format";
 import { trendLabel } from "@/lib/diagnostics";
@@ -36,7 +36,7 @@ export default async function GroupDiagnosticsPage({
 }) {
   const [{ id }, { days }] = await Promise.all([params, searchParams]);
   const groupId = Number(id);
-  await requireGroupAdminPage(groupId); // web64a: event managers only reach Events
+  await requireGroupPermissionPage(groupId, "diagnostics.view");
   if (!Number.isFinite(groupId)) notFound();
   const t = await getT();
 

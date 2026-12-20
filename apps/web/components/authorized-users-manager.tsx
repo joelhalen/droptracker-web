@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Roles & access manager (group admin → "Roles & access" tab).
+ * Ownership & access manager (group admin → "Ownership & access" tab).
  *
  * One OWNER plus N ADMINS (web86a). Admins configure everything about the
  * group; only the owner changes who is on this list or hands the group on.
@@ -114,7 +114,7 @@ export function AuthorizedUsersManager({
 
   const onTransfer = () => {
     const target = transferTo;
-    if (!target?.user_id) return;
+    if (target?.user_id == null) return; // user_id 0 is a real account
     run(
       async () => {
         const result = await transferOwnership(groupId, target.user_id!);

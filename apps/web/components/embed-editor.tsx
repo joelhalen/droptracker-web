@@ -18,6 +18,7 @@ import { useMemo, useState, useTransition } from "react";
 import {
   EMBED_CONTENT_MAX,
   EMBED_CONTENT_TYPES,
+  EMBED_PLAIN_TEXT_OPTION,
   EMBED_TYPES,
   EMBED_TYPE_LABELS,
   MASS_MENTION_RE,
@@ -32,12 +33,13 @@ import {
 import {
   resetGroupEmbedAction,
   saveGroupEmbedAction,
+  setEmbedTypeTextOnlyAction,
 } from "@/app/(site)/(admin)/groups/[id]/embeds/actions";
 import {
   resetEmbedDefaultAction,
   saveEmbedDefaultAction,
 } from "@/app/(site)/(admin)/admin/embeds/actions";
-import { flattenTitleMarkdown, sampleIconFor, tidyTitle } from "@/lib/embeds";
+import { flattenTitleMarkdown, sampleIconFor, splitCodeBlocks, spreadMultiline, tidyTitle } from "@/lib/embeds";
 import { getErrorMessage } from "@/lib/errors";
 import { DEATH_EMBED_PLACEHOLDERS } from "@/lib/death-placeholders";
 import { defaultReach, type DefaultUsage } from "@/lib/notification-defaults";
@@ -69,6 +71,13 @@ const PLAYER_MENTION: PlaceholderDoc = {
   sample: "@RuneLite Ron ([RuneLite Ron](https://www.droptracker.io/players/1))",
 };
 
+// Empty sample for the reason {item_emoji}'s is; see TOKEN_SAMPLE_ICONS.
+const ACCOUNT_ICON: PlaceholderDoc = {
+  token: "{account_icon}",
+  help: msg("The player's game-mode icon (ironman helmets). Empty for a normal account"),
+  sample: "",
+};
+
 const PLUGIN_VERSION: PlaceholderDoc = {
   token: "{plugin_version}",
   help: msg("RuneLite plugin version that submitted the event (empty if unknown)"),
@@ -87,6 +96,7 @@ const PET_PLACEHOLDERS: PlaceholderDoc[] = [
   { token: "{milestone}", help: msg("Milestone text"), sample: "1,432 kills" },
   { token: "{duplicate}", help: msg("Whether it's a duplicate"), sample: "No" },
   { token: "{previously_owned}", help: msg("Whether previously owned"), sample: "No" },
+  ACCOUNT_ICON,
   PLUGIN_VERSION,
   ...COMMON_MEDIA,
 ];
@@ -109,6 +119,11 @@ const PLACEHOLDERS: Record<EmbedType, PlaceholderDoc[]> = {
     { token: "{item_value}", help: msg("GE value of a single item"), sample: "1,624,461" },
     { token: "{quantity}", help: msg("Quantity received"), sample: "1" },
     { token: "{total_value}", help: msg("Stack value (value × quantity)"), sample: "1,624,461" },
+    // Combined posts (combine_notification_types): blank on a single drop.
+    { token: "{item_list}", help: msg("Combined posts only: every item in the post with its value. Without it the list is added as a field"), sample: "[Twisted bow](https://oldschool.runescape.wiki/w/Twisted_bow) (`1.2B`)\n[Dexterous prayer scroll](https://oldschool.runescape.wiki/w/Dexterous_prayer_scroll) (`22.4M`)" },
+    { token: "{item_count}", help: msg("Combined posts only: how many items the post holds"), sample: "2" },
+    { token: "{combined_value}", help: msg("Combined posts only: the value of the items in the post"), sample: "1.22B" },
+    { token: "{loot_value}", help: msg("Combined posts only: the whole kill's loot, counting items below your minimum"), sample: "1.23B" },
     { token: "{item_rarity}", help: msg("The item's drop rate from this source, from the wiki drop table. A field or line holding it is left out when there is no clear rate (raids and clue caskets have none)"), sample: "1 in 512 (0.195%)" },
     { token: "{npc_name}", help: msg("NPC / source name"), sample: "Abyssal demon" },
     { token: "{npc_link}", help: msg("NPC / source linked to its wiki page"), sample: "[Abyssal demon](https://oldschool.runescape.wiki/w/Abyssal_demon)" },
@@ -123,7 +138,8 @@ const PLACEHOLDERS: Record<EmbedType, PlaceholderDoc[]> = {
     { token: "{user_count}", help: msg("Tracked members in the group"), sample: "86" },
     { token: "{group_points_awarded}", help: msg("Group points awarded (if enabled)"), sample: "12" },
     { token: "{group_points_receiver_total}", help: msg("Receiver's point total"), sample: "340" },
-    PLUGIN_VERSION,
+    ACCOUNT_ICON,
+  PLUGIN_VERSION,
     ...COMMON_MEDIA,
   ],
   clog: [
@@ -146,9 +162,12 @@ const PLACEHOLDERS: Record<EmbedType, PlaceholderDoc[]> = {
     { token: "{kc_received}", help: msg("Kill count when received"), sample: "412" },
     { token: "{slots_unlocked}", help: msg("Collection log slots filled, counting this one (empty if the plugin could not read it)"), sample: "813" },
     { token: "{slots_total}", help: msg("Collection log slots in the game"), sample: "1,612" },
+    { token: "{item_list}", help: msg("Combined posts only: every new slot in the post. Without it the list is added as a field"), sample: "[Dragon warhammer](https://oldschool.runescape.wiki/w/Dragon_warhammer) (Lizardman shaman)\n[Xerician fabric](https://oldschool.runescape.wiki/w/Xerician_fabric) (Lizardman shaman)" },
+    { token: "{item_count}", help: msg("Combined posts only: how many slots the post holds"), sample: "2" },
     { token: "{player_loot_month}", help: msg("Player's loot total this month"), sample: "48.2M" },
     { token: "{total_tracked}", help: msg("Tracked members in the group"), sample: "86" },
-    PLUGIN_VERSION,
+    ACCOUNT_ICON,
+  PLUGIN_VERSION,
     ...COMMON_MEDIA,
   ],
   pb: [
@@ -164,7 +183,8 @@ const PLACEHOLDERS: Record<EmbedType, PlaceholderDoc[]> = {
     { token: "{total_ranked_global}", help: msg("Players ranked globally"), sample: "4,120" },
     { token: "{group_rank}", help: msg("Rank within the group"), sample: "1" },
     { token: "{total_ranked_group}", help: msg("Group members ranked"), sample: "22" },
-    PLUGIN_VERSION,
+    ACCOUNT_ICON,
+  PLUGIN_VERSION,
     ...COMMON_MEDIA,
   ],
   ca: [
@@ -179,7 +199,10 @@ const PLACEHOLDERS: Record<EmbedType, PlaceholderDoc[]> = {
     { token: "{next_tier_points}", help: msg("Points required for the next tier"), sample: "2,672" },
     { token: "{points_left}", help: msg("Points still needed"), sample: "587" },
     { token: "{progress}", help: msg("Percent toward the next tier (add your own %)"), sample: "19.81" },
-    PLUGIN_VERSION,
+    { token: "{task_list}", help: msg("Combined posts only: every task in the post with its tier and points. Without it the list is added as a field"), sample: "[Perfect Zulrah](https://oldschool.runescape.wiki/w/Perfect_Zulrah) (Elite, `4` pts)\n[Zulrah Veteran](https://oldschool.runescape.wiki/w/Zulrah_Veteran) (Medium, `2` pts)" },
+    { token: "{task_count}", help: msg("Combined posts only: how many tasks the post holds"), sample: "2" },
+    ACCOUNT_ICON,
+  PLUGIN_VERSION,
     ...COMMON_MEDIA,
   ],
   pet: PET_PLACEHOLDERS,
@@ -198,7 +221,8 @@ const PLACEHOLDERS: Record<EmbedType, PlaceholderDoc[]> = {
     { token: "{total_level}", help: msg("Player's total level"), sample: "2,154" },
     { token: "{total_xp}", help: msg("Player's total XP"), sample: "312,441,092" },
     { token: "{combat_level}", help: msg("Player's combat level"), sample: "126" },
-    PLUGIN_VERSION,
+    ACCOUNT_ICON,
+  PLUGIN_VERSION,
     ...COMMON_MEDIA,
   ],
   quest: [
@@ -212,7 +236,8 @@ const PLACEHOLDERS: Record<EmbedType, PlaceholderDoc[]> = {
     { token: "{total_quest_points}", help: msg("Player's total quest points"), sample: "293" },
     { token: "{qp_percentage}", help: msg("Quest point completion %"), sample: "94%" },
     { token: "{timestamp}", help: msg("Completion time"), sample: "today" },
-    PLUGIN_VERSION,
+    ACCOUNT_ICON,
+  PLUGIN_VERSION,
     ...COMMON_MEDIA,
   ],
   // Shared with the Deaths config section's message-list editor, plus
@@ -224,7 +249,8 @@ const PLACEHOLDERS: Record<EmbedType, PlaceholderDoc[]> = {
     { token: "{diary_name}", help: msg("Achievement diary area"), sample: "Kourend & Kebos" },
     { token: "{diary_tier}", help: msg("Tier completed"), sample: "Elite" },
     { token: "{timestamp}", help: msg("Completion time"), sample: "today" },
-    PLUGIN_VERSION,
+    ACCOUNT_ICON,
+  PLUGIN_VERSION,
     ...COMMON_MEDIA,
   ],
   // Mirrors the backend's slayer TOKEN_DOCS (services/component_layout.py).
@@ -242,7 +268,8 @@ const PLACEHOLDERS: Record<EmbedType, PlaceholderDoc[]> = {
     { token: "{slayer_points_total}", help: msg("The player's Slayer points after this task"), sample: "580" },
     { token: "{slayer_xp}", help: msg("Slayer XP from the task"), sample: "139,468" },
     { token: "{slayer_icon}", help: msg("Link to the Slayer skill icon, for a thumbnail"), sample: "https://www.droptracker.io/img/metrics/slayer.png" },
-    PLUGIN_VERSION,
+    ACCOUNT_ICON,
+  PLUGIN_VERSION,
     ...COMMON_MEDIA,
   ],
   // Mirrors the backend's PvP TOKEN_DOCS (services/component_layout.py).
@@ -265,7 +292,8 @@ const PLACEHOLDERS: Record<EmbedType, PlaceholderDoc[]> = {
     { token: "{pvp_kills_month}", help: msg("The killer's PvP kills this month, counting this one"), sample: "27" },
     { token: "{pvp_loot_month}", help: msg("GP the killer has taken in PvP this month"), sample: "184.20M" },
     { token: "{pvp_rank}", help: msg("The killer's PvP loot rank in your group this month"), sample: "#3" },
-    PLUGIN_VERSION,
+    ACCOUNT_ICON,
+  PLUGIN_VERSION,
     ...COMMON_MEDIA,
   ],
   pvp_death: [
@@ -275,7 +303,8 @@ const PLACEHOLDERS: Record<EmbedType, PlaceholderDoc[]> = {
     { token: "{killer_combat_level}", help: msg("The killer's combat level"), sample: "126" },
     { token: "{location}", help: msg("Where they died"), sample: "Lava Maze" },
     { token: "{value_lost}", help: msg("GP value of the items dropped"), sample: "4.20M" },
-    PLUGIN_VERSION,
+    ACCOUNT_ICON,
+  PLUGIN_VERSION,
     ...COMMON_MEDIA,
   ],
   lb: [
@@ -392,7 +421,8 @@ function substitute(text: string, docs: PlaceholderDoc[], useSamples: boolean): 
   if (!useSamples) return text;
   let out = text;
   for (const d of docs) {
-    if (d.sample) out = out.split(d.token).join(d.sample);
+    if (!d.sample) continue;
+    out = d.sample.includes("\n") ? spreadMultiline(out, d.token, d.sample) : out.split(d.token).join(d.sample);
   }
   return out;
 }
@@ -501,15 +531,27 @@ export function PreviewText({
   className?: string;
   useSamples: boolean;
 }) {
-  const lines = text.split("\n");
   return (
     <span className={className}>
-      {lines.map((line, i) => (
-        <span key={i}>
-          {i > 0 && <br />}
-          {formatInline(line, `l${i}`, useSamples)}
-        </span>
-      ))}
+      {splitCodeBlocks(text).map((segment, s) =>
+        segment.kind === "code" ? (
+          <code
+            key={`c${s}`}
+            className="my-1 block rounded border border-black/40 bg-black/40 p-2 font-mono text-[0.85em] whitespace-pre-wrap"
+          >
+            {segment.text}
+          </code>
+        ) : (
+          <span key={`t${s}`}>
+            {segment.text.split("\n").map((line, i) => (
+              <span key={i}>
+                {i > 0 && <br />}
+                {formatInline(line, `l${s}-${i}`, useSamples)}
+              </span>
+            ))}
+          </span>
+        ),
+      )}
     </span>
   );
 }
@@ -652,7 +694,8 @@ export function EmbedEditor({
   scope,
   initial,
   footers,
-  plainText = null,
+  plainText: initialPlainText = null,
+  liveLayoutTypes = [],
 }: {
   scope: EmbedEditorScope;
   initial: GroupEmbedsResponse;
@@ -660,9 +703,13 @@ export function EmbedEditor({
   footers?: NotificationFooters | null;
   /** The group's plain-text choices (Notification style settings). */
   plainText?: PlainTextChoice | null;
+  /** Types with a live Message style (components) layout, which is sent instead. */
+  liveLayoutTypes?: readonly string[];
 }) {
   const t = useT();
   const staff = scope.kind === "defaults";
+  // Local, so the text-only switch below takes effect without a reload.
+  const [plainText, setPlainText] = useState<PlainTextChoice | null>(initialPlainText);
   const isPlain = (type: EmbedType) => !staff && isPlainTextEmbedType(type, plainText);
   const byType = useMemo(() => {
     const map = new Map(initial.embeds.map((e) => [e.embed_type, e]));
@@ -832,6 +879,44 @@ export function EmbedEditor({
     void navigator.clipboard?.writeText(token);
   };
 
+  // Types that share the selected type's plain-text option switch with it.
+  const plainOption = EMBED_PLAIN_TEXT_OPTION[selected];
+  const sharesSwitchWith = EMBED_TYPES.filter(
+    (type) => type !== selected && plainOption !== null && EMBED_PLAIN_TEXT_OPTION[type] === plainOption,
+  );
+
+  const setTextOnly = (on: boolean) => {
+    if (scope.kind !== "group") return;
+    if (dirty && !window.confirm(t("Discard unsaved changes to this embed?"))) return;
+    startTransition(async () => {
+      try {
+        const res = await setEmbedTypeTextOnlyAction(scope.groupId, selected, on);
+        if (!res.ok) {
+          setMessage({ tone: "error", text: res.error });
+          return;
+        }
+        const next: PlainTextChoice = { all: plainText?.all ?? false, options: res.data };
+        setPlainText(next);
+        // The default message text differs between the two modes.
+        const e = byType.get(selected);
+        const stored = selected in customByType ? customByType[selected] : e?.custom;
+        const nextDefault = isPlainTextEmbedType(selected, next)
+          ? (e?.plain_default_content ?? e?.default_content)
+          : e?.default_content;
+        setDraft(draftFrom(stored, e?.default, nextDefault));
+        setDirty(false);
+        setMessage({
+          tone: "success",
+          text: on
+            ? t("Text only: new notifications are sent as the message text and the screenshot, with no embed.")
+            : t("Embed on: new notifications are sent with the embed again."),
+        });
+      } catch (err) {
+        setMessage({ tone: "error", text: getErrorMessage(err) });
+      }
+    });
+  };
+
   if (scope.kind === "group" && plainText?.all) {
     return (
       <PlainTextMessages
@@ -879,21 +964,48 @@ export function EmbedEditor({
 
       {message && <Alert variant={message.tone}>{message.text}</Alert>}
 
-      {plainSelected && scope.kind === "group" && (
-        <Alert variant="info">
-          {rich(
-            t,
-            "{type} are sent as plain text: just the message text and the screenshot. The embed below isn't used until you turn embeds back on for this type in <a>Notification style</a>.",
-            {
-              a: (c) => (
-                <a href={`/groups/${scope.groupId}/settings`} className="text-osrs-gold hover:underline">
-                  {c}
-                </a>
-              ),
-            },
-            { type: t(EMBED_TYPE_LABELS[selected]) },
+      {scope.kind === "group" && plainOption !== null && (
+        <Card padding="p-4" className="space-y-1">
+          <label className="text-osrs-parchment flex items-center gap-2 text-sm font-medium">
+            <input
+              type="checkbox"
+              checked={plainSelected}
+              disabled={pending}
+              onChange={(e) => setTextOnly(e.target.checked)}
+              className="accent-osrs-gold"
+            />
+            {t("Text only, no embed")}
+          </label>
+          <p className="text-osrs-parchment-dark/60 text-xs">
+            {plainSelected
+              ? t("Sent as just the message text and the player's screenshot. The embed below isn't used while this is on.")
+              : t("Send this type as just the message text and the player's screenshot, without the embed.")}
+            {sharesSwitchWith.length > 0
+              ? " " +
+                t("Also switches {types}.", {
+                  types: sharesSwitchWith.map((type) => t(EMBED_TYPE_LABELS[type])).join(", "),
+                })
+              : null}
+          </p>
+          {plainSelected && liveLayoutTypes.includes(selected) && (
+            <p className="text-osrs-parchment-dark/80 text-xs">
+              {rich(
+                t,
+                "A <a>Message style</a> layout is live for this type and is sent instead, inside a Discord container. Turn that layout off to send text only.",
+                {
+                  a: (c) => (
+                    <a
+                      href={`/groups/${scope.groupId}/embeds?tab=components`}
+                      className="text-osrs-gold hover:underline"
+                    >
+                      {c}
+                    </a>
+                  ),
+                },
+              )}
+            </p>
           )}
-        </Alert>
+        </Card>
       )}
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">

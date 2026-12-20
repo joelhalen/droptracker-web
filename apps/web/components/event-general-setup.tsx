@@ -80,14 +80,17 @@ export const GENERAL_TAB_LEAVE_MESSAGE = msg(
 function Section({
   title,
   hint,
+  setting,
   children,
 }: {
   title: string;
   hint?: string;
+  /** Settings-search anchor (lib/event-settings-search.ts). */
+  setting?: string;
   children: React.ReactNode;
 }) {
   return (
-    <section className="border-osrs-bronze/25 space-y-3 rounded border p-4">
+    <section data-setting={setting} className="border-osrs-bronze/25 space-y-3 rounded border p-4">
       <div>
         <h4 className="text-osrs-gold text-sm font-semibold">{title}</h4>
         {hint && <p className="text-osrs-parchment-dark/60 mt-0.5 text-xs">{hint}</p>}
@@ -102,14 +105,17 @@ function Check({
   onChange,
   label,
   help,
+  setting,
 }: {
   checked: boolean;
   onChange: (checked: boolean) => void;
   label: React.ReactNode;
   help: React.ReactNode;
+  /** Settings-search anchor (lib/event-settings-search.ts). */
+  setting?: string;
 }) {
   return (
-    <label className="flex cursor-pointer items-start gap-2 text-sm">
+    <label data-setting={setting} className="flex cursor-pointer items-start gap-2 text-sm">
       <input
         type="checkbox"
         checked={checked}
@@ -250,8 +256,8 @@ export function EventGeneralSetup({
       </div>
       {error && <Alert variant="error">{error}</Alert>}
 
-      <Section title={t("Basics")}>
-        <label className="block text-sm">
+      <Section setting="general-basics" title={t("Basics")}>
+        <label data-setting="event-name" className="block text-sm">
           <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">{t("Event name")}</span>
           <input
             value={draft.name}
@@ -261,7 +267,7 @@ export function EventGeneralSetup({
             className={field}
           />
         </label>
-        <label className="block text-sm">
+        <label data-setting="event-description" className="block text-sm">
           <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
             {t("Description (optional)")}
           </span>
@@ -275,11 +281,12 @@ export function EventGeneralSetup({
       </Section>
 
       <Section
+        setting="general-schedule"
         title={t("Schedule")}
         hint={t("When the event runs. A draft with a start date goes live on its own at that time.")}
       >
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <label className="block text-sm">
+          <label data-setting="event-starts" className="block text-sm">
             <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">{t("Starts")}</span>
             <input
               type="datetime-local"
@@ -288,7 +295,7 @@ export function EventGeneralSetup({
               className={field}
             />
           </label>
-          <label className="block text-sm">
+          <label data-setting="event-ends" className="block text-sm">
             <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">{t("Ends")}</span>
             <input
               type="datetime-local"
@@ -301,6 +308,7 @@ export function EventGeneralSetup({
         <TimezoneNote className="text-osrs-parchment-dark/60 block text-xs" />
         {/* Recurring windows (web82a): the same builder the setup wizard
             uses; elapsed windows on a live event are frozen server-side. */}
+        <div data-setting="event-recurring">
         <EventScheduleBuilder
           value={draft.schedule}
           onChange={(schedule) => set("schedule", schedule)}
@@ -309,11 +317,12 @@ export function EventGeneralSetup({
           kind={event.kind}
           status={event.status}
         />
+        </div>
       </Section>
 
-      <Section title={t("Teams and sign-ups")}>
+      <Section setting="general-signups" title={t("Teams and sign-ups")}>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <label className="block text-sm">
+          <label data-setting="team-formation" className="block text-sm">
             <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">{t("Team formation")}</span>
             <select
               value={draft.formationMode}
@@ -339,7 +348,7 @@ export function EventGeneralSetup({
               </span>
             )}
           </label>
-          <label className="block text-sm">
+          <label data-setting="join-code" className="block text-sm">
             <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
               {t("Join code (self join only, blank for open sign-up)")}
             </span>
@@ -356,6 +365,7 @@ export function EventGeneralSetup({
           <Check
             checked={draft.allowLateSignups}
             onChange={(v) => set("allowLateSignups", v)}
+            setting="late-signups"
             label={t("Keep sign-ups open after the event starts")}
             help={t("Off by default: sign-ups close when the event begins and the Discord sign-up post drops its button. Turn this on to let latecomers join mid-event. You can still add players by hand either way.")}
           />
@@ -363,6 +373,7 @@ export function EventGeneralSetup({
         <Check
           checked={draft.teamChatTags}
           onChange={(v) => set("teamChatTags", v)}
+          setting="team-chat-tags"
           label={t("Show team tags in clan chat")}
           help={t("Players using the RuneLite plugin see each teammate's team tag and colour next to their name in clan chat. Turn this off for free-for-all events, where every player is their own team.")}
         />
@@ -374,6 +385,7 @@ export function EventGeneralSetup({
           <Check
             checked={draft.leadershipEnabled}
             onChange={(v) => set("leadershipEnabled", v)}
+            setting="team-leaders"
             label={t("Teams have a leader")}
             help={t("The leader makes the executive calls for their team. On board-game events only they can trigger dice rolls and buy or use shop items. Pick each team's leader on the Teams tab.")}
           />
@@ -382,10 +394,11 @@ export function EventGeneralSetup({
               <Check
                 checked={draft.coLeaders}
                 onChange={(v) => set("coLeaders", v)}
-                label={t("Allow a co-leader")}
+                setting="co-leaders"
+            label={t("Allow a co-leader")}
                 help={t("Shares the leader's authority; the leader can appoint their own.")}
               />
-              <label className="block text-sm sm:max-w-xs">
+              <label data-setting="leader-selection" className="block text-sm sm:max-w-xs">
                 <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
                   {t("How leaders are chosen")}
                 </span>
@@ -408,8 +421,8 @@ export function EventGeneralSetup({
         </fieldset>
       </Section>
 
-      <Section title={t("Submissions and review")}>
-        <label className="block text-sm">
+      <Section setting="general-submissions" title={t("Submissions and review")}>
+        <label data-setting="submission-policy" className="block text-sm">
           <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">{t("Submission policy")}</span>
           <select
             value={draft.submissionPolicy}
@@ -431,6 +444,7 @@ export function EventGeneralSetup({
         <Check
           checked={draft.requiresConfirmation}
           onChange={(v) => set("requiresConfirmation", v)}
+          setting="require-confirmation"
           label={rich(t, "Require manual confirmation for <em>every</em> completion", {
             em: (c) => <em>{c}</em>,
           })}
@@ -439,6 +453,7 @@ export function EventGeneralSetup({
         <Check
           checked={draft.allowLiveEdits}
           onChange={(v) => set("allowLiveEdits", v)}
+          setting="live-edits"
           label={t("Allow live edits after the event starts")}
           help={t("Keeps the bingo board editable while the event runs. Tasks and teams are always adjustable mid-event, and scoring changes ask whether to re-score existing progress. Every change is audited.")}
         />
@@ -452,6 +467,7 @@ export function EventGeneralSetup({
           <Check
             checked={draft.partialPoints}
             onChange={(v) => set("partialPoints", v)}
+            setting="partial-points"
             label={t("Give partial points for unfinished list tasks")}
             help={
               <>
@@ -464,18 +480,20 @@ export function EventGeneralSetup({
             <Check
               checked={draft.partialPointsDisplay === "separate"}
               onChange={(v) => set("partialPointsDisplay", v ? "separate" : "folded")}
-              label={t("Show partial points separately while the event runs")}
+              setting="partial-points-display"
+            label={t("Show partial points separately while the event runs")}
               help={t("While the event runs, the standings already count the partial points each team would get if it ended now. Off: they are added into the team's score. On: the score shows only finished tasks, with the partial points beside it (for example 40 +6).")}
             />
           )}
         </Section>
       )}
 
-      <Section title={t("Privacy and visibility")}>
+      <Section setting="general-privacy" title={t("Privacy and visibility")}>
         {event.status === "draft" && (
           <Check
             checked={draft.hideUntilStart}
             onChange={(v) => set("hideUntilStart", v)}
+            setting="hide-until-start"
             label={t("Hide event until it starts")}
             help={t("Only event managers and admins can see it until the scheduled start or manual launch. This also hides sign-ups and delays Discord announcements. Earlier posts may still be visible.")}
           />
@@ -489,6 +507,7 @@ export function EventGeneralSetup({
         <Check
           checked={draft.isPrivate}
           onChange={(v) => set("isPrivate", v)}
+          setting="private-event"
           label={t("Keep this event private")}
           help={
             isClanVsClan
@@ -499,12 +518,14 @@ export function EventGeneralSetup({
         <Check
           checked={draft.tasksVisibility === "admins"}
           onChange={(v) => set("tasksVisibility", v ? "admins" : "public")}
+          setting="hide-tasks"
           label={t("Hide the board and tasks from participants")}
           help={t("Only event admins and event managers see the task list, the bingo board or game-board tiles, and the board images posted to Discord and shown in-game. Everyone else still sees the event, its teams and standings, and is told what they completed as it happens. Use it to play blind, or to keep a board under wraps until you un-tick it and reveal it.")}
         />
         <Check
           checked={draft.effortVisibility === "admins"}
           onChange={(v) => set("effortVisibility", v ? "admins" : "public")}
+          setting="ehe-private"
           label={t("Keep EHE private to event managers")}
           help={t("EHE (Efficient Hours towards Event) estimates how long each player spent working on this event's tasks. It stays on the team and player pages by default; tick this to confine it to your effort report, which some clans prefer since a public per-member effort column can read as “here's who did the least”. Effort is recorded either way, so you can un-tick it later and the full history appears.")}
         />

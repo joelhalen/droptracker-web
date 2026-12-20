@@ -7,15 +7,23 @@
  * hint text / summary badge on the header row. Keyboard accessible: the whole
  * header is a real `<button>` with `aria-expanded`/`aria-controls`.
  */
-import { useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+
+/** Mirrors REVEAL_EVENT in components/event-settings-search.tsx (not imported,
+ * so this generic primitive doesn't pull in the search palette). */
+const REVEAL_EVENT = "dt:reveal-setting";
 
 export function CollapsibleSection({
   title,
   hint,
   defaultOpen = false,
   badge,
+  revealKey,
   children,
 }: {
+  /** Lets a settings search open this section: rendered as
+   * `data-setting-reveal`, which opens on a `dt:reveal-setting` event. */
+  revealKey?: string;
   title: string;
   /** Small muted line under the title, shown whether open or closed. */
   hint?: string;
@@ -26,9 +34,17 @@ export function CollapsibleSection({
 }) {
   const [open, setOpen] = useState(defaultOpen);
   const contentId = useId();
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !revealKey) return;
+    const reveal = () => setOpen(true);
+    el.addEventListener(REVEAL_EVENT, reveal);
+    return () => el.removeEventListener(REVEAL_EVENT, reveal);
+  }, [revealKey]);
 
   return (
-    <section>
+    <section ref={ref} data-setting-reveal={revealKey}>
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}

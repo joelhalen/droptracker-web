@@ -86,23 +86,31 @@ export const SECTIONS: ApiSection[] = [
       "Combat achievement points, the tier they reach, and the next tier with the points still needed and progress towards it. Points refresh every time the player completes a task; tasks completed comes from account sync.",
   },
   {
+    key: "ca_tasks",
+    cost: 4,
+    category: "Progress",
+    summary:
+      "Which combat achievement tasks the player has completed, as a sorted array of task ids; /v2/combat-achievements names them (tier, monster, description). Use it to check specific tasks, e.g. the ones an unlock with no collection log slot depends on. From account sync, so absent for a player who has never synced. Not part of include=all; ask for it by name.",
+  },
+  {
     key: "quests",
     cost: 20,
     category: "Progress",
     summary:
-      "Every quest and miniquest by name with its state (not started, in progress, finished), in the in-game order, plus counts by state, quest points and the quest cape. The list comes from account sync, so it is empty for a player who has not synced.",
+      "Every quest and miniquest by name with its state (not started, in progress, finished), in the in-game order, plus counts by state, quest points and the quest cape. The list comes from account sync, so it is empty for a player who has not synced. quest_points is the highest of the game's own count (sent with account sync), quest-completion notifications and the finished quests summed at the wiki's per-quest values; quest_points_source says which (game, notification or quest_list).",
   },
   {
     key: "diaries",
     cost: 8,
     category: "Progress",
-    summary: "Achievement diary tasks completed, per area and tier.",
+    summary:
+      "Achievement diary progress per area, in the game's area order (0 Karamja, 1 Ardougne, 2 Falador, 3 Fremennik, 4 Kandarin, 5 Desert, 6 Lumbridge & Draynor, 7 Morytania, 8 Varrock, 9 Wilderness, 10 Western Provinces, 11 Kourend & Kebos). list gives each area's name and every tier (Easy to Elite) with tasks completed, the tier's total and whether it is complete; tiers_complete, updated_at and synced_at summarise it. areas keeps the original bare {area_id: {tier: completed}} map.",
   },
   {
     key: "points",
     cost: 8,
     category: "Progress",
-    summary: "Lifetime DropTracker points earned.",
+    summary: "Lifetime DropTracker points earned. These are the site's own points, not a clan's points: for those use /v2/groups/{group_id}/points.",
   },
   {
     key: "badges",
@@ -241,6 +249,16 @@ export const ENDPOINTS: ApiEndpoint[] = [
   },
   {
     method: "GET",
+    path: "/v2/combat-achievements",
+    title: msg("Combat achievement tasks"),
+    summary:
+      msg("Every combat achievement task: id, name, description, tier, points, monster and type, plus a count per tier. The ids in the ca_tasks section are the keys here. Read from the game cache; game data, not player data, so any valid key may read it. Flat cost of 20; it only changes when new tasks are released, so fetch it once and cache it."),
+    auth: true,
+    example: `curl -H "Authorization: Bearer $DT_API_KEY" \\
+  "${API_BASE}/combat-achievements"`,
+  },
+  {
+    method: "GET",
     path: "/v2/npcs",
     title: msg("NPC list"),
     summary:
@@ -318,6 +336,22 @@ export const ENDPOINTS: ApiEndpoint[] = [
     ],
     example: `curl -H "Authorization: Bearer $DT_API_KEY" \\
   "${API_BASE}/groups/7/events?status=upcoming,active"`,
+  },
+  {
+    method: "GET",
+    path: "/v2/groups/{group_id}/points",
+    title: msg("A group's clan points"),
+    summary:
+      msg("The group's clan points board, ranked, exactly as its points leaderboard on the site shows it: current members only, manual adjustments included, and a Discord user's accounts added together when the clan combines them. Each row has its rank, points, the account it is shown under (player_id and rsn) and every account behind the total. Hidden players are left out but keep their rank, so ranks can skip a number. A group key reads its own board; a global key reads it only when the clan's board is public. Flat cost of 10; cache it for a minute."),
+    auth: true,
+    params: [
+      { name: "period", default: "all", description: "`all`, `month`, `week`, `day`, a month `YYYYMM`, a day `YYYYMMDD`, an ISO week `YYYYwWW`, or `season:<id>`." },
+      { name: "limit", default: "100", description: "Rows per page. Maximum 500." },
+      { name: "page", default: "1", description: "Which page. `pages` and `total` say how many there are." },
+      { name: "player", description: "An RSN or player id. Returns only that player's row as `entry` (null when they have no points in the period)." },
+    ],
+    example: `curl -H "Authorization: Bearer $DT_API_KEY" \\
+  "${API_BASE}/groups/7/points?period=all&limit=500"`,
   },
 ];
 

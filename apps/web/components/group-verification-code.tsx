@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Plugin verification code (web141a), shown on the Roles & access tab.
+ * Plugin verification code (web141a), shown on the Ownership & access tab.
  *
  * The code is the second factor for managing a group from the RuneLite plugin,
  * where nobody is signed in with Discord. It is shown exactly once: on reveal,

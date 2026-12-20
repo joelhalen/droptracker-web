@@ -14,7 +14,7 @@ import { revalidatePath, revalidateTag } from "next/cache";
 import { ZodError } from "zod";
 import type { SiteAdmin, SitePageDetail, SitePageSummary } from "@droptracker/api-types";
 import { api, ApiError } from "@/lib/api";
-import { canAdminGroup, getUser } from "@/lib/auth";
+import { getUser, hasGroupPermission } from "@/lib/auth";
 import { hasEntitlement } from "@/lib/entitlements";
 import type { Translator } from "@/lib/i18n";
 import { getT } from "@/lib/i18n/server";
@@ -34,7 +34,7 @@ function errorText(err: unknown, t: Translator): string {
 async function guard(groupId: number, needEntitlement: boolean): Promise<string | null> {
   const user = await getUser();
   const t = await getT();
-  if (!user || !canAdminGroup(user, groupId)) {
+  if (!user || !hasGroupPermission(user, groupId, "branding.edit")) {
     return t("Forbidden: you do not administer this group.");
   }
   if (needEntitlement && !user.is_superadmin) {

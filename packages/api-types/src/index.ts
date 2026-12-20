@@ -978,6 +978,11 @@ export const ItemDetailSchema = z.object({
   lifetime: ItemLifetimeStatsSchema.nullable(),
   month: ItemMonthStatsSchema.nullable(),
   top_receivers: z.array(ItemTopReceiverSchema),
+  /**
+   * How `top_receivers` is ranked: by GP, or (zero-value items such as pets) by
+   * times obtained, where `quantity` is that count. Absent = value.
+   */
+  top_receivers_by: z.enum(["value", "count"]).optional(),
   stats_status: z.enum(["ready", "building"]),
   recent_drops: z.array(ItemRecentDropSchema),
   sources: z.object({
@@ -1166,6 +1171,10 @@ export const MeSchema = z.object({
          * OR a granted event-manager) without necessarily being a group admin.
          * Drives canManageEvents; a pure manager has role "member" + this true. */
         can_manage_events: z.boolean().default(false),
+        /** suggestion #275: the group permissions the user holds here (the
+         * whole catalog for admins). Drives which admin tabs and pages show;
+         * the backend checks every request itself. */
+        permissions: z.array(z.string()).optional(),
         /** web86a: the group's single owner. Three-valued on purpose —
          * `undefined` means the viewer doesn't administer this group and isn't
          * told; `null` means the group genuinely has NO owner (the migration
@@ -1274,6 +1283,13 @@ export const AccountSettingsSchema = z.object({
   dm_delivery_issue: z.boolean().default(false),
   /** Resolved user-level entitlements (read-only; drives the DM section gate). */
   supporter_entitlements: UserEntitlementsSchema.optional(),
+  /**
+   * The account picked as "main" (used for the Discord nickname and voice
+   * time points), or null for automatic. Set via PUT /me/main-account.
+   */
+  main_player_id: z.number().int().nullable().optional(),
+  /** Whether the main-account picker is shown (behind a rollout switch). */
+  main_account_available: z.boolean().optional(),
   players: z.array(SettingsPlayerSchema).default([]),
 });
 export type AccountSettings = z.infer<typeof AccountSettingsSchema>;
@@ -1281,6 +1297,8 @@ export type AccountSettings = z.infer<typeof AccountSettingsSchema>;
 export const AccountSettingsPatchSchema = AccountSettingsSchema.omit({
   players: true,
   supporter_entitlements: true,
+  main_player_id: true,
+  main_account_available: true,
 }).partial();
 export type AccountSettingsPatch = z.infer<typeof AccountSettingsPatchSchema>;
 
@@ -3746,6 +3764,10 @@ export const ApiKeySchema = z.object({
   /** The group already reviews what this key sends: no manual-submission
    *  review for that group, plugin-level trust on its events. */
   submit_preapproved: z.boolean().default(false),
+  /** May add/remove the group's clan points via
+   *  POST /v2/groups/{id}/points/adjustments (ticket #591). Group keys only,
+   *  granted at mint; defaulted for older backends. */
+  can_adjust_points: z.boolean().default(false),
   /** Present on the mint response ONLY, and never again. */
   token: z.string().optional(),
   warning: z.string().optional(),
@@ -3900,6 +3922,28 @@ export const DiscordRelayLogSchema = z.object({
 });
 export type DiscordRelayLog = z.infer<typeof DiscordRelayLogSchema>;
 
+/** One endpoint's share of a usage window: how often, what it cost, how slow.
+ *  `duration_ms` excludes long-polls (relay_messages), whose wait is `held_ms`. */
+export const ApiEndpointStatSchema = z.object({
+  requests: z.number().int().default(0),
+  cost: z.number().int().default(0),
+  duration_ms: z.number().int().default(0),
+  avg_ms: z.number().optional(),
+});
+export type ApiEndpointStat = z.infer<typeof ApiEndpointStatSchema>;
+
+/** One hour (or minute) of platform or key traffic. */
+export const ApiUsagePointSchema = z.object({
+  hour: z.number().int().optional(),
+  minute: z.number().int().optional(),
+  requests: z.number().int().default(0),
+  cost: z.number().int().default(0),
+  duration_ms: z.number().int().default(0),
+  errors: z.number().int().default(0),
+  limited: z.number().int().default(0),
+});
+export type ApiUsagePoint = z.infer<typeof ApiUsagePointSchema>;
+
 /** One key's spend over the usage window. */
 export const ApiKeyUsageSchema = z.object({
   key_id: z.number().int(),
@@ -3917,8 +3961,52 @@ export const ApiKeyUsageSchema = z.object({
   owner_type: z.enum(ApiKeyScopes).optional(),
   group_id: z.number().int().nullable().optional(),
   owner_user_id: z.number().int().nullable().optional(),
+  // Usage detail (ticket #574 follow-up). All optional so an older backend
+  // still parses.
+  held_ms: z.number().int().default(0),
+  owner_id: z.number().int().nullable().optional(),
+  owner_name: z.string().nullable().optional(),
+  state: z.enum(ApiKeyStates).optional(),
+  error_rate: z.number().optional(),
+  cost_share: z.number().default(0),
+  time_share: z.number().default(0),
+  codes: z.record(z.string(), z.number()).default({}),
+  sections: z.record(z.string(), z.number()).default({}),
+  top_endpoints: z
+    .object({ endpoint: z.string() })
+    .merge(ApiEndpointStatSchema)
+    .array()
+    .default([]),
 });
 export type ApiKeyUsage = z.infer<typeof ApiKeyUsageSchema>;
+
+/** A group's (or user's) keys summed: key-hopping does not hide spend. */
+export const ApiOwnerUsageSchema = z.object({
+  owner_type: z.enum(ApiKeyScopes).nullable(),
+  owner_id: z.number().int().nullable(),
+  owner_name: z.string().nullable().optional(),
+  key_ids: z.number().int().array().default([]),
+  requests: z.number().int().default(0),
+  cost: z.number().int().default(0),
+  duration_ms: z.number().int().default(0),
+  errors: z.number().int().default(0),
+  limited: z.number().int().default(0),
+  slow: z.number().int().default(0),
+  avg_ms: z.number().optional(),
+  cost_share: z.number().default(0),
+  time_share: z.number().default(0),
+  endpoints: z.record(z.string(), z.number()).default({}),
+});
+export type ApiOwnerUsage = z.infer<typeof ApiOwnerUsageSchema>;
+
+/** A key named by unauthenticated calls — typically revoked but still calling. */
+export const ApiUnauthKeySchema = z.object({
+  key_id: z.number().int(),
+  count: z.number().int(),
+  label: z.string().nullable().optional(),
+  state: z.string(),
+});
+export type ApiUnauthKey = z.infer<typeof ApiUnauthKeySchema>;
 
 export const ApiUsageWindowSchema = z.object({
   /** False when Redis is unreachable — the dashboard says so rather than
@@ -3929,8 +4017,66 @@ export const ApiUsageWindowSchema = z.object({
   endpoints: z.record(z.string(), z.number()).default({}),
   statuses: z.record(z.string(), z.number()).default({}),
   keys: ApiKeyUsageSchema.array().default([]),
+  endpoint_stats: z.record(z.string(), ApiEndpointStatSchema).default({}),
+  codes: z.record(z.string(), z.number()).default({}),
+  sections: z.record(z.string(), z.number()).default({}),
+  series: ApiUsagePointSchema.array().default([]),
+  minutes: ApiUsagePointSchema.array().default([]),
+  unauthenticated: z.record(z.string(), z.number()).default({}),
+  owners: ApiOwnerUsageSchema.array().default([]),
+  unauthenticated_keys: ApiUnauthKeySchema.array().default([]),
 });
 export type ApiUsageWindow = z.infer<typeof ApiUsageWindowSchema>;
+
+/** One failed Data API request. Never carries the token; `key_id` is the key
+ *  the token claimed when the request was refused at authentication. */
+export const ApiFailureSchema = z.object({
+  ts: z.number().int(),
+  key_id: z.number().int().nullable().optional(),
+  label: z.string().nullable().optional(),
+  authenticated: z.boolean().default(false),
+  auth_reason: z.string().nullable().optional(),
+  method: z.string().default("GET"),
+  path: z.string().default(""),
+  query: z.string().nullable().optional(),
+  endpoint: z.string().nullable().optional(),
+  status: z.number().int(),
+  error: z.string().nullable().optional(),
+  detail: z.string().nullable().optional(),
+  ms: z.number().default(0),
+  user_agent: z.string().nullable().optional(),
+});
+export type ApiFailure = z.infer<typeof ApiFailureSchema>;
+
+export const ApiFailuresSchema = z.object({ failures: ApiFailureSchema.array().default([]) });
+
+/** Effective limits: per-key override, else the tier's value. */
+export const ApiKeyLimitsSchema = z.object({
+  requests_per_min: z.number().int(),
+  cost_units_per_min: z.number().int(),
+  requests_per_day: z.number().int(),
+  max_concurrency: z.number().int(),
+});
+
+/** One key in full, for /admin/api-keys/[id]. */
+export const ApiKeyUsageDetailSchema = z.object({
+  available: z.boolean(),
+  hours: z.number().int(),
+  key: ApiKeySchema.extend({
+    owner_id: z.number().int().nullable().optional(),
+    owner_name: z.string().nullable().optional(),
+    limits: ApiKeyLimitsSchema.partial().nullable().optional(),
+  }),
+  totals: z.record(z.string(), z.number()).default({}),
+  series: ApiUsagePointSchema.array().default([]),
+  endpoints: z.record(z.string(), ApiEndpointStatSchema).default({}),
+  sections: z.record(z.string(), z.number()).default({}),
+  statuses: z.record(z.string(), z.number()).default({}),
+  codes: z.record(z.string(), z.number()).default({}),
+  failures: ApiFailureSchema.array().default([]),
+  owner_keys: ApiKeySchema.array().default([]),
+});
+export type ApiKeyUsageDetail = z.infer<typeof ApiKeyUsageDetailSchema>;
 
 /** The payload of a claimed one-time key link. Shown once, never refetchable. */
 export const ApiKeyRevealResultSchema = z.object({
@@ -4115,6 +4261,12 @@ export const EventTaskSchema = z.object({
   visibility: z.enum(EVENT_TASK_VISIBILITIES).default("public"),
   /** Board-game tier (web44a); null on tasks that never set one. */
   difficulty: z.enum(EVENT_TASK_DIFFICULTIES).nullable().optional(),
+  /** web187a: the key of the event tab this task shows under (EventSummary
+   * `task_tabs`); null, or a key the event no longer has, shows under "Other". */
+  tab: z.string().nullable().optional(),
+  /** web188a: parked in the board designers' holding area. Still the
+   * event's task, but a board-game difficulty tile never draws it. */
+  set_aside: z.boolean().optional(),
   /** JSON string: any_of/assembly/point_collection item lists etc. */
   config: z.string().nullable().optional(),
   /** SOTW/BOTW race task (web105a): managed by the event's Competition
@@ -5655,6 +5807,27 @@ export const EventScheduleStateSchema = z.object({
 });
 export type EventScheduleState = z.infer<typeof EventScheduleStateSchema>;
 
+/** web187a: an event's tasks split into named tabs (Easy / Medium / Hard, or
+ * "Raids", "Bonus"…). Kept while switched off, so the names survive. */
+export const EventTaskTabSchema = z.object({ key: z.string(), label: z.string() });
+export type EventTaskTab = z.infer<typeof EventTaskTabSchema>;
+export const EventTaskTabsSchema = z.object({
+  enabled: z.boolean().default(false),
+  tabs: z.array(EventTaskTabSchema).default([]),
+});
+export type EventTaskTabs = z.infer<typeof EventTaskTabsSchema>;
+export const EVENT_TASK_TAB_LIMITS = { maxTabs: 12, labelMax: 40 } as const;
+/** PATCH /events/{id} `task_tabs`: either key alone; tabs without a key get one
+ * from their label server-side, and a sent key keeps tasks through a rename. */
+export const EventTaskTabsPatchSchema = z.object({
+  enabled: z.boolean().optional(),
+  tabs: z
+    .array(z.object({ key: z.string().max(24).optional(), label: z.string().trim().min(1).max(40) }))
+    .max(12)
+    .optional(),
+});
+export type EventTaskTabsPatch = z.infer<typeof EventTaskTabsPatchSchema>;
+
 export const EventSummarySchema = z.object({
   id: z.number().int(),
   group_id: z.number().int().nullable(),
@@ -5679,6 +5852,8 @@ export const EventSummarySchema = z.object({
    * must not fail every event list it appears in. */
   kind: z.enum(EVENT_KINDS).catch("standard"),
   formation_mode: z.enum(EVENT_FORMATION_MODES).default("admin_assign"),
+  /** web187a: task tabs; absent on older payloads (= off). */
+  task_tabs: EventTaskTabsSchema.catch({ enabled: false, tabs: [] }).optional(),
   /** Event-level force: all completions queue for admin review. */
   requires_confirmation: z.boolean().default(false),
   submission_policy: z.enum(EVENT_SUBMISSION_POLICIES).default("all"),
@@ -6582,6 +6757,8 @@ export const EventTaskInputSchema = z.object({
   visibility: z.enum(EVENT_TASK_VISIBILITIES).optional(),
   /** Board-game tier (web44a): tags the task into difficulty-tile roll pools. */
   difficulty: z.enum(EVENT_TASK_DIFFICULTIES).nullable().optional(),
+  /** web187a: the event tab the task shows under (a key from task_tabs). */
+  tab: z.string().max(24).nullable().optional(),
   /** JSON string: any_of/assembly/point_collection item lists, and per-type
    * keys the backend validator whitelists — e.g. loot_value's `min_value`
    * (drops under it still count but skip review) and `min_value_strict`. */
@@ -6601,6 +6778,10 @@ export const EventTaskPatchSchema = z.object({
   visibility: z.enum(EVENT_TASK_VISIBILITIES).optional(),
   /** Board-game tier (web44a); explicit null clears it. */
   difficulty: z.enum(EVENT_TASK_DIFFICULTIES).nullable().optional(),
+  /** web187a: the event tab; explicit null takes it out of every tab. */
+  tab: z.string().max(24).nullable().optional(),
+  /** web188a: move the task in or out of the designers' holding area. */
+  set_aside: z.boolean().optional(),
   /** JSON string — replaces the item-list / source-NPC config (revalidated
    * server-side). Explicit null switches an item_collection back to
    * single-item semantics; absent ⇒ unchanged. */
@@ -6745,6 +6926,9 @@ export const EventMessageConfigSchema = z.object({
     show_tasks: z.boolean(),
     /** Post the event lootboard (loot, KC and EHE per player) under the board. */
     lootboard: z.boolean().default(true),
+    /** Attach the board picture (bingo grid, board-game map, SOTW/BOTW
+     * standings table) to the live board and the start/end posts. */
+    board_image: z.boolean().default(true),
   }),
 });
 export type EventMessageConfig = z.infer<typeof EventMessageConfigSchema>;
@@ -7107,6 +7291,9 @@ export const EventMetaEntrySchema = z.object({
   /** NPC search only (web105a): the WOM hiscores boss slug, or null when the
    * boss isn't on the hiscores (a botw race stays plugin-only for it). */
   wom_metric: z.string().nullable().optional(),
+  /** NPC search only: a one-line note on what this NPC counts for, where that
+   * isn't obvious (Doom of Mokhaiotl's kill count, its per-level rows). */
+  hint: z.string().nullable().optional(),
 });
 export type EventMetaEntry = z.infer<typeof EventMetaEntrySchema>;
 
@@ -9251,6 +9438,8 @@ export * from "./group-config";
 export * from "./member-messages";
 export * from "./entitlements";
 export * from "./tier-flair";
+export * from "./platform-infra";
+export * from "./lootboard-seasons";
 
 // Group mini-sites (sites-v1)
 export * from "./sites";
@@ -9281,3 +9470,6 @@ export * from "./pvp";
 export * from "./group-stats";
 export * from "./recap-design";
 export * from "./plugin-registration";
+export * from "./group-roles";
+export * from "./guildtracker";
+export * from "./event-task-io";

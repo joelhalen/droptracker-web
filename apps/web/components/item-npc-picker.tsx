@@ -644,7 +644,14 @@ export function ItemNpcPicker({
                     }`}
                   >
                     <EntityIcon kind={kind} id={r.id} />
-                    <span className="min-w-0 flex-1 truncate">{r.name}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate">{r.name}</span>
+                      {r.hint && (
+                        <span className="text-osrs-parchment-dark/60 block truncate text-xs">
+                          {t(r.hint)}
+                        </span>
+                      )}
+                    </span>
                     <span
                       className={`shrink-0 text-xs ${
                         isSelected

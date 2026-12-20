@@ -2,7 +2,7 @@
 
 import type { Route } from "next";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState, useTransition, useEffect } from "react";
 import type { EventParticipant } from "@droptracker/api-types";
 import {
@@ -73,9 +73,11 @@ import { EventParticipantsPanel } from "@/components/event-participants-panel";
 import { EventClanRosterLimits } from "@/components/event-clan-roster-limits";
 import { formatProgressValue, taskThreshold } from "@/components/event-task-progress";
 import { EventSignupTools } from "@/components/event-signup-tools";
+import { EventTaskTabsEditor } from "@/components/event-task-tabs-editor";
 import { EventTaskFormWithAi } from "@/components/event-task-form-ai";
 import { EventTaskLibraryPicker } from "@/components/event-task-library-picker";
 import { EventTaskGenerator } from "@/components/event-task-generator";
+import { EventTaskExportButton, EventTaskImportPanel } from "@/components/event-task-import";
 import { TaskRequirementsDisclosure } from "@/components/task-requirements";
 import {
   EMPTY_TASK_FILTER,
@@ -93,6 +95,19 @@ import { boardTileTags } from "@/lib/board-tasks";
 import type { BoardLayoutSummary, BoardPinRequest } from "@/lib/board-tasks";
 import { intlLocale, msg, rich } from "@/lib/i18n";
 import { useT } from "@/lib/i18n/areas/events";
+import {
+  EVENT_SETTINGS,
+  MANAGER_TABS,
+  SETTING_HASH_PREFIX,
+  isManagerTab,
+  managerTabLabel,
+  settingIdFromHash,
+  visibleManagerTabs,
+  type EventSearchContext,
+  type EventSettingDef,
+  type ManagerTab,
+} from "@/lib/event-settings-search";
+import { EventSettingsSearch, revealSetting } from "@/components/event-settings-search";
 
 const field =
   "border-osrs-bronze/40 bg-osrs-brown-dark/40 focus:border-osrs-gold rounded border px-3 py-2 text-sm outline-none";
@@ -138,22 +153,9 @@ function StatusChip({ status }: { status: EventDetail["status"] }) {
   );
 }
 
-/** The manager's tabbed sections (web48a UX pass): everything that used to be
- * one endless scroll — including the Discord settings that lived on their own
- * page — now sits behind one tab bar under the always-visible header. */
-const MANAGER_TABS = [
-  { key: "general", label: msg("General") },
-  { key: "competition", label: msg("Competition") },
-  { key: "tasks", label: msg("Tasks") },
-  { key: "teams", label: msg("Teams") },
-  { key: "board", label: msg("Board") },
-  { key: "prizes", label: msg("Prize Pot") },
-  { key: "points", label: msg("Clan Points") },
-  { key: "discord", label: msg("Discord") },
-  { key: "review", label: msg("Review") },
-  { key: "audit", label: msg("Audit") },
-] as const;
-type ManagerTab = (typeof MANAGER_TABS)[number]["key"];
+/* The manager's tabbed sections (web48a UX pass) — MANAGER_TABS, which of
+ * them this event shows and their labels — live in lib/event-settings-search.ts
+ * beside the settings search index that points into them. */
 
 /** Maps a readiness blocker's `target` to the manager tab that fixes it, so
  * the "Fix →" link jumps straight there. */
@@ -268,9 +270,12 @@ function ReadinessPanel({
 export function EventManager({
   groupId,
   event: initialEvent,
+  siteHref = null,
 }: {
   groupId: number | null;
   event: EventDetail;
+  /** The event's site settings (web186a); null hides the link. */
+  siteHref?: string | null;
 }) {
   const t = useT();
   const [event, setEvent] = useState(initialEvent);
@@ -284,6 +289,16 @@ export function EventManager({
   const [boardLayout, setBoardLayout] = useState<BoardLayoutSummary | null>(null);
   const [pinRequest, setPinRequest] = useState<BoardPinRequest | null>(null);
   const [newTaskSlot, setNewTaskSlot] = useState<number | null>(null);
+  // web187a: tasks per tab for the tab editor ("" = no tab, or a removed one).
+  const taskCountByTab = useMemo(() => {
+    const keys = new Set((event.task_tabs?.tabs ?? []).map((tab) => tab.key));
+    const counts = new Map<string, number>();
+    for (const task of tasks) {
+      const k = task.tab && keys.has(task.tab) ? task.tab : "";
+      counts.set(k, (counts.get(k) ?? 0) + 1);
+    }
+    return counts;
+  }, [tasks, event.task_tabs]);
   const slotTags = useMemo(
     () =>
       boardLayout?.kind === "board"
@@ -303,9 +318,16 @@ export function EventManager({
   // read as "open sign-ups" and started a month-long event a month early.
   const [confirmingStartNow, setConfirmingStartNow] = useState(false);
   const scheduledDraft = event.status === "draft" && event.starts_at != null;
-  const [tab, setTab] = useState<ManagerTab>(
-    isCompetitionKind(initialEvent.kind) ? "competition" : "tasks",
-  );
+  // ?tab= picks the opening tab (a link to a setting, or a reload after a
+  // switch); anything this event doesn't show falls back to the default.
+  const searchParams = useSearchParams();
+  const [tab, setTab] = useState<ManagerTab>(() => {
+    const asked = searchParams.get("tab");
+    if (isManagerTab(asked) && visibleManagerTabs({ kind: initialEvent.kind, groupId }).includes(asked)) {
+      return asked;
+    }
+    return isCompetitionKind(initialEvent.kind) ? "competition" : "tasks";
+  });
   // SOTW/BOTW (web105a): the Competition tab's buffered settings.
   const [competitionInput, setCompetitionInput] = useState<EventCompetitionInput>(() =>
     competitionBlockToInput(initialEvent.competition),
@@ -321,11 +343,20 @@ export function EventManager({
   // Names this event in the group admin breadcrumb (no-op in the /admin shell).
   useDetailCrumb(event.name);
 
-  const selectTab = (next: ManagerTab) => {
-    if (next === tab) return;
-    if (tab === "discord" && !confirmDiscard(discordDirty, t(DISCORD_TAB_LEAVE_MESSAGE))) return;
-    if (tab === "general" && !confirmDiscard(generalDirty, t(GENERAL_TAB_LEAVE_MESSAGE))) return;
-    setTab(next);
+  /** Switches tab (asking first when the one being left has unsaved edits);
+   * false when the admin chose to stay. Keeps ?tab= in the address so a
+   * reload or a copied link opens the same tab. */
+  const selectTab = (next: ManagerTab, hash = ""): boolean => {
+    if (next !== tab) {
+      if (tab === "discord" && !confirmDiscard(discordDirty, t(DISCORD_TAB_LEAVE_MESSAGE))) return false;
+      if (tab === "general" && !confirmDiscard(generalDirty, t(GENERAL_TAB_LEAVE_MESSAGE))) return false;
+      setTab(next);
+    }
+    const url = new URL(window.location.href);
+    url.searchParams.set("tab", next);
+    url.hash = hash;
+    window.history.replaceState(null, "", url);
+    return true;
   };
 
   const applyDetail = (detail: EventDetail) => {
@@ -525,6 +556,8 @@ export function EventManager({
   const [libraryOpen, setLibraryOpen] = useState(false);
   /** "Fill for me" task generator panel. */
   const [generatorOpen, setGeneratorOpen] = useState(false);
+  /** Spreadsheet import panel. */
+  const [importOpen, setImportOpen] = useState(false);
   const [teamName, setTeamName] = useState("");
   const [teamGroupId, setTeamGroupId] = useState<number | "">("");
   const [participants, setParticipants] = useState<EventParticipant[]>([]);
@@ -562,6 +595,46 @@ export function EventManager({
   // its teams like any team event.
   const solo = event.formation_mode === "solo";
   const individualRace = isCompetitionKind(event.kind) && !isTeamRace(event.competition);
+
+  // Settings search (Ctrl/Cmd+K or "/"): what the index needs to know, and
+  // how a picked entry is brought into view.
+  const searchContext: EventSearchContext = {
+    kind: event.kind,
+    status: event.status,
+    groupId,
+    solo,
+    individualRace,
+    siteHref,
+  };
+  const pickSetting = (entry: Pick<EventSettingDef, "id" | "tab" | "reveal" | "kind" | "action">) => {
+    const hash = entry.kind === "tab" ? "" : `${SETTING_HASH_PREFIX}${entry.id}`;
+    if (entry.tab != null) {
+      if (!selectTab(entry.tab, hash)) return;
+    } else {
+      window.history.replaceState(null, "", hash || window.location.pathname + window.location.search);
+    }
+    // Task panels open in place of their toolbar button.
+    if (entry.action) {
+      setGeneratorOpen(entry.action === "task-generator");
+      setImportOpen(entry.action === "task-import");
+      setLibraryOpen(entry.action === "task-library");
+      setTaskFormFor(entry.action === "task-new" ? -1 : null);
+    }
+    void revealSetting(entry);
+  };
+  // A link carrying #setting-<id> (copied after a jump) lands on that setting.
+  useEffect(() => {
+    const id = settingIdFromHash(window.location.hash);
+    const def = id ? EVENT_SETTINGS.find((d) => d.id === id) : null;
+    if (!def) return;
+    if (def.tab && def.tab !== tab) {
+      if (!visibleManagerTabs({ kind: event.kind, groupId }).includes(def.tab)) return;
+      setTab(def.tab);
+    }
+    void revealSetting(def);
+    // Once, on arrival.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   /** web68a: an ended event is a frozen record — task/team structure locks
    * (the backend 409s `event_past`; this mirrors it client-side). */
   const structuralFrozen = event.status === "past";
@@ -752,7 +825,10 @@ export function EventManager({
   };
 
   return (
-    <div className="space-y-10">
+    // The manager sets its own width (the pages no longer cap it): the Board
+    // tab spreads out so the board and its task palette both have room,
+    // every other tab keeps the readable form column.
+    <div className={`space-y-10 ${tab === "board" ? "max-w-7xl" : "max-w-3xl"}`}>
         <div className="space-y-3">
           <div className="flex items-center justify-between">
             <div>
@@ -808,6 +884,7 @@ export function EventManager({
                 </Link>
               )}
               <button
+                data-setting="edit-details"
                 onClick={() => selectTab("general")}
                 className="text-osrs-parchment-dark/70 hover:text-osrs-gold-bright text-sm"
                 title={t("Name, dates, sign-ups, review rules and privacy")}
@@ -821,6 +898,15 @@ export function EventManager({
                   title={t("Who's actually putting time into this event's bosses — and who has gone quiet")}
                 >
                   {t("Effort report")}
+                </Link>
+              )}
+              {siteHref && (
+                <Link
+                  href={siteHref as Route}
+                  className="text-osrs-parchment-dark/70 hover:text-osrs-gold-bright text-sm"
+                  title={t("Give this event its own address with a page you design")}
+                >
+                  {t("Event site")}
                 </Link>
               )}
               <Link
@@ -894,6 +980,7 @@ export function EventManager({
               {event.status === "draft" && (
                 <>
                   <button
+                    data-setting="check-readiness"
                     onClick={onCheckReadiness}
                     disabled={pending}
                     className="border-osrs-bronze/40 text-osrs-parchment-dark/80 hover:text-osrs-gold-bright hover:border-osrs-gold/40 rounded border px-3 py-1.5 text-sm font-medium disabled:opacity-50"
@@ -928,6 +1015,7 @@ export function EventManager({
                       </>
                     ) : (
                       <button
+                        data-setting="activate-event"
                         onClick={() => setConfirmingStartNow(true)}
                         disabled={pending}
                         className="border-osrs-bronze/40 text-osrs-parchment-dark/80 hover:text-osrs-gold-bright hover:border-osrs-gold/40 rounded border px-3 py-1.5 text-sm font-medium disabled:opacity-50"
@@ -937,7 +1025,13 @@ export function EventManager({
                       </button>
                     )
                   ) : (
-                    <Button variant="primary" size="sm" onClick={() => onActivate()} disabled={pending}>
+                    <Button
+                      data-setting="activate-event"
+                      variant="primary"
+                      size="sm"
+                      onClick={() => onActivate()}
+                      disabled={pending}
+                    >
                       {pending ? t("Activating…") : t("Activate")}
                     </Button>
                   )}
@@ -966,6 +1060,7 @@ export function EventManager({
                   </>
                 ) : (
                   <button
+                    data-setting="end-event"
                     onClick={() => setConfirmingEnd(true)}
                     disabled={pending}
                     className="border-osrs-red/50 text-osrs-red hover:bg-osrs-red/10 rounded border px-3 py-1.5 text-sm font-medium disabled:opacity-50"
@@ -990,7 +1085,7 @@ export function EventManager({
           {/* Save the event's structure for re-use ("Saving/Rerunning Events").
               Conquest can't be templated yet (backend 422s). */}
           {event.kind !== "conquest" && (
-            <div className="flex justify-end">
+            <div data-setting="save-template" className="flex justify-end">
               <EventTemplateSaver groupId={groupId} eventId={event.id} eventName={event.name} />
             </div>
           )}
@@ -1008,6 +1103,7 @@ export function EventManager({
             </div>
             <button
               type="button"
+              data-setting="delete-event"
               onClick={() => setDeleteConfirm("")}
               disabled={pending || event.status === "active"}
               title={
@@ -1088,30 +1184,21 @@ export function EventManager({
       {/* Tabbed sections (web48a): one bar instead of an endless scroll.
           t61: captioned and set on its own tinted strip so this bar can never
           be mistaken for the group-dashboard nav further up the page. */}
-      <div className="bg-osrs-brown-dark/30 rounded-t-lg px-2 pt-1.5">
-        <p className="text-osrs-parchment-dark/50 px-1 text-[11px] font-semibold uppercase tracking-wide">
-          {t("Event settings")}
-        </p>
+      <div data-setting-tabs className="bg-osrs-brown-dark/30 scroll-mt-20 rounded-t-lg px-2 pt-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-1 pb-1">
+          <p className="text-osrs-parchment-dark/50 text-[11px] font-semibold uppercase tracking-wide">
+            {t("Event settings")}
+          </p>
+          {/* Find a setting by name (Ctrl/Cmd+K or "/"). */}
+          <EventSettingsSearch eventId={event.id} context={searchContext} onPick={pickSetting} />
+        </div>
         <div
           className="border-osrs-bronze/25 flex flex-wrap gap-1 border-b pb-px"
           role="tablist"
           aria-label={t("Event settings sections")}
         >
-          {MANAGER_TABS.filter(
-            // Loot Sweep has no designable board (its board is auto-built from
-            // the set tasks) — hide the bingo/board designer tab for it.
-            // Competition kinds (web105a) have no Tasks/Teams/Board at all
-            // (the race is the task; the roster is automatic); every other
-            // kind hides the Competition tab instead.
-            (t) =>
-              !(t.key === "board" && event.kind === "loot_sweep") &&
-              // Clan points are paid into a clan's own points — a global
-              // event (no group) has no clan to pay.
-              !(t.key === "points" && groupId == null) &&
-              (isCompetitionKind(event.kind)
-                ? !["tasks", "board"].includes(t.key)
-                : t.key !== "competition"),
-          ).map((tabDef) => (
+          {/* Which tabs this event has: lib/event-settings-search.ts. */}
+          {MANAGER_TABS.filter((tabDef) => visibleManagerTabs({ kind: event.kind, groupId }).includes(tabDef.key)).map((tabDef) => (
             <button
               key={tabDef.key}
               type="button"
@@ -1124,13 +1211,7 @@ export function EventManager({
                   : "text-osrs-parchment-dark/60 hover:text-osrs-gold-bright"
               }`}
             >
-              {tabDef.key === "board" && event.kind === "board_game"
-                ? t("Game board")
-                : tabDef.key === "board" && event.kind === "conquest"
-                  ? t("Map")
-                : tabDef.key === "teams" && (individualRace || solo)
-                  ? t("Participants")
-                  : t(tabDef.label)}
+              {t(managerTabLabel(tabDef.key, searchContext))}
               {/* Unsaved-work marker, so a switched-away Discord draft is
                   visible from any tab. */}
               {((tabDef.key === "discord" && discordDirty) || (tabDef.key === "general" && generalDirty)) && (
@@ -1144,7 +1225,7 @@ export function EventManager({
       </div>
 
       {/* General setup: name, dates, sign-ups, review rules, privacy. */}
-      <section className={tab === "general" ? "" : "hidden"}>
+      <section data-setting-tab="general" className={tab === "general" ? "" : "hidden"}>
         <EventGeneralSetup
           groupId={groupId}
           event={event}
@@ -1156,7 +1237,7 @@ export function EventManager({
 
       {/* Competition (sotw/botw, web105a) */}
       {isCompetitionKind(event.kind) && (
-        <section className={tab === "competition" ? "" : "hidden"}>
+        <section data-setting-tab="competition" className={tab === "competition" ? "" : "hidden"}>
           <div className="mb-4 flex items-center justify-between">
             <h3 className="heading-rule text-osrs-gold pb-1 text-lg font-semibold">
               {t("Competition")}
@@ -1224,7 +1305,7 @@ export function EventManager({
       )}
 
       {/* Tasks */}
-      <section className={tab === "tasks" ? "" : "hidden"}>
+      <section data-setting-tab="tasks" className={tab === "tasks" ? "" : "hidden"}>
         <div className="mb-4 flex items-center justify-between">
           <h3 className="heading-rule text-osrs-gold pb-1 text-lg font-semibold">{t("Tasks")}</h3>
           <span className="flex items-center gap-2">
@@ -1239,6 +1320,7 @@ export function EventManager({
                 onClick={() => {
                   setGeneratorOpen(true);
                   setLibraryOpen(false);
+                  setImportOpen(false);
                   setTaskFormFor(null);
                 }}
                 className="border-osrs-gold/50 text-osrs-gold hover:border-osrs-gold hover:text-osrs-gold-bright rounded border px-3 py-1.5 text-sm font-medium"
@@ -1247,11 +1329,35 @@ export function EventManager({
                 {t("Fill for me")}
               </button>
             )}
+            {!importOpen && !structuralFrozen && !isCompetitionKind(event.kind) && (
+              <button
+                onClick={() => {
+                  setImportOpen(true);
+                  setLibraryOpen(false);
+                  setGeneratorOpen(false);
+                  setTaskFormFor(null);
+                }}
+                className="border-osrs-bronze/40 text-osrs-parchment-dark/80 hover:border-osrs-gold hover:text-osrs-gold-bright rounded border px-3 py-1.5 text-sm font-medium"
+                title={t("Add tasks from a spreadsheet (CSV)")}
+              >
+                {t("Import")}
+              </button>
+            )}
+            {tasks.length > 0 && !isCompetitionKind(event.kind) && (
+              <span data-setting="tasks-export" className="inline-flex">
+                <EventTaskExportButton
+                  groupId={groupId}
+                  eventId={event.id}
+                  className="border-osrs-bronze/40 text-osrs-parchment-dark/80 hover:border-osrs-gold hover:text-osrs-gold-bright rounded border px-3 py-1.5 text-sm font-medium disabled:opacity-60"
+                />
+              </span>
+            )}
             {!libraryOpen && !structuralFrozen && (
               <button
                 onClick={() => {
                   setLibraryOpen(true);
                   setGeneratorOpen(false);
+                  setImportOpen(false);
                   setTaskFormFor(null);
                 }}
                 className="border-osrs-bronze/40 text-osrs-parchment-dark/80 hover:border-osrs-gold hover:text-osrs-gold-bright rounded border px-3 py-1.5 text-sm font-medium"
@@ -1268,6 +1374,7 @@ export function EventManager({
                   setTaskFormFor(-1);
                   setLibraryOpen(false);
                   setGeneratorOpen(false);
+                  setImportOpen(false);
                 }}
               >
                 {t("New task")}
@@ -1275,8 +1382,26 @@ export function EventManager({
             )}
           </span>
         </div>
+        {/* web187a: split the public task list into tabs. A sweep shows its
+            matrix and a race its board, not the task list, so neither gets tabs. */}
+        {event.kind !== "loot_sweep" && !isCompetitionKind(event.kind) && (
+          <div data-setting="task-tabs">
+          <EventTaskTabsEditor
+            groupId={groupId}
+            eventId={event.id}
+            initial={event.task_tabs}
+            taskCountByTab={taskCountByTab}
+            onSaved={(saved) => {
+              setEvent((prev) => ({ ...prev, task_tabs: saved.task_tabs }));
+              // Tasks in a removed tab came back with no tab.
+              const tabById = new Map(saved.tasks.map((x) => [x.id, x.tab ?? null]));
+              setTasks((prev) => prev.map((x) => ({ ...x, tab: tabById.has(x.id) ? tabById.get(x.id) : x.tab })));
+            }}
+          />
+          </div>
+        )}
         {generatorOpen && (
-          <div className="mb-4">
+          <div data-setting="tasks-generator" className="mb-4">
             <EventTaskGenerator
               groupId={groupId}
               eventId={event.id}
@@ -1285,8 +1410,18 @@ export function EventManager({
             />
           </div>
         )}
+        {importOpen && (
+          <div data-setting="tasks-import" className="mb-4">
+            <EventTaskImportPanel
+              groupId={groupId}
+              eventId={event.id}
+              onImported={async () => applyDetail(await reloadGroupEvent(groupId, event.id))}
+              onClose={() => setImportOpen(false)}
+            />
+          </div>
+        )}
         {libraryOpen && (
-          <div className="mb-4">
+          <div data-setting="tasks-library" className="mb-4">
             <EventTaskLibraryPicker
               groupId={groupId}
               eventId={event.id}
@@ -1298,7 +1433,7 @@ export function EventManager({
           </div>
         )}
         {taskFormFor === -1 && (
-          <div className="mb-4">
+          <div data-setting="tasks-new" className="mb-4">
             {boardLayout?.editable && boardLayout.slots.length > 0 && (
               <label className="mb-3 flex flex-wrap items-center gap-2 text-sm">
                 <span className="text-osrs-parchment-dark/80">
@@ -1334,6 +1469,7 @@ export function EventManager({
               liveEvent={liveTaskEvent}
               eventTasks={tasks}
               repeatAllowed={(event.kind ?? "standard") === "standard"}
+              taskTabs={event.task_tabs?.tabs}
               onSaved={(t) => {
                 setTasks((prev) => [...prev, t]);
                 setTaskFormFor(null);
@@ -1371,6 +1507,7 @@ export function EventManager({
                     liveEvent={liveTaskEvent}
                     eventTasks={tasks}
                     repeatAllowed={(event.kind ?? "standard") === "standard"}
+                    taskTabs={event.task_tabs?.tabs}
                     onSaved={(updated) => {
                       setTasks((prev) => prev.map((x) => (x.id === task.id ? updated : x)));
                       setTaskFormFor(null);
@@ -1410,6 +1547,14 @@ export function EventManager({
                           </span>
                         ) : null;
                       })()}
+                      {(event.task_tabs?.tabs.length ?? 0) > 0 && (
+                        <span
+                          className="border-osrs-gold/30 text-osrs-gold/80 ml-2 rounded border px-1 text-[10px]"
+                          title={t("The tab this task is listed under on the event page")}
+                        >
+                          {event.task_tabs?.tabs.find((tab) => tab.key === task.tab)?.label ?? t("Other")}
+                        </span>
+                      )}
                       {task.visibility === "private" && (
                         <span
                           className="border-osrs-bronze/40 text-osrs-parchment-dark/70 ml-2 rounded border px-1 text-[10px] uppercase"
@@ -1551,8 +1696,10 @@ export function EventManager({
       {/* Progress matrix — the admin transparency view: every task × team
           rollup at a glance (same numbers the public pages render live). */}
       {tasks.length > 0 && teams.length > 0 && (
-        <section className={tab === "tasks" ? "" : "hidden"}>
-          <h3 className="heading-rule text-osrs-gold mb-4 pb-1 text-lg font-semibold">{t("Progress")}</h3>
+        <section data-setting-tab="tasks" className={tab === "tasks" ? "" : "hidden"}>
+          <h3 data-setting="tasks-progress" className="heading-rule text-osrs-gold mb-4 pb-1 text-lg font-semibold">
+            {t("Progress")}
+          </h3>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[28rem] text-sm">
               <thead>
@@ -1610,8 +1757,9 @@ export function EventManager({
 
       {/* Clan-vs-clan participant roster */}
       {isClanVsClan && (groupId != null || event.staff_hosted) && (
-        <div className={tab === "teams" ? "" : "hidden"}>
+        <div data-setting-tab="teams" className={tab === "teams" ? "" : "hidden"}>
           {event.staff_hosted && groupId == null && <EventClanRosterLimits event={event} />}
+          <div data-setting="participants-panel">
           <EventParticipantsPanel
             groupId={groupId}
             eventId={event.id}
@@ -1620,11 +1768,12 @@ export function EventManager({
             rosterMin={event.clan_roster_min ?? null}
             rosterMax={event.clan_roster_max ?? null}
           />
+          </div>
         </div>
       )}
 
       {/* Teams (an individual race's single roster shows as "Participants") */}
-      {!solo && <section className={tab === "teams" ? "" : "hidden"}>
+      {!solo && <section data-setting-tab="teams" className={tab === "teams" ? "" : "hidden"}>
         <h3 className="heading-rule text-osrs-gold mb-4 pb-1 text-lg font-semibold">
           {individualRace ? t("Participants") : t("Teams")}
         </h3>
@@ -1673,6 +1822,7 @@ export function EventManager({
           />
           <button
             type="submit"
+            data-setting="teams-add"
             disabled={pending || !teamName.trim() || structuralFrozen}
             title={structuralFrozen ? t("Event ended — teams are locked.") : undefined}
             className="bg-osrs-bronze text-osrs-parchment hover:bg-osrs-gold hover:text-osrs-brown-dark rounded px-3 py-2 text-sm font-medium disabled:opacity-50"
@@ -1685,7 +1835,10 @@ export function EventManager({
         {/* Admin scale/testing tool: bulk-fill teams with random ACTIVE
             members, balanced across teams. Never moves or removes anyone. */}
         {teams.length > 0 && (
-          <div className="border-osrs-bronze/20 bg-osrs-brown-dark/20 mb-4 rounded border border-dashed p-3">
+          <div
+            data-setting="teams-randomize"
+            className="border-osrs-bronze/20 bg-osrs-brown-dark/20 mb-4 rounded border border-dashed p-3"
+          >
             <p className="text-osrs-gold-bright text-sm font-medium">{t("Randomly populate (testing)")}</p>
             <p className="text-osrs-parchment-dark/60 mt-0.5 mb-2 text-xs">
               {t("Fills the teams above with randomly chosen active members, spread evenly. For quickly loading an event before a large-scale test.")}
@@ -1726,7 +1879,7 @@ export function EventManager({
         )}
 
         {teams.length ? (
-          <ul className="space-y-4">
+          <ul data-setting="teams-roster" className="space-y-4">
             {(() => {
               const accents = teamColorMap(teams);
               return teams.map((team) => (
@@ -1767,13 +1920,15 @@ export function EventManager({
           bingo grid for everything else (Task 20). Loot Sweep has no
           designable board — its icon board is built from the set tasks. */}
       {event.kind === "loot_sweep" ? null : event.kind === "conquest" ? (
-        <section className={tab === "board" ? "" : "hidden"}>
-          <h3 className="heading-rule text-osrs-gold mb-4 pb-1 text-lg font-semibold">{t("Map")}</h3>
+        <section data-setting-tab="board" className={tab === "board" ? "" : "hidden"}>
+          <h3 data-setting="board-designer" className="heading-rule text-osrs-gold mb-4 pb-1 text-lg font-semibold">
+            {t("Map")}
+          </h3>
           <ConquestDesigner groupId={groupId} event={event} tasks={tasks} onDetail={applyDetail} />
         </section>
       ) : event.kind === "board_game" ? (
-        <section className={tab === "board" ? "" : "hidden"}>
-          <h3 className="heading-rule text-osrs-gold mb-4 pb-1 text-lg font-semibold">
+        <section data-setting-tab="board" className={tab === "board" ? "" : "hidden"}>
+          <h3 data-setting="board-designer" className="heading-rule text-osrs-gold mb-4 pb-1 text-lg font-semibold">
             {t("Game board")}
           </h3>
           <EventBoardDesigner
@@ -1785,7 +1940,7 @@ export function EventManager({
             onLayoutChange={setBoardLayout}
             pinRequest={pinRequest}
           />
-          <div className="mt-6">
+          <div data-setting="board-team-mover" className="mt-6">
             <EventBoardTeamMover
               groupId={groupId}
               eventId={event.id}
@@ -1793,14 +1948,16 @@ export function EventManager({
             />
           </div>
           {shopEnabled && (
-            <div className="mt-6">
+            <div data-setting="board-shop" className="mt-6">
               <EventBoardShopConfig groupId={groupId} eventId={event.id} />
             </div>
           )}
         </section>
       ) : (
-        <section className={tab === "board" ? "" : "hidden"}>
-          <h3 className="heading-rule text-osrs-gold mb-4 pb-1 text-lg font-semibold">{t("Board")}</h3>
+        <section data-setting-tab="board" className={tab === "board" ? "" : "hidden"}>
+          <h3 data-setting="board-designer" className="heading-rule text-osrs-gold mb-4 pb-1 text-lg font-semibold">
+            {t("Board")}
+          </h3>
           <EventBingoDesigner
             groupId={groupId}
             event={event}
@@ -1818,7 +1975,8 @@ export function EventManager({
       )}
 
       {/* Self-service sign-ups: pool sorting + "post to Discord" */}
-      <div className={tab === "teams" ? "" : "hidden"}>
+      <div data-setting-tab="teams" className={tab === "teams" ? "" : "hidden"}>
+        <div data-setting="signups-panel">
         <EventSignupTools
           onSoloChange={async () => applyDetail(await reloadGroupEvent(groupId, event.id))}
           groupId={groupId}
@@ -1828,10 +1986,11 @@ export function EventManager({
             isClanVsClan ? acceptedParticipantIds : groupId != null ? [groupId] : []
           }
         />
+        </div>
       </div>
 
       {/* Prize pot: buy-ins, donations, distribution config (web52a). */}
-      <section className={tab === "prizes" ? "" : "hidden"}>
+      <section data-setting-tab="prizes" className={tab === "prizes" ? "" : "hidden"}>
         <h3 className="heading-rule text-osrs-gold mb-4 pb-1 text-lg font-semibold">{t("Prize Pot")}</h3>
         <PrizePotManager
           groupId={groupId}
@@ -1844,7 +2003,7 @@ export function EventManager({
       {/* Clan-point awards (web114a): this clan's payout for placement + EHE
           participation, with the live preview and award controls. */}
       {groupId != null && (
-        <section className={tab === "points" ? "" : "hidden"}>
+        <section data-setting-tab="points" className={tab === "points" ? "" : "hidden"}>
           <h3 className="heading-rule text-osrs-gold mb-4 pb-1 text-lg font-semibold">
             {t("Clan Points")}
           </h3>
@@ -1854,7 +2013,7 @@ export function EventManager({
 
       {/* Per-event Discord config, inline (web48a — used to be its own page;
           the standalone /discord route still works for old links). */}
-      <section className={tab === "discord" ? "" : "hidden"}>
+      <section data-setting-tab="discord" className={tab === "discord" ? "" : "hidden"}>
         <h3 className="heading-rule text-osrs-gold mb-4 pb-1 text-lg font-semibold">Discord</h3>
         <EventDiscordSettings
           groupId={groupId}
@@ -1866,7 +2025,8 @@ export function EventManager({
       </section>
 
       {/* Verification queue / ledger / manual awards (Task 18) */}
-      <div className={tab === "review" ? "" : "hidden"}>
+      <div data-setting-tab="review" className={tab === "review" ? "" : "hidden"}>
+        <div data-setting="review-queue">
         <EventReview
           groupId={groupId}
           eventId={event.id}
@@ -1874,10 +2034,11 @@ export function EventManager({
           teams={teams}
           eventKind={event.kind}
         />
+        </div>
       </div>
 
       {/* Full event audit log — every point + admin action, filterable (web57a) */}
-      <section className={tab === "audit" ? "" : "hidden"}>
+      <section data-setting-tab="audit" className={tab === "audit" ? "" : "hidden"}>
         <h3 className="heading-rule text-osrs-gold mb-4 pb-1 text-lg font-semibold">{t("Audit log")}</h3>
         <EventAuditLog groupId={groupId} eventId={event.id} />
       </section>

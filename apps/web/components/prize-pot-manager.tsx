@@ -58,17 +58,21 @@ function ToggleRow({
   checked,
   onChange,
   disabled = false,
+  setting,
 }: {
   label: string;
   hint?: string;
   checked: boolean;
   onChange: (v: boolean) => void;
   disabled?: boolean;
+  /** Settings-search anchor (lib/event-settings-search.ts). */
+  setting?: string;
 }) {
   return (
     <button
       type="button"
       role="switch"
+      data-setting={setting}
       aria-checked={checked}
       disabled={disabled}
       onClick={() => onChange(!checked)}
@@ -425,6 +429,7 @@ export function PrizePotManager({
 
       {/* Master toggle */}
       <ToggleRow
+        setting="prize-enable"
         label={t("Enable prize pot")}
         hint={t(
           "Track GP buy-ins & donations and advertise a running pot. Payouts are still traded in-game.",
@@ -510,7 +515,7 @@ export function PrizePotManager({
 
           {/* Config */}
           <Card>
-            <h4 className="text-osrs-gold mb-3 text-sm font-semibold">{t("Configuration")}</h4>
+            <h4 data-setting="prize-config" className="text-osrs-gold mb-3 text-sm font-semibold">{t("Configuration")}</h4>
             <div className="space-y-4">
               <label className="block">
                 <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
@@ -572,6 +577,7 @@ export function PrizePotManager({
 
               <div className="space-y-2">
                 <ToggleRow
+                  setting="prize-advertise"
                   label={t("Advertise the pot on Discord")}
                   hint={t(
                     "Show a running pot total on the standings board and start/end announcements.",
@@ -581,6 +587,7 @@ export function PrizePotManager({
                   onChange={(v) => saveConfig({ advertise: v })}
                 />
                 <ToggleRow
+                  setting="prize-contributors"
                   label={t("Show contributors publicly")}
                   hint={t("List each RSN and amount on the event page, vs. showing only the total.")}
                   checked={config.show_contributors}
@@ -588,6 +595,7 @@ export function PrizePotManager({
                   onChange={(v) => saveConfig({ show_contributors: v })}
                 />
                 <ToggleRow
+                  setting="prize-leaders-tick"
                   label={t("Let team leaders tick their own team")}
                   hint={t("Team leaders may mark their own team's buy-ins paid.")}
                   checked={config.allow_leader_mark}
@@ -595,6 +603,7 @@ export function PrizePotManager({
                   onChange={(v) => saveConfig({ allow_leader_mark: v })}
                 />
                 <ToggleRow
+                  setting="prize-only-participants"
                   label={t("Only pay members who took part")}
                   hint={t(
                     "Split a winning team's share across members with progress or tracked kills, not the whole roster.",
@@ -609,7 +618,7 @@ export function PrizePotManager({
 
           {/* Roster checklist */}
           <Card>
-            <h4 className="text-osrs-gold mb-1 text-sm font-semibold">{t("Buy-ins")}</h4>
+            <h4 data-setting="prize-buyins" className="text-osrs-gold mb-1 text-sm font-semibold">{t("Buy-ins")}</h4>
             <p className="text-osrs-parchment-dark/60 mb-3 text-xs">
               {t(
                 "Tick each participant once they've paid in. Only paid buy-ins count toward the pot.",
@@ -710,7 +719,7 @@ export function PrizePotManager({
 
           {/* Donations */}
           <Card>
-            <h4 className="text-osrs-gold mb-3 text-sm font-semibold">{t("Donations")}</h4>
+            <h4 data-setting="prize-donations" className="text-osrs-gold mb-3 text-sm font-semibold">{t("Donations")}</h4>
             <DonationAdd
               onAdd={(rsn, amount, proofKey) =>
                 withBusy("donate", async () => {
@@ -830,7 +839,7 @@ function CustomSplitEditor({
   const setAt = (i: number, v: number) =>
     setDraft((d) => d.map((n, idx) => (idx === i ? v : n)));
   return (
-    <div className="mt-2 space-y-2">
+    <div data-setting="prize-split" className="mt-2 space-y-2">
       <span className="text-osrs-parchment-dark/70 block text-xs">{t("Split by place (%)")}</span>
       <div className="flex flex-wrap items-center gap-2">
         {draft.map((n, i) => (

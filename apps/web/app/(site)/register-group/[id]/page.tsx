@@ -127,7 +127,7 @@ function Registered({
           <p className="text-osrs-gold-bright mt-1 font-mono text-2xl tracking-widest">{code}</p>
           <p className="text-osrs-parchment-dark/70 mt-2 text-xs leading-relaxed">
             {t(
-              "Your admins enter it in RuneLite to manage the group from the game. Keep it within your leadership team. You can see it again under Roles & access.",
+              "Your admins enter it in RuneLite to manage the group from the game. Keep it within your leadership team. You can see it again under Ownership & access.",
             )}
           </p>
         </div>

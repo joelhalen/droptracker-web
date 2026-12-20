@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { api } from "@/lib/api";
-import { requireGroupAdminPage } from "@/lib/auth";
+import { requireGroupPermissionPage } from "@/lib/auth";
 import { lowestTierWithEntitlement } from "@/lib/entitlements";
 import { PageBuilder } from "@/components/page-builder/page-builder";
 import { getT } from "@/lib/i18n/server";
@@ -28,7 +28,7 @@ export default async function GroupPageBuilderPage({
   const { id } = await params;
   const groupId = Number(id);
   if (!Number.isFinite(groupId)) notFound();
-  await requireGroupAdminPage(groupId);
+  await requireGroupPermissionPage(groupId, "branding.edit");
   const t = await getT();
   const members = (await searchParams).for === "members";
   const scope = members ? "member_default" : "group";

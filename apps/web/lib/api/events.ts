@@ -3,6 +3,7 @@ import { apiGet, apiSend, apiSendForm, withFallback } from "./_client";
 import { CompletionHistorySchema, EventAuditSchema, type CompletionHistory, type CompletionHistoryMode, type EventAudit, type EventAuditParams } from "./types";
 import { ScoreChangeFieldSchema, type EventScoreChange } from "../event-credit-receipt";
 import {
+  type EventTaskTabsPatch,
   LootRushBoardSchema,
   LootRushConfigSchema,
   LootRushQueueSchema,
@@ -453,6 +454,11 @@ export const eventsApi = {
   },
 
 
+  /** web187a: save an event's task tabs (names/order and/or the switch). */
+  async updateEventTaskTabs(eventId: number, taskTabs: EventTaskTabsPatch): Promise<EventDetail> {
+    return EventDetailSchema.parse(await apiSend("PATCH", `/events/${eventId}`, { task_tabs: taskTabs }));
+  },
+
   async updateEvent(
     eventId: number,
     patch: Partial<
@@ -734,6 +740,24 @@ export const eventsApi = {
     );
   },
 
+  /** Raise one bonus rule's per-player cap on a running race, or switch it to
+   * "No limit" (ticket #581). The backend only lets a cap go up — lowering it
+   * would take back points players already hold — and keeps every other
+   * competition setting locked. */
+  async raiseCompetitionRuleCap(
+    eventId: number,
+    ruleId: number,
+    change: { max_awards?: number; unlimited?: true },
+  ): Promise<EventDetail> {
+    return withFallback(
+      async () =>
+        EventDetailSchema.parse(
+          await apiSend("PATCH", `/events/${eventId}/competition/rules/${ruleId}`, change),
+        ),
+      () => mockEvent(eventId),
+    );
+  },
+
 
   /** Loot Sweep hover card: per-team receipt ledger (who/when/points/proof)
    * for ONE item of a set. Fetched lazily the first time a cell's card opens. */
@@ -846,6 +870,9 @@ export const eventsApi = {
       title?: string;
       subtitle?: string;
       watermark?: string | null;
+      /** "mixed" cycles the tiers along the track; "rising" runs easy at the
+       * start up to elite at the finish (suggestion #284). */
+      difficulty_order?: "mixed" | "rising";
     },
   ): Promise<BoardDetail> {
     return BoardDetailSchema.parse(
@@ -1141,6 +1168,28 @@ export const eventsApi = {
     );
   },
 
+
+  /** Undo a revoke: the row goes back to the status it had and is re-applied. */
+  async restoreEventCompletion(
+    eventId: number,
+    completionId: number,
+  ): Promise<{ ok: true; status: string; score_change: EventScoreChange | null }> {
+    return withFallback(
+      async () => {
+        const res = (await apiSend(
+          "POST",
+          `/events/${eventId}/completions/${completionId}/restore`,
+          {},
+        )) as { status?: unknown; score_change?: unknown } | null;
+        return {
+          ok: true as const,
+          status: typeof res?.status === "string" ? res.status : "confirmed",
+          score_change: ScoreChangeFieldSchema.parse(res?.score_change) ?? null,
+        };
+      },
+      () => ({ ok: true as const, status: "confirmed", score_change: null }),
+    );
+  },
 
   async revokeEventCompletion(eventId: number, input: EventRevokeInput): Promise<{ ok: true }> {
     return withFallback(

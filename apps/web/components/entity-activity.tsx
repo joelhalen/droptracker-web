@@ -19,9 +19,15 @@ export type TopPlayerRow = {
   loot: Money;
   /** Tracked drop rows for this player (labelled "drops" in the UI). */
   drop_count: number;
+  /** Times obtained; the headline when the list is ranked by count. */
+  quantity?: number;
 };
 
-export function TopPlayersList({ rows }: { rows: TopPlayerRow[] }) {
+/**
+ * `by="count"` ranks by times obtained (zero-value items such as pets, where GP
+ * is always 0): the headline is `quantity` instead of the loot value.
+ */
+export function TopPlayersList({ rows, by = "value" }: { rows: TopPlayerRow[]; by?: "value" | "count" }) {
   const t = useT();
   if (rows.length === 0) {
     return <EmptyState title={t("No tracked players yet")} />;
@@ -53,10 +59,12 @@ export function TopPlayersList({ rows }: { rows: TopPlayerRow[] }) {
           </EntityHoverCard>
           <span className="shrink-0 text-right">
             <span className="text-osrs-gold-bright block text-sm font-semibold tabular-nums">
-              {p.loot.value_formatted}
+              {by === "count" ? `×${(p.quantity ?? p.drop_count).toLocaleString()}` : p.loot.value_formatted}
             </span>
             <span className="text-osrs-parchment-dark/50 block text-[11px]">
-              {t.plural(p.drop_count, "{n} drop", "{n} drops", { n: p.drop_count.toLocaleString() })}
+              {by === "count"
+                ? t("obtained")
+                : t.plural(p.drop_count, "{n} drop", "{n} drops", { n: p.drop_count.toLocaleString() })}
             </span>
           </span>
         </li>

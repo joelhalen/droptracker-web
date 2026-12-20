@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useTransition } from "react";
 import type { AccountSettings } from "@droptracker/api-types";
-import { saveSettings, setPlayerHidden } from "@/app/(site)/(dashboard)/settings/actions";
+import { saveSettings, setMainAccount, setPlayerHidden } from "@/app/(site)/(dashboard)/settings/actions";
 import { getErrorMessage } from "@/lib/errors";
 import { msg, rich } from "@/lib/i18n";
 import { useT } from "@/lib/i18n/areas/account";
@@ -23,6 +23,8 @@ type ToggleKey = Exclude<
   | "dm_delivery_issue"
   | "recap_timezone"
   | "recap_accounts"
+  | "main_player_id"
+  | "main_account_available"
 >;
 
 const PRIVACY_TOGGLES: { key: ToggleKey; label: string; help: string }[] = [
@@ -277,6 +279,17 @@ export function SettingsForm({ initial }: { initial: AccountSettings }) {
         userHidden={settings.hidden}
         onUpdated={(next) => setSettings((s) => ({ ...s, players: next.players }))}
       />
+
+      {settings.main_account_available && (
+        <MainAccount
+          players={players}
+          userHidden={settings.hidden}
+          mainPlayerId={settings.main_player_id ?? null}
+          onUpdated={(next) =>
+            setSettings((s) => ({ ...s, main_player_id: next.main_player_id ?? null, players: next.players }))
+          }
+        />
+      )}
     </div>
   );
 }
@@ -456,6 +469,74 @@ function AccountVisibility({
           </li>
         ))}
       </ul>
+      {error && <Alert variant="error">{error}</Alert>}
+    </section>
+  );
+}
+
+/**
+ * Main account: the one used for the member's Discord nickname and voice time
+ * points in their clans (dev-tracker #47). Automatic = the account they last
+ * played on in that clan. Hidden accounts can't be picked. Shown only while
+ * the feature is rolled out to the member or one of their clans.
+ */
+function MainAccount({
+  players,
+  userHidden,
+  mainPlayerId,
+  onUpdated,
+}: {
+  players: AccountSettings["players"];
+  userHidden: boolean;
+  mainPlayerId: number | null;
+  onUpdated: (settings: AccountSettings) => void;
+}) {
+  const t = useT();
+  const [pending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+
+  if (players.length === 0) return null;
+  const visible = players.filter((p) => !p.hidden);
+
+  const onChange = (raw: string) => {
+    setError(null);
+    const id = raw === "" ? null : Number(raw);
+    startTransition(async () => {
+      try {
+        onUpdated(await setMainAccount(id));
+      } catch (err) {
+        setError(getErrorMessage(err, t("Couldn't save your main account. Please try again.")));
+      }
+    });
+  };
+
+  return (
+    <section className="space-y-3">
+      <h2 className="heading-rule text-osrs-gold mb-3 pb-1 text-lg font-semibold">{t("Main account")}</h2>
+      <p className="text-osrs-parchment-dark/60 text-xs">
+        {t("Used for your Discord nickname and voice time points.")}{" "}
+        {t("Automatic uses the account you last played on in each clan. Hidden accounts are never used.")}
+      </p>
+      {userHidden ? (
+        <p className="text-osrs-parchment-dark/60 text-xs">
+          {t("While “Hide me everywhere” is on, none of your accounts are used.")}
+        </p>
+      ) : (
+        <select
+          aria-label={t("Main account")}
+          className="border-osrs-bronze/40 bg-osrs-surface-2 focus:border-osrs-gold rounded-lg border px-3 py-2 text-sm outline-none disabled:opacity-50"
+          value={mainPlayerId != null && visible.some((p) => p.id === mainPlayerId) ? String(mainPlayerId) : ""}
+          disabled={pending}
+          onChange={(e) => onChange(e.target.value)}
+        >
+          <option value="">{t("Automatic")}</option>
+          {visible.map((p) => (
+            <option key={p.id} value={String(p.id)}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+      )}
       {error && <Alert variant="error">{error}</Alert>}
     </section>
   );

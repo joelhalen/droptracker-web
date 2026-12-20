@@ -329,11 +329,13 @@ export function bonusRuleSentence(
 }
 
 /** "**Boss** Zulrah — most kills gained wins" without the markdown (web copy);
- * a team race says the team wins (and "per member" when it averages). */
+ * a team race says the team wins (and "per member" when it averages). A
+ * points-ranked race says points win — bonus rules can outscore raw kills, so
+ * "most kills" would name the wrong winner (ticket #581). */
 export function metricSummary(
   competition:
     | (Pick<EventCompetition, "metric"> &
-        Partial<Pick<EventCompetition, "format" | "team_scoring">>)
+        Partial<Pick<EventCompetition, "format" | "team_scoring" | "ranking">>)
     | null
     | undefined,
   t: Translator = EN,
@@ -342,6 +344,14 @@ export function metricSummary(
   if (!metric) return null;
   const teams = isTeamRace(competition);
   const average = teams && competition?.team_scoring === "average";
+  if (competition?.ranking?.mode === "points") {
+    const name = raceName(metric, t);
+    if (!name) return null;
+    if (!teams) return t("{name}: most points wins", { name });
+    return average
+      ? t("{name}: the team with the most points per member wins", { name })
+      : t("{name}: the team with the most points wins", { name });
+  }
   if (metric.kind === "skill" && metric.skill) {
     const name = titleCase(metric.skill);
     if (!teams) return t("{name}: most XP gained wins", { name });
@@ -360,6 +370,16 @@ export function metricSummary(
       : t("{name}: the team with the most kills gained wins", { name });
   }
   return null;
+}
+
+/** The raced skill or bosses as a title ("Mining", "Zulrah, Vorkath (+2 more)"). */
+function raceName(metric: EventCompetition["metric"], t: Translator): string | null {
+  if (metric.kind === "skill") return metric.skill ? titleCase(metric.skill) : null;
+  if (metric.kind !== "boss") return null;
+  const npcs = metric.npcs ?? [];
+  if (!npcs.length) return null;
+  const extra = npcs.length > 3 ? t(" (+{n} more)", { n: npcs.length - 3 }) : "";
+  return `${npcs.slice(0, 3).map(titleCase).join(", ")}${extra}`;
 }
 
 function titleCase(s: string): string {

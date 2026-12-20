@@ -2,7 +2,7 @@ import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { api } from "@/lib/api";
-import { requireGroupAdminPage } from "@/lib/auth";
+import { requireGroupPermissionPage } from "@/lib/auth";
 import { PluginConfigView } from "@/components/plugin-config-view";
 import { getT } from "@/lib/i18n/server";
 
@@ -18,7 +18,7 @@ export default async function MemberPluginConfigPage({ params }: { params: Param
   const groupId = Number(id);
   const pid = Number(playerId);
   if (!Number.isFinite(groupId) || !Number.isFinite(pid)) notFound();
-  await requireGroupAdminPage(groupId);
+  await requireGroupPermissionPage(groupId, "members.view");
   const t = await getT();
 
   const data = await api.groupMemberPluginConfig(groupId, pid);

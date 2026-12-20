@@ -42,6 +42,7 @@ import {
   defaultLayout,
   defsForScope,
   layoutKind,
+  type LayoutKind,
   makeBlock,
   newBlockId,
   templatesFor,
@@ -838,8 +839,18 @@ export function PageBuilder(props: PageBuilderProps) {
   );
 }
 
-function UpgradeNotice({ kind, url, plan }: { kind: "group" | "player"; url: string; plan?: string }) {
+function UpgradeNotice({ kind, url, plan }: { kind: LayoutKind; url: string; plan?: string }) {
   const t = useT();
+  if (kind === "event") {
+    return (
+      <span>
+        {t("This event needs a live address before its site can be published. Your draft is saved.")}{" "}
+        <a href={url} className="text-osrs-gold-bright underline">
+          {t("Event site settings")}
+        </a>
+      </span>
+    );
+  }
   return (
     <span>
       {kind === "group"

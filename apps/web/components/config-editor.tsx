@@ -164,6 +164,7 @@ export function ConfigEditor({
   seasonalActive = true,
   startingValues = null,
   panelsWithContent,
+  hiddenSections,
   extras,
 }: {
   groupId: number;
@@ -178,6 +179,8 @@ export function ConfigEditor({
   startingValues?: Record<string, ConfigValue> | null;
   /** List editors that hold entries, for the "changed only" view. */
   panelsWithContent?: Partial<Record<SettingsPanelId, boolean>>;
+  /** Sections this group doesn't get (e.g. a feature not rolled out to it). */
+  hiddenSections?: readonly SettingsSectionId[];
   extras: ConfigEditorExtras;
 }) {
   const t = useT();
@@ -311,9 +314,22 @@ export function ConfigEditor({
       ),
     [panelsWithContent],
   );
+  const hiddenKey = (hiddenSections ?? []).join(",");
+  const hiddenSet = useMemo(
+    () => new Set(hiddenKey ? (hiddenKey.split(",") as SettingsSectionId[]) : []),
+    [hiddenKey],
+  );
   const view = useMemo(
-    () => settingsView(filter, { showAdvanced, expanded, changedOnly, isChanged, panelsWithContent: panelSet }),
-    [filter, showAdvanced, expanded, changedOnly, isChanged, panelSet],
+    () =>
+      settingsView(filter, {
+        showAdvanced,
+        expanded,
+        changedOnly,
+        isChanged,
+        panelsWithContent: panelSet,
+        hiddenSections: hiddenSet,
+      }),
+    [filter, showAdvanced, expanded, changedOnly, isChanged, panelSet, hiddenSet],
   );
   const sections = view.sections;
   const groups = useMemo(() => navGroups(sections), [sections]);

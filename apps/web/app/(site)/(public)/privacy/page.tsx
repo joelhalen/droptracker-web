@@ -22,7 +22,7 @@ export async function generateMetadata(): Promise<Metadata> {
 const POLICY_SECTIONS = [
   msg(`# Privacy Policy
 
-**Effective date: 18 November 2026**`),
+**Effective date: 16 December 2026**`),
   msg(`## Who we are
 
 DropTracker is a loot- and achievement-tracking service for Old School
@@ -162,6 +162,16 @@ dates) to run billing.`),
 
 - **Cookies**: the website uses one session cookie (\`dt_session\`) to keep
   you signed in. We use no advertising or cross-site tracking cookies.
+- **Usage statistics**: to learn which pages and features are used and
+  whether new clans stick around, the website can record which kind of page
+  you opened (for example "a player profile", never which player) and which
+  features you used. These are tied to your DropTracker account if you are
+  signed in. If you are not, your browser keeps a random ID in its local
+  storage (\`dt_aid\`) so visits can be counted, and nothing else about you is
+  recorded. We do not store IP addresses, browser details or what you type,
+  and we do not share these statistics. We also record when a group is
+  created, how it was set up, and on which days it was active. You can clear
+  the ID at any time by clearing this site's data in your browser.
 - **Server logs**: our web servers record each request (IP address, browser,
   and the address requested, which for plugin requests includes your RSN and
   account hash). We keep them for 14 days for security and troubleshooting.
@@ -179,6 +189,7 @@ dates) to run billing.`),
 | Credit loot splits, clan broadcasts and roster members; look up public hiscores | Legitimate interest in accurate, fair clan tracking |
 | Clan chat bridge | Legitimate interest of the group that turned it on; members can turn off *Clan chat sync* |
 | Support tickets and our support assistant | Legitimate interest in answering support questions |
+| Usage statistics, to improve the site and the service | Legitimate interest in knowing which features are used |
 | Detect spoofed submissions, rate-limit and keep systems secure | Legitimate interest in security and abuse prevention |
 | Billing | Providing the service, and legal obligations (tax records) |
 
@@ -240,6 +251,7 @@ for this.`),
 | Submissions that fail to process | Held in a capped error queue until we review and replay or discard them |
 | Support tickets | Kept as support history. If your account is removed, they are kept as the record of the request, under "Removed user" |
 | Server logs | 14 days |
+| Usage statistics | 400 days. A removed group's statistics are erased with it |
 | Nightly backups | 3 days |
 
 **Removing an account or group.** When we approve a removal, a removed

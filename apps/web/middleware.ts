@@ -88,7 +88,10 @@ export async function middleware(req: NextRequest) {
       "default-src 'none'",
       `script-src 'nonce-${nonce}' 'sha256-${themeHash}' 'strict-dynamic' 'self'`,
       "style-src 'self' 'unsafe-inline'",
-      "img-src 'self' data: https://www.droptracker.io https://videos.droptracker.io",
+      // Any https image (web186a): page designs link banners and images by
+      // URL, and clan icons and item art come from other CDNs. Images can't
+      // run code; scripts, frames and forms stay locked down below.
+      "img-src 'self' data: https:",
       "media-src https://videos.droptracker.io",
       "font-src 'self'",
       "connect-src 'self'",

@@ -15,6 +15,7 @@ import { revalidatePath, revalidateTag } from "next/cache";
 import type { LayoutBuilderState, LayoutScope, PageLayout } from "@droptracker/api-types";
 import { api, ApiError } from "@/lib/api";
 import { layoutTag } from "@/lib/api/page-layouts";
+import { eventSiteTag } from "@/lib/api/sites";
 import { canAdminGroup, getUser } from "@/lib/auth";
 
 export type BuilderResult = { ok: true; state: LayoutBuilderState } | { ok: false; error: string; code?: string };
@@ -30,8 +31,20 @@ function fail(err: unknown): BuilderResult {
 async function guard(scope: LayoutScope, id: number): Promise<string | null> {
   const user = await getUser();
   if (!user) return "Your session has ended. Sign in again to keep editing.";
-  if (scope !== "player" && !canAdminGroup(user, id)) return "You don't administer this group.";
+  // Event scope (web186a): `id` is an event, not a group. The Web API's
+  // event-site check (host group admins and event managers) is the gate.
+  if ((scope === "group" || scope === "member_default") && !canAdminGroup(user, id)) {
+    return "You don't administer this group.";
+  }
   return null;
+}
+
+async function revalidateEventSite(eventId: number) {
+  revalidateTag(eventSiteTag(eventId));
+  // The address's resolve (which carries the published flag) is cached by
+  // subdomain; look it up so a first publish shows at once.
+  const state = await api.eventSiteState(eventId).catch(() => null);
+  if (state?.site) revalidateTag(`site:${state.site.subdomain}`);
 }
 
 function revalidateLive(scope: LayoutScope, id: number) {
@@ -42,6 +55,7 @@ function revalidateLive(scope: LayoutScope, id: number) {
     revalidateTag(layoutTag("player", id));
     revalidatePath(`/players/${id}`);
   }
+  // event: revalidateEventSite (async, awaited by publish/unpublish).
   // member_default: each member's profile re-reads its layout within its
   // 30s cache window; there is no per-group tag over every member.
 }
@@ -66,6 +80,7 @@ export async function publish(scope: LayoutScope, id: number): Promise<BuilderRe
     if (denied) return { ok: false, error: denied };
     const state = await api.publishLayout(scope, id);
     revalidateLive(scope, id);
+    if (scope === "event") await revalidateEventSite(id);
     return { ok: true, state };
   } catch (err) {
     return fail(err);
@@ -78,6 +93,7 @@ export async function unpublish(scope: LayoutScope, id: number): Promise<Builder
     if (denied) return { ok: false, error: denied };
     const state = await api.unpublishLayout(scope, id);
     revalidateLive(scope, id);
+    if (scope === "event") await revalidateEventSite(id);
     return { ok: true, state };
   } catch (err) {
     return fail(err);

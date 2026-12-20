@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { api } from "@/lib/api";
-import { requireGroupAdminPage } from "@/lib/auth";
+import { requireGroupPermissionPage } from "@/lib/auth";
 import { SiteBuilder } from "@/components/site-builder/site-builder";
 import { getT } from "@/lib/i18n/server";
 
@@ -20,7 +20,7 @@ export default async function GroupWebsitePage({ params }: { params: Params }) {
   const { id } = await params;
   const groupId = Number(id);
   if (!Number.isFinite(groupId)) notFound();
-  await requireGroupAdminPage(groupId);
+  await requireGroupPermissionPage(groupId, "branding.edit");
   const t = await getT();
 
   // Tiers drive the "available on X and above" upsell copy; whether THIS

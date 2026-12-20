@@ -21,7 +21,7 @@ import {
   type BlockSurface,
   type PageTheme,
 } from "@droptracker/api-types";
-import { BLOCK_DEF, SURFACE_LABELS } from "@/lib/page-layout/catalog";
+import { BLOCK_DEF, SURFACE_LABELS, type LayoutKind } from "@/lib/page-layout/catalog";
 import { Input, Select, Textarea } from "@/components/ui";
 import { PbBossSelect, type PbSelection } from "@/components/site-builder/pb-boss-select";
 import { searchNpcs } from "@/lib/page-layout/builder-client";
@@ -798,6 +798,66 @@ function ContentFields({ block, set, groupId }: { block: Block; set: (patch: Rec
           />
         </Row>
       );
+    // event sites (web186a)
+    case "event_hero":
+      return (
+        <>
+          <Row label={t("Tagline")} hint={t("One line under the event name. Optional.")}>
+            <Input value={str("tagline")} maxLength={200} onChange={(e) => set({ tagline: e.target.value })} />
+          </Row>
+          <Row label={t("Alignment")}>
+            <Segmented value={(str("align") || "center") as "center"} options={tOpts(t, ALIGN_OPTS)} onChange={(align) => set({ align })} />
+          </Row>
+          <Toggle label={t("Show the dates")} checked={block.show_dates !== false} onChange={(show_dates) => set({ show_dates })} />
+          <Toggle label={t("Show a countdown")} checked={block.show_countdown !== false} onChange={(show_countdown) => set({ show_countdown })} />
+        </>
+      );
+    case "event_team_standings":
+      return (
+        <>
+          {how("limit", 10, 1, 50, t("Teams to show"))}
+          <Toggle label={t("Show progress bars")} checked={block.show_progress !== false} onChange={(show_progress) => set({ show_progress })} />
+        </>
+      );
+    case "event_leaderboard":
+      return how("limit", 10, 3, 50, t("Players to show"));
+    case "event_feed":
+      return how("limit", 10, 1, 25, t("Completions to show"));
+    case "event_board":
+      return (
+        <p className="text-osrs-parchment-dark/60 text-sm">
+          {t("Shows the bingo grid, game board or conquest map, whichever this event has.")}
+        </p>
+      );
+    case "event_teams":
+      return <Toggle label={t("List each team's players")} checked={block.show_members === true} onChange={(show_members) => set({ show_members })} />;
+    case "event_rules":
+      return (
+        <>
+          <Toggle
+            label={t("Start with the event description")}
+            checked={block.show_description !== false}
+            onChange={(show_description) => set({ show_description })}
+          />
+          <Row label={t("Rules")} hint={t("Markdown: ## for a heading, **bold**, - for a list, [link](https://…).")}>
+            <Textarea rows={9} value={str("body")} maxLength={8000} onChange={(e) => set({ body: e.target.value })} />
+          </Row>
+        </>
+      );
+    case "event_signup":
+      return (
+        <>
+          <Row label={t("Button text")}>
+            <Input value={str("label")} maxLength={40} onChange={(e) => set({ label: e.target.value })} />
+          </Row>
+          <Row label={t("Alignment")}>
+            <Segmented value={(str("align") || "center") as "center"} options={tOpts(t, ALIGN_OPTS)} onChange={(align) => set({ align })} />
+          </Row>
+          <p className="text-osrs-parchment-dark/55 text-xs">
+            {t("Opens the event on DropTracker, where players sign in with Discord to join.")}
+          </p>
+        </>
+      );
     case "member_roster":
       return (
         <>
@@ -983,7 +1043,7 @@ export function PageInspector({
 }: {
   theme: PageTheme;
   onChange: (patch: Partial<PageTheme>) => void;
-  kind: "group" | "player";
+  kind: LayoutKind;
 }) {
   const t = useT();
   const palette = theme.palette ?? {};
@@ -1035,7 +1095,13 @@ export function PageInspector({
           </>
         )}
         <Toggle
-          label={kind === "group" ? t("Show the group description") : t("Show the subtitle")}
+          label={
+            kind === "group"
+              ? t("Show the group description")
+              : kind === "event"
+                ? t("Show the event description")
+                : t("Show the subtitle")
+          }
           checked={theme.show_description}
           onChange={(show_description) => onChange({ show_description })}
         />

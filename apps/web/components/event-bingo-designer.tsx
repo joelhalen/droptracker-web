@@ -16,8 +16,29 @@
  * is safe: the PUT garbage-collects auto-created tasks the new board no
  * longer references.
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import {
+  DndContext,
+  DragOverlay,
+  PointerSensor,
+  pointerWithin,
+  useDraggable,
+  useDroppable,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+  type DragStartEvent,
+} from "@dnd-kit/core";
+import { BingoTile } from "@/components/bingo-tile";
+import { BoardTaskPalette, PALETTE_DROP_ID, DESIGNER_AUTO_SCROLL } from "@/components/event-board-task-palette";
+import {
+  bingoClear,
+  bingoDrop,
+  paletteTasks,
+  placements as cellPlacements,
+  type AssignPayload,
+} from "@/lib/board-assign";
 import { EventTaskGenerator } from "@/components/event-task-generator";
 import {
   EVENT_BOARD_SIZES,
@@ -368,6 +389,47 @@ export function EventBingoDesigner({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pinRequest, editable]);
 
+  // --- Drag-and-drop task placement (shared palette with the board game) ---
+  // Drag a palette task onto a cell to bind it, a cell onto another cell to
+  // swap them whole, or a cell back onto the palette to clear it. Tapping a
+  // palette chip "arms" it; each cell then tapped receives it.
+  const [armed, setArmed] = useState<AssignPayload | null>(null);
+  const [activeDrag, setActiveDrag] = useState<AssignPayload | null>(null);
+  const placeable = useMemo(() => paletteTasks(tasks), [tasks]);
+  const placed = useMemo(() => cellPlacements(cells), [cells]);
+  const taskById = useMemo(() => new Map(tasks.map((x) => [x.id, x])), [tasks]);
+  const sensors = useSensors(
+    // A few px of travel before a drag starts, so a tap stays a click.
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+  );
+  const commitCells = (next: DesignerCell[] | null) => {
+    if (!next) return;
+    setCells(next);
+    markDirty();
+  };
+  const onDragStart = (e: DragStartEvent) => {
+    setActiveDrag((e.active.data.current as AssignPayload | undefined) ?? null);
+    setArmed(null);
+  };
+  const onDragEnd = (e: DragEndEvent) => {
+    const payload = e.active.data.current as AssignPayload | undefined;
+    setActiveDrag(null);
+    const overId = e.over?.id;
+    if (!payload || overId == null) return;
+    if (overId === PALETTE_DROP_ID) {
+      if (payload.kind === "tile") commitCells(bingoClear(cells, payload.idx, FREE_CELL));
+      return;
+    }
+    const m = /^cell:(\d+)$/.exec(String(overId));
+    if (m) commitCells(bingoDrop(cells, payload, Number(m[1])));
+  };
+  useEffect(() => {
+    if (!armed) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setArmed(null);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [armed]);
+
   /** "Fill for me": generated tasks go into cells that are free and carry no
    * label of their own (a deliberately labelled free space stays free). */
   const [showGenerator, setShowGenerator] = useState(false);
@@ -517,38 +579,49 @@ export function EventBingoDesigner({
         />
       )}
 
-      <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${size}, minmax(0, 1fr))` }}>
-        {cells.map((cell, idx) => {
-          const isFree = cell.taskId == null && !cell.library && !cell.newTask;
-          const isSelected = selected === idx;
-          const points = cellPoints(cell, tasks);
-          return (
-            <button
-              key={idx}
-              onClick={() => (isSelected ? closeEditor() : setSelected(idx))}
-              title={cellBindingSummary(cell, tasks, t)}
-              className={`flex aspect-square flex-col items-center justify-center rounded border p-1 text-center text-[11px] leading-tight transition-colors ${
-                isSelected
-                  ? "border-osrs-gold bg-osrs-gold/10 text-osrs-parchment"
-                  : isFree
-                    ? "border-osrs-bronze/20 bg-osrs-brown-dark/20 text-osrs-parchment-dark/50"
-                    : "border-osrs-bronze/40 bg-osrs-brown-dark/40 text-osrs-parchment-dark/90 hover:border-osrs-gold/60"
-              }`}
-            >
-              <span className="line-clamp-3">{cellDisplayLabel(cell, tasks, t)}</span>
-              {isFree ? (
-                <span className="mt-0.5 text-[9px] uppercase opacity-60">{t("free")}</span>
-              ) : (
-                points != null && (
-                  <span className="text-osrs-gold-bright/80 mt-0.5 text-[9px] tabular-nums">
-                    {t("{points} pts", { points })}
-                  </span>
-                )
-              )}
-            </button>
-          );
-        })}
-      </div>
+      <DndContext
+        sensors={sensors}
+        // Gentler than dnd-kit's default, which flung the page (see the constant).
+        autoScroll={DESIGNER_AUTO_SCROLL}
+        collisionDetection={pointerWithin}
+        onDragStart={onDragStart}
+        onDragEnd={onDragEnd}
+        onDragCancel={() => setActiveDrag(null)}
+      >
+        <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_24rem] lg:items-start">
+          <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${size}, minmax(0, 1fr))` }}>
+            {cells.map((cell, idx) => {
+              const isSelected = selected === idx;
+              return (
+                <GridCell
+                  key={idx}
+                  idx={idx}
+                  cell={cell}
+                  tasks={tasks}
+                  selected={isSelected}
+                  onClick={() => {
+                    if (armed) return commitCells(bingoDrop(cells, armed, idx));
+                    if (isSelected) closeEditor();
+                    else setSelected(idx);
+                  }}
+                />
+              );
+            })}
+          </div>
+          <BoardTaskPalette
+            kind="bingo"
+            tasks={placeable}
+            placements={placed}
+            armed={armed}
+            onArm={setArmed}
+            unpinActive={activeDrag?.kind === "tile"}
+            slotTag={(i) => `R${Math.floor(i / size) + 1}C${(i % size) + 1}`}
+          />
+        </div>
+        <DragOverlay dropAnimation={null}>
+          {activeDrag ? <CellDragPreview payload={activeDrag} cells={cells} taskById={taskById} /> : null}
+        </DragOverlay>
+      </DndContext>
 
       {selected != null && selectedCell && (
         <CellEditorModal onClose={closeEditor}>
@@ -569,9 +642,119 @@ export function EventBingoDesigner({
       )}
       <p className="text-osrs-parchment-dark/50 text-xs">
         {t(
-          "Click a cell to bind it to a task, pick one from the library, or leave it free. Free cells complete for every team the moment the event starts. Changes save automatically.",
+          "Click a cell to bind it to a task, pick one from the library, or leave it free. Or drag tasks from the list onto cells, drag a cell onto another to swap them, or back onto the list to clear it. Free cells complete for every team the moment the event starts. Changes save automatically.",
         )}
       </p>
+    </div>
+  );
+}
+
+/** One designer cell: a button that is both draggable (its content moves to
+ * another cell or back to the palette) and a drop target. */
+function GridCell({
+  idx,
+  cell,
+  tasks,
+  selected,
+  onClick,
+}: {
+  idx: number;
+  cell: DesignerCell;
+  tasks: EventTask[];
+  selected: boolean;
+  onClick: () => void;
+}) {
+  const t = useT();
+  const drop = useDroppable({ id: `cell:${idx}` });
+  const drag = useDraggable({ id: `tile:${idx}`, data: { kind: "tile", idx } satisfies AssignPayload });
+  const isFree = cell.taskId == null && !cell.library && !cell.newTask;
+  const points = cellPoints(cell, tasks);
+  const over = drop.isOver && !drag.isDragging;
+  // A cell bound to an event task draws the same tile art as the public board
+  // and the palette chip it was dragged from (BingoTile: icons, badge, value;
+  // it falls back to the label when the task has no art). Library picks and
+  // inline new tasks have no EventTask yet, so they stay text until saved.
+  const task = cell.taskId != null ? tasks.find((x) => x.id === cell.taskId) : undefined;
+  const label = cellDisplayLabel(cell, tasks, t);
+  return (
+    <button
+      ref={(el) => {
+        drop.setNodeRef(el);
+        drag.setNodeRef(el);
+      }}
+      type="button"
+      {...drag.listeners}
+      onClick={onClick}
+      title={cellBindingSummary(cell, tasks, t)}
+      aria-label={label}
+      className={`relative flex aspect-square touch-none flex-col items-center justify-center rounded border text-center text-[11px] leading-tight transition-colors select-none ${
+        task ? "p-0" : "p-1"
+      } ${
+        over
+          ? "border-osrs-green bg-osrs-green/10 text-osrs-parchment"
+          : selected
+            ? "border-osrs-gold bg-osrs-gold/10 text-osrs-parchment"
+            : isFree
+              ? "border-osrs-bronze/20 bg-osrs-brown-dark/20 text-osrs-parchment-dark/50"
+              : "border-osrs-bronze/40 bg-osrs-brown-dark/40 text-osrs-parchment-dark/90 hover:border-osrs-gold/60"
+      } ${drag.isDragging ? "opacity-40" : ""}`}
+    >
+      {isFree && !cell.label.trim() ? (
+        // The public board's free tile (star + FREE); a free cell with its own
+        // label keeps showing that label below.
+        <BingoTile label="" free />
+      ) : task ? (
+        <>
+          <BingoTile label={label} task={task} />
+          {points != null && (
+            <span
+              className="bg-osrs-brown-dark/85 text-osrs-gold-bright/90 absolute top-0.5 right-0.5 rounded px-1 text-[9px] tabular-nums"
+              aria-hidden
+            >
+              {t("{points} pts", { points })}
+            </span>
+          )}
+        </>
+      ) : (
+        <>
+          <span className="line-clamp-3">{label}</span>
+          {isFree ? (
+            <span className="mt-0.5 text-[9px] uppercase opacity-60">{t("free")}</span>
+          ) : (
+            points != null && (
+              <span className="text-osrs-gold-bright/80 mt-0.5 text-[9px] tabular-nums">
+                {t("{points} pts", { points })}
+              </span>
+            )
+          )}
+        </>
+      )}
+    </button>
+  );
+}
+
+/** What follows the pointer while dragging: the task's tile art, or the
+ * dragged cell's label. */
+function CellDragPreview({
+  payload,
+  cells,
+  taskById,
+}: {
+  payload: AssignPayload;
+  cells: DesignerCell[];
+  taskById: ReadonlyMap<number, EventTask>;
+}) {
+  const t = useT();
+  const cell = payload.kind === "tile" ? cells[payload.idx] : undefined;
+  const taskId = payload.kind === "task" ? payload.taskId : (cell?.taskId ?? null);
+  const task = taskId != null ? taskById.get(taskId) : undefined;
+  return (
+    <div className="border-osrs-gold bg-osrs-brown-dark/90 pointer-events-none flex h-16 w-16 cursor-grabbing items-center justify-center rounded border p-0.5 text-center text-[10px] leading-tight shadow-lg">
+      {task ? (
+        <BingoTile label={task.label} task={task} />
+      ) : (
+        <span className="line-clamp-3">{cell ? cellDisplayLabel(cell, [...taskById.values()], t) : ""}</span>
+      )}
     </div>
   );
 }

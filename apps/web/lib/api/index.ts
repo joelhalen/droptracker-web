@@ -20,6 +20,7 @@ import { eventPotApi } from "./event-pot";
 import { groupBankApi } from "./group-bank";
 import { pvpApi } from "./pvp";
 import { groupStatsApi } from "./group-stats";
+import { groupRolesApi } from "./group-roles";
 import { eventPointsApi } from "./event-points";
 import { lootboardApi } from "./lootboard";
 import { announcementsApi } from "./announcements";
@@ -55,6 +56,9 @@ import { apiAccessApi } from "./api-access";
 import { botProfileApi } from "./bot-profile";
 import { rankRolesApi } from "./rank-roles";
 import { wrappedApi } from "./wrapped";
+import { platformInfraApi } from "./platform-infra";
+import { lootboardSeasonsApi } from "./lootboard-seasons";
+import { guildTrackerApi } from "./guildtracker";
 
 export const api = {
   ...leaderboardsApi,
@@ -74,6 +78,7 @@ export const api = {
   ...groupBankApi,
   ...pvpApi,
   ...groupStatsApi,
+  ...groupRolesApi,
   ...eventPointsApi,
   ...lootboardApi,
   ...announcementsApi,
@@ -106,6 +111,9 @@ export const api = {
   ...botProfileApi,
   ...rankRolesApi,
   ...wrappedApi,
+  ...platformInfraApi,
+  ...lootboardSeasonsApi,
+  ...guildTrackerApi,
 };
 
 export * from "./types";

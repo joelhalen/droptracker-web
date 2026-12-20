@@ -66,6 +66,35 @@ h2 {
   animation: menu-in 120ms ease-out;
 }
 
+/* Event settings search (components/event-settings-search.tsx): the setting a
+ * search result jumped to glows gold for a moment so the eye finds it. The
+ * outline stays without the fade under reduced motion. */
+@keyframes setting-flash {
+  0%,
+  60% {
+    outline-color: color-mix(in srgb, var(--dt-gold) 85%, transparent);
+    box-shadow: 0 0 14px 2px color-mix(in srgb, var(--dt-gold) 40%, transparent);
+  }
+  100% {
+    outline-color: transparent;
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+
+.setting-flash {
+  outline: 2px solid transparent;
+  outline-offset: 4px;
+  border-radius: 0.375rem;
+  animation: setting-flash 2.4s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .setting-flash {
+    animation: none;
+    outline-color: color-mix(in srgb, var(--dt-gold) 85%, transparent);
+  }
+}
+
 /*
  * Live drop ticker marquee (components/live-drop-ticker.tsx). Plain keyframes
  * (not a Tailwind `@theme` animate token) so the component can set its own

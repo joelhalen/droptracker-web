@@ -14,10 +14,11 @@ import { useCallback, useEffect, useState } from "react";
 import type { EventDetail, EventTeamsResponse } from "@droptracker/api-types";
 import { EventTeamsBoard } from "@/components/event-teams-board";
 import { eventUsesPoints } from "@/lib/events";
+import { publicEventTasks } from "@/lib/board-tasks";
 import { BackBar, ErrorNote, LoadingBlock } from "@/components/activity/bits";
 import { ActivityCompetitionBoard } from "@/components/activity/competition-board";
 import { isCompetitionKind, isTeamRace } from "@/lib/competition";
-import { eventDetail, eventTeams } from "@/lib/activity/api";
+import { boardDetail, eventDetail, eventTeams } from "@/lib/activity/api";
 import { useActivityAuth } from "@/lib/activity/auth-context";
 import { useActivityNav } from "@/lib/activity/nav";
 import { useT } from "@/lib/i18n/areas/activity";
@@ -26,9 +27,12 @@ export function ActivityEventTeamsView({ eventId }: { eventId: number }) {
   const t = useT();
   const nav = useActivityNav();
   const { sessionToken } = useActivityAuth();
-  const [loaded, setLoaded] = useState<{ teams: EventTeamsResponse; event: EventDetail } | null>(
-    null,
-  );
+  const [loaded, setLoaded] = useState<{
+    teams: EventTeamsResponse;
+    event: EventDetail;
+    /** Board-game tiles: the meter counts only tasks on the board. */
+    tiles: { task_id?: number | null }[] | null;
+  } | null>(null);
   const [failed, setFailed] = useState<"missing" | "error" | null>(null);
 
   useEffect(() => {
@@ -36,8 +40,12 @@ export function ActivityEventTeamsView({ eventId }: { eventId: number }) {
     setLoaded(null);
     setFailed(null);
     Promise.all([eventTeams(eventId, sessionToken), eventDetail(eventId, sessionToken)])
-      .then(([teams, event]) => {
-        if (!cancelled) setLoaded({ teams, event });
+      .then(async ([teams, event]) => {
+        const board =
+          event.kind === "board_game" && !event.tasks_hidden
+            ? await boardDetail(eventId, sessionToken).catch(() => null)
+            : null;
+        if (!cancelled) setLoaded({ teams, event, tiles: board?.tiles ?? null });
       })
       .catch((err: { status?: number }) => {
         if (!cancelled) setFailed(err?.status === 404 ? "missing" : "error");
@@ -75,7 +83,7 @@ export function ActivityEventTeamsView({ eventId }: { eventId: number }) {
     );
   }
 
-  const { teams, event } = loaded;
+  const { teams, event, tiles } = loaded;
   // SOTW/BOTW: a team race's teams live on its race board; an individual race
   // has no teams to show.
   if (isCompetitionKind(event.kind)) {
@@ -104,7 +112,7 @@ export function ActivityEventTeamsView({ eventId }: { eventId: number }) {
         kind={event.kind}
         data={teams}
         // Hidden board (web112a): the meter's total is the number withheld.
-        taskCount={event.tasks_hidden ? null : event.tasks.length}
+        taskCount={event.tasks_hidden ? null : publicEventTasks(event, tiles).length}
         potEnabled={event.prize_pot?.enabled}
         viewerTeamId={event.viewer?.team_id ?? null}
         showPoints={eventUsesPoints(event)}

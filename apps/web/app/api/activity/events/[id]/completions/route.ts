@@ -6,6 +6,7 @@
  */
 import { NextResponse, type NextRequest } from "next/server";
 import { EventCompletionSchema } from "@droptracker/api-types";
+import { withActivityProofUrls } from "@/lib/activity/img-proxy";
 import { bearerFrom, rewriteImgUrls, upstreamGet, UpstreamError } from "../../../_lib";
 
 export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
@@ -22,7 +23,9 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
     const data = EventCompletionSchema.array().parse(
       await upstreamGet(`/events/${eventId}/completions?status=pending`, { bearer }),
     );
-    return NextResponse.json(rewriteImgUrls(data));
+    // Proof screenshots are B2-hosted, which rewriteImgUrls does not cover:
+    // without the proxy the iframe CSP blocks every review thumbnail.
+    return NextResponse.json(withActivityProofUrls(rewriteImgUrls(data)));
   } catch (err) {
     if (err instanceof UpstreamError) {
       return NextResponse.json({ detail: "Couldn't load the review queue." }, { status: err.status });

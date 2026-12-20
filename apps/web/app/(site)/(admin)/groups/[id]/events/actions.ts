@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import {
+  EventTaskTabsPatchSchema,
+  type EventTaskTabsPatch,
   BingoBoardInputSchema,
   BoardInputSchema,
   type BoardInput,
@@ -43,6 +45,9 @@ import {
   type TaskGeneratorCriteria,
   type TaskGeneratorOptions,
   type TaskGeneratorResult,
+  type TaskExport,
+  type TaskImportFormat,
+  type TaskImportResult,
   type EventParticipant,
   type EventPrizePot,
   type EventPayouts,
@@ -223,6 +228,27 @@ export async function updateGroupEvent(
     const event = await api.updateEvent(eventId, parsed);
     revalidatePath(eventsIndexPath(groupId));
     revalidatePath(eventAdminPath(groupId, eventId));
+    return { ok: true, event };
+  } catch (err) {
+    const failure = apiFailure(err);
+    if (failure) return failure;
+    throw err;
+  }
+}
+
+/** web187a: save the event's task tabs. Tasks in a dropped tab go back to
+ * no tab (the Web API does that in the same write). */
+export async function saveEventTaskTabs(
+  groupId: EventGroupId,
+  eventId: number,
+  patch: EventTaskTabsPatch,
+): Promise<{ ok: true; event: EventDetail } | ActionFailure> {
+  await assertCanManageEvent(groupId);
+  const parsed = EventTaskTabsPatchSchema.parse(patch);
+  try {
+    const event = await api.updateEventTaskTabs(eventId, parsed);
+    revalidatePath(eventAdminPath(groupId, eventId));
+    revalidatePath(`/events/${eventId}`);
     return { ok: true, event };
   } catch (err) {
     const failure = apiFailure(err);
@@ -671,6 +697,7 @@ export async function generateEventBoard(
     title?: string;
     subtitle?: string;
     watermark?: string | null;
+    difficulty_order?: "mixed" | "rising";
   },
 ) {
   await assertCanManageEvent(groupId);
@@ -792,10 +819,21 @@ export async function searchEventTaskLibrary(
  * panel ("12 easy / 30 medium / …"). */
 export async function searchEventTaskLibraryPage(
   groupId: EventGroupId,
-  params: { query?: string; type?: string; difficulty?: string; page?: number } = {},
+  params: {
+    query?: string;
+    type?: string;
+    difficulty?: string;
+    page?: number;
+    /** Only this clan's own saved presets (suggestion #284). */
+    ours?: boolean;
+  } = {},
 ) {
   await assertCanManageEvent(groupId);
-  return api.eventTaskLibraryPage(params);
+  const { ours, ...rest } = params;
+  return api.eventTaskLibraryPage({
+    ...rest,
+    ...(ours && groupId != null ? { ownerGroupId: groupId } : {}),
+  });
 }
 
 /**
@@ -880,6 +918,58 @@ export async function addGeneratedEventTasks(
       revalidatePath(`/events/${eventId}`);
     }
     return { ok: true as const, created: res.created, skipped: res.skipped };
+  } catch (err) {
+    if (err instanceof ApiError) return { ok: false as const, error: err.message };
+    throw err;
+  }
+}
+
+// --- Task import / export (spreadsheet CSV) --------------------------------
+
+/** The import guide: columns, type names, examples and the blank template. */
+export async function fetchTaskImportFormat(
+  groupId: EventGroupId,
+): Promise<{ ok: true; format: TaskImportFormat } | { ok: false; error: string }> {
+  await assertCanManageEvent(groupId);
+  try {
+    return { ok: true as const, format: await api.eventTaskImportFormat() };
+  } catch (err) {
+    if (err instanceof ApiError) return { ok: false as const, error: err.message };
+    throw err;
+  }
+}
+
+/** The event's tasks as a CSV file, for the browser to save. */
+export async function exportEventTasks(
+  groupId: EventGroupId,
+  eventId: number,
+): Promise<{ ok: true; file: TaskExport } | { ok: false; error: string }> {
+  await assertCanManageEvent(groupId);
+  try {
+    return { ok: true as const, file: await api.exportEventTasks(eventId) };
+  } catch (err) {
+    if (err instanceof ApiError) return { ok: false as const, error: err.message };
+    throw err;
+  }
+}
+
+/** Check an uploaded CSV row by row (`apply: false`), or add the rows that
+ * pass (`apply: true`). The Web API re-checks every row on apply. */
+export async function importEventTasks(
+  groupId: EventGroupId,
+  eventId: number,
+  csv: string,
+  apply: boolean,
+): Promise<{ ok: true; result: TaskImportResult } | { ok: false; error: string }> {
+  await assertCanManageEvent(groupId);
+  if (typeof csv !== "string") return { ok: false as const, error: "No file was sent." };
+  try {
+    const result = await api.importEventTasks(eventId, csv, apply === true);
+    if (result.created) {
+      revalidatePath(eventAdminPath(groupId, eventId));
+      revalidatePath(`/events/${eventId}`);
+    }
+    return { ok: true as const, result };
   } catch (err) {
     if (err instanceof ApiError) return { ok: false as const, error: err.message };
     throw err;
@@ -1123,6 +1213,23 @@ export async function awardEventCompletion(
     const result = await api.awardEventCompletion(eventId, parsed);
     revalidatePath(`/events/${eventId}`);
     return { ok: true as const, id: result.id, score_change: result.score_change };
+  } catch (err) {
+    const failure = apiFailure(err);
+    if (failure) return failure;
+    throw err;
+  }
+}
+
+/** Undo a revoke (backend `POST /events/{id}/completions/{cid}/restore`). */
+export async function restoreEventCompletion(
+  groupId: EventGroupId,
+  eventId: number,
+  completionId: number,
+) {
+  await assertCanManageEvent(groupId);
+  try {
+    const result = await api.restoreEventCompletion(eventId, completionId);
+    return { ok: true as const, status: result.status, score_change: result.score_change };
   } catch (err) {
     const failure = apiFailure(err);
     if (failure) return failure;
@@ -1757,6 +1864,25 @@ export async function createWomCompetitionForEvent(
     return { ok: true as const, event };
   } catch (err) {
     if (err instanceof ApiError) return womActionError(err);
+    throw err;
+  }
+}
+
+/** Raise a bonus rule's per-player cap (or switch on "No limit") while the
+ * race runs — the one competition edit allowed after the start. */
+export async function raiseCompetitionRuleCap(
+  groupId: EventGroupId,
+  eventId: number,
+  ruleId: number,
+  change: { max_awards?: number; unlimited?: true },
+) {
+  await assertCanManageEvent(groupId);
+  try {
+    const event = await api.raiseCompetitionRuleCap(eventId, ruleId, change);
+    revalidatePath(eventAdminPath(groupId, eventId));
+    return { ok: true as const, event };
+  } catch (err) {
+    if (err instanceof ApiError) return { ok: false as const, message: err.message };
     throw err;
   }
 }

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { api } from "@/lib/api";
-import { requireGroupAdminPage } from "@/lib/auth";
+import { requireGroupPermissionPage } from "@/lib/auth";
 import { RecapDesigner } from "@/components/recap-designer";
 import { getT } from "@/lib/i18n/server";
 
@@ -27,7 +27,7 @@ export default async function GroupRecapsPage({ params, searchParams }: { params
   const { id } = await params;
   const groupId = Number(id);
   if (!Number.isFinite(groupId)) notFound();
-  await requireGroupAdminPage(groupId);
+  await requireGroupPermissionPage(groupId, "settings.edit");
   const t = await getT();
 
   const index = await api.recapIndex("group", groupId);

@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import type { ApiKeyRequest } from "@droptracker/api-types";
+import type { ApiKey, ApiKeyRequest } from "@droptracker/api-types";
 import { api, ApiError } from "@/lib/api";
 import { canAdminGroup, getUser } from "@/lib/auth";
 import { getT } from "@/lib/i18n/server";
@@ -16,6 +16,7 @@ import { getT } from "@/lib/i18n/server";
  */
 type RequestResult = { ok: true; request: ApiKeyRequest } | { ok: false; message: string };
 type DoneResult = { ok: true } | { ok: false; message: string };
+type KeyResult = { ok: true; key: ApiKey } | { ok: false; message: string };
 
 function failed(err: unknown, fallback: string): { ok: false; message: string } {
   if (err instanceof ApiError && err.message) return { ok: false, message: err.message };
@@ -78,5 +79,25 @@ export async function revokeApiKey(keyId: number, groupId?: number): Promise<Don
     return { ok: true };
   } catch (err) {
     return failed(err, t("Couldn't revoke the key. Please try again."));
+  }
+}
+
+/** Let a group key add and remove the group's clan points through the API
+ *  (ticket #591), or stop it. Group admins only; the backend checks again. */
+export async function setApiKeyPointsAccess(
+  groupId: number,
+  keyId: number,
+  on: boolean,
+): Promise<KeyResult> {
+  const t = await getT();
+  if (!(await mayAct(groupId))) {
+    return { ok: false, message: t("Only this group's admins can change its keys.") };
+  }
+  try {
+    const key = await api.setGroupApiKeyPoints(groupId, keyId, on);
+    revalidatePath(pathFor(groupId));
+    return { ok: true, key };
+  } catch (err) {
+    return failed(err, t("Couldn't change the key. Please try again."));
   }
 }

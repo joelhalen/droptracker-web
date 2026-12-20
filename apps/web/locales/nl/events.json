@@ -3232,5 +3232,10 @@
   "Partial points per item": "Gedeeltelijke punten per item",
   "Share of task points": "Deel van de taakpunten",
   "Points per item must be {min} to {max}, or empty.": "Punten per item moet {min} tot {max} zijn, of leeg.",
-  "Used when partial points is on in the General tab. A team that doesn't finish gets this many points for each different item it collected, up to the task's points. For a point per item plus a bonus for the full set, set the task's points to the number of items plus the bonus. Leave empty to pay a share of the task's points instead.": "Wordt gebruikt als gedeeltelijke punten aanstaat op het tabblad Algemeen. Een team dat de taak niet afmaakt, krijgt zoveel punten voor elk verschillend item dat het verzamelde, tot aan de punten van de taak. Wil je een punt per item plus een bonus voor de volledige set, stel de punten van de taak dan in op het aantal items plus de bonus. Laat leeg om in plaats daarvan een deel van de taakpunten te geven."
+  "Used when partial points is on in the General tab. A team that doesn't finish gets this many points for each different item it collected, up to the task's points. For a point per item plus a bonus for the full set, set the task's points to the number of items plus the bonus. Leave empty to pay a share of the task's points instead.": "Wordt gebruikt als gedeeltelijke punten aanstaat op het tabblad Algemeen. Een team dat de taak niet afmaakt, krijgt zoveel punten voor elk verschillend item dat het verzamelde, tot aan de punten van de taak. Wil je een punt per item plus een bonus voor de volledige set, stel de punten van de taak dan in op het aantal items plus de bonus. Laat leeg om in plaats daarvan een deel van de taakpunten te geven.",
+  "Couldn't restore #{id} — {reason}": "Kon #{id} niet herstellen — {reason}",
+  "Restore": "Herstellen",
+  "Restored #{id}": "#{id} hersteld",
+  "Restored #{id}: {task}": "#{id} hersteld: {task}",
+  "Undo the revoke: count this completion again": "Intrekken ongedaan maken: deze voltooiing telt weer mee"
 }

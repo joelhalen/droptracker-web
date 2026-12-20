@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { api } from "@/lib/api";
-import { getUser, requireGroupAdminPage } from "@/lib/auth";
+import { getUser, requireGroupPermissionPage } from "@/lib/auth";
 import { FeatureGate } from "@/components/feature-gate";
 import { BotProfileEditor, BotProfileLapsedNote } from "@/components/bot-profile-editor";
 import { getT } from "@/lib/i18n/server";
@@ -19,7 +19,7 @@ export default async function GroupBotProfilePage({ params }: { params: Params }
   const { id } = await params;
   const groupId = Number(id);
   if (!Number.isFinite(groupId)) notFound();
-  await requireGroupAdminPage(groupId);
+  await requireGroupPermissionPage(groupId, "integrations.manage");
   const t = await getT();
 
   const [subscription, tiers, user, profile] = await Promise.all([

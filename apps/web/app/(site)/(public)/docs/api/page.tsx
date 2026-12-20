@@ -46,6 +46,7 @@ const CONTENTS = [
   { href: "#section-examples", label: msg("What each section returns") },
   { href: "#paging", label: msg("Paging a roster") },
   { href: "#submissions", label: msg("Submitting entries") },
+  { href: "#clan-points", label: msg("Changing clan points") },
   { href: "#errors", label: msg("Errors") },
   { href: "#notes", label: msg("Notes on the data") },
 ];
@@ -647,6 +648,52 @@ done`}
           t,
           "The response has an <code>id</code> and a <code>status</code>: <code>accepted</code>, <code>already_tracked</code>, or <code>rejected</code> (status 422, with the reason in <code>detail</code>). Event credit is worked out a moment later, so read <one/> for the drop it created and the event tasks it counted toward. <code>GET /v2/submissions</code> lists your group's recent submissions, newest first, paged by <code>cursor</code>. A key can submit up to 30 times a minute, on top of its normal request budget.",
           { code, one: () => <code>GET /v2/submissions/{"{id}"}</code> },
+        )}
+      </p>
+
+      <Heading id="clan-points">{t("Changing clan points")}</Heading>
+      <p className="ink-muted text-sm">
+        {t(
+          "A group key with points access can add or remove clan points for the group's members, for example from a Discord bot that rewards event attendance once your staff approve it. Each change is saved like an adjustment made on the website: it shows in your points history and counts on your points board straight away. A group admin switches points access on for a key on the group's API access page, under the key itself.",
+        )}
+      </p>
+      <CodeBlock
+        label={t("Give a member 5 points")}
+        code={`curl -X POST -H "Authorization: Bearer $DT_API_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{"player": "Zezima", "amount": 5, "reason": "Event attendance", "external_id": "discord-msg-1428123456789"}' \\
+  "${API_BASE}/groups/7/points/adjustments"`}
+      />
+      <div className="mt-3 overflow-x-auto">
+        <table className="w-full text-left text-sm">
+          <thead>
+            <tr className="ink-rule ink-heading border-b">
+              <th className="py-1.5 pr-4 font-semibold">{t("Field")}</th>
+              <th className="py-1.5 font-semibold">{t("Notes")}</th>
+            </tr>
+          </thead>
+          <tbody className="ink-muted">
+            {[
+              ["player", msg("The member's RSN, or their DropTracker player id. They must be in your group.")],
+              ["amount", msg("A whole number. Negative removes points. Up to 1,000,000 either way.")],
+              ["reason", msg("3 to 120 characters. Shown in your points history.")],
+              ["external_id", msg("Optional, up to 64 characters. Sending the same one again within 7 days returns the first answer instead of changing points twice, so retries are safe.")],
+            ].map(([field, notes]) => (
+              <tr key={field} className="ink-rule border-b last:border-0">
+                <td className="py-1.5 pr-4 align-top">
+                  <code>{field}</code>
+                </td>
+                <td className="py-1.5 align-top">{t(notes)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="ink-muted mt-3 text-sm">
+        {rich(
+          t,
+          "A new change answers 201 with its <code>entry_id</code>, the player's new total in <code>new_total</code>, and <code>board_total</code>, the total your board shows for them (larger only when your clan combines a member's accounts). A repeated <code>external_id</code> answers 200 with <code>duplicate: true</code>. A key can make up to 60 changes a minute, on top of its normal request budget. Read the board with <one/>.",
+          { code, one: () => <code>GET /v2/groups/{"{group_id}"}/points</code> },
         )}
       </p>
 

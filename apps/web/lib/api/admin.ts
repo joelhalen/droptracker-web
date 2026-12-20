@@ -5,6 +5,8 @@ import {
   ApiKeySchema,
   ApiKeyTierSchema,
   ApiUsageWindowSchema,
+  ApiKeyUsageDetailSchema,
+  ApiFailuresSchema,
   ApiKeyRevealResultSchema,
   AdminLookupResponseSchema,
   PbBlockListSchema,
@@ -36,6 +38,8 @@ import {
   type ApiKey,
   type ApiKeyTier,
   type ApiUsageWindow,
+  type ApiKeyUsageDetail,
+  type ApiFailure,
   type ApiKeyRevealResult,
 } from "@droptracker/api-types";
 import {
@@ -263,6 +267,8 @@ export const adminApi = {
     can_submit?: boolean;
     /** With can_submit: the group already reviews what it sends. */
     submit_preapproved?: boolean;
+    /** Group keys only: may adjust the group's clan points (ticket #591). */
+    can_adjust_points?: boolean;
   }): Promise<ApiKey> {
     return ApiKeySchema.parse(await apiSend("POST", `/admin/api-keys`, input));
   },
@@ -353,7 +359,31 @@ export const adminApi = {
         ApiUsageWindowSchema.parse(
           await apiGet(`/admin/api-usage?hours=${hours}`, { authed: true }),
         ),
-      () => ({ available: false, hours, totals: {}, endpoints: {}, statuses: {}, keys: [] }),
+      () => ApiUsageWindowSchema.parse({ available: false, hours }),
+    );
+  },
+
+  /** One key in full: series, endpoints with cost/latency, sections, codes,
+   *  its recent failed requests and its owner's other keys. Null if no key. */
+  async adminApiKeyUsage(id: number, hours = 24): Promise<ApiKeyUsageDetail | null> {
+    try {
+      return ApiKeyUsageDetailSchema.parse(
+        await apiGet(`/admin/api-usage/keys/${id}?hours=${hours}`, { authed: true }),
+      );
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 404) return null;
+      throw e;
+    }
+  },
+
+  /** Newest failed Data API requests across every key (and unauthenticated). */
+  async adminApiFailures(limit = 200): Promise<ApiFailure[]> {
+    return withFallback(
+      async () =>
+        ApiFailuresSchema.parse(
+          await apiGet(`/admin/api-usage/failures?limit=${limit}`, { authed: true }),
+        ).failures,
+      () => [],
     );
   },
 

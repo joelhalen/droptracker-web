@@ -2,7 +2,7 @@
 
 /**
  * One-time display of a group's plugin verification code (web141a). Used by the
- * Roles & access panel and by the group setup wizard (site and Activity), so it
+ * Ownership & access panel and by the group setup wizard (site and Activity), so it
  * holds no server actions: the caller already has the code.
  *
  * Nothing can show the code again, so it stays on screen until the owner says

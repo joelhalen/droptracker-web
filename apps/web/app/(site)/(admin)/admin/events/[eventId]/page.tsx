@@ -24,7 +24,7 @@ export default async function AdminManageEventPage({ params }: { params: Params 
   }
 
   return (
-    <div className="max-w-3xl">
+    <div>
       <EventManager groupId={null} event={event} />
     </div>
   );

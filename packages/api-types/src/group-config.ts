@@ -27,6 +27,7 @@ export type ConfigCategory =
   | "clan_log"
   | "bank"
   | "points_board"
+  | "guildtracker"
   | "clan_chat"
   | "voice"
   | "hardcore"
@@ -177,6 +178,7 @@ export const CONFIG_CATEGORIES: { id: ConfigCategory; label: string }[] = [
   { id: "clan_log", label: "Clan Log" },
   { id: "bank", label: "Clan bank" },
   { id: "points_board", label: "Points board" },
+  { id: "guildtracker", label: "GuildTracker" },
   { id: "clan_chat", label: "Clan chat" },
   { id: "voice", label: "Voice channel counters" },
   { id: "hardcore", label: "Hardcore Worlds" },
@@ -273,6 +275,7 @@ export const GROUP_CONFIG_FIELDS: ConfigField[] = [
     ],
   },
   { key: "notification_pings", label: "Ping members", category: "style", type: "boolean", help: "Off: member names still show as mentions, but nobody gets a ping. This overrides each member's own ping setting. Roles you mention in your message text still get pinged.", default: true },
+  { key: "show_account_type_icons", label: "Account type icon before names", category: "style", type: "boolean", help: "Show the member's game mode (ironman, hardcore, ultimate, group ironman) as an icon before their name in notifications. Only where Discord can draw it: the title, description, fields and message text, not an embed's author or footer line. Members on a normal account get no icon. To place the icon yourself instead, put {account_icon} in a custom design.", default: false },
   { key: "notifications_plain_text", label: "Send every notification as plain text", category: "style", type: "boolean", help: "Post a message line and the screenshot, without the embed. Covers drops, collection logs, personal bests and every other member notification. Your message text is used when you set one.", default: false, advanced: true },
   {
     key: "plain_text_notification_types",
@@ -283,6 +286,32 @@ export const GROUP_CONFIG_FIELDS: ConfigField[] = [
     default: "",
     advanced: true,
     options: PLAIN_TEXT_TYPE_OPTIONS,
+  },
+  // Backend services/combined_notifications.py.
+  {
+    key: "combine_notification_types",
+    label: "Combine these into one post",
+    category: "style",
+    type: "multiselect",
+    help: "Post a batch as one message instead of one per item. Drops: every item from one kill that passes your minimum goes in one post. Collection logs and combat achievements: the ones a member gets together go in one post. A combined post waits a few seconds for the rest of the batch. Your design shows the most valuable item (or highest tier task), and the full list is added as a field unless you place it yourself with {item_list} or {task_list}.",
+    default: "",
+    options: [
+      { value: "drop", label: "Drops" },
+      { value: "clog", label: "Collection logs" },
+      { value: "ca", label: "Combat achievements" },
+    ],
+  },
+  {
+    key: "combined_drop_image",
+    label: "Picture on a combined drop post",
+    category: "style",
+    type: "select",
+    help: "All the kill's items drawn together, or only the most valuable one. The picture goes where the item's icon goes, so a design with its own thumbnail keeps it.",
+    default: "items",
+    options: [
+      { value: "items", label: "All the items" },
+      { value: "top", label: "Only the most valuable item" },
+    ],
   },
 
   // --- Drop notifications -------------------------------------------------
@@ -464,6 +493,7 @@ export const GROUP_CONFIG_FIELDS: ConfigField[] = [
   { key: "notify_deaths_lms", label: "Notify Last Man Standing deaths", category: "deaths", type: "boolean", help: "Announce deaths in Last Man Standing. Decided by this switch alone, so you can keep safe deaths on for raids and still leave LMS out.", default: false, seasonalMirror: true },
   { key: "notify_deaths_pk_tutor", label: "Notify PK tutor deaths", category: "deaths", type: "boolean", help: "Announce deaths at Pete Kayer's PK tutor. Members practising there can die dozens of times an hour, so this is off by default.", default: false, seasonalMirror: true, advanced: true },
   { key: "channel_id_to_post_deaths", label: "Deaths channel", category: "deaths", type: "channel", help: "Channel for player-death notifications. Falls back to the drops channel when unset.", default: null },
+  { key: "death_minimum_value", label: "Minimum value lost", category: "deaths", type: "int", help: "Only post deaths that cost at least this much GP, so free deaths (dying on purpose at the Chaos altar, say) stay out of the channel. 0 posts them all. Deaths in LMS and at the PK tutor follow their own switches instead.", default: 0, min: 0, seasonalMirror: true },
   { key: "death_message_variants", label: "Death messages", category: "deaths", group: "Death messages", type: "messagelist", help: "Custom death messages, one picked at random per death — like the in-game clan broadcasts. Placeholders like {player_name}, {source}, {region_name} and {value_lost} are filled in. A message is skipped for a death that leaves one of its placeholders blank — no known killer, say, or no {value_lost} from a plugin older than 6.0.4. Leave empty for the default message. In a custom embed or a Components layout, put the picked message wherever you like with {death_message}.", default: "" },
   { key: "death_message_as_embed_description", label: "Show message inside the embed", category: "deaths", group: "Death messages", type: "boolean", help: "On: the picked message replaces the embed description (including a custom embed's). Off: it's sent as the plain message text above the embed.", default: false },
   // Members' own death messages (backend db/member_messages.py). Off by default:
@@ -668,6 +698,13 @@ export const GROUP_CONFIG_FIELDS: ConfigField[] = [
   { key: "vc_to_display_droptracker_users_text", label: "Member count channel text", category: "voice", group: "Member count", type: "string", help: "Template for the member-count voice channel name. Placeholder: {member_count}.", default: "{member_count} members", templateTokens: [{ token: "{member_count}", sample: "345", required: true }] },
   { key: "vc_to_display_bank_balance", label: "Clan bank voice channel", category: "voice", group: "Clan bank", type: "channel", channelKind: "voice", help: "Voice channel renamed every 10 minutes to show your clan bank balance, the same figure as the Bank tab. Nobody needs to be able to talk in it — the name is the display. Give the bot Manage Channel on it.", default: null },
   { key: "vc_to_display_bank_balance_text", label: "Clan bank channel text", category: "voice", group: "Clan bank", type: "string", help: "Template for the clan bank voice channel name. Placeholders: {gp_amount} (GP balance), {bonds} (bonds held, if you record them).", default: "Clan bank: {gp_amount} gp", templateTokens: [{ token: "{gp_amount}", sample: "67.35M", required: true }, { token: "{bonds}", sample: "12" }] },
+  // GuildTracker link (backend dev-tracker #47): shown only while the clan has it.
+  { key: "voice_points_enabled", label: "Award points for voice time", category: "guildtracker", group: "Voice time points", type: "boolean", help: "Give clan points for time members spend in your Discord voice channels. Time in the AFK channel never counts.", default: false },
+  { key: "voice_points_per_hour", label: "Points per hour", category: "guildtracker", group: "Voice time points", type: "int", help: "Whole points for each hour of counted voice time. Shorter visits add up: three 20 minute visits make an hour.", default: 1, min: 0, max: 1000 },
+  { key: "voice_points_daily_cap", label: "Daily limit per member", category: "guildtracker", group: "Voice time points", type: "int", help: "The most voice time points one member can earn in a day (UTC). 0 means no limit.", default: 0, min: 0, max: 100000 },
+  { key: "voice_count_alone", label: "Count time alone", category: "guildtracker", group: "Voice time points", type: "boolean", help: "Count time a member spends in a voice channel with nobody else there. Bots don't count as company.", default: false },
+  { key: "voice_count_deafened", label: "Count deafened time", category: "guildtracker", group: "Voice time points", type: "boolean", help: "Count time a member spends deafened.", default: true },
+  { key: "voice_excluded_channels", label: "Channels that don't count", category: "guildtracker", group: "Voice time points", type: "csv", help: "Voice channels where time never earns points. Paste channel IDs, separated by commas.", default: "" },
   { key: "vc_join_to_create", label: "Join-to-create voice channel", category: "voice", group: "Join-to-create", type: "channel", channelKind: "voice", help: "Members who join this voice channel get their own temporary voice channel next to it and are moved into it. Anyone can join them there, and it is deleted once it is empty. On the hub's category, allow the DropTracker bot's role View Channel, Manage Channels, Connect, Move Members and Manage Permissions (or give it Administrator). If one is missing, the bot says which in the hub's chat.", default: null, advanced: true },
   { key: "vc_join_to_create_name", label: "Temporary channel name", category: "voice", group: "Join-to-create", type: "string", help: "Name for each temporary voice channel. Placeholders: {name}, the member's server name, and {number}, the room's slot (01, 02, ...) for generic names like \"Channel {number}\".", default: "{name}'s Channel", templateTokens: [{ token: "{name}", sample: "Zezima" }, { token: "{number}", sample: "01" }], advanced: true },
 
