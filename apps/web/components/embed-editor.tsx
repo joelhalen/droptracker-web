@@ -39,7 +39,7 @@ import {
   resetEmbedDefaultAction,
   saveEmbedDefaultAction,
 } from "@/app/(site)/(admin)/admin/embeds/actions";
-import { flattenTitleMarkdown, sampleIconFor, splitCodeBlocks, tidyTitle } from "@/lib/embeds";
+import { flattenTitleMarkdown, sampleIconFor, splitCodeBlocks, spreadMultiline, tidyTitle } from "@/lib/embeds";
 import { getErrorMessage } from "@/lib/errors";
 import { DEATH_EMBED_PLACEHOLDERS } from "@/lib/death-placeholders";
 import { defaultReach, type DefaultUsage } from "@/lib/notification-defaults";
@@ -162,8 +162,8 @@ const PLACEHOLDERS: Record<EmbedType, PlaceholderDoc[]> = {
     { token: "{kc_received}", help: msg("Kill count when received"), sample: "412" },
     { token: "{slots_unlocked}", help: msg("Collection log slots filled, counting this one (empty if the plugin could not read it)"), sample: "813" },
     { token: "{slots_total}", help: msg("Collection log slots in the game"), sample: "1,612" },
-    { token: "{item_list}", help: msg("Combined posts only: every new slot in the post. Without it the list is added as a field"), sample: "[Dragon warhammer](https://oldschool.runescape.wiki/w/Dragon_warhammer) (Lizardman shaman)" },
-    { token: "{item_count}", help: msg("Combined posts only: how many slots the post holds"), sample: "1" },
+    { token: "{item_list}", help: msg("Combined posts only: every new slot in the post. Without it the list is added as a field"), sample: "[Dragon warhammer](https://oldschool.runescape.wiki/w/Dragon_warhammer) (Lizardman shaman)\n[Xerician fabric](https://oldschool.runescape.wiki/w/Xerician_fabric) (Lizardman shaman)" },
+    { token: "{item_count}", help: msg("Combined posts only: how many slots the post holds"), sample: "2" },
     { token: "{player_loot_month}", help: msg("Player's loot total this month"), sample: "48.2M" },
     { token: "{total_tracked}", help: msg("Tracked members in the group"), sample: "86" },
     ACCOUNT_ICON,
@@ -199,8 +199,8 @@ const PLACEHOLDERS: Record<EmbedType, PlaceholderDoc[]> = {
     { token: "{next_tier_points}", help: msg("Points required for the next tier"), sample: "2,672" },
     { token: "{points_left}", help: msg("Points still needed"), sample: "587" },
     { token: "{progress}", help: msg("Percent toward the next tier (add your own %)"), sample: "19.81" },
-    { token: "{task_list}", help: msg("Combined posts only: every task in the post with its tier and points. Without it the list is added as a field"), sample: "[Perfect Zulrah](https://oldschool.runescape.wiki/w/Perfect_Zulrah) (Elite, `4` pts)" },
-    { token: "{task_count}", help: msg("Combined posts only: how many tasks the post holds"), sample: "1" },
+    { token: "{task_list}", help: msg("Combined posts only: every task in the post with its tier and points. Without it the list is added as a field"), sample: "[Perfect Zulrah](https://oldschool.runescape.wiki/w/Perfect_Zulrah) (Elite, `4` pts)\n[Zulrah Veteran](https://oldschool.runescape.wiki/w/Zulrah_Veteran) (Medium, `2` pts)" },
+    { token: "{task_count}", help: msg("Combined posts only: how many tasks the post holds"), sample: "2" },
     ACCOUNT_ICON,
   PLUGIN_VERSION,
     ...COMMON_MEDIA,
@@ -421,7 +421,8 @@ function substitute(text: string, docs: PlaceholderDoc[], useSamples: boolean): 
   if (!useSamples) return text;
   let out = text;
   for (const d of docs) {
-    if (d.sample) out = out.split(d.token).join(d.sample);
+    if (!d.sample) continue;
+    out = d.sample.includes("\n") ? spreadMultiline(out, d.token, d.sample) : out.split(d.token).join(d.sample);
   }
   return out;
 }

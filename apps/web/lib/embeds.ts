@@ -106,3 +106,64 @@ export function splitCodeBlocks(text: string): MarkdownSegment[] {
   if (rest || segments.length === 0) segments.push({ kind: "text", text: rest });
   return segments;
 }
+
+/* ------------------------------------------------------------------ */
+/* Multi-line values ({item_list}, {task_list})                         */
+/* ------------------------------------------------------------------ */
+// Mirrors the backend's utils/format._spread_multiline: Discord ends
+// formatting at a line break, so the markdown a template puts around a list
+// placeholder is repeated on every line. Keep the two in step.
+
+// ">>> " is left out: it already quotes everything after it.
+const LINE_MARKER = /^\s*(?:>|-#|#{1,3}|[-*]|\d+\.)\s+$/;
+// Longest first, so "**" is not read as "*".
+const LINE_WRAPPERS = ["***", "**", "__", "~~", "||", "*", "_", "`"];
+const FENCED_BLOCK = /```[\s\S]*?```/g;
+
+/** A value as it reads inside code: link labels only, no emoji or backticks. */
+export function plainMarkdown(text: string): string {
+  return text
+    .replace(/<a?:\w+:\d+>\s?/g, "")
+    .replace(/\[([^\]]*)\]\(<?https?:\/\/[^)\s>]*>?\)/g, "$1")
+    .replace(/`/g, "");
+}
+
+/** Replace `token` with a multi-line `value`, carrying the template's markdown to every line. */
+export function spreadMultiline(text: string, token: string, value: string): string {
+  const items = value.split("\n");
+  let out = text.replace(FENCED_BLOCK, (block) => {
+    if (!block.includes(token)) return block;
+    let inner = block.slice(3, -3);
+    // "```{item_list}```": the first line would be read as the code language.
+    if (inner.startsWith(token)) inner = "\n" + inner;
+    if (inner.endsWith(token)) inner = inner + "\n";
+    return "```" + inner.split(token).join(plainMarkdown(value)) + "```";
+  });
+  if (!out.includes(token)) return out;
+  out = out
+    .split("\n")
+    .map((original) => {
+      let line = original;
+      let done = "";
+      while (line.includes(token)) {
+        const idx = line.indexOf(token);
+        let before = line.slice(0, idx);
+        line = line.slice(idx + token.length);
+        const wrapper = LINE_WRAPPERS.find((w) => before.endsWith(w) && line.startsWith(w)) ?? "";
+        let pieces = items;
+        if (wrapper) {
+          before = before.slice(0, -wrapper.length);
+          line = line.slice(wrapper.length);
+          pieces = items
+            .map((p) => (wrapper === "`" ? plainMarkdown(p) : p))
+            .map((p) => (p.trim() ? `${wrapper}${p}${wrapper}` : p));
+        }
+        const prefix = done + before;
+        const marker = LINE_MARKER.test(prefix) ? prefix : "";
+        done = prefix + pieces.join("\n" + marker);
+      }
+      return done + line;
+    })
+    .join("\n");
+  return out;
+}
