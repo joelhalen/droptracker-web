@@ -6,6 +6,7 @@ import {
   applyDesign,
   effectiveOrder,
   emptyDesign,
+  entryDetail,
   entryKey,
   movePage,
   removeCustomPage,
@@ -89,4 +90,30 @@ test("a stored design from the API parses with defaults", () => {
   const d = WrappedDesignSchema.parse({ music: "harmony" });
   assert.deepEqual(d.order, []);
   assert.equal(d.music, "harmony");
+});
+
+test("each list entry shows what its card shows", () => {
+  const grind = entryDetail("grind", {
+    player_id: 5751188, player: "JarSlurpie", item_id: 31043, item: "Fletching knife", source: "Vale offerings",
+    kc: 2006, one_in: 333, ratio: 6.0, date: "2026-08-15", account_label: "Group ironman",
+  });
+  assert.equal(grind.title, "Fletching knife");
+  assert.equal(grind.who, "JarSlurpie");
+  assert.equal(grind.icon, "/img/itemdb/31043.png");
+  assert.ok(grind.facts.includes("from Vale offerings"));
+  assert.ok(grind.facts.includes("2,006 kc for a 1 in 333"));
+  assert.ok(grind.facts.includes("6x the rate"));
+  assert.ok(grind.facts.includes("Group ironman"));
+
+  const moment = entryDetail("moments", { item: "Twisted bow", player: "Baked Kont", item_id: 20997, value: 1_500_000_000, mega: true, first: true, source: "Chambers of Xeric" });
+  assert.deepEqual(moment.facts.slice(0, 3), ["from Chambers of Xeric", "1.50B GP", "Mega rare"]);
+  assert.ok(moment.facts.includes("first ever"));
+
+  const boss = entryDetail("top_npcs", { npc_id: 900006, name: "Fractured Archive", loot: 28_205_134_273, kills: 1985, drops: 5351, receivers: 2 });
+  assert.equal(boss.icon, "/img/npcdb/900006.png");
+  assert.deepEqual(boss.facts, ["28.21B GP", "1,985 kills", "5,351 drops", "2 members"]);
+
+  assert.deepEqual(entryDetail("members", { name: "Lazy Turtlez", loot: 8_855_944_129, share: 0.084 }).facts, ["8.86B GP", "8.4% of the clan"]);
+  assert.ok(entryDetail("pets", { pet: "Beef", count: 16, first: "Butadine" }).facts.includes("x16 in the clan"));
+  assert.deepEqual(entryDetail("clan_log", { item: "Ring of coins", player: "Kodai Callum", one_in: 13616 }).facts, ["1 in 13,616"]);
 });

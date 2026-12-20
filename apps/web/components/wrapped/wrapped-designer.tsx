@@ -23,6 +23,7 @@ import {
   applyDesign,
   effectiveOrder,
   emptyDesign,
+  entryDetail,
   entryKey,
   listEntries,
   movePage,
@@ -32,6 +33,7 @@ import {
   toggleEntry,
   togglePage,
   type DesignState,
+  type EntryDetail,
   type ListName,
   type Track,
   type WrappedDesign,
@@ -68,19 +70,6 @@ function pageLabel(id: string, w: GroupWrapped, design: WrappedDesign): string {
   }
   if (id.startsWith("custom:")) return design.custom[id]?.title || "Custom page";
   return PAGE_LABELS[id] ?? id;
-}
-
-function entryLabel(list: ListName, e: Record<string, unknown>): string {
-  const s = (k: string) => (e[k] == null ? "" : String(e[k]));
-  switch (list) {
-    case "pets":
-      return `${s("pet")}${Number(e.count) > 1 ? ` x${s("count")}` : ""}`;
-    case "members":
-    case "top_npcs":
-      return s("name");
-    default:
-      return [s("item"), s("player")].filter(Boolean).join(" · ");
-  }
 }
 
 const json = (d: WrappedDesign) => JSON.stringify(d);
@@ -296,6 +285,27 @@ function CustomEditor({ draft, id, edit, onRemove }: { draft: WrappedDesign; id:
   );
 }
 
+function EntryRow({ detail }: { detail: EntryDetail }) {
+  return (
+    <>
+      <div className="bg-muted/40 flex h-9 w-9 shrink-0 items-center justify-center rounded">
+        {detail.icon ? (
+          <img src={detail.icon} alt="" className="max-h-8 max-w-8 object-contain" style={{ imageRendering: "pixelated" }} loading="lazy" />
+        ) : null}
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className="truncate">
+          <span className="font-medium">{detail.title}</span>
+          {detail.who ? <span className="text-muted-foreground"> · {detail.who}</span> : null}
+        </div>
+        {detail.facts.length ? (
+          <div className="text-muted-foreground truncate text-xs" title={detail.facts.join(" · ")}>{detail.facts.join(" · ")}</div>
+        ) : null}
+      </div>
+    </>
+  );
+}
+
 function ListEditor({ story, draft, list, edit }: { story: GroupWrapped; draft: WrappedDesign; list: ListName; edit: (d: WrappedDesign) => void }) {
   const t = useT();
   const rows = listEntries(story, list);
@@ -315,9 +325,11 @@ function ListEditor({ story, draft, list, edit }: { story: GroupWrapped; draft: 
           const onPage = !out && shown < LIST_SHOWN[list];
           if (onPage) shown += 1;
           return (
-            <li key={key} className={cn("flex items-center gap-2 px-3 py-1.5 text-sm", out && "opacity-50")}>
-              <span className="min-w-0 flex-1 truncate">{entryLabel(list, e)}</span>
-              <span className="text-muted-foreground text-xs">{out ? t("Removed") : onPage ? t("On the page") : t("Next in line")}</span>
+            <li key={key} className={cn("flex items-center gap-3 px-3 py-2 text-sm", out && "opacity-50")}>
+              <EntryRow detail={entryDetail(list, e)} />
+              <span className={cn("shrink-0 text-xs", onPage ? "text-foreground" : "text-muted-foreground")}>
+                {out ? t("Removed") : onPage ? t("On the page") : t("Next in line")}
+              </span>
               <Button size="sm" variant="ghost" onClick={() => edit(toggleEntry(draft, list, key))}>
                 {out ? t("Bring back") : t("Remove")}
               </Button>

@@ -9,7 +9,8 @@
  * design (the designer's "discard" is just the saved copy).
  */
 import { z } from "zod";
-import { GroupWrappedSchema, WrappedMediaSchema, type GroupWrapped, type WrappedSlide } from "./wrapped";
+import { formatGp } from "./format";
+import { dayLabel, GroupWrappedSchema, itemIcon, npcIcon, WrappedMediaSchema, type GroupWrapped, type WrappedSlide } from "./wrapped";
 
 export const CUSTOM_MAX = 3;
 export const TEXT_LIMITS = { kicker: 40, note: 160 } as const;
@@ -212,6 +213,72 @@ export function listEntries(w: GroupWrapped, list: ListName): Entry[] {
       return (f.loot?.top_npcs ?? []) as Entry[];
     case "clan_log":
       return (f.clan_log?.rarest ?? []) as Entry[];
+  }
+}
+
+/** What a list entry says on its card, so a leader can tell entries apart
+ *  before swapping one out: an icon, the headline and the same stats the
+ *  slide prints (who, where from, how rare, how much, when). */
+export type EntryDetail = { icon: string | null; title: string; who: string | null; facts: string[] };
+
+export function entryDetail(list: ListName, e: Entry): EntryDetail {
+  const str = (k: string) => (e[k] == null || e[k] === "" ? null : String(e[k]));
+  const num = (k: string) => (typeof e[k] === "number" ? (e[k] as number) : null);
+  const n = (v: number) => v.toLocaleString("en-US");
+  const gp = (k: string) => (num(k) ? `${formatGp(num(k)!)} GP` : null);
+  const rarity = () => (e.mega ? "Mega rare" : num("one_in") ? `1 in ${n(num("one_in")!)}` : null);
+  const from = () => (str("source") ? `from ${str("source")}` : null);
+  const when = (k = "date") => (str(k) ? dayLabel(str(k)) : null);
+  const clean = (xs: (string | null | false | undefined)[]) => xs.filter(Boolean) as string[];
+  switch (list) {
+    case "moments":
+      return {
+        icon: itemIcon(num("item_id")), title: str("item") ?? "Item", who: str("player"),
+        facts: clean([from(), gp("value"), rarity(), str("account_label"), e.first ? "first ever" : null,
+          e.clan_first ? "a first for the clan" : null, when()]),
+      };
+    case "grind": {
+      const kc = num("kc"), oneIn = num("one_in"), ratio = num("ratio");
+      return {
+        icon: itemIcon(num("item_id")), title: str("item") ?? "Item", who: str("player"),
+        facts: clean([from(), kc != null && oneIn ? `${n(kc)} kc for a 1 in ${n(oneIn)}` : null,
+          ratio ? `${ratio}x the rate` : null, str("account_label"), when()]),
+      };
+    }
+    case "biggest_drops": {
+      const count = num("count");
+      return {
+        icon: itemIcon(num("item_id")), title: str("item") ?? "Item", who: str("player"),
+        facts: clean([from(), gp("value"), count && count > 1 ? `${count} in the clan this year` : null, when()]),
+      };
+    }
+    case "pets": {
+      const count = num("count");
+      return {
+        icon: itemIcon(num("item_id")), title: str("pet") ?? "Pet", who: null,
+        facts: clean([count && count > 1 ? `x${count} in the clan` : "1 in the clan",
+          str("first") ? `first: ${str("first")}` : null, when()]),
+      };
+    }
+    case "members": {
+      const share = num("share");
+      return {
+        icon: null, title: str("name") ?? "Member", who: null,
+        facts: clean([gp("loot"), share != null ? `${Math.round(share * 1000) / 10}% of the clan` : null]),
+      };
+    }
+    case "top_npcs":
+      return {
+        icon: npcIcon(num("npc_id")), title: str("name") ?? "Source", who: null,
+        facts: clean([gp("loot"), num("kills") ? `${n(num("kills")!)} kills` : null,
+          num("drops") ? `${n(num("drops")!)} drops` : null,
+          num("receivers") ? `${num("receivers")} member${num("receivers") === 1 ? "" : "s"}` : null]),
+      };
+    case "clan_log":
+      return {
+        icon: itemIcon(num("item_id")), title: str("item") ?? "Item", who: str("player"),
+        facts: clean([rarity(), when()]),
+      };
   }
 }
 
