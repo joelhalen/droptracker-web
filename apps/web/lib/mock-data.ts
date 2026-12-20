@@ -2748,12 +2748,14 @@ function lsSet(
   cfg: {
     set_bonus_points?: number;
     set_bonus_max?: number;
+    category?: string;
     groups: LootSweepGroup[];
   },
 ): LootSweepSet {
   const base = {
     task_id,
     label,
+    category: cfg.category,
     decay_percent: LS_DECAY,
     decay_mode: "linear" as const,
     set_bonus_points: cfg.set_bonus_points ?? 0,
@@ -2774,6 +2776,7 @@ export function mockEventLootSweep(eventId: number): LootSweepBoard {
   const roster = eventId === 4 ? LOOT_SWEEP_TEAMS.slice(0, 3) : LOOT_SWEEP_TEAMS;
   const sets: LootSweepSet[] = [
     lsSet(roster, 41, "Kree'arra", {
+      category: "gwd",
       groups: [
         {
           npcs: ["Kree'arra"],
@@ -2791,6 +2794,7 @@ export function mockEventLootSweep(eventId: number): LootSweepBoard {
       ],
     }),
     lsSet(roster, 42, "K'ril Tsutsaroth", {
+      category: "gwd",
       groups: [
         {
           npcs: ["K'ril Tsutsaroth"],
@@ -2810,6 +2814,7 @@ export function mockEventLootSweep(eventId: number): LootSweepBoard {
       ],
     }),
     lsSet(roster, 43, "Barrows Brothers", {
+      category: "group",
       set_bonus_points: 40,
       set_bonus_max: 1,
       groups: [
@@ -2842,6 +2847,7 @@ export function mockEventLootSweep(eventId: number): LootSweepBoard {
       ],
     }),
     lsSet(roster, 44, "Chambers of Xeric", {
+      category: "raids",
       set_bonus_points: 30,
       set_bonus_max: 1,
       groups: [

@@ -5005,6 +5005,10 @@ export const LootSweepTeamSchema = z.object({
 export const LootSweepSetSchema = z.object({
   task_id: z.number().int(),
   label: z.string(),
+  /** Content heading for the board's tabs (raids, gwd, dt2, group, bosses,
+   * slayer, wilderness, skilling, other), from the set's NPCs. Absent on
+   * older payloads, which the board files under "other". */
+  category: z.string().optional(),
   decay_percent: z.number().int(),
   decay_mode: z.enum(LOOT_SWEEP_DECAY_MODES),
   set_bonus_points: z.number().int(),

@@ -4,11 +4,14 @@ import type { LootSweepSet } from "@droptracker/api-types";
 import {
   buildMatrixRows,
   buildTeamColumns,
+  filterMatrixRows,
   gatingCounts,
   iconIdsOf,
   itemCellTitle,
   maxAwardsOf,
   sectionClearPoints,
+  sweepCategories,
+  sweepCategoryOf,
   timeAgo,
 } from "../lib/loot-sweep-matrix";
 
@@ -265,4 +268,78 @@ test("itemCellTitle: shows decayed next-receipt value, then the cap", () => {
     decayMode: "linear",
   });
   assert.match(capped, /capped \(5\/5 scored\)/);
+});
+
+// --- Public board filters ---------------------------------------------------
+
+const names = (rows: ReturnType<typeof buildMatrixRows>) =>
+  rows.map((r) => (r.kind === "set" ? `set:${r.set.label}` : r.kind === "group" ? `group:${r.group.label}` : r.item.item_name));
+
+test("filterMatrixRows: empty query keeps every row", () => {
+  const rows = buildMatrixRows([kree, barrows]);
+  assert.equal(filterMatrixRows(rows, "  "), rows);
+});
+
+test("filterMatrixRows: a set-name match keeps the whole set, punctuation ignored", () => {
+  const rows = buildMatrixRows([kree, barrows]);
+  assert.deepEqual(names(filterMatrixRows(rows, "kreearra")), [
+    "set:Kree'arra",
+    "Armadyl helmet",
+    "Armadyl hilt",
+    "Pet kree'arra",
+  ]);
+});
+
+test("filterMatrixRows: an item match keeps only that item under its headers", () => {
+  const rows = buildMatrixRows([kree, barrows]);
+  assert.deepEqual(names(filterMatrixRows(rows, "hilt")), ["set:Kree'arra", "Armadyl hilt"]);
+  assert.deepEqual(names(filterMatrixRows(rows, "dharok's helm")), [
+    "set:Barrows",
+    "group:Dharok",
+    "Dharok's helm",
+  ]);
+});
+
+test("filterMatrixRows: a group label or source NPC keeps that group only", () => {
+  const rows = buildMatrixRows([kree, barrows]);
+  assert.deepEqual(names(filterMatrixRows(rows, "ahrim the")), [
+    "set:Barrows",
+    "group:Ahrim",
+    "Ahrim's hood",
+  ]);
+});
+
+test("filterMatrixRows: pooled entries match on their piece names", () => {
+  const pooled: LootSweepSet = {
+    ...kree,
+    task_id: 3,
+    label: "Raids",
+    groups: [
+      {
+        npcs: ["Chambers of Xeric"],
+        bonus_points: 0,
+        bonus_max: 1,
+        items: [{ item_name: "Any 3 ancestral", points: 5, match_names: ["Ancestral hat", "Ancestral robe top"] }],
+      },
+    ],
+  };
+  assert.deepEqual(names(filterMatrixRows(buildMatrixRows([pooled]), "robe top")), ["set:Raids", "Any 3 ancestral"]);
+  assert.deepEqual(filterMatrixRows(buildMatrixRows([pooled]), "zulrah"), []);
+});
+
+test("sweepCategories: tab order, counts, missing category is other", () => {
+  const sets = [
+    { category: "slayer" },
+    { category: "raids" },
+    {},
+    { category: "raids" },
+    { category: "mystery" },
+  ];
+  assert.equal(sweepCategoryOf({}), "other");
+  assert.deepEqual(sweepCategories(sets), [
+    { key: "raids", count: 2 },
+    { key: "slayer", count: 1 },
+    { key: "other", count: 1 },
+    { key: "mystery", count: 1 },
+  ]);
 });

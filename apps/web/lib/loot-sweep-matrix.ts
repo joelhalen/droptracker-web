@@ -11,7 +11,7 @@ import type {
   LootSweepSet,
 } from "@droptracker/api-types";
 import type { Translator } from "@/lib/i18n";
-import { makeTranslator } from "@/lib/i18n/core";
+import { makeTranslator, msg } from "@/lib/i18n/core";
 import { defaultMaxAwards, itemTotal, receiptPoints } from "./loot-sweep";
 // i18n-area: events
 
@@ -227,4 +227,123 @@ export function itemCellTitle(args: {
       ? `capped (${max}/${max} scored)`
       : `next worth ${fmt(receiptPoints(item.points, prog.scored + 1, decayPercent, apt, decayMode))}`;
   return `${head}: ${prog.count} received · ${fmt(prog.points)} pts banked · ${tail}${need}`;
+}
+
+// --- Category tabs + search (public board filters) -------------------------
+
+/** Tab order for a set's content `category` (the backend classifier's keys).
+ * Unknown keys sort after these, under their own name. */
+export const SWEEP_CATEGORY_ORDER = [
+  "raids",
+  "gwd",
+  "dt2",
+  "group",
+  "bosses",
+  "slayer",
+  "wilderness",
+  "skilling",
+  "other",
+] as const;
+
+const SWEEP_CATEGORY_LABELS: Record<string, string> = {
+  raids: msg("Raids"),
+  gwd: msg("God Wars"),
+  dt2: msg("Desert Treasure II"),
+  group: msg("Barrows, DKs & Moons"),
+  bosses: msg("Bosses"),
+  slayer: msg("Slayer"),
+  wilderness: msg("Wilderness"),
+  skilling: msg("Skilling"),
+  other: msg("Other"),
+};
+
+/** A set's tab key ("other" when the payload predates categories). */
+export function sweepCategoryOf(set: Pick<LootSweepSet, "category">): string {
+  return set.category || "other";
+}
+
+/** English label for a category key (pass through `t` to translate). */
+export function sweepCategoryLabel(key: string): string {
+  return SWEEP_CATEGORY_LABELS[key] ?? key.replace(/_/g, " ");
+}
+
+/** The tabs a board needs: each category present, in tab order, with how many
+ * sets it holds. */
+export function sweepCategories(sets: Pick<LootSweepSet, "category">[]): { key: string; count: number }[] {
+  const counts = new Map<string, number>();
+  for (const s of sets) {
+    const key = sweepCategoryOf(s);
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  const rank = (k: string) => {
+    const i = (SWEEP_CATEGORY_ORDER as readonly string[]).indexOf(k);
+    return i < 0 ? SWEEP_CATEGORY_ORDER.length : i;
+  };
+  return [...counts.entries()]
+    .sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b))
+    .map(([key, count]) => ({ key, count }));
+}
+
+/** Lower-case, accent-free, punctuation-light text for search matching, so
+ * "kril" finds K'ril Tsutsaroth and "vetion" finds Vet'ion. */
+export function sweepSearchText(s: string | null | undefined): string {
+  return (s ?? "")
+    .normalize("NFKD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/['’`.]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Narrow the matrix rows to a search. A set whose name matches keeps all its
+ * rows; so does a group whose name or source NPC matches. Otherwise only the
+ * items whose name (or a pooled entry's piece names) match are kept, under
+ * their set and group headers. Empty query = rows unchanged.
+ */
+export function filterMatrixRows(rows: MatrixRow[], query: string): MatrixRow[] {
+  const q = sweepSearchText(query);
+  if (!q) return rows;
+  const hit = (s: string | null | undefined) => sweepSearchText(s).includes(q);
+
+  const keepSet = new Set<number>();
+  const keepGroup = new Set<string>();
+  const keepItem = new Set<string>();
+  const gk = (taskId: number, gi: number) => `${taskId}:${gi}`;
+  for (const row of rows) {
+    if (row.kind === "set") {
+      if (hit(row.set.label)) keepSet.add(row.set.task_id);
+    } else if (row.kind === "group") {
+      if (hit(row.group.label) || row.group.npcs.some(hit)) keepGroup.add(gk(row.set.task_id, row.groupIdx));
+    } else {
+      const single = row.set.groups.length === 1;
+      if (single && (hit(row.group.label) || row.group.npcs.some(hit))) {
+        keepGroup.add(gk(row.set.task_id, row.groupIdx));
+      }
+      if (hit(row.item.item_name) || (row.item.match_names ?? []).some(hit)) {
+        keepItem.add(`${gk(row.set.task_id, row.groupIdx)}:${row.itemIdx}`);
+      }
+    }
+  }
+
+  const itemKept = (row: Extract<MatrixRow, { kind: "item" }>) =>
+    keepSet.has(row.set.task_id) ||
+    keepGroup.has(gk(row.set.task_id, row.groupIdx)) ||
+    keepItem.has(`${gk(row.set.task_id, row.groupIdx)}:${row.itemIdx}`);
+  const groupKept = new Set<string>();
+  const setKept = new Set<number>();
+  for (const row of rows) {
+    if (row.kind === "item" && itemKept(row)) {
+      groupKept.add(gk(row.set.task_id, row.groupIdx));
+      setKept.add(row.set.task_id);
+    }
+  }
+  for (const id of keepSet) setKept.add(id);
+
+  return rows.filter((row) => {
+    if (row.kind === "set") return setKept.has(row.set.task_id);
+    if (row.kind === "group") return keepSet.has(row.set.task_id) || groupKept.has(gk(row.set.task_id, row.groupIdx));
+    return itemKept(row);
+  });
 }

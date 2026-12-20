@@ -42,12 +42,16 @@ import {
 import {
   buildMatrixRows,
   buildTeamColumns,
+  filterMatrixRows,
   fmtPoints,
   gatingCounts,
   iconIdsOf,
   maxAwardsOf,
   sectionClearPoints,
   sectionMaxPoints,
+  sweepCategories,
+  sweepCategoryLabel,
+  sweepCategoryOf,
   type LootSweepTeamEntry,
   type TeamColumn,
 } from "@/lib/loot-sweep-matrix";
@@ -344,6 +348,10 @@ export function LootSweepMatrix({
   // null = show all teams; a team id = focus that one column (its receipt
   // tabs render at full size — the "zoom into one team" view for big events).
   const [focusTeamId, setFocusTeamId] = useState<number | null>(null);
+  // Public filters for big boards: a content tab ("all" or a category key)
+  // and a free-text search over boss, NPC and item names.
+  const [category, setCategory] = useState("all");
+  const [query, setQuery] = useState("");
   const [, startTransition] = useTransition();
 
   const refetchNow = useCallback(() => {
@@ -451,7 +459,18 @@ export function LootSweepMatrix({
     () => buildTeamColumns(board.teams, viewerTeamId ?? null, colors),
     [board.teams, viewerTeamId, colors],
   );
-  const rows = useMemo(() => buildMatrixRows(board.sets), [board.sets]);
+  const categories = useMemo(() => sweepCategories(board.sets), [board.sets]);
+  // A tab that emptied out after a refetch falls back to "all".
+  const activeCategory = categories.some((c) => c.key === category) ? category : "all";
+  const searching = query.trim().length > 0;
+  const rows = useMemo(() => {
+    const sets =
+      activeCategory === "all"
+        ? board.sets
+        : board.sets.filter((s) => sweepCategoryOf(s) === activeCategory);
+    return filterMatrixRows(buildMatrixRows(sets), query);
+  }, [board.sets, activeCategory, query]);
+  const shownSetCount = rows.reduce((n, r) => (r.kind === "set" ? n + 1 : n), 0);
   const teamsBySet = useMemo(
     () =>
       new Map(
@@ -549,6 +568,75 @@ export function LootSweepMatrix({
           </p>
         </div>
       </details>
+
+      {board.sets.length > 1 && (
+        <div className="border-osrs-bronze/25 bg-osrs-surface-1 flex flex-col gap-2 rounded-lg border px-3 py-2 text-sm sm:flex-row sm:items-center">
+          {categories.length > 1 && (
+            <div
+              role="tablist"
+              aria-label={t("Filter by content")}
+              className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5"
+            >
+              {[{ key: "all", count: board.sets.length }, ...categories].map((c) => {
+                const on = activeCategory === c.key;
+                return (
+                  <button
+                    key={c.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={on}
+                    onClick={() => setCategory(c.key)}
+                    className={`rounded-full border px-2.5 py-1 text-xs ${
+                      on
+                        ? "border-osrs-gold/50 text-osrs-gold-bright bg-osrs-gold/10"
+                        : "border-osrs-bronze/40 text-osrs-parchment-dark/70 hover:text-osrs-gold-bright"
+                    }`}
+                  >
+                    {c.key === "all" ? t("All") : t(sweepCategoryLabel(c.key))}
+                    <span className="text-osrs-parchment-dark/45 ml-1 tabular-nums">{c.count}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          {(searching || activeCategory !== "all") && (
+            <span className="text-osrs-parchment-dark/50 shrink-0 text-xs tabular-nums sm:ml-auto">
+              {t("{n} of {total} sets", { n: shownSetCount, total: board.sets.length })}
+            </span>
+          )}
+          <label
+            className={`relative flex items-center sm:w-64 ${
+              searching || activeCategory !== "all" ? "" : "sm:ml-auto"
+            }`}
+          >
+            <span className="sr-only">{t("Search bosses and items")}</span>
+            <svg
+              aria-hidden
+              viewBox="0 0 20 20"
+              className="text-osrs-parchment-dark/40 pointer-events-none absolute left-2.5 size-3.5"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+            >
+              <circle cx="8.5" cy="8.5" r="5.5" />
+              <path d="m13 13 4 4" strokeLinecap="round" />
+            </svg>
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape" && query) {
+                  e.preventDefault();
+                  setQuery("");
+                }
+              }}
+              placeholder={t("Search bosses and items…")}
+              className="bg-osrs-surface-2 border-osrs-bronze/40 text-osrs-parchment placeholder:text-osrs-parchment-dark/40 focus:border-osrs-gold/60 w-full rounded border py-1.5 pl-8 pr-2 text-xs outline-none"
+            />
+          </label>
+        </div>
+      )}
 
       {!preview && columns.length > 1 && (
         <div className="border-osrs-bronze/25 bg-osrs-surface-1 flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-sm">
@@ -685,8 +773,26 @@ export function LootSweepMatrix({
           className="border-osrs-bronze/25 overflow-x-auto rounded-b-lg border border-t-0"
           onScroll={onBodyScroll}
         >
+          {rows.length === 0 && (
+            <div className="text-osrs-parchment-dark/60 flex flex-wrap items-center justify-center gap-2 px-4 py-8 text-sm">
+              {searching
+                ? t("Nothing on this board matches “{query}”.", { query: query.trim() })
+                : t("No sets in this category.")}
+              <button
+                type="button"
+                onClick={() => {
+                  setQuery("");
+                  setCategory("all");
+                }}
+                className="text-osrs-gold-bright hover:underline"
+              >
+                {t("Show everything")}
+              </button>
+            </div>
+          )}
           {rows.map((row) => {
-            if (row.kind !== "set" && collapsed.has(row.set.task_id)) return null;
+            // A search shows its matches even inside a collapsed boss.
+            if (row.kind !== "set" && !searching && collapsed.has(row.set.task_id)) return null;
             const setTeams = teamsBySet.get(row.set.task_id);
 
             if (row.kind === "set") {
@@ -694,7 +800,7 @@ export function LootSweepMatrix({
               const art = single ? groupImg(single) : null;
               const bonus = single ? single.bonus_points : row.set.set_bonus_points;
               const bonusMax = single ? single.bonus_max : row.set.set_bonus_max;
-              const isCollapsed = collapsed.has(row.set.task_id);
+              const isCollapsed = !searching && collapsed.has(row.set.task_id);
               const clearPts = sectionClearPoints(row.set);
               const maxPts = sectionMaxPoints(row.set);
               return (
