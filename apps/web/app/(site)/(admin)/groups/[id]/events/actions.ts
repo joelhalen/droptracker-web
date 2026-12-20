@@ -1396,6 +1396,25 @@ export async function updateEventTask(
   }
 }
 
+/** Loot Sweep: save the order the event's sets read in. */
+export async function reorderLootSweepSets(
+  groupId: EventGroupId,
+  eventId: number,
+  taskIds: number[],
+): Promise<{ ok: true; order: number[] } | { ok: false; error: string }> {
+  await assertCanManageEvent(groupId);
+  if (!Array.isArray(taskIds) || taskIds.length > 1000 || !taskIds.every(Number.isInteger)) {
+    return { ok: false as const, error: "Invalid set order." };
+  }
+  const ids = taskIds;
+  try {
+    return { ok: true as const, order: await api.reorderLootSweepSets(eventId, ids) };
+  } catch (err) {
+    if (err instanceof ApiError) return { ok: false as const, error: err.message };
+    throw err;
+  }
+}
+
 // --- Event templates (save/rerun events) ------------------------------------
 
 /** Snapshot this event's structure as a reusable template. */

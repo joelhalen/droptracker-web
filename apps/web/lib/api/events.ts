@@ -635,6 +635,19 @@ export const eventsApi = {
     );
   },
 
+  /** Set the order a Loot Sweep event's sets read in (board + manager).
+   * Listed sets first; any left out keep their order after them. Returns the
+   * full stored order. */
+  async reorderLootSweepSets(eventId: number, taskIds: number[]): Promise<number[]> {
+    return withFallback(
+      async () => {
+        const res = await apiSend("PUT", `/events/${eventId}/loot-sweep/order`, { task_ids: taskIds });
+        return z.object({ task_ids: z.array(z.number().int()) }).parse(res).task_ids;
+      },
+      () => taskIds,
+    );
+  },
+
   // --- SOTW/BOTW competitions (web105a) -----------------------------------
   /** Config + merged ranked standings (frozen final standings once past). */
   async eventCompetition(eventId: number): Promise<EventCompetitionBoard> {

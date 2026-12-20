@@ -76,7 +76,7 @@ export function managerTabLabel(
 }
 
 /** Things the manager does for an "action" entry beyond scrolling to it. */
-export type EventSearchAction = "task-generator" | "task-import" | "task-library" | "task-new";
+export type EventSearchAction = "task-generator" | "task-import" | "task-library" | "task-new" | "task-order";
 
 export type EventSearchEntryKind = "tab" | "section" | "setting" | "action" | "page";
 
@@ -179,6 +179,7 @@ export const EVENT_SETTINGS: readonly EventSettingDef[] = [
   { id: "tasks-import", title: msg("Import tasks from a spreadsheet (CSV)"), tab: "tasks", kind: "action", action: "task-import", words: "import csv excel sheets upload bulk" },
   { id: "tasks-export", title: msg("Export tasks as a spreadsheet (CSV)"), tab: "tasks", kind: "action", words: "export csv download excel sheets backup" },
   { id: "tasks-library", title: msg("Add tasks from the library"), tab: "tasks", kind: "action", action: "task-library", words: "library preset template copy shared saved" },
+  { id: "tasks-set-order", title: msg("Reorder Loot Sweep sets"), tab: "tasks", kind: "action", action: "task-order", words: "order sort move arrange sets board position drag", when: (c) => c.kind === "loot_sweep" },
   { id: "task-tabs", title: msg("Task tabs"), tab: "tasks", kind: "setting", words: "difficulty easy medium hard elite tiers categories groups", when: (c) => c.kind !== "loot_sweep" },
   { id: "tasks-progress", title: msg("Progress"), tab: "tasks", kind: "section", words: "task progress completion status" },
 

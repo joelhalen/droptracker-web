@@ -21,6 +21,10 @@
  * Browsing UX: the whole library lists as soon as the picker opens; type,
  * difficulty and the search box all filter live, and "Load more" pages through
  * whatever the filter matches.
+ *
+ * Loot Sweep events (`lootSweep` prop) only list Loot Sweep sets, each with a
+ * full preview (groups, bosses, items, points, bonuses), and a set can also be
+ * added INTO one of the event's existing sets as extra groups.
  */
 
 import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
@@ -32,6 +36,9 @@ import {
   type EventTaskLibraryItem,
 } from "@droptracker/api-types";
 import { TASK_DIFFICULTY_LABELS, TASK_TYPE_LABELS } from "@/lib/events";
+import { ItemDbIcon } from "@/components/item-db-icon";
+import { fmtPoints } from "@/lib/loot-sweep-matrix";
+import { mergeSweepConfig, sweepSummary, type SweepSummary } from "@/lib/loot-sweep-library";
 import { getErrorMessage } from "@/lib/errors";
 import { useT } from "@/lib/i18n/areas/events";
 import { QuantityInput } from "@/components/quantity-input";
@@ -39,6 +46,7 @@ import {
   addEventTask,
   addEventTasksFromLibrary,
   searchEventTaskLibraryPage,
+  updateEventTask,
 } from "@/app/(site)/(admin)/groups/[id]/events/actions";
 
 const field =
@@ -121,6 +129,81 @@ function StockByDifficulty({
   );
 }
 
+/** What a Loot Sweep preset contains: its groups, their bosses and items with
+ * points, and the bonuses — enough to choose one without adding it first. */
+function SweepPreview({ summary }: { summary: SweepSummary }) {
+  const t = useT();
+  const multi = summary.groups.length > 1;
+  const decay =
+    summary.decayPercent === 0
+      ? t("Repeats score full points")
+      : summary.decayMode === "geometric"
+        ? t("Repeats score {pct}% less each time", { pct: summary.decayPercent })
+        : t("Repeats score {steps}", {
+            steps: [0, 1, 2, 3, 4].map((i) => `${Math.max(100 - i * summary.decayPercent, 0)}%`).join(" / "),
+          });
+  return (
+    <div className="border-osrs-bronze/20 bg-osrs-brown-dark/40 mt-1.5 grid gap-2 rounded border p-2.5 text-xs">
+      <div className="text-osrs-parchment-dark/65 flex flex-wrap gap-x-3 gap-y-0.5">
+        <span>{decay}</span>
+        <span>
+          {t("Clear once: {points} pts", { points: fmtPoints(summary.clearPoints) })}
+          {" · "}
+          {t("up to {points} pts", { points: fmtPoints(summary.maxPoints) })}
+        </span>
+        {multi && summary.setBonusPoints > 0 && (
+          <span>
+            {t("Whole set: +{points} ×{times}", {
+              points: fmtPoints(summary.setBonusPoints),
+              times: summary.setBonusMax,
+            })}
+          </span>
+        )}
+      </div>
+      {summary.groups.map((g, gi) => (
+        <div key={gi} className="grid gap-1">
+          <div className="flex flex-wrap items-baseline gap-x-2">
+            <span className="text-osrs-gold-bright/80 font-semibold">
+              {g.label || g.npcs.slice(0, 3).join(", ") || t("Group {n}", { n: gi + 1 })}
+            </span>
+            {g.npcs.length > 0 && (g.label || g.npcs.length > 3) && (
+              <span className="text-osrs-parchment-dark/50">
+                {t("from {npcs}", { npcs: g.npcs.join(", ") })}
+              </span>
+            )}
+            {g.bonusPoints > 0 && (
+              <span className="text-osrs-parchment-dark/60">
+                {t("all for +{points} ×{times}", { points: fmtPoints(g.bonusPoints), times: g.bonusMax })}
+              </span>
+            )}
+          </div>
+          <ul className="flex flex-wrap gap-1">
+            {g.items.map((it, ii) => (
+              <li
+                key={ii}
+                title={it.pieces.length ? t("Any of: {names}", { names: it.pieces.join(", ") }) : undefined}
+                className={`flex items-center gap-1 rounded border px-1.5 py-0.5 ${
+                  it.extra ? "border-osrs-bronze/20 border-dashed" : "border-osrs-bronze/30"
+                }`}
+              >
+                {it.itemId != null && <ItemDbIcon itemId={it.itemId} size={16} />}
+                <span className="text-osrs-parchment/90">{it.name}</span>
+                {it.required > 1 && <span className="text-osrs-parchment-dark/60">×{it.required}</span>}
+                <span className="text-osrs-gold/80 tabular-nums">{fmtPoints(it.points)}</span>
+                {it.pet ? (
+                  <span className="text-osrs-parchment-dark/50 text-[10px] uppercase">{t("pet")}</span>
+                ) : it.extra ? (
+                  <span className="text-osrs-parchment-dark/50 text-[10px] uppercase">{t("extra")}</span>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function EventTaskLibraryPicker({
   groupId,
   eventId,
@@ -128,9 +211,13 @@ export function EventTaskLibraryPicker({
   onAdded,
   onBulkAdded,
   onClose,
+  lootSweep,
 }: {
   groupId: number | null;
   eventId: number;
+  /** Loot Sweep event: list only sweep sets (with previews), and allow adding
+   * one into an existing set (`sets`, in board order). */
+  lootSweep?: { sets: EventTask[]; onMerged: (task: EventTask) => void };
   /** Board-game events open on the "stock the pools" panel — their tiles roll
    * from per-tier pools, so bulk is the normal path, not the exception. */
   isBoardGame?: boolean;
@@ -143,7 +230,7 @@ export function EventTaskLibraryPicker({
   const t = useT();
   const [query, setQuery] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
-  const [typeFilter, setTypeFilter] = useState("");
+  const [typeFilter, setTypeFilter] = useState(lootSweep ? "loot_sweep" : "");
   const [difficultyFilter, setDifficultyFilter] = useState("");
   // Suggestion #284: only the presets this clan saved (public or private).
   const [oursOnly, setOursOnly] = useState(false);
@@ -156,7 +243,11 @@ export function EventTaskLibraryPicker({
   const [notice, setNotice] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [stock, setStock] = useState<TierCounts>({});
-  const [showStock, setShowStock] = useState(isBoardGame);
+  const [showStock, setShowStock] = useState(isBoardGame && !lootSweep);
+  // Loot Sweep: which preview is open, and a merge waiting on the "what about
+  // recorded drops?" answer (a live set that already scored).
+  const [openPreview, setOpenPreview] = useState<Set<number>>(new Set());
+  const [retroAsk, setRetroAsk] = useState<{ item: EventTaskLibraryItem; target: EventTask } | null>(null);
   const [pending, startTransition] = useTransition();
 
   // Debounce the search box so typing filters live without a request per key.
@@ -264,6 +355,41 @@ export function EventTaskLibraryPicker({
     });
   };
 
+  const mergeInto = (item: EventTaskLibraryItem, target: EventTask, retro?: "recompute" | "keep") => {
+    if (!lootSweep) return;
+    setError(null);
+    setNotice(null);
+    setRetroAsk(null);
+    const merged = mergeSweepConfig(target.config, item.config, { target: target.label, source: item.name });
+    if (!merged) {
+      setError(t("Couldn't combine these sets: one of them has no items."));
+      return;
+    }
+    const config = JSON.stringify(merged);
+    startTransition(async () => {
+      try {
+        const res = await updateEventTask(groupId, eventId, target.id, { config, ...(retro ? { retro } : {}) });
+        if (!res.ok) {
+          if (res.code === "retro_required") setRetroAsk({ item, target });
+          else setError(res.error);
+          return;
+        }
+        lootSweep.onMerged({ ...target, config });
+        setNotice(t("Added {source} to {target}.", { source: item.name, target: target.label }));
+      } catch (err) {
+        setError(getErrorMessage(err, t("Couldn't add to that set. Please try again.")));
+      }
+    });
+  };
+
+  const togglePreview = (id: number) =>
+    setOpenPreview((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
   const addSelected = () => {
     if (!selected.size) return;
     setError(null);
@@ -329,7 +455,9 @@ export function EventTaskLibraryPicker({
   return (
     <div className="border-osrs-bronze/25 bg-osrs-brown-dark/30 grid gap-3 rounded-lg border p-4">
       <div className="flex items-center justify-between">
-        <h4 className="text-osrs-gold text-sm font-semibold">{t("Add tasks from the library")}</h4>
+        <h4 className="text-osrs-gold text-sm font-semibold">
+          {lootSweep ? t("Add sets from the library") : t("Add tasks from the library")}
+        </h4>
         <button
           type="button"
           onClick={onClose}
@@ -339,13 +467,50 @@ export function EventTaskLibraryPicker({
         </button>
       </div>
       <p className="text-osrs-parchment-dark/60 text-xs">
-        {t("Curated presets, tasks other clans shared publicly, and your clan's private saves.")}
+        {lootSweep
+          ? t("Loot Sweep sets: curated presets, sets other clans shared publicly, and your clan's private saves. Open Details to see what a set contains. Add one as a new set, or into one of yours as extra groups.")
+          : t("Curated presets, tasks other clans shared publicly, and your clan's private saves.")}
       </p>
 
       {error && <p className="text-osrs-red text-xs">{error}</p>}
       {notice && <p className="text-osrs-green text-xs">{notice}</p>}
+      {retroAsk && (
+        <div className="border-osrs-gold/30 bg-osrs-gold/5 grid gap-2 rounded border p-2.5 text-xs">
+          <p className="text-osrs-parchment-dark/85">
+            {t(
+              "{target} already has recorded drops. Re-score them with the added groups, or keep what's recorded and count the new groups from now on?",
+              { target: retroAsk.target.label },
+            )}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => mergeInto(retroAsk.item, retroAsk.target, "recompute")}
+              className="bg-osrs-bronze text-osrs-parchment hover:bg-osrs-gold hover:text-osrs-brown-dark rounded px-2.5 py-1 font-medium disabled:opacity-50"
+            >
+              {t("Re-score")}
+            </button>
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => mergeInto(retroAsk.item, retroAsk.target, "keep")}
+              className="border-osrs-bronze/40 text-osrs-parchment-dark/80 hover:border-osrs-gold rounded border px-2.5 py-1 disabled:opacity-50"
+            >
+              {t("Keep and apply from now")}
+            </button>
+            <button
+              type="button"
+              onClick={() => setRetroAsk(null)}
+              className="text-osrs-parchment-dark/60 hover:text-osrs-gold-bright px-1"
+            >
+              {t("Cancel")}
+            </button>
+          </div>
+        </div>
+      )}
 
-      {showStock ? (
+      {lootSweep ? null : showStock ? (
         <StockByDifficulty
           counts={stock}
           available={tierCounts}
@@ -371,6 +536,7 @@ export function EventTaskLibraryPicker({
           aria-label={t("Filter tasks by name")}
           className={`${field} min-w-40 flex-1`}
         />
+        {!lootSweep && (
         <select
           value={typeFilter}
           onChange={(e) => setTypeFilter(e.target.value)}
@@ -384,6 +550,8 @@ export function EventTaskLibraryPicker({
             </option>
           ))}
         </select>
+        )}
+        {!lootSweep && (
         <select
           value={difficultyFilter}
           onChange={(e) => setDifficultyFilter(e.target.value)}
@@ -398,6 +566,7 @@ export function EventTaskLibraryPicker({
             </option>
           ))}
         </select>
+        )}
         {groupId != null && (
           <label className="text-osrs-parchment-dark/80 flex cursor-pointer items-center gap-1.5 text-xs">
             <input
@@ -449,12 +618,16 @@ export function EventTaskLibraryPicker({
       {items === null ? (
         <p className="text-osrs-parchment-dark/50 px-1 py-2 text-xs">{t("Loading the task library…")}</p>
       ) : (
-        <ul className="border-osrs-bronze/20 max-h-72 overflow-y-auto rounded border">
+        <ul
+          className={`border-osrs-bronze/20 overflow-y-auto rounded border ${lootSweep ? "max-h-[32rem]" : "max-h-72"}`}
+        >
           {items.length ? (
-            items.map((item) => (
+            items.map((item) => {
+              const summary = lootSweep ? sweepSummary(item.config) : null;
+              return (
               <li
                 key={item.id}
-                className="hover:bg-osrs-bronze/10 flex items-center justify-between gap-2 px-3 py-1.5 text-sm"
+                className="hover:bg-osrs-bronze/10 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-3 py-1.5 text-sm"
               >
                 <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2">
                   <input
@@ -495,26 +668,83 @@ export function EventTaskLibraryPicker({
                         {item.description}
                       </span>
                     )}
+                    {summary && (
+                      <span className="text-osrs-parchment-dark/55 block text-xs">
+                        {[
+                          summary.groups.length > 1
+                            ? t("{count} groups", { count: summary.groups.length })
+                            : null,
+                          t.plural(summary.itemCount, "{count} item", "{count} items"),
+                          summary.npcs.length
+                            ? summary.npcs.slice(0, 3).join(", ") +
+                              (summary.npcs.length > 3 ? t(" +{n} more", { n: summary.npcs.length - 3 }) : "")
+                            : null,
+                          t("clear once {points} pts", { points: fmtPoints(summary.clearPoints) }),
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </span>
+                    )}
                   </span>
                 </label>
-                <span className="flex shrink-0 items-center gap-2">
-                  <span className="text-osrs-parchment-dark/60 text-xs">
-                    {t("{points} pts", { points: item.default_points })}
-                  </span>
+                <span className="flex shrink-0 flex-wrap items-center gap-2">
+                  {summary ? (
+                    <button
+                      type="button"
+                      onClick={() => togglePreview(item.id)}
+                      aria-expanded={openPreview.has(item.id)}
+                      className="text-osrs-parchment-dark/70 hover:text-osrs-gold-bright text-xs underline decoration-dotted underline-offset-2"
+                    >
+                      {openPreview.has(item.id) ? t("Hide details") : t("Details")}
+                    </button>
+                  ) : (
+                    <span className="text-osrs-parchment-dark/60 text-xs">
+                      {t("{points} pts", { points: item.default_points })}
+                    </span>
+                  )}
                   <button
                     type="button"
                     onClick={() => copyIn(item)}
                     disabled={pending}
                     className="bg-osrs-bronze text-osrs-parchment hover:bg-osrs-gold hover:text-osrs-brown-dark rounded px-2 py-1 text-xs font-medium disabled:opacity-50"
                   >
-                    {t("Add")}
+                    {lootSweep ? t("Add as new set") : t("Add")}
                   </button>
+                  {lootSweep && lootSweep.sets.length > 0 && (
+                    <select
+                      value=""
+                      disabled={pending}
+                      onChange={(e) => {
+                        const target = lootSweep.sets.find((x) => x.id === Number(e.target.value));
+                        if (target) mergeInto(item, target);
+                      }}
+                      aria-label={t("Add {name} into an existing set", { name: item.name })}
+                      className="bg-osrs-brown-dark/60 border-osrs-bronze/30 text-osrs-parchment-dark/85 max-w-[11rem] rounded border px-1.5 py-1 text-xs disabled:opacity-50"
+                    >
+                      <option value="">{t("Add into set…")}</option>
+                      {lootSweep.sets.map((x) => (
+                        <option key={x.id} value={x.id}>
+                          {x.label}
+                        </option>
+                      ))}
+                    </select>
+                  )}
                 </span>
+                {summary && openPreview.has(item.id) && (
+                  <div className="basis-full">
+                    <SweepPreview summary={summary} />
+                  </div>
+                )}
               </li>
-            ))
+              );
+            })
           ) : (
             <li className="text-osrs-parchment-dark/50 px-3 py-2 text-xs">
-              {loading ? t("Loading…") : t("No tasks match your filters.")}
+              {loading
+                ? t("Loading…")
+                : lootSweep
+                  ? t("No Loot Sweep sets match your search.")
+                  : t("No tasks match your filters.")}
             </li>
           )}
         </ul>

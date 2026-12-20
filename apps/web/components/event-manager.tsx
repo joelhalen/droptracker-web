@@ -78,7 +78,9 @@ import { EventTaskFormWithAi } from "@/components/event-task-form-ai";
 import { EventTaskLibraryPicker } from "@/components/event-task-library-picker";
 import { EventTaskGenerator } from "@/components/event-task-generator";
 import { EventTaskExportButton, EventTaskImportPanel } from "@/components/event-task-import";
-import { TaskRequirementsDisclosure } from "@/components/task-requirements";
+import { TaskRequirementsDisclosure, clearTaskRequirementsCache } from "@/components/task-requirements";
+import { LootSweepSetOrder } from "@/components/loot-sweep-set-order";
+import { applySweepOrder, carrySweepPosition, sortSweepTasks } from "@/lib/loot-sweep-library";
 import {
   EMPTY_TASK_FILTER,
   TaskSearchBar,
@@ -543,15 +545,23 @@ export function EventManager({
    * unfiltered dump that people Ctrl+F'd). Pure client-side over state we
    * already hold, so it costs nothing in the always-mounted tab bodies. */
   const [taskFilter, setTaskFilter] = useState<TaskFilter>(EMPTY_TASK_FILTER);
+  // Loot Sweep: sets list in the organiser's board order (Reorder sets).
+  const isSweep = event.kind === "loot_sweep";
+  const orderedTasks = useMemo(() => (isSweep ? sortSweepTasks(tasks) : tasks), [isSweep, tasks]);
+  const sweepSets = useMemo(
+    () => (isSweep ? orderedTasks.filter((x) => x.type === "loot_sweep") : []),
+    [isSweep, orderedTasks],
+  );
+  const [orderOpen, setOrderOpen] = useState(false);
   const visibleTasks = useMemo(() => {
-    const filtered = filterTasks(tasks, taskFilter);
+    const filtered = filterTasks(orderedTasks, taskFilter);
     // The row with an open inline editor always stays on screen — filtering
     // it away mid-edit would throw the form (and its unsaved work) out.
     if (taskFormFor == null || taskFormFor < 0) return filtered;
     if (filtered.some((t) => t.id === taskFormFor)) return filtered;
     const editing = tasks.find((t) => t.id === taskFormFor);
     return editing ? [editing, ...filtered] : filtered;
-  }, [tasks, taskFilter, taskFormFor]);
+  }, [tasks, orderedTasks, taskFilter, taskFormFor]);
   /** Copy-from-library panel (mutually exclusive with the create form). */
   const [libraryOpen, setLibraryOpen] = useState(false);
   /** "Fill for me" task generator panel. */
@@ -618,6 +628,7 @@ export function EventManager({
       setGeneratorOpen(entry.action === "task-generator");
       setImportOpen(entry.action === "task-import");
       setLibraryOpen(entry.action === "task-library");
+      setOrderOpen(entry.action === "task-order");
       setTaskFormFor(entry.action === "task-new" ? -1 : null);
     }
     void revealSetting(entry);
@@ -1333,6 +1344,7 @@ export function EventManager({
               <button
                 onClick={() => {
                   setImportOpen(true);
+                  setOrderOpen(false);
                   setLibraryOpen(false);
                   setGeneratorOpen(false);
                   setTaskFormFor(null);
@@ -1352,9 +1364,26 @@ export function EventManager({
                 />
               </span>
             )}
+            {isSweep && !orderOpen && !structuralFrozen && sweepSets.length > 1 && (
+              <button
+                data-setting="tasks-set-order"
+                onClick={() => {
+                  setOrderOpen(true);
+                  setLibraryOpen(false);
+                  setGeneratorOpen(false);
+                  setImportOpen(false);
+                  setTaskFormFor(null);
+                }}
+                className="border-osrs-bronze/40 text-osrs-parchment-dark/80 hover:border-osrs-gold hover:text-osrs-gold-bright rounded border px-3 py-1.5 text-sm font-medium"
+                title={t("Change the order the board lists sets in")}
+              >
+                {t("Reorder sets")}
+              </button>
+            )}
             {!libraryOpen && !structuralFrozen && (
               <button
                 onClick={() => {
+                  setOrderOpen(false);
                   setLibraryOpen(true);
                   setGeneratorOpen(false);
                   setImportOpen(false);
@@ -1372,6 +1401,7 @@ export function EventManager({
                 size="sm"
                 onClick={() => {
                   setTaskFormFor(-1);
+                  setOrderOpen(false);
                   setLibraryOpen(false);
                   setGeneratorOpen(false);
                   setImportOpen(false);
@@ -1420,12 +1450,37 @@ export function EventManager({
             />
           </div>
         )}
+        {orderOpen && isSweep && (
+          <div className="mb-4">
+            <LootSweepSetOrder
+              groupId={groupId}
+              eventId={event.id}
+              sets={sweepSets}
+              onSaved={(order) => {
+                setTasks((prev) => applySweepOrder(prev, order));
+                setOrderOpen(false);
+              }}
+              onClose={() => setOrderOpen(false)}
+            />
+          </div>
+        )}
         {libraryOpen && (
           <div data-setting="tasks-library" className="mb-4">
             <EventTaskLibraryPicker
               groupId={groupId}
               eventId={event.id}
               isBoardGame={event.kind === "board_game"}
+              lootSweep={
+                isSweep
+                  ? {
+                      sets: sweepSets,
+                      onMerged: (merged) => {
+                        clearTaskRequirementsCache();
+                        setTasks((prev) => prev.map((x) => (x.id === merged.id ? merged : x)));
+                      },
+                    }
+                  : undefined
+              }
               onAdded={(t) => setTasks((prev) => [...prev, t])}
               onBulkAdded={(added) => setTasks((prev) => [...prev, ...added])}
               onClose={() => setLibraryOpen(false)}
@@ -1509,7 +1564,12 @@ export function EventManager({
                     repeatAllowed={(event.kind ?? "standard") === "standard"}
                     taskTabs={event.task_tabs?.tabs}
                     onSaved={(updated) => {
-                      setTasks((prev) => prev.map((x) => (x.id === task.id ? updated : x)));
+                      // "What counts" is cached per task; an edit changes it.
+                      clearTaskRequirementsCache();
+                      // The form never sends a set's board position; the
+                      // server keeps it, so keep it here too.
+                      const kept = isSweep ? carrySweepPosition(task, updated) : updated;
+                      setTasks((prev) => prev.map((x) => (x.id === task.id ? kept : x)));
                       setTaskFormFor(null);
                     }}
                     onCancel={() => setTaskFormFor(null)}
@@ -1713,7 +1773,7 @@ export function EventManager({
                 </tr>
               </thead>
               <tbody className="divide-osrs-bronze/15 divide-y">
-                {tasks.map((t) => {
+                {orderedTasks.map((t) => {
                   const target = taskThreshold(t);
                   return (
                     <tr key={t.id}>
