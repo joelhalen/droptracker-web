@@ -2,7 +2,10 @@ import { apiGet, apiSend, withFallback } from "./_client";
 import {
   ToolDirectorySchema,
   ToolListingSchema,
+  ToolSectionSchema,
   type ToolDirectory,
+  type ToolSectionInput,
+  type ToolSectionRow,
   type ToolListing,
   type ToolListingInput,
 } from "../tools-directory";
@@ -42,5 +45,19 @@ export const toolsApi = {
     return ToolListingSchema.parse(
       await apiSend("DELETE", `/tools/listings/${id}/maintainers/${userId}`, {}),
     );
+  },
+
+  // --- Sections (web190a; staff only) -------------------------------------
+  async createToolSection(input: ToolSectionInput): Promise<ToolSectionRow> {
+    return ToolSectionSchema.parse(await apiSend("POST", `/tools/sections`, input));
+  },
+
+  async updateToolSection(id: number, patch: Partial<ToolSectionInput>): Promise<ToolSectionRow> {
+    return ToolSectionSchema.parse(await apiSend("PATCH", `/tools/sections/${id}`, patch));
+  },
+
+  async deleteToolSection(id: number): Promise<{ ok: true }> {
+    await apiSend("DELETE", `/tools/sections/${id}`, {});
+    return { ok: true } as const;
   },
 };

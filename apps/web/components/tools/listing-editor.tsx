@@ -3,11 +3,11 @@
 import { useState, useTransition } from "react";
 import { Alert, Button, Card, Field, Input, Textarea } from "@/components/ui";
 import {
-  TOOL_SECTIONS,
   type ToolLink,
   type ToolListing,
   type ToolListingInput,
   type ToolSection,
+  type ToolSectionRow,
 } from "@/lib/tools-directory";
 import {
   addToolMaintainer,
@@ -23,6 +23,8 @@ type Props = {
   /** Undefined = a new listing (staff only). */
   listing?: ToolListing;
   canAdmin: boolean;
+  /** The sections that exist now, in page order. */
+  sections: ToolSectionRow[];
   defaultSection?: ToolSection;
   onSaved: (listing: ToolListing) => void;
   onDeleted: (id: number) => void;
@@ -32,7 +34,15 @@ type Props = {
 const selectClass =
   "text-osrs-parchment border-osrs-bronze/40 bg-osrs-surface-2 focus:border-osrs-gold w-full rounded-lg border px-3 py-2 text-sm outline-none";
 
-export function ListingEditor({ listing, canAdmin, defaultSection, onSaved, onDeleted, onCancel }: Props) {
+export function ListingEditor({
+  listing,
+  canAdmin,
+  sections,
+  defaultSection,
+  onSaved,
+  onDeleted,
+  onCancel,
+}: Props) {
   const t = useT();
   const [name, setName] = useState(listing?.name ?? "");
   const [summary, setSummary] = useState(listing?.summary ?? "");
@@ -45,7 +55,9 @@ export function ListingEditor({ listing, canAdmin, defaultSection, onSaved, onDe
   const [accent, setAccent] = useState(listing?.accent ?? "");
   // Staff only:
   const [slug, setSlug] = useState(listing?.slug ?? "");
-  const [section, setSection] = useState<ToolSection>(listing?.section ?? defaultSection ?? "events");
+  const [section, setSection] = useState<ToolSection>(
+    listing?.section ?? defaultSection ?? sections[0]?.slug ?? "",
+  );
   const [fitLabel, setFitLabel] = useState(listing?.fit_label ?? "");
   const [fitNote, setFitNote] = useState(listing?.fit_note ?? "");
   const [sortOrder, setSortOrder] = useState(String(listing?.sort_order ?? 100));
@@ -217,12 +229,12 @@ export function ListingEditor({ listing, canAdmin, defaultSection, onSaved, onDe
                 <select
                   {...p}
                   value={section}
-                  onChange={(e) => setSection(e.target.value as ToolSection)}
+                  onChange={(e) => setSection(e.target.value)}
                   className={selectClass}
                 >
-                  {TOOL_SECTIONS.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.title}
+                  {sections.map((s) => (
+                    <option key={s.slug} value={s.slug}>
+                      {t(s.title)}
                     </option>
                   ))}
                 </select>

@@ -5,7 +5,7 @@ import { requireUser } from "@/lib/auth";
 import { Alert } from "@/components/ui";
 import { ToolsDirectory } from "@/components/tools/tools-directory";
 import { FeaturedToolCard } from "@/components/tools/featured-tool";
-import { FEATURED_TOOLS, type ToolDirectory } from "@/lib/tools-directory";
+import { FEATURED_TOOLS, LEGACY_TOOL_SECTIONS, type ToolDirectory } from "@/lib/tools-directory";
 import { getT } from "@/lib/i18n/server";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -68,7 +68,11 @@ export default async function ToolsPage() {
           </p>
         </div>
         {directory ? (
-          <ToolsDirectory initialListings={directory.listings} canAdmin={directory.can_admin} />
+          <ToolsDirectory
+            initialListings={directory.listings}
+            initialSections={directory.sections ?? LEGACY_TOOL_SECTIONS}
+            canAdmin={directory.can_admin}
+          />
         ) : (
           <Alert>{loadError}</Alert>
         )}

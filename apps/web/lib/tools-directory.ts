@@ -12,33 +12,30 @@ import { msg } from "@/lib/i18n";
 
 // i18n-area: account
 
-/** Goal-based sections, in page order. Keep in step with
- * `web_api/community_listings.py` SECTIONS. */
-export const TOOL_SECTIONS = [
-  {
-    id: "events",
-    title: msg("Running an event"),
-    blurb: msg("Tools for planning and running clan events."),
-  },
-  {
-    id: "progress",
-    title: msg("Tracking progress"),
-    blurb: msg("See how you and your clan are doing over time."),
-  },
-  {
-    id: "clans",
-    title: msg("Finding a clan"),
-    blurb: msg("Places to find a clan, meet other players, or get involved."),
-  },
-  {
-    id: "foundations",
-    title: msg("What we build on"),
-    blurb: msg("Projects The DropTracker relies on every day."),
-  },
-] as const;
+/** A heading listings sit under. Staff add, rename, reorder and remove them
+ * from the page (web190a, `community_listing_sections`). Listings point at a
+ * section by its `slug`, which never changes. */
+export const ToolSectionSchema = z.object({
+  id: z.number().int(),
+  slug: z.string(),
+  title: z.string(),
+  blurb: z.string().nullable(),
+  sort_order: z.number().int(),
+});
+export type ToolSectionRow = z.infer<typeof ToolSectionSchema>;
+/** A section's slug. */
+export type ToolSection = string;
 
-export type ToolSection = (typeof TOOL_SECTIONS)[number]["id"];
-export const TOOL_SECTION_IDS = TOOL_SECTIONS.map((s) => s.id) as [ToolSection, ...ToolSection[]];
+export type ToolSectionInput = { title: string; blurb: string | null; sort_order?: number };
+
+/** The original four sections, used only while the Web API predates web190a
+ * (it sends no `sections`). Titles are translated where they match. */
+export const LEGACY_TOOL_SECTIONS: ToolSectionRow[] = [
+  { id: -1, slug: "events", title: msg("Running an event"), blurb: msg("Tools for planning and running clan events."), sort_order: 10 },
+  { id: -2, slug: "progress", title: msg("Tracking progress"), blurb: msg("See how you and your clan are doing over time."), sort_order: 20 },
+  { id: -3, slug: "clans", title: msg("Finding a clan"), blurb: msg("Places to find a clan, meet other players, or get involved."), sort_order: 30 },
+  { id: -4, slug: "foundations", title: msg("What we build on"), blurb: msg("Projects The DropTracker relies on every day."), sort_order: 40 },
+];
 
 export const ToolLinkSchema = z.object({ label: z.string(), href: z.string() });
 export type ToolLink = z.infer<typeof ToolLinkSchema>;
@@ -50,7 +47,7 @@ export const ToolListingSchema = z.object({
   id: z.number().int(),
   slug: z.string(),
   name: z.string(),
-  section: z.enum(TOOL_SECTION_IDS),
+  section: z.string(),
   summary: z.string(),
   details: z.string().nullable(),
   fit_label: z.string().nullable(),
@@ -70,6 +67,7 @@ export type ToolListing = z.infer<typeof ToolListingSchema>;
 
 export const ToolDirectorySchema = z.object({
   listings: ToolListingSchema.array(),
+  sections: ToolSectionSchema.array().optional(),
   can_admin: z.boolean(),
 });
 export type ToolDirectory = z.infer<typeof ToolDirectorySchema>;

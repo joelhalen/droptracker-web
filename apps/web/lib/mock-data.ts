@@ -5153,6 +5153,11 @@ export function mockToolDirectory() {
   };
   return {
     can_admin: true,
+    sections: [
+      { id: 2, slug: "progress", title: "Tracking progress", blurb: "See how you and your clan are doing over time.", sort_order: 20 },
+      { id: 3, slug: "clans", title: "Finding a clan", blurb: "Places to find a clan, meet other players, or get involved.", sort_order: 30 },
+      { id: 4, slug: "foundations", title: "What we build on", blurb: "Projects The DropTracker relies on every day.", sort_order: 40 },
+    ],
     listings: [
       {
         ...base,

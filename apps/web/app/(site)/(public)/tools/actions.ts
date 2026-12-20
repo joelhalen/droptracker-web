@@ -3,7 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { api, ApiError } from "@/lib/api";
 import { requireUser } from "@/lib/auth";
-import type { ToolListing, ToolListingInput } from "@/lib/tools-directory";
+import type {
+  ToolListing,
+  ToolListingInput,
+  ToolSectionInput,
+  ToolSectionRow,
+} from "@/lib/tools-directory";
 
 // The Web API decides who may do what (staff vs a listing's maintainers), so
 // these only make sure there is a session and turn API errors into messages.
@@ -46,4 +51,19 @@ export async function removeToolMaintainer(
   userId: number,
 ): Promise<Result<ToolListing>> {
   return run(() => api.removeToolMaintainer(id, userId));
+}
+
+export async function createToolSection(input: ToolSectionInput): Promise<Result<ToolSectionRow>> {
+  return run(() => api.createToolSection(input));
+}
+
+export async function updateToolSection(
+  id: number,
+  patch: Partial<ToolSectionInput>,
+): Promise<Result<ToolSectionRow>> {
+  return run(() => api.updateToolSection(id, patch));
+}
+
+export async function deleteToolSection(id: number): Promise<Result<{ ok: true }>> {
+  return run(() => api.deleteToolSection(id));
 }
