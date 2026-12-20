@@ -3,7 +3,8 @@
 /**
  * Site header (UI refresh). Replaces the old inline layout header + UserNav:
  *
- *  - Desktop: brand, top-level nav, search field, theme menu, and a real user menu — the
+ *  - Desktop: brand, top-level nav, a compact search button, one display-settings
+ *    cog (theme, animations, language), and a real user menu — the
  *    signed-in user's avatar/name opens a dropdown (hover or click) with
  *    Dashboard, Settings, their group admin panels, Admin CP (superadmins),
  *    and Sign out. The old design rendered the username as an unlabeled link.
@@ -23,9 +24,7 @@ import type { Me } from "@droptracker/api-types";
 import { useMe } from "@/lib/use-me";
 import { HeaderNav, type NavTab } from "@/components/tab-nav";
 import { HeaderSearch } from "@/components/header-search";
-import { ThemeMenu } from "@/components/theme";
-import { MotionToggle } from "@/components/motion";
-import { LanguageToggle } from "@/components/language-switch";
+import { SiteSettingsMenu } from "@/components/site-settings-menu";
 import { useT } from "@/lib/i18n/areas/common";
 import { DeveloperBadge, NameTile, SuperadminBadge } from "@/components/ui";
 
@@ -96,15 +95,9 @@ function AccountLinks({ me, onNavigate }: { me: Me; onNavigate?: () => void }) {
         <>
           <div className="border-osrs-bronze/25 mx-2 my-1.5 border-t" />
           {me.is_superadmin ? (
-            <>
-              <Link href="/admin" className={`${MENU_ITEM_CLASS} text-osrs-red`} onClick={onNavigate}>
-                <span aria-hidden>⚔</span> Admin CP
-              </Link>
-              {/* Staff preview of the /tools directory until it goes public. */}
-              <Link href={"/tools" as Route} className={MENU_ITEM_CLASS} onClick={onNavigate}>
-                <span aria-hidden>🧭</span> {t("Tools & communities")}
-              </Link>
-            </>
+            <Link href="/admin" className={`${MENU_ITEM_CLASS} text-osrs-red`} onClick={onNavigate}>
+              <span aria-hidden>⚔</span> Admin CP
+            </Link>
           ) : (
             <Link href="/admin" className={`${MENU_ITEM_CLASS} text-sky-300`} onClick={onNavigate}>
               <span aria-hidden>🛠</span> Developer CP
@@ -221,8 +214,63 @@ function UserMenu({ me }: { me: Me }) {
   );
 }
 
-export function SiteHeader({ tabs }: { tabs: NavTab[] }) {
+function HeartGlyph({ className }: { className: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="currentColor" aria-hidden>
+      <path d="M12 20.5s-7.5-4.6-9.3-9.4C1.5 7.8 3.6 4.5 7 4.5c2 0 3.4 1.1 5 3 1.6-1.9 3-3 5-3 3.4 0 5.5 3.3 4.3 6.6-1.8 4.8-9.3 9.4-9.3 9.4Z" />
+    </svg>
+  );
+}
+
+/**
+ * "Support us" tab hanging from the header's bottom edge (replaces the Premium
+ * nav item). At the top of a page it sits in the main column's top padding, so
+ * it covers nothing. Once you scroll down it tucks up behind the header, and it
+ * comes back as soon as you scroll up, so it never sits over page content
+ * while you read.
+ */
+function SupportTab() {
+  const t = useT();
+  const [tucked, setTucked] = useState(false);
+
+  useEffect(() => {
+    let last = window.scrollY;
+    const onScroll = () => {
+      const y = window.scrollY;
+      if (y < 40) setTucked(false);
+      else if (Math.abs(y - last) > 6) setTucked(y > last);
+      last = y;
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  return (
+    // overflow-hidden clips the tab as it slides up, so it vanishes under the
+    // header's edge instead of sliding over the nav.
+    <div className="pointer-events-none absolute inset-x-0 top-full overflow-hidden">
+      <div className="mx-auto flex max-w-6xl justify-end px-4">
+        <Link
+          href="/premium"
+          tabIndex={tucked ? -1 : undefined}
+          aria-hidden={tucked || undefined}
+          className={`border-osrs-bronze/40 bg-osrs-surface-2/95 text-osrs-gold hover:text-osrs-gold-bright group pointer-events-auto flex items-center gap-1.5 rounded-b-lg border border-t-0 px-3 py-1 text-xs font-semibold shadow-md backdrop-blur transition-transform duration-200 ${
+            tucked ? "-translate-y-full" : "translate-y-0"
+          }`}
+        >
+          <HeartGlyph className="text-osrs-red size-3.5 transition-transform group-hover:scale-110" />
+          {t("Support us")}
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+export function SiteHeader({ tabs: allTabs }: { tabs: NavTab[] }) {
   const me = useMe();
+  // Staff-only tabs (previews) appear for superadmins only.
+  const tabs = allTabs.filter((tab) => !tab.staffOnly || Boolean(me?.is_superadmin));
   const [mobileOpen, setMobileOpen] = useState(false);
   const pathname = usePathname();
   const t = useT();
@@ -246,17 +294,14 @@ export function SiteHeader({ tabs }: { tabs: NavTab[] }) {
           Drop<span className="text-osrs-gold-bright">Tracker</span>
         </Link>
 
-        {/* Desktop nav. `lg` breakpoint, not `md`: the full row (brand + 7 tabs
-            + theme + sign-in) needs ~980px, so between md and lg it overflowed —
-            the nav overlapped the brand and the sign-in text wrapped. */}
+        {/* Desktop nav. `lg` breakpoint, not `md`: below it the row (brand + tabs
+            + controls + sign-in) overflowed, the nav overlapping the brand. */}
         <nav className="hidden items-center gap-6 text-sm lg:flex">
           <HeaderNav tabs={tabs} />
         </nav>
         <div className="hidden items-center gap-2 lg:flex">
           <HeaderSearch variant="desktop" />
-          <ThemeMenu />
-          <MotionToggle />
-          <LanguageToggle />
+          <SiteSettingsMenu />
           {me === undefined ? (
             <span className="bg-osrs-bronze/20 h-8 w-24 animate-pulse rounded-lg" aria-hidden />
           ) : me ? (
@@ -269,9 +314,7 @@ export function SiteHeader({ tabs }: { tabs: NavTab[] }) {
         {/* Mobile controls */}
         <div className="flex items-center gap-1 lg:hidden">
           <HeaderSearch variant="mobile" onOpen={() => setMobileOpen(false)} />
-          <ThemeMenu />
-          <MotionToggle />
-          <LanguageToggle />
+          <SiteSettingsMenu />
           <button
             type="button"
             aria-expanded={mobileOpen}
@@ -313,6 +356,11 @@ export function SiteHeader({ tabs }: { tabs: NavTab[] }) {
                     className={`${MENU_ITEM_CLASS} ${active ? "bg-osrs-bronze/25 text-osrs-gold-bright" : ""}`}
                   >
                     {tab.label}
+                    {tab.staffOnly && (
+                      <span className="bg-osrs-red/20 text-osrs-red ml-auto rounded px-1.5 py-0.5 text-[10px] font-medium">
+                        {t("Staff preview")}
+                      </span>
+                    )}
                   </Link>
                   {tab.children?.map((c) => (
                     <Link
@@ -326,6 +374,9 @@ export function SiteHeader({ tabs }: { tabs: NavTab[] }) {
                 </div>
               );
             })}
+            <Link href="/premium" className={`${MENU_ITEM_CLASS} text-osrs-gold`}>
+              <HeartGlyph className="text-osrs-red size-3.5" /> {t("Support us")}
+            </Link>
           </nav>
 
           <div className="border-osrs-bronze/25 mx-2 my-1.5 border-t" />
@@ -349,6 +400,8 @@ export function SiteHeader({ tabs }: { tabs: NavTab[] }) {
           )}
         </div>
       )}
+
+      <SupportTab />
     </header>
   );
 }

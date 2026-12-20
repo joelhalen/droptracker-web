@@ -7,7 +7,7 @@
  * script in app/layout.tsx re-applies the stored theme before first paint so
  * there is no flash of the default palette.
  */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { msg } from "@/lib/i18n";
 import { useT } from "@/lib/i18n/areas/common";
 
@@ -81,88 +81,6 @@ function Swatch({ colors }: { colors: readonly [string, string] | readonly strin
         />
       ))}
     </span>
-  );
-}
-
-/**
- * Compact palette dropdown for the site header. Opens on hover or click,
- * closes on outside click / Escape.
- */
-export function ThemeMenu() {
-  const t = useT();
-  const { theme, setTheme } = useTheme();
-  const [open, setOpen] = useState(false);
-  const rootRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
-
-  return (
-    <div
-      ref={rootRef}
-      className="relative"
-      onMouseEnter={() => setOpen(true)}
-      onMouseLeave={() => setOpen(false)}
-    >
-      <button
-        type="button"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-label={t("Change theme")}
-        title={t("Change theme")}
-        onClick={() => setOpen((o) => !o)}
-        className="hover:bg-osrs-bronze/30 text-osrs-parchment-dark/80 hover:text-osrs-gold-bright flex size-8 cursor-pointer items-center justify-center rounded-lg transition-colors"
-      >
-        {/* Palette glyph */}
-        <svg viewBox="0 0 24 24" className="size-4.5" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
-          <path d="M12 3a9 9 0 1 0 0 18h1.5a2 2 0 0 0 1.4-3.4 2 2 0 0 1 1.4-3.4H19a3 3 0 0 0 3-3c0-4.5-4.5-8.2-10-8.2Z" />
-          <circle cx="7.5" cy="11.5" r="1" fill="currentColor" />
-          <circle cx="11" cy="7.5" r="1" fill="currentColor" />
-          <circle cx="15.5" cy="8.5" r="1" fill="currentColor" />
-        </svg>
-      </button>
-
-      {open && (
-        <div role="menu" className="card-pop menu-in absolute right-0 top-full z-50 w-56 p-1.5">
-          <div className="text-osrs-parchment-dark/60 px-2.5 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-wider">
-            {t("Theme")}
-          </div>
-          {THEMES.map((opt) => (
-            <button
-              key={opt.id}
-              role="menuitemradio"
-              aria-checked={theme === opt.id}
-              onClick={() => {
-                setTheme(opt.id);
-                setOpen(false);
-              }}
-              className={`hover:bg-osrs-bronze/25 flex w-full cursor-pointer items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-left text-sm transition-colors ${
-                theme === opt.id ? "text-osrs-gold-bright" : ""
-              }`}
-            >
-              <span className="flex items-center gap-2.5">
-                <Swatch colors={opt.swatch} />
-                {t(opt.label)}
-              </span>
-              {theme === opt.id && <span aria-hidden>✓</span>}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
   );
 }
 

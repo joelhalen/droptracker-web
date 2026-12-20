@@ -24,6 +24,9 @@ export type NavTab = {
   description?: string;
   /** Sub-links rendered as a dropdown (desktop) / indented list (mobile). */
   children?: NavTab[];
+  /** Site staff only (a preview). The header hides it from everyone else and
+   * marks it so staff can tell it is not public yet. */
+  staffOnly?: boolean;
 };
 
 function isActive(pathname: string, tab: NavTab): boolean {
@@ -406,8 +409,13 @@ function HeaderNavItem({ tab }: { tab: NavTab }) {
 
   if (!tab.children?.length) {
     return (
-      <Link href={tab.href as Route} aria-current={active ? "page" : undefined} className={linkClass}>
+      <Link
+        href={tab.href as Route}
+        aria-current={active ? "page" : undefined}
+        className={`inline-flex items-center gap-1.5 ${linkClass}`}
+      >
         {tab.label}
+        {tab.staffOnly && <StaffPreviewDot />}
       </Link>
     );
   }
@@ -456,6 +464,19 @@ function HeaderNavItem({ tab }: { tab: NavTab }) {
         </div>
       )}
     </div>
+  );
+}
+
+/** Small red dot on a staff-only header tab: visible to staff, hidden from
+ * everyone else, so it reads as "not public yet". */
+function StaffPreviewDot() {
+  const t = useT();
+  return (
+    <span
+      title={t("Staff preview: only staff can see this")}
+      aria-label={t("Staff preview")}
+      className="bg-osrs-red inline-block size-1.5 rounded-full"
+    />
   );
 }
 

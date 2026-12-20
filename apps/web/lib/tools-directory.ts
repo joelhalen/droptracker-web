@@ -101,3 +101,44 @@ export const MAINTAINER_FIELDS = [
   "logo_url",
   "accent",
 ] as const;
+
+/** Our own projects, pinned above the directory. Static on purpose: they are
+ * ours, not community listings, so they are not edited from the page. */
+export type FeaturedTool = {
+  slug: string;
+  name: string;
+  href: string;
+  logo: string;
+  kicker: string;
+  summary: string;
+  note: string;
+  features: string[];
+  cta: string;
+};
+
+export const FEATURED_TOOLS: FeaturedTool[] = [
+  {
+    slug: "guildtracker",
+    name: "GuildTracker",
+    href: "https://guildtracker.app",
+    logo: "/tools/guildtracker.png",
+    kicker: msg("New from our team"),
+    summary: msg(
+      "One Discord bot for running your clan's server, set up from a web dashboard instead of a pile of commands.",
+    ),
+    note: msg("Every feature is free for every server."),
+    features: [
+      msg("Moderation"),
+      msg("Auto moderation"),
+      msg("Levels"),
+      msg("Tickets"),
+      msg("Role menus"),
+      msg("Giveaways"),
+      msg("Logging"),
+      msg("Server stats"),
+      msg("Temp voice"),
+      msg("Birthdays"),
+    ],
+    cta: msg("Visit guildtracker.app"),
+  },
+];

@@ -125,21 +125,23 @@ export function HeaderSearch({
 
   return (
     <div ref={rootRef} className="relative">
-      {/* Trigger stays mounted (invisible while open) so the row keeps its width. */}
+      {/* Compact trigger: glyph plus the "/" shortcut, so it costs the header
+          almost no width. Stays mounted (invisible while open) so the row keeps
+          its width. */}
       <button
         ref={triggerRef}
         type="button"
         aria-label={t("Search")}
         aria-keyshortcuts="/ Control+K Meta+K"
         aria-expanded={open}
+        title={t("Search (press /)")}
         onClick={() => setOpen(true)}
-        className={`border-osrs-bronze/40 text-osrs-parchment-dark/70 hover:border-osrs-gold/60 hover:text-osrs-parchment flex h-8 cursor-pointer items-center gap-2 rounded-lg border px-2 text-sm transition-colors xl:w-44 xl:px-2.5 ${
+        className={`border-osrs-bronze/40 text-osrs-parchment-dark/70 hover:border-osrs-gold/60 hover:text-osrs-parchment flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border px-2 text-sm transition-colors ${
           open ? "invisible" : ""
         }`}
       >
         <SearchGlyph className="size-4 shrink-0" />
-        <span className="hidden flex-1 text-left xl:inline">{t("Search")}</span>
-        <kbd className="border-osrs-bronze/40 text-osrs-parchment-dark/60 hidden rounded border px-1.5 font-sans text-[10px] leading-4 xl:inline">
+        <kbd className="border-osrs-bronze/40 text-osrs-parchment-dark/60 rounded border px-1.5 font-sans text-[10px] leading-4">
           /
         </kbd>
       </button>

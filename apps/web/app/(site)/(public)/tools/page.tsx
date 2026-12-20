@@ -4,13 +4,14 @@ import { api, ApiError } from "@/lib/api";
 import { requireUser } from "@/lib/auth";
 import { Alert } from "@/components/ui";
 import { ToolsDirectory } from "@/components/tools/tools-directory";
-import type { ToolDirectory } from "@/lib/tools-directory";
+import { FeaturedToolCard } from "@/components/tools/featured-tool";
+import { FEATURED_TOOLS, type ToolDirectory } from "@/lib/tools-directory";
 import { getT } from "@/lib/i18n/server";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getT();
   return {
-    title: t("Tools & communities"),
+    title: t("Tools"),
     description: t(
       "Tools and communities The DropTracker uses or recommends for Old School RuneScape players and clans.",
     ),
@@ -37,24 +38,41 @@ export default async function ToolsPage() {
   }
 
   return (
-    <div className="space-y-10">
-      <header>
+    <div className="space-y-12">
+      <header className="max-w-2xl">
         <span className="bg-osrs-red/20 text-osrs-red rounded px-2 py-0.5 text-xs font-medium">
           {t("Staff preview")}
         </span>
-        <h1 className="text-osrs-gold mt-2 text-3xl font-bold">{t("Tools & communities")}</h1>
-        <p className="text-osrs-parchment-dark/80 mt-2 max-w-2xl">
-          {t(
-            "The projects we build on and the places we point players to. None of these are run by The DropTracker. We just use them and think you should too.",
-          )}
+        <h1 className="text-osrs-gold mt-2 text-4xl font-bold">{t("Tools")}</h1>
+        <p className="text-osrs-parchment-dark/80 mt-3 text-lg">
+          {t("Tools and communities for Old School RuneScape players and clans. Some we built, the rest we use and recommend.")}
         </p>
       </header>
 
-      {directory ? (
-        <ToolsDirectory initialListings={directory.listings} canAdmin={directory.can_admin} />
-      ) : (
-        <Alert>{loadError}</Alert>
-      )}
+      <section aria-labelledby="tools-ours" className="space-y-4">
+        <h2 id="tools-ours" className="text-osrs-gold text-xl font-bold">
+          {t("Made by us")}
+        </h2>
+        {FEATURED_TOOLS.map((tool) => (
+          <FeaturedToolCard key={tool.slug} tool={tool} />
+        ))}
+      </section>
+
+      <section aria-labelledby="tools-community" className="space-y-6">
+        <div>
+          <h2 id="tools-community" className="text-osrs-gold text-xl font-bold">
+            {t("From the community")}
+          </h2>
+          <p className="text-osrs-parchment-dark/70 text-sm">
+            {t("Not run by The DropTracker. We just use them and think you should too.")}
+          </p>
+        </div>
+        {directory ? (
+          <ToolsDirectory initialListings={directory.listings} canAdmin={directory.can_admin} />
+        ) : (
+          <Alert>{loadError}</Alert>
+        )}
+      </section>
     </div>
   );
 }

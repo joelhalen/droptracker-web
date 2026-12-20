@@ -5134,3 +5134,81 @@ export function mockWomCompetitionPreview(query: string): WomCompetitionPreview 
 export function mockWomReadiness(_groupId: number): WomReadiness {
   return { wom_group_id: 141, has_verification_code: true, can_create: true, reason: null };
 }
+
+/** /tools directory: the four listings the web146a migration seeded. */
+export function mockToolDirectory() {
+  const base = {
+    details: null,
+    logo_url: null,
+    visible: true,
+    can_edit: true,
+    updated_at: "2026-12-01T00:00:00Z",
+    maintainers: [],
+  };
+  return {
+    can_admin: true,
+    listings: [
+      {
+        ...base,
+        id: 1,
+        slug: "wise-old-man",
+        name: "Wise Old Man",
+        section: "progress",
+        summary:
+          "Open-source progress tracker for Old School RuneScape. Tracks XP, boss kills and activity over time, and runs clan competitions.",
+        fit_label: "Syncs rosters",
+        fit_note:
+          "Group rosters sync from Wise Old Man, and Skill and Boss of the Week results use its XP and kill-count gains.",
+        tags: ["Progress tracking", "Competitions", "Open source"],
+        links: [
+          { label: "wiseoldman.net", href: "https://wiseoldman.net" },
+          { label: "GitHub", href: "https://github.com/wise-old-man/wise-old-man" },
+        ],
+        accent: "#3b82f6",
+        sort_order: 10,
+      },
+      {
+        ...base,
+        id: 2,
+        slug: "osrs-wiki",
+        name: "Old School RuneScape Wiki",
+        section: "foundations",
+        summary: "The community wiki. Item, NPC and drop data across the site comes from it.",
+        fit_label: null,
+        fit_note: null,
+        tags: ["Game data"],
+        links: [{ label: "oldschool.runescape.wiki", href: "https://oldschool.runescape.wiki" }],
+        accent: "#c8a24a",
+        sort_order: 10,
+      },
+      {
+        ...base,
+        id: 3,
+        slug: "runelite",
+        name: "RuneLite",
+        section: "foundations",
+        summary: "The open-source game client our plugin runs in.",
+        fit_label: null,
+        fit_note: null,
+        tags: ["Client", "Open source"],
+        links: [{ label: "runelite.net", href: "https://runelite.net" }],
+        accent: "#ec7a2c",
+        sort_order: 20,
+      },
+      {
+        ...base,
+        id: 4,
+        slug: "osrs-clans",
+        name: "OSRS Clans",
+        section: "clans",
+        summary: "A directory for finding a clan that suits how you play.",
+        fit_label: null,
+        fit_note: null,
+        tags: ["Clans"],
+        links: [{ label: "osrsclans.com", href: "https://osrsclans.com" }],
+        accent: "#16a34a",
+        sort_order: 10,
+      },
+    ],
+  };
+}

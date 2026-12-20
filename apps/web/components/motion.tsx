@@ -105,27 +105,6 @@ function MotionGlyph({ off, className }: { off: boolean; className: string }) {
   );
 }
 
-/** Header icon button: one click turns every animation on the site off (or back on). */
-export function MotionToggle() {
-  const t = useT();
-  const { off, setOff } = useMotionSwitch();
-  const label = off ? t("Turn animations back on") : t("Turn off animations");
-  return (
-    <button
-      type="button"
-      aria-pressed={off}
-      aria-label={label}
-      title={label}
-      onClick={() => setOff(!off)}
-      className={`hover:bg-osrs-bronze/30 hover:text-osrs-gold-bright flex size-8 cursor-pointer items-center justify-center rounded-lg transition-colors ${
-        off ? "text-osrs-gold-bright bg-osrs-bronze/20" : "text-osrs-parchment-dark/80"
-      }`}
-    >
-      <MotionGlyph off={off} className="size-4.5" />
-    </button>
-  );
-}
-
 /** Settings-page version: a labelled switch with the same state. */
 export function MotionSetting() {
   const t = useT();
@@ -138,7 +117,7 @@ export function MotionSetting() {
           <span className="block font-medium">{t("Turn off animations")}</span>
           <span className="text-osrs-parchment-dark/70 block text-xs">
             {t(
-              "Stops the moving bosses, falling loot and every other animation on the site. Stored on this device. Also available from the sparkles icon in the header.",
+              "Stops the moving bosses, falling loot and every other animation on the site. Stored on this device. Also available from the cog icon in the header.",
             )}
           </span>
         </span>

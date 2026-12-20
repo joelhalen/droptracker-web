@@ -35,25 +35,12 @@ const HEADER_TABS: NavTab[] = [
     ],
   },
   { href: "/events", label: msg("Events"), matchPrefix: true },
+  // Staff preview until the directory is public (web_api community_listings).
+  { href: "/tools", label: msg("Tools"), matchPrefix: true, staffOnly: true },
   // hide news for now - { href: "/announcements", label: msg("News"), matchPrefix: true },
   { href: "/docs", label: msg("Docs"), matchPrefix: true },
   { href: "/suggestions", label: msg("Suggestions") },
-  {
-    href: "/premium",
-    label: msg("Premium"),
-    children: [
-      {
-        href: "/premium",
-        label: msg("Group upgrades"),
-        description: msg("Unlock features for your whole clan"),
-      },
-      {
-        href: "/premium#supporter",
-        label: msg("Become a supporter"),
-        description: msg("Personal perks + submission DMs"),
-      },
-    ],
-  },
+  // Premium left the nav row: the "Support us" tab under the header links to it.
 ];
 
 function translateTabs(tabs: NavTab[], t: Translator): NavTab[] {

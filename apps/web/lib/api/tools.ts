@@ -1,4 +1,4 @@
-import { apiGet, apiSend } from "./_client";
+import { apiGet, apiSend, withFallback } from "./_client";
 import {
   ToolDirectorySchema,
   ToolListingSchema,
@@ -6,13 +6,17 @@ import {
   type ToolListing,
   type ToolListingInput,
 } from "../tools-directory";
+import { mockToolDirectory } from "../mock-data";
 
 export const toolsApi = {
   // --- /tools directory (staff preview; staff + maintainers) -------------
   /** Throws ApiError 403 (`staff_required`) for anyone who is neither staff
    * nor a maintainer of some listing. No mock fallback: the page handles it. */
   async toolListings(): Promise<ToolDirectory> {
-    return ToolDirectorySchema.parse(await apiGet(`/tools/listings`, { authed: true }));
+    return withFallback(
+      async () => ToolDirectorySchema.parse(await apiGet(`/tools/listings`, { authed: true })),
+      () => ToolDirectorySchema.parse(mockToolDirectory()),
+    );
   },
 
   async createToolListing(input: ToolListingInput): Promise<ToolListing> {

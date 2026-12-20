@@ -1,11 +1,12 @@
 "use client";
 
 /**
- * The language switch (header icon + settings card). Stores the choice in the
+ * The language setting card (the header has its own in the display-settings
+ * menu, components/site-settings-menu.tsx). Stores the choice in the
  * `dt_locale` cookie and reloads, so server-rendered text follows too. See
  * lib/i18n/core.ts.
  */
-import { LOCALES, LOCALE_NAMES, type Locale } from "@/lib/i18n/core";
+import { LOCALES, LOCALE_NAMES } from "@/lib/i18n/core";
 import { useLocale, useSetLocale } from "@/lib/i18n/client";
 import { useT } from "@/lib/i18n/areas/common";
 
@@ -27,32 +28,6 @@ function GlobeGlyph({ className }: { className: string }) {
   );
 }
 
-function nextLocale(current: Locale): Locale {
-  return LOCALES[(LOCALES.indexOf(current) + 1) % LOCALES.length]!;
-}
-
-/** Header button: shows the current language, one click switches to the other. */
-export function LanguageToggle() {
-  const locale = useLocale();
-  const setLocale = useSetLocale();
-  const t = useT();
-  const target = nextLocale(locale);
-  const label = t("Switch language to {language}", { language: LOCALE_NAMES[target] });
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      lang={target}
-      onClick={() => setLocale(target)}
-      className="hover:bg-osrs-bronze/30 hover:text-osrs-gold-bright text-osrs-parchment-dark/80 flex h-8 cursor-pointer items-center justify-center gap-1 rounded-lg px-1.5 transition-colors"
-    >
-      <GlobeGlyph className="size-4.5" />
-      <span className="text-[11px] font-semibold uppercase">{locale}</span>
-    </button>
-  );
-}
-
 /** Settings-page version: every language as a choice. */
 export function LanguageSetting() {
   const locale = useLocale();
@@ -66,7 +41,7 @@ export function LanguageSetting() {
           <span className="block font-medium">{t("Language")}</span>
           <span className="text-osrs-parchment-dark/70 block text-xs">
             {t(
-              "The language of the website. Item, NPC and boss names stay in English, as they are in game. Also available from the globe icon in the header.",
+              "The language of the website. Item, NPC and boss names stay in English, as they are in game. Also available from the cog icon in the header.",
             )}
           </span>
         </span>

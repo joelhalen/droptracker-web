@@ -57,7 +57,7 @@ export function ToolCard({ tool, onEdit }: { tool: ToolListing; onEdit?: () => v
         <Monogram tool={tool} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-osrs-gold-bright text-lg font-semibold leading-tight">
+            <h4 className="text-osrs-gold-bright text-lg font-semibold leading-tight">
               {primary ? (
                 <a href={primary.href} target="_blank" rel="noopener noreferrer" className="hover:underline">
                   {tool.name}
@@ -65,7 +65,7 @@ export function ToolCard({ tool, onEdit }: { tool: ToolListing; onEdit?: () => v
               ) : (
                 tool.name
               )}
-            </h3>
+            </h4>
             {!tool.visible && (
               <span className="bg-osrs-red/20 text-osrs-red rounded px-1.5 py-0.5 text-[11px] font-medium">
                 {t("Hidden")}
