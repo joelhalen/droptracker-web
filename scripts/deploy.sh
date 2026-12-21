@@ -103,11 +103,24 @@ run bash -c "cd '$REPO' && pnpm gen:api-types"
 #           built but not in this source tree leaves a stub importing a file
 #           that is gone, and the build dies in "Checking validity of types".
 #
-# Both are pure build inputs — no `next start` reads them — so clearing them
-# costs one slower build and buys a deterministic one. The live colour's
-# serving output (server/, static/, BUILD_ID) is untouched.
+# Both are build inputs, so clearing them costs one slower build and buys a
+# deterministic one. The live colour's serving output (server/, static/,
+# BUILD_ID) is untouched.
+#
+# One catch: the idle colour's server is still running (nginx's backup) and
+# writes cache/fetch-cache at runtime, so a plain `rm -rf cache` can race a
+# live write and die with "Directory not empty" (2026-10-22, 2026-12-21).
+# Rename it aside first (atomic; the server recreates its own fresh
+# fetch-cache), then delete the renamed copy. A leftover that still won't go
+# is swept on the next deploy rather than failing this one.
 log "Clearing stale build artefacts (webpack cache for $IDLE_DIST, route types)…"
-run bash -c "rm -rf '$APP/$IDLE_DIST/cache'"
+run bash -c "cd '$APP/$IDLE_DIST' 2>/dev/null || exit 0
+  if [ -d cache ]; then mv cache \"cache.stale-\$(date +%s)-\$\$\"; fi
+  for d in cache.stale-*; do
+    [ -d \"\$d\" ] || continue
+    rm -rf \"\$d\" 2>/dev/null || rm -rf \"\$d\" 2>/dev/null \\
+      || echo \"[deploy] warning: could not fully remove \$d; will retry next deploy\" >&2
+  done"
 run bash -c "rm -rf '$APP'/.next*/types"
 
 log "Building source into $IDLE_DIST…"
