@@ -4518,6 +4518,8 @@ export const EVENT_CLAN_POINTS_LIMITS = {
   points: 1_000_000,
   perHour: 10_000,
   minHours: 1_000,
+  /** SOTW/BOTW gain floor / step, in XP or KC. */
+  gained: 5_000_000_000,
 } as const;
 
 export const EventClanPointsConfigSchema = z.object({
@@ -4538,8 +4540,15 @@ export const EventClanPointsConfigSchema = z.object({
       min_hours: z.number().default(0),
       /** Per-player participation cap (0 = uncapped). */
       max: z.number().int().default(0),
+      /** SOTW/BOTW only: gain floor (XP or KC) below which nothing is paid. */
+      min_gained: z.number().int().default(0),
+      /** SOTW/BOTW only: points for every whole `gained_step` gained. */
+      per_gained: z.number().int().default(0),
+      /** SOTW/BOTW only: the step size (0 = no per-gain pricing). */
+      gained_step: z.number().int().default(0),
     })
-    .default({ flat: 0, per_hour: 0, min_hours: 0, max: 0 }),
+    .default({ flat: 0, per_hour: 0, min_hours: 0, max: 0,
+               min_gained: 0, per_gained: 0, gained_step: 0 }),
 });
 export type EventClanPointsConfig = z.infer<typeof EventClanPointsConfigSchema>;
 
@@ -4556,6 +4565,8 @@ export const EventClanPointsRowSchema = z.object({
   placement: z.number().int().default(0),
   participation: z.number().int().nullable().optional(),
   hours: z.number().nullable().optional(),
+  /** SOTW/BOTW: the player's race gain (XP or KC). Null elsewhere. */
+  gained: z.number().int().nullable().optional(),
   total: z.number().int().default(0),
 });
 export type EventClanPointsRow = z.infer<typeof EventClanPointsRowSchema>;
@@ -4605,7 +4616,8 @@ export const EventClanPointsPreviewSchema = z.object({
   skipped: z.array(EventClanPointsSkippedSchema).default([]),
   placements: z.array(EventClanPointsPlacementSchema).default([]),
   competition: z.boolean().default(false),
-  /** False on SOTW/BOTW — no EHE is recorded there (flat participation only). */
+  /** False on SOTW/BOTW: no EHE is recorded there, so participation is
+   * priced from the race gain (`gained` on each row) instead. */
   ehe_supported: z.boolean().default(true),
   /** False = the WOM rate table is cold; hours read low, awarding refuses. */
   rates_known: z.boolean().default(true),

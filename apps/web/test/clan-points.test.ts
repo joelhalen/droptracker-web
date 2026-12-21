@@ -6,6 +6,7 @@ import {
   type EventClanPointsConfig,
 } from "@droptracker/api-types";
 import {
+  gainUnit,
   isPublicScope,
   ordinal,
   participationSummary,
@@ -16,9 +17,14 @@ import {
   trimPlacement,
 } from "@/lib/clan-points";
 
-const cfg = (over: Partial<EventClanPointsConfig> = {}): EventClanPointsConfig => ({
+const NO_PART = EventClanPointsConfigSchema.parse({}).participation;
+type CfgOver = Partial<Omit<EventClanPointsConfig, "participation">> & {
+  participation?: Partial<EventClanPointsConfig["participation"]>;
+};
+const cfg = ({ participation, ...over }: CfgOver = {}): EventClanPointsConfig => ({
   ...EventClanPointsConfigSchema.parse({}),
   ...over,
+  participation: { ...NO_PART, ...participation },
 });
 
 test("ordinals and podium badges", () => {
@@ -54,6 +60,24 @@ test("placement and participation summaries", () => {
   // SOTW/BOTW: no EHE — only the flat amount, and the hour floor is moot.
   assert.equal(participationSummary(part, { ehe: false }), "10 for taking part (max 1,500)");
   assert.equal(participationSummary(cfg({ participation: { flat: 0, per_hour: 3, min_hours: 0, max: 0 } }), { ehe: false }), null);
+});
+
+test("SOTW/BOTW participation is priced from the race gain", () => {
+  const part = cfg({
+    participation: { flat: 5, min_gained: 100_000, per_gained: 10, gained_step: 100_000, max: 200 },
+  });
+  assert.equal(
+    participationSummary(part, { ehe: false, unit: "XP" }),
+    "10 per 100,000 XP +5 for taking part (min 100,000 XP, max 200)",
+  );
+  // The gain fields mean nothing where EHE is tracked.
+  assert.equal(participationSummary(part), "5 for taking part (max 200)");
+  // A rate without a step pays nothing.
+  assert.equal(participationSummary(cfg({ participation: { per_gained: 10 } }), { ehe: false }), null);
+  assert.equal(paysAnything(cfg({ enabled: true, participation: { per_gained: 1, gained_step: 50 } })), true);
+  assert.equal(paysAnything(cfg({ enabled: true, participation: { per_gained: 1 } })), false);
+  assert.equal(gainUnit("sotw"), "XP");
+  assert.equal(gainUnit("botw"), "KC");
 });
 
 test("status wording follows mode and lifecycle", () => {

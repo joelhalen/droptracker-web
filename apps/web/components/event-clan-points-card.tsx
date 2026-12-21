@@ -58,17 +58,19 @@ function RecipientRows({ rows }: { rows: EventClanPointsRow[] }) {
 function ScopeBlock({
   scope,
   competition,
+  unit,
   eventStatus,
   showClan,
 }: {
   scope: EventClanPointsScope;
   competition: boolean;
+  unit: string;
   eventStatus: string;
   showClan: boolean;
 }) {
   const t = useT();
   const offerPlacement = placementSummary(scope.config, t);
-  const offerParticipation = participationSummary(scope.config, { ehe: !competition }, t);
+  const offerParticipation = participationSummary(scope.config, { ehe: !competition, unit }, t);
   const awarded = scope.status === "awarded" ? scope.awarded : null;
   const clan = scope.group_name ?? t("the clan");
 
@@ -162,10 +164,13 @@ function ScopeBlock({
 export function EventClanPointsCard({
   data,
   competition = false,
+  unit = "XP",
   heading = true,
 }: {
   data: EventClanPoints | null | undefined;
   competition?: boolean;
+  /** What the race gains (XP / KC) on SOTW/BOTW; see gainUnit(). */
+  unit?: string;
   heading?: boolean;
 }) {
   const t = useT();
@@ -184,6 +189,7 @@ export function EventClanPointsCard({
             key={scope.group_id}
             scope={scope}
             competition={competition}
+            unit={unit}
             eventStatus={data.status}
             showClan={scopes.length > 1}
           />

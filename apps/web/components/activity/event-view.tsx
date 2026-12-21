@@ -62,6 +62,7 @@ import {
 } from "@/lib/activity/api";
 import { PrizePotPanel, type PrizePotActions } from "@/components/prize-pot-panel";
 import { EventClanPointsCard } from "@/components/event-clan-points-card";
+import { gainUnit } from "@/lib/clan-points";
 import { EventCompletionHistory } from "@/components/event-completion-history";
 import { ActivityCompetitionBoard } from "@/components/activity/competition-board";
 import { ConquestView } from "@/components/conquest-view";
@@ -551,7 +552,7 @@ export function EventView({
         <PrizePotPanel pot={pot} actions={potActions} onChanged={loadPot} openLink={openLink} />
       )}
 
-      <EventClanPointsCard data={clanPoints} competition={isRace} />
+      <EventClanPointsCard data={clanPoints} competition={isRace} unit={gainUnit(event.kind)} />
 
       {canManage && pendingCount > 0 && (
         <button

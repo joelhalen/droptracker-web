@@ -30,7 +30,7 @@ import {
   saveEventClanPoints,
 } from "@/app/(site)/(admin)/groups/[id]/events/clan-points-actions";
 import { isCompetitionKind } from "@/lib/competition";
-import { ordinal, placeBadge, statusText, trimPlacement } from "@/lib/clan-points";
+import { gainUnit, ordinal, placeBadge, statusText, trimPlacement } from "@/lib/clan-points";
 import { msg, rich } from "@/lib/i18n";
 import { useT } from "@/lib/i18n/areas/events";
 
@@ -47,9 +47,12 @@ const SKIP_REASON: Record<string, string> = {
 function PreviewTable({
   rows,
   showHours,
+  gainUnit: unit,
 }: {
   rows: EventClanPointsRow[];
   showHours: boolean;
+  /** SOTW/BOTW: show each player's race gain in this unit (XP / KC). */
+  gainUnit?: string;
 }) {
   const t = useT();
   return (
@@ -61,6 +64,7 @@ function PreviewTable({
             <th className="px-3 py-2">{t("Team")}</th>
             <th className="px-3 py-2 text-right">{t("Placement")}</th>
             {showHours && <th className="px-3 py-2 text-right">EHE</th>}
+            {unit && <th className="px-3 py-2 text-right">{unit}</th>}
             <th className="px-3 py-2 text-right">{t("Participation")}</th>
             <th className="px-3 py-2 text-right">{t("Total")}</th>
           </tr>
@@ -82,6 +86,11 @@ function PreviewTable({
               {showHours && (
                 <td className="text-osrs-parchment-dark/70 px-3 py-1.5 text-right tabular-nums">
                   {r.hours != null ? `${r.hours}h` : "—"}
+                </td>
+              )}
+              {unit && (
+                <td className="text-osrs-parchment-dark/70 px-3 py-1.5 text-right tabular-nums">
+                  {r.gained != null ? fmt(r.gained) : "—"}
                 </td>
               )}
               <td className="px-3 py-1.5 text-right tabular-nums">
@@ -118,6 +127,7 @@ export function EventClanPointsManager({
   const [confirmRevoke, setConfirmRevoke] = useState(false);
 
   const competition = isCompetitionKind(event.kind);
+  const unit = gainUnit(event.kind);
   const scope = data?.scopes.find((s) => s.group_id === groupId) ?? null;
   const preview = scope?.preview;
 
@@ -383,7 +393,7 @@ export function EventClanPointsManager({
               </legend>
               {competition ? (
                 <p className="text-osrs-parchment-dark/50 text-xs">
-                  {t("EHE isn't tracked on Skill/Boss of the Week events — the race itself is the effort — so participation is a flat amount for everyone who gained anything.")}
+                  {t("Skill/Boss of the Week events price participation from the race itself: each member's {unit} gained. Set a minimum to skip members who barely took part, and a rate to pay more for more {unit}.", { unit })}
                 </p>
               ) : (
                 <p className="text-osrs-parchment-dark/50 text-xs">
@@ -421,6 +431,52 @@ export function EventClanPointsManager({
                     className={`${field} w-32`}
                   />
                 </label>
+                {competition && (
+                  <>
+                    <label className="text-sm">
+                      <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
+                        {t("Minimum {unit} gained (0 = any)", { unit })}
+                      </span>
+                      <QuantityInput
+                        min={0}
+                        max={limits.gained}
+                        value={draft.participation.min_gained}
+                        disabled={!canEdit}
+                        onChange={(v) => setPart("min_gained", v)}
+                        className={`${field} w-40`}
+                      />
+                    </label>
+                    <div className="text-sm">
+                      <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
+                        {t("Points per {unit} gained (0 = off)", { unit })}
+                      </span>
+                      <span className="flex flex-wrap items-center gap-2">
+                        <QuantityInput
+                          aria-label={t("Points")}
+                          min={0}
+                          max={limits.points}
+                          value={draft.participation.per_gained}
+                          disabled={!canEdit}
+                          onChange={(v) => setPart("per_gained", v)}
+                          className={`${field} w-24`}
+                        />
+                        <span className="text-osrs-parchment-dark/60 text-xs">
+                          {t("points for every")}
+                        </span>
+                        <QuantityInput
+                          aria-label={t("{unit} step", { unit })}
+                          min={0}
+                          max={limits.gained}
+                          value={draft.participation.gained_step}
+                          disabled={!canEdit}
+                          onChange={(v) => setPart("gained_step", v)}
+                          className={`${field} w-32`}
+                        />
+                        <span className="text-osrs-parchment-dark/60 text-xs">{unit}</span>
+                      </span>
+                    </div>
+                  </>
+                )}
                 {!competition && (
                   <label className="text-sm">
                     <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
@@ -590,7 +646,11 @@ export function EventClanPointsManager({
             />
           ) : (
             <>
-              <PreviewTable rows={shown} showHours={preview.ehe_supported} />
+              <PreviewTable
+                rows={shown}
+                showHours={preview.ehe_supported}
+                gainUnit={preview.ehe_supported ? undefined : unit}
+              />
               {rows.length > ROW_PREVIEW && (
                 <button
                   type="button"

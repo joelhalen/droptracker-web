@@ -49,8 +49,17 @@ export function paysAnything(config: EventClanPointsConfig): boolean {
   const p = config.participation;
   return (
     config.enabled &&
-    (config.placement.some((a) => a > 0) || p.per_hour > 0 || p.flat > 0)
+    (config.placement.some((a) => a > 0) ||
+      p.per_hour > 0 ||
+      p.flat > 0 ||
+      (p.per_gained > 0 && p.gained_step > 0))
   );
+}
+
+/** What a SOTW/BOTW race gains: XP on a Skill of the Week, KC on a Boss of
+ * the Week. */
+export function gainUnit(kind: string | null | undefined): "XP" | "KC" {
+  return kind === "sotw" ? "XP" : "KC";
 }
 
 const fmt = (n: number) => n.toLocaleString("en-US");
@@ -64,25 +73,31 @@ export function placementSummary(config: EventClanPointsConfig, t: Translator = 
 }
 
 /** The participation offer in one line, or null when it pays nothing.
- * `ehe` false = SOTW/BOTW, where only the flat amount applies. */
+ * `ehe` false = SOTW/BOTW, priced from the race gain (`unit`: XP or KC)
+ * instead of EHE hours. */
 export function participationSummary(
   config: EventClanPointsConfig,
-  { ehe = true }: { ehe?: boolean } = {},
+  { ehe = true, unit = "XP" }: { ehe?: boolean; unit?: string } = {},
   t: Translator = EN,
 ): string | null {
   const p = config.participation;
   const perHour = ehe && p.per_hour > 0;
-  if (!perHour && p.flat <= 0) return null;
+  const perGain = !ehe && p.per_gained > 0 && p.gained_step > 0;
+  const rated = perHour || perGain;
+  if (!rated && p.flat <= 0) return null;
   const parts: string[] = [];
   if (perHour) parts.push(t("{n} per EHE hour", { n: p.per_hour.toLocaleString("en-US") }));
+  if (perGain)
+    parts.push(t("{n} per {step} {unit}", { n: fmt(p.per_gained), step: fmt(p.gained_step), unit }));
   if (p.flat > 0)
     parts.push(
-      perHour
+      rated
         ? t("+{n} for taking part", { n: fmt(p.flat) })
         : t("{n} for taking part", { n: fmt(p.flat) }),
     );
   const conditions: string[] = [];
   if (ehe && p.min_hours > 0) conditions.push(t("min {n}h", { n: p.min_hours.toLocaleString("en-US") }));
+  if (!ehe && p.min_gained > 0) conditions.push(t("min {n} {unit}", { n: fmt(p.min_gained), unit }));
   if (p.max > 0) conditions.push(t("max {n}", { n: fmt(p.max) }));
   return parts.join(" ") + (conditions.length ? ` (${conditions.join(", ")})` : "");
 }

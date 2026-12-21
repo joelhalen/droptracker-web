@@ -16,6 +16,7 @@ import { EventTeamsPanel } from "@/components/event-teams-panel";
 import { HiddenBoardNotice } from "@/components/hidden-board-notice";
 import { PrizePotPanel } from "@/components/prize-pot-panel";
 import { EventClanPointsCard } from "@/components/event-clan-points-card";
+import { gainUnit } from "@/lib/clan-points";
 import { CompetitionBonusRulesCard } from "@/components/competition-bonus-rules-card";
 import { CompetitionStandings, CompetitionTopStrip } from "@/components/competition-standings";
 import { formatGained, isCompetitionKind, isTeamRace } from "@/lib/competition";
@@ -84,7 +85,11 @@ export default async function EventDetailPage({ params }: { params: Params }) {
   // paid, who got what. The card renders nothing when no clan offers any.
   const clanPoints = await api.eventClanPoints(eventId).catch(() => null);
   const clanPointsPanel = (
-    <EventClanPointsCard data={clanPoints} competition={isCompetitionKind(event.kind)} />
+    <EventClanPointsCard
+      data={clanPoints}
+      competition={isCompetitionKind(event.kind)}
+      unit={gainUnit(event.kind)}
+    />
   );
 
   const players = user ? user.players.map((p) => ({ id: p.id, name: p.name })) : null;
