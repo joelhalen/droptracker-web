@@ -96,6 +96,7 @@ export const BLOCK_DEFS: BlockDef[] = [
   { type: "player_badges", label: msg("Badges"), description: msg("Badges you've earned."), icon: "✪", category: "profile", scope: "player", surface: "plain", props: {}, single: true },
   // event sites (web186a)
   { type: "event_hero", label: msg("Event header"), description: msg("Name, dates, status and a countdown."), icon: "🚩", category: "event", scope: "event", surface: "plain", props: { tagline: "", show_dates: true, show_countdown: true, align: "center" }, single: true },
+  { type: "event_stats", label: msg("At a glance"), description: msg("Teams, dates, sign-up deadline and what's up for grabs."), icon: "▦", category: "event", scope: "event", surface: "plain", props: { stats: ["teams", "duration", "signups_close", "roster_min"], columns: "auto", tile_style: "auto" } },
   { type: "event_team_standings", label: msg("Team standings"), description: msg("Teams ranked by score."), icon: "🏆", category: "event", scope: "event", surface: "card", props: { limit: 10, show_progress: true } },
   { type: "event_board", label: msg("Board"), description: msg("The bingo grid, game board or conquest map."), icon: "▦", category: "event", scope: "event", surface: "card", props: { show_legend: true }, single: true },
   { type: "event_leaderboard", label: msg("Player leaderboard"), description: msg("Top players in the event."), icon: "♛", category: "event", scope: "event", surface: "card", props: { limit: 10 } },
@@ -207,10 +208,12 @@ export function defaultEventLayout(): PageLayout {
     theme: { ...DEFAULT_THEME, preset: "dusk", background: "stone" },
     blocks: [
       std("std-ehero", "event_hero"),
+      std("std-eglance", "event_stats"),
       std("std-estandings", "event_team_standings"),
       std("std-eboard", "event_board"),
       std("std-efeed", "event_feed", { width: "two_thirds" }),
-      std("std-erules", "event_rules", { width: "third" }),
+      // The header already shows the description.
+      std("std-erules", "event_rules", { width: "third", show_description: false }),
       std("std-esignup", "event_signup"),
     ],
   };
@@ -338,6 +341,26 @@ export const EVENT_TEMPLATES: LayoutTemplate[] = [
         makeBlock("event_board", { surface: "stone" }),
         makeBlock("event_team_standings", { title: "Standings", surface: "stone", width: "half" }),
         makeBlock("event_feed", { title: "Latest completions", surface: "stone", width: "half" }),
+        makeBlock("event_signup"),
+      ],
+    }),
+  },
+  {
+    key: "clan-showdown",
+    label: msg("Clan showdown"),
+    description: msg("For clan-vs-clan events: the clans, the race, then what counts."),
+    build: () => ({
+      version: 1,
+      theme: { ...DEFAULT_THEME, preset: "wilderness", background: "starry", header_style: "banner" },
+      blocks: [
+        makeBlock("event_hero"),
+        makeBlock("event_stats", { stats: ["teams", "duration", "signups_close", "roster_min"] }),
+        makeBlock("event_team_standings", { title: "The race", surface: "panel", width: "two_thirds" }),
+        makeBlock("event_teams", { title: "Clans entered", surface: "panel", width: "third" }),
+        makeBlock("event_board", { title: "What counts", surface: "stone" }),
+        makeBlock("event_feed", { title: "Latest scores", surface: "panel", width: "half" }),
+        makeBlock("event_leaderboard", { title: "Top players", surface: "panel", width: "half" }),
+        makeBlock("event_rules", { title: "Rules", surface: "scroll", show_description: false }),
         makeBlock("event_signup"),
       ],
     }),

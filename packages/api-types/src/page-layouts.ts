@@ -77,6 +77,23 @@ export const GROUP_STATS_DEFAULT: GroupStatKey[] = ["members", "rank", "monthly_
 export const PLAYER_STATS_DEFAULT: PlayerStatKey[] = ["monthly_loot", "rank", "clan_points", "top_npc"];
 /** At most this many stats in one row (the validator caps it too). */
 export const MAX_STATS = 8;
+/** Event sites: the "at a glance" tiles. sweep_* only show on loot sweep
+ * events, tasks on the others, prize_pot only when the pot is advertised. */
+export const EVENT_STATS = [
+  "teams",
+  "players",
+  "starts",
+  "ends",
+  "duration",
+  "signups_close",
+  "roster_min",
+  "tasks",
+  "sweep_sets",
+  "sweep_items",
+  "prize_pot",
+] as const;
+export type EventStatKey = (typeof EVENT_STATS)[number];
+export const EVENT_STATS_DEFAULT: EventStatKey[] = ["teams", "duration", "signups_close", "roster_min"];
 export const STAT_COLUMNS = ["auto", "2", "3", "4"] as const;
 /** "auto" fills tiles on dark surfaces and outlines them on parchment/scroll. */
 export const STAT_TILE_STYLES = ["auto", "filled", "outline"] as const;
@@ -288,6 +305,13 @@ export const PageBlockSchema = z.discriminatedUnion("type", [
     show_dates: z.boolean().catch(true),
     show_countdown: z.boolean().catch(true),
     align: z.enum(ALIGNS).catch("center"),
+  }),
+  z.object({
+    ...base,
+    type: z.literal("event_stats"),
+    stats: z.array(z.enum(EVENT_STATS)).catch([...EVENT_STATS_DEFAULT]),
+    columns: z.enum(STAT_COLUMNS).catch("auto"),
+    tile_style: z.enum(STAT_TILE_STYLES).catch("auto"),
   }),
   z.object({ ...base, type: z.literal("event_team_standings"), limit: limit(10), show_progress: z.boolean().catch(true) }),
   z.object({ ...base, type: z.literal("event_board"), show_legend: z.boolean().catch(true) }),

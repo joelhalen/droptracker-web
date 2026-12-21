@@ -8,12 +8,19 @@
  * page itself (plus /players/{id}, which next.config.ts rewrites).
  */
 import type { ReactNode } from "react";
-import { PageBlockSchema, type EventDetail, type PageBlock, type PageLayout } from "@droptracker/api-types";
+import {
+  PageBlockSchema,
+  type EventDetail,
+  type EventStatKey,
+  type PageBlock,
+  type PageLayout,
+} from "@droptracker/api-types";
+import { StatTile } from "@/components/ui";
 import { api } from "@/lib/api";
 import { getT } from "@/lib/i18n/server";
 import type { Translator } from "@/lib/i18n";
 import { BLOCK_DEF } from "@/lib/page-layout/catalog";
-import { eventUsesPoints } from "@/lib/events";
+import { eventUsesPoints, teamColorMap } from "@/lib/events";
 import { isSoloEvent } from "@/lib/event-scale";
 import { BingoBoard } from "@/components/bingo-board";
 import { EventBoardView } from "@/components/event-board-view";
@@ -31,6 +38,7 @@ export type EventPageContext = {
 };
 
 const EMPTY_HINT: Partial<Record<PageBlock["type"], string>> = {
+  event_stats: "None of the picked tiles apply to this event.",
   event_team_standings: "Standings appear once teams are formed.",
   event_board: "This event has no board to show yet.",
   event_leaderboard: "The leaderboard fills in as players score.",
@@ -54,15 +62,25 @@ function fmtScore(n: number): string {
   return Number.isInteger(n) ? n.toLocaleString("en-US") : n.toFixed(2);
 }
 
-/** Teams best first, keeping each team's index so its colour matches the board's palette. */
+/** Teams best first. */
 function rankedTeams(event: EventDetail) {
-  return event.teams
-    .map((team, index) => ({ team, index }))
-    .sort((a, b) => b.team.score - a.team.score || a.team.name.localeCompare(b.team.name));
+  return [...event.teams].sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
 }
 
-const PALETTE = ["#e0b44a", "#5fa8d3", "#d36a5f", "#6fbf73", "#b07cd8", "#e08a3c", "#4fc1b5", "#d65fa0"];
-const teamColour = (color: string | null | undefined, index: number) => color || PALETTE[index % PALETTE.length];
+/** droptracker.io's origin, from the event's absolute URL. */
+function siteOrigin(eventUrl: string): string {
+  try {
+    return new URL(eventUrl).origin;
+  } catch {
+    return "";
+  }
+}
+
+/** The same colour a team has on the event's board and team pages. */
+function teamColours(event: EventDetail): (teamId: number) => string {
+  const map = teamColorMap([...event.teams].sort((a, b) => a.id - b.id));
+  return (id) => map.get(id) ?? "#c8a165";
+}
 
 /* --- header -------------------------------------------------------------------------------------- */
 
@@ -112,6 +130,111 @@ function EventHero({
   return <header className="rise-in py-4">{body}</header>;
 }
 
+/* --- at a glance --------------------------------------------------------------------------------- */
+
+const STAT_COLS: Record<string, string> = {
+  "2": "grid-cols-2",
+  "3": "grid-cols-2 sm:grid-cols-3",
+  "4": "grid-cols-2 sm:grid-cols-4",
+};
+
+function autoStatCols(n: number): string {
+  if (n >= 4) return "grid-cols-2 sm:grid-cols-4";
+  if (n === 3) return "grid-cols-2 sm:grid-cols-3";
+  return "grid-cols-2";
+}
+
+function shortDate(ts: number): string {
+  return new Date(ts * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+}
+
+/** Whole days between two timestamps, as a tile value ("12 days"). */
+function lengthLabel(t: Translator, startsAt: number, endsAt: number): string | null {
+  const days = Math.round((endsAt - startsAt) / 86400);
+  if (days >= 1) return t.plural(days, "{count} day", "{count} days");
+  const hours = Math.max(1, Math.round((endsAt - startsAt) / 3600));
+  return t.plural(hours, "{count} hour", "{count} hours");
+}
+
+/** Event facts as stat tiles. A tile that doesn't apply (no sweep, no pot,
+ * no deadline) is dropped rather than shown as a dash. */
+async function EventStats({
+  block,
+  ctx,
+  t,
+}: {
+  block: Extract<PageBlock, { type: "event_stats" }>;
+  ctx: EventPageContext;
+  t: Translator;
+}) {
+  const { event } = ctx;
+  const want = new Set<EventStatKey>(block.stats);
+  const sweep =
+    event.kind === "loot_sweep" && !event.tasks_hidden && (want.has("sweep_sets") || want.has("sweep_items"))
+      ? await api.eventLootSweep(event.id).catch(() => null)
+      : null;
+  const clans = event.mode === "clan_vs_clan";
+  const nowSec = Math.floor(Date.now() / 1000);
+
+  const tile = (key: EventStatKey): ReactNode => {
+    switch (key) {
+      case "teams":
+        return <StatTile key={key} label={clans ? t("Clans entered") : t("Teams")} value={event.teams.length.toLocaleString("en-US")} />;
+      case "players": {
+        const players = event.teams.reduce((n, team) => n + (team.member_count ?? 0), 0);
+        return players > 0 ? <StatTile key={key} label={t("Players")} value={players.toLocaleString("en-US")} /> : null;
+      }
+      case "starts":
+        return event.starts_at ? <StatTile key={key} label={t("Starts")} value={shortDate(event.starts_at)} /> : null;
+      case "ends":
+        return event.ends_at ? <StatTile key={key} label={t("Ends")} value={shortDate(event.ends_at)} /> : null;
+      case "duration": {
+        const len = event.starts_at && event.ends_at ? lengthLabel(t, event.starts_at, event.ends_at) : null;
+        return len ? <StatTile key={key} label={t("Length")} value={len} /> : null;
+      }
+      case "signups_close": {
+        if (event.status === "past") return null;
+        const at = event.signups_close_at ?? null;
+        const closed = event.signups_open === false || (at != null && at <= nowSec);
+        if (!closed && at == null) return null;
+        return <StatTile key={key} label={t("Sign-ups close")} value={closed ? t("Closed") : shortDate(at as number)} />;
+      }
+      case "roster_min":
+        return clans && event.clan_roster_min ? (
+          <StatTile key={key} label={t("Roster minimum")} value={t.plural(event.clan_roster_min, "{count} player", "{count} players")} />
+        ) : null;
+      case "tasks":
+        return event.kind !== "loot_sweep" && !event.tasks_hidden && event.tasks.length > 0 ? (
+          <StatTile key={key} label={t("Tasks")} value={event.tasks.length.toLocaleString("en-US")} />
+        ) : null;
+      case "sweep_sets":
+        return sweep && sweep.sets.length > 0 ? (
+          <StatTile key={key} label={t("Sets to sweep")} value={sweep.sets.length.toLocaleString("en-US")} />
+        ) : null;
+      case "sweep_items": {
+        const items = sweep ? sweep.sets.reduce((n, set) => n + set.groups.reduce((m, g) => m + g.items.length, 0), 0) : 0;
+        return items > 0 ? <StatTile key={key} label={t("Items that score")} value={items.toLocaleString("en-US")} /> : null;
+      }
+      case "prize_pot": {
+        const pot = event.prize_pot;
+        return pot?.enabled && pot.advertise && pot.total.value > 0 ? (
+          <StatTile key={key} label={t("Prize pot")} value={pot.total.value_formatted} />
+        ) : null;
+      }
+      default:
+        return null;
+    }
+  };
+
+  const tiles = block.stats.map(tile).filter(Boolean);
+  if (tiles.length === 0) return null;
+  return (
+    <div data-pl-stats={block.tile_style} className={`stagger-children grid gap-3 ${STAT_COLS[block.columns] ?? autoStatCols(tiles.length)}`}>
+      {tiles}
+    </div>
+  );
+}
+
 /* --- data blocks --------------------------------------------------------------------------------- */
 
 function TeamStandings({
@@ -125,16 +248,24 @@ function TeamStandings({
 }) {
   const { event } = ctx;
   if (event.teams.length === 0) return null;
-  const points = eventUsesPoints(event);
+  const colour = teamColours(event);
+  // Before anyone scores, a 1-to-N ranking on zero points is noise: list the
+  // field without ranks or scores and say when scoring starts.
+  const unscored = event.status !== "active" && event.status !== "past" && event.teams.every((tm) => tm.score === 0);
+  const points = !unscored && eventUsesPoints(event);
   const ranked = rankedTeams(event).slice(0, block.limit);
-  const top = Math.max(1, ...ranked.map((r) => r.team.score));
+  const top = Math.max(1, ...ranked.map((team) => team.score));
+  const start = formatDate(event.starts_at);
   return (
     <ol className="space-y-2">
-      {ranked.map(({ team, index }, rank) => (
+      {unscored && start && (
+        <li className="text-osrs-parchment-dark/70 pb-1 text-sm">{t("Scores start counting on {date}.", { date: start })}</li>
+      )}
+      {ranked.map((team, rank) => (
         <li key={team.id}>
           <div className="flex items-center gap-3">
-            <span className="text-osrs-parchment-dark/70 w-6 text-right text-sm tabular-nums">{rank + 1}</span>
-            <span className="size-3 shrink-0 rounded-full" style={{ background: teamColour(team.color, index) }} />
+            {!unscored && <span className="text-osrs-parchment-dark/70 w-6 text-right text-sm tabular-nums">{rank + 1}</span>}
+            <span className="size-3 shrink-0 rounded-full" style={{ background: colour(team.id) }} />
             <span className="min-w-0 flex-1 truncate font-medium">{team.name}</span>
             {points && <span className="text-osrs-gold-bright font-semibold tabular-nums">{fmtScore(team.score)}</span>}
           </div>
@@ -142,7 +273,7 @@ function TeamStandings({
             <div className="bg-osrs-surface-3/60 mt-1 ml-9 h-1.5 overflow-hidden rounded-full">
               <div
                 className="h-full rounded-full"
-                style={{ width: `${Math.max(2, (team.score / top) * 100)}%`, background: teamColour(team.color, index) }}
+                style={{ width: `${Math.max(2, (team.score / top) * 100)}%`, background: colour(team.id) }}
               />
             </div>
           )}
@@ -277,14 +408,30 @@ function TeamsList({
 }) {
   const { event } = ctx;
   if (event.teams.length === 0) return null;
+  const colour = teamColours(event);
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      {event.teams.map((team, index) => (
+    // Fits as many columns as the slot allows, so names don't truncate in a third-width slot.
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(12rem,1fr))] gap-3">
+      {[...event.teams].sort((a, b) => a.name.localeCompare(b.name)).map((team) => (
         <div key={team.id} className="border-osrs-bronze/25 rounded-md border p-3">
           <div className="flex items-center gap-2 font-medium">
-            <span className="size-3 rounded-full" style={{ background: teamColour(team.color, index) }} />
-            <span className="truncate">{team.name}</span>
-            <span className="text-osrs-parchment-dark/55 ml-auto text-xs tabular-nums">{team.member_count}</span>
+            <span className="size-3 shrink-0 rounded-full" style={{ background: colour(team.id) }} />
+            {/* A clan-vs-clan team is a clan: link its page on droptracker.io. */}
+            {team.group_id != null ? (
+              <a href={`${siteOrigin(ctx.eventUrl)}/groups/${team.group_id}`} className="hover:text-osrs-gold-bright truncate">
+                {team.name}
+              </a>
+            ) : (
+              <span className="truncate">{team.name}</span>
+            )}
+            {team.chat_tag && (
+              <span className="bg-osrs-bronze/25 text-osrs-parchment-dark/80 rounded px-1.5 text-[10px] tracking-wide uppercase">
+                {team.chat_tag}
+              </span>
+            )}
+            {team.member_count > 0 && (
+              <span className="text-osrs-parchment-dark/55 ml-auto text-xs tabular-nums">{team.member_count}</span>
+            )}
           </div>
           {block.show_members && team.members && team.members.length > 0 && (
             <p className="text-osrs-parchment-dark/75 mt-2 text-xs leading-relaxed">
@@ -326,22 +473,33 @@ function SignUp({ block, ctx }: { block: Extract<PageBlock, { type: "event_signu
 
 /* --- page ---------------------------------------------------------------------------------------- */
 
-function renderEventBlock(block: PageBlock, ctx: EventPageContext, light: boolean, t: Translator): ReactNode | null {
+/** A block's content, or null when it has nothing to show. The blocks are
+ * CALLED, not mounted as <Element />: an element is always truthy, so an empty
+ * block (no completions yet, no players scored, no rules written) used to
+ * draw its card frame around nothing. Calling them lets the page leave it out. */
+async function renderEventBlock(
+  block: PageBlock,
+  ctx: EventPageContext,
+  light: boolean,
+  t: Translator,
+): Promise<ReactNode | null> {
   switch (block.type) {
+    case "event_stats":
+      return EventStats({ block, ctx, t });
     case "event_team_standings":
-      return <TeamStandings block={block} ctx={ctx} t={t} />;
+      return TeamStandings({ block, ctx, t });
     case "event_board":
-      return <EventBoardBlock ctx={ctx} />;
+      return EventBoardBlock({ ctx });
     case "event_leaderboard":
-      return <PlayerLeaderboard block={block} ctx={ctx} t={t} />;
+      return PlayerLeaderboard({ block, ctx, t });
     case "event_feed":
-      return <CompletionFeed block={block} ctx={ctx} t={t} />;
+      return CompletionFeed({ block, ctx, t });
     case "event_teams":
-      return ctx.event.teams.length ? <TeamsList block={block} ctx={ctx} /> : null;
+      return TeamsList({ block, ctx });
     case "event_rules":
-      return <Rules block={block} ctx={ctx} light={light} />;
+      return Rules({ block, ctx, light });
     case "event_signup":
-      return ctx.event.status === "past" ? null : <SignUp block={block} ctx={ctx} />;
+      return SignUp({ block, ctx });
     default: {
       const shared = renderSharedBlock(block, { light });
       return shared === undefined ? null : shared;
@@ -360,13 +518,21 @@ export async function EventPageView({
 }) {
   const t = await getT();
   let hero: ReactNode = null;
-  const blocks: ReactNode[] = [];
-  for (const raw of layout.blocks) {
+  const parsedBlocks = layout.blocks.flatMap((raw) => {
     const parsed = PageBlockSchema.safeParse(raw);
-    if (!parsed.success) continue;
-    const block = parsed.data;
-    const def = BLOCK_DEF[block.type];
-    if (!def || (def.scope !== "event" && def.scope !== "both")) continue;
+    if (!parsed.success) return [];
+    const def = BLOCK_DEF[parsed.data.type];
+    if (!def || (def.scope !== "event" && def.scope !== "both")) return [];
+    return [{ block: parsed.data, def }];
+  });
+  // Blocks fetch their own data: resolve them together, not one after another.
+  const contents = await Promise.all(
+    parsedBlocks.map(({ block }) =>
+      block.type === "event_hero" ? null : renderEventBlock(block, ctx, LIGHT_SURFACES.has(block.surface), t),
+    ),
+  );
+  const blocks: ReactNode[] = [];
+  parsedBlocks.forEach(({ block, def }, i) => {
     if (block.type === "event_hero") {
       // The header sits above the grid, like the group page's own header,
       // and still takes a slot in the preview so it can be clicked.
@@ -375,12 +541,11 @@ export async function EventPageView({
           <EventHero block={block} ctx={ctx} theme={layout.theme} t={t} />
         </BlockSlot>
       );
-      continue;
+      return;
     }
-    const light = LIGHT_SURFACES.has(block.surface);
-    let content = renderEventBlock(block, ctx, light, t);
+    let content = contents[i];
     if (content == null) {
-      if (!preview) continue;
+      if (!preview) return;
       content = <PreviewPlaceholder label={t(def.label)} hint={t(EMPTY_HINT[block.type] ?? "Nothing to show yet.")} />;
     }
     blocks.push(
@@ -397,7 +562,7 @@ export async function EventPageView({
         {content}
       </BlockSlot>,
     );
-  }
+  });
   return (
     <LayoutFrame theme={layout.theme} preview={preview}>
       {hero ?? <EventHero block={DEFAULT_HERO} ctx={ctx} theme={layout.theme} t={t} />}

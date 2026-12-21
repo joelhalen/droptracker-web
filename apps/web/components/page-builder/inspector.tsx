@@ -8,6 +8,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   BLOCK_SURFACES,
+  EVENT_STATS,
   GROUP_LINK_KEYS,
   GROUP_STATS,
   HIGHLIGHT_TYPES,
@@ -335,6 +336,19 @@ const GROUP_STAT_LABELS: Record<string, string> = {
   points_leader: msg("Points leader"),
   bank_balance: msg("Clan bank balance"),
   events_running: msg("Events running"),
+};
+const EVENT_STAT_LABELS: Record<string, string> = {
+  teams: msg("Teams or clans entered"),
+  players: msg("Players signed up"),
+  starts: msg("Start date"),
+  ends: msg("End date"),
+  duration: msg("Length"),
+  signups_close: msg("Sign-ups close"),
+  roster_min: msg("Smallest clan roster"),
+  tasks: msg("Tasks"),
+  sweep_sets: msg("Loot sweep sets"),
+  sweep_items: msg("Loot sweep items"),
+  prize_pot: msg("Prize pot (when advertised)"),
 };
 const PLAYER_STAT_LABELS: Record<string, string> = {
   monthly_loot: msg("Monthly loot"),
@@ -810,6 +824,26 @@ function ContentFields({ block, set, groupId }: { block: Block; set: (patch: Rec
           </Row>
           <Toggle label={t("Show the dates")} checked={block.show_dates !== false} onChange={(show_dates) => set({ show_dates })} />
           <Toggle label={t("Show a countdown")} checked={block.show_countdown !== false} onChange={(show_countdown) => set({ show_countdown })} />
+        </>
+      );
+    case "event_stats":
+      return (
+        <>
+          <Row label={t("Tiles (up to {max})", { max: MAX_STATS })} hint={t("Tiles that don't apply to this event are left out.")}>
+            <KeyList
+              all={EVENT_STATS}
+              labels={EVENT_STAT_LABELS}
+              value={(block.stats as string[]) ?? []}
+              onChange={(stats) => set({ stats })}
+              max={MAX_STATS}
+            />
+          </Row>
+          <Row label={t("Tiles per row")} hint={t("Phones always show two.")}>
+            <Segmented value={(str("columns") || "auto") as "auto"} options={tOpts(t, COLUMN_OPTS)} onChange={(columns) => set({ columns })} />
+          </Row>
+          <Row label={t("Tile style")} hint={t("Auto drops the fill on parchment and the scroll.")}>
+            <Segmented value={(str("tile_style") || "auto") as "auto"} options={tOpts(t, TILE_STYLE_OPTS)} onChange={(tile_style) => set({ tile_style })} />
+          </Row>
         </>
       );
     case "event_team_standings":
