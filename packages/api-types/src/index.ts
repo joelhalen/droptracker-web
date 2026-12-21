@@ -2421,6 +2421,24 @@ export const EmbedFieldSchema = z.object({
 });
 export type EmbedField = z.infer<typeof EmbedFieldSchema>;
 
+/**
+ * Notification types the design editor can send a test of (suggestion #292).
+ * Mirrors the backend's services/test_notifications.TESTABLE_TYPES.
+ */
+export const TESTABLE_EMBED_TYPES: readonly EmbedType[] = [
+  "drop", "clog", "pb", "ca", "pet", "pet_dupe", "level_up", "quest", "death", "diary", "slayer",
+];
+
+/** POST /groups/{id}/embeds/{type}/test: the test was queued for the bot to send. */
+export const EmbedTestResultSchema = z.object({
+  ok: z.literal(true),
+  /** The group posts this type combined, so the test is a combined post. */
+  combined: z.boolean().default(false),
+  /** The account the sample is posted as. */
+  player_name: z.string().nullable().default(null),
+});
+export type EmbedTestResult = z.infer<typeof EmbedTestResultSchema>;
+
 export const GroupEmbedSchema = z.object({
   embed_type: z.enum(EMBED_TYPES),
   title: z.string(),

@@ -2985,5 +2985,10 @@
   "Combined posts only: every new slot in the post. Without it the list is added as a field": "Alleen gecombineerde berichten: elke nieuwe slot in het bericht. Zonder dit wordt de lijst als veld toegevoegd",
   "Combined posts only: how many slots the post holds": "Alleen gecombineerde berichten: hoeveel slots het bericht bevat",
   "Combined posts only: every task in the post with its tier and points. Without it the list is added as a field": "Alleen gecombineerde berichten: elke taak in het bericht met tier en punten. Zonder dit wordt de lijst als veld toegevoegd",
-  "Combined posts only: how many tasks the post holds": "Alleen gecombineerde berichten: hoeveel taken het bericht bevat"
+  "Combined posts only: how many tasks the post holds": "Alleen gecombineerde berichten: hoeveel taken het bericht bevat",
+  "Send test to Discord": "Test naar Discord sturen",
+  "Save your changes first. The test uses your saved design.": "Sla je wijzigingen eerst op. De test gebruikt je opgeslagen ontwerp.",
+  "Posts a sample to this notification's channel, marked as a test. Nothing is recorded.": "Plaatst een voorbeeld in het kanaal van deze melding, gemarkeerd als test. Er wordt niets vastgelegd.",
+  "Sent a combined test post as {player}. It shows up in your channel in a few seconds.": "Gecombineerde testmelding verstuurd als {player}. Over een paar seconden staat hij in je kanaal.",
+  "Sent a test as {player}. It shows up in your channel in a few seconds.": "Test verstuurd als {player}. Over een paar seconden staat hij in je kanaal."
 }

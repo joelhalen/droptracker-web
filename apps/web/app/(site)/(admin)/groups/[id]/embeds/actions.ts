@@ -8,6 +8,8 @@ import {
   GroupEmbedInputSchema,
   PLAIN_TEXT_TYPE_OPTIONS,
   plainTextChoice,
+  TESTABLE_EMBED_TYPES,
+  type EmbedTestResult,
   type EmbedType,
   type GroupEmbed,
   type GroupEmbedInput,
@@ -125,6 +127,31 @@ export async function setEmbedTypeTextOnlyAction(
     revalidatePath(`/groups/${groupId}/embeds`);
     revalidatePath(`/groups/${groupId}/settings`);
     return { ok: true, data: options };
+  } catch (err) {
+    return { ok: false, error: errorText(err, t) };
+  }
+}
+
+/**
+ * Server Action: post a sample of the saved design for one type to the
+ * group's Discord channel (suggestion #292). No entitlement check: a group
+ * without custom embeds can still see how the default looks in its channel.
+ */
+export async function sendTestEmbedAction(
+  groupId: number,
+  embedType: string,
+): Promise<EmbedActionResult<EmbedTestResult>> {
+  const t = await getT();
+  try {
+    assertEmbedType(embedType);
+    if (!TESTABLE_EMBED_TYPES.includes(embedType)) {
+      return { ok: false, error: t("A test message is not available for this notification type.") };
+    }
+    const user = await getUser();
+    if (!user || !hasGroupPermission(user, groupId, "settings.edit")) {
+      return { ok: false, error: t("Forbidden: you do not administer this group.") };
+    }
+    return { ok: true, data: await api.sendTestGroupEmbed(groupId, embedType) };
   } catch (err) {
     return { ok: false, error: errorText(err, t) };
   }

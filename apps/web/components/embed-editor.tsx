@@ -29,17 +29,28 @@ import {
   type GroupEmbedInput,
   type GroupEmbedsResponse,
   type NotificationFooters,
+  TESTABLE_EMBED_TYPES,
 } from "@droptracker/api-types";
 import {
   resetGroupEmbedAction,
   saveGroupEmbedAction,
+  sendTestEmbedAction,
   setEmbedTypeTextOnlyAction,
 } from "@/app/(site)/(admin)/groups/[id]/embeds/actions";
 import {
   resetEmbedDefaultAction,
   saveEmbedDefaultAction,
 } from "@/app/(site)/(admin)/admin/embeds/actions";
-import { flattenTitleMarkdown, sampleIconFor, splitCodeBlocks, spreadMultiline, tidyTitle } from "@/lib/embeds";
+import {
+  flattenTitleMarkdown,
+  isBlockLine,
+  previewLines,
+  sampleIconFor,
+  splitCodeBlocks,
+  spreadMultiline,
+  tidyTitle,
+  type PreviewLineMarkup,
+} from "@/lib/embeds";
 import { getErrorMessage } from "@/lib/errors";
 import { DEATH_EMBED_PLACEHOLDERS } from "@/lib/death-placeholders";
 import { defaultReach, type DefaultUsage } from "@/lib/notification-defaults";
@@ -450,19 +461,32 @@ function formatInline(
   keyPrefix: string,
   useSamples: boolean,
 ): React.ReactNode[] {
+  // Wrappers nest ("**__x__**", "||**x**||"), so their insides are formatted
+  // again; code is not (Discord shows it raw).
   const pattern =
-    /(\*\*[^*]+\*\*|__[^_]+__|\*[^*]+\*|_[^_]+_|~~[^~]+~~|`[^`]+`|\[[^\]]+\]\([^)]+\)|\{[a-z_]+\})/g;
+    /(`[^`]+`|\*\*\*.+?\*\*\*|\*\*.+?\*\*|__.+?__|\|\|.+?\|\||~~.+?~~|\*[^*]+\*|_[^_]+_|\[[^\]]+\]\([^)]+\)|\{[a-z_]+\})/g;
   const parts = text.split(pattern);
+  const inner = (part: string, n: number, key: string) =>
+    formatInline(part.slice(n, -n), key, useSamples);
   return parts.filter(Boolean).map((part, i) => {
     const key = `${keyPrefix}-${i}`;
-    if (part.startsWith("**") && part.endsWith("**"))
-      return <strong key={key}>{part.slice(2, -2)}</strong>;
-    if (part.startsWith("__") && part.endsWith("__"))
-      return <u key={key}>{part.slice(2, -2)}</u>;
-    if (part.startsWith("~~") && part.endsWith("~~"))
-      return <s key={key}>{part.slice(2, -2)}</s>;
-    if ((part.startsWith("*") && part.endsWith("*")) || (part.startsWith("_") && part.endsWith("_")))
-      return <em key={key}>{part.slice(1, -1)}</em>;
+    const wrapped = (w: string) => part.length > 2 * w.length && part.startsWith(w) && part.endsWith(w);
+    if (wrapped("***"))
+      return (
+        <strong key={key}>
+          <em>{inner(part, 3, key)}</em>
+        </strong>
+      );
+    if (wrapped("**")) return <strong key={key}>{inner(part, 2, key)}</strong>;
+    if (wrapped("__")) return <u key={key}>{inner(part, 2, key)}</u>;
+    if (wrapped("~~")) return <s key={key}>{inner(part, 2, key)}</s>;
+    if (wrapped("||"))
+      return (
+        <span key={key} className="rounded bg-black/50 px-0.5">
+          {inner(part, 2, key)}
+        </span>
+      );
+    if (wrapped("*") || wrapped("_")) return <em key={key}>{inner(part, 1, key)}</em>;
     if (part.startsWith("`") && part.endsWith("`"))
       return (
         <code key={key} className="rounded bg-black/40 px-1 text-[0.9em]">
@@ -522,6 +546,41 @@ function PreviewTitle({
   );
 }
 
+const HEADING_CLASS = ["", "text-[1.5em] font-bold leading-snug", "text-[1.25em] font-bold leading-snug", "text-[1.05em] font-bold leading-snug"];
+
+function PreviewLine({
+  line,
+  first,
+  keyPrefix,
+  useSamples,
+}: {
+  line: PreviewLineMarkup;
+  first: boolean;
+  keyPrefix: string;
+  useSamples: boolean;
+}) {
+  const body = formatInline(line.text, keyPrefix, useSamples);
+  if (!isBlockLine(line))
+    return (
+      <span>
+        {!first && <br />}
+        {body}
+      </span>
+    );
+  const cls = line.heading
+    ? HEADING_CLASS[line.heading]
+    : line.small
+      ? "text-[0.8em] text-[#949ba4]"
+      : "";
+  return (
+    <span className={`block ${line.quote ? "border-l-4 border-[#4e5058] pl-3" : ""}`}>
+      <span className={`block ${cls} ${line.bullet ? "pl-4 before:-ml-3 before:mr-1.5 before:content-['•']" : ""}`}>
+        {body}
+      </span>
+    </span>
+  );
+}
+
 export function PreviewText({
   text,
   className = "",
@@ -543,16 +602,75 @@ export function PreviewText({
           </code>
         ) : (
           <span key={`t${s}`}>
-            {segment.text.split("\n").map((line, i) => (
-              <span key={i}>
-                {i > 0 && <br />}
-                {formatInline(line, `l${s}-${i}`, useSamples)}
-              </span>
+            {previewLines(segment.text).map((line, i, lines) => (
+              <PreviewLine
+                key={i}
+                line={line}
+                // A block line ends its own row: the next line needs no <br>.
+                first={i === 0 || isBlockLine(lines[i - 1]!)}
+                keyPrefix={`l${s}-${i}`}
+                useSamples={useSamples}
+              />
             ))}
           </span>
         ),
       )}
     </span>
+  );
+}
+
+/**
+ * "Send test": posts a sample of the SAVED design to the group's Discord
+ * (suggestion #292), so a leader sees the real thing without waiting for a
+ * pet or a log slot. Unsaved edits are not what gets sent, so they block it.
+ */
+function SendTestButton({
+  groupId,
+  embedType,
+  dirty,
+}: {
+  groupId: number;
+  embedType: EmbedType;
+  dirty: boolean;
+}) {
+  const t = useT();
+  const [sending, setSending] = useState(false);
+  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const send = async () => {
+    setSending(true);
+    setResult(null);
+    const res = await sendTestEmbedAction(groupId, embedType);
+    setSending(false);
+    if (!res.ok) {
+      setResult({ ok: false, text: res.error });
+      return;
+    }
+    const who = res.data.player_name ?? "";
+    setResult({
+      ok: true,
+      text: res.data.combined
+        ? t("Sent a combined test post as {player}. It shows up in your channel in a few seconds.", { player: who })
+        : t("Sent a test as {player}. It shows up in your channel in a few seconds.", { player: who }),
+    });
+  };
+
+  return (
+    <div className="mt-3 flex flex-col items-center gap-2">
+      <Button variant="secondary" type="button" onClick={send} disabled={sending || dirty}>
+        {sending ? t("Sending...") : t("Send test to Discord")}
+      </Button>
+      <p className="text-osrs-parchment-dark/50 text-center text-xs">
+        {dirty
+          ? t("Save your changes first. The test uses your saved design.")
+          : t("Posts a sample to this notification's channel, marked as a test. Nothing is recorded.")}
+      </p>
+      {result && (
+        <p className={`text-center text-xs ${result.ok ? "text-emerald-400" : "text-red-400"}`} role="status">
+          {result.text}
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -1330,6 +1448,9 @@ export function EmbedEditor({
                   ),
                 })}
               </p>
+            )}
+            {scope.kind === "group" && TESTABLE_EMBED_TYPES.includes(selected) && (
+              <SendTestButton key={selected} groupId={scope.groupId} embedType={selected} dirty={dirty} />
             )}
           </Card>
 

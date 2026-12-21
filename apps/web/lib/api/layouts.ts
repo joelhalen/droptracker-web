@@ -1,6 +1,8 @@
 import { apiGet, apiSend, withFallback } from "./_client";
 import {
   EmbedDefaultsResponseSchema,
+  EmbedTestResultSchema,
+  type EmbedTestResult,
   EventLayoutDefaultsResponseSchema,
   GroupEmbedSchema,
   GroupEmbedsResponseSchema,
@@ -91,6 +93,18 @@ export const layoutsApi = {
     );
   },
 
+
+  /**
+   * Post a sample of the group's SAVED design for one type to its Discord
+   * (suggestion #292). The backend queues it; the bot sends it in seconds.
+   */
+  async sendTestGroupEmbed(groupId: number, embedType: EmbedType): Promise<EmbedTestResult> {
+    return withFallback(
+      async () =>
+        EmbedTestResultSchema.parse(await apiSend("POST", `/groups/${groupId}/embeds/${embedType}/test`, {})),
+      () => EmbedTestResultSchema.parse({ ok: true, combined: false, player_name: "RuneLite Ron" }),
+    );
+  },
 
   /** Remove the group's custom template for one type (reverts to the default). */
   async deleteGroupEmbed(groupId: number, embedType: EmbedType): Promise<{ ok: true }> {
