@@ -14,11 +14,13 @@ import { ApiError, apiGet, apiSend } from "./_client";
 import { DesignStateSchema, DesignSaveSchema, type DesignState, type DesignSave, type WrappedDesign } from "../wrapped-design";
 
 export const wrappedApi = {
-  /** Is the year's Wrapped open to this viewer (staff before launch)? */
+  /** May this viewer use the clan designer this year? Open to clan admins
+   *  once staff open the designer (`designer`), before the stories go public
+   *  (`open`); staff always. Older APIs only send `open`. */
   async wrappedOpen(year: number): Promise<boolean> {
     try {
-      const r = (await apiGet(`/wrapped/${year}/open`, { authed: true, revalidate: 0 })) as { open?: boolean };
-      return Boolean(r?.open);
+      const r = (await apiGet(`/wrapped/${year}/open`, { authed: true, revalidate: 0 })) as { open?: boolean; designer?: boolean };
+      return Boolean(r?.designer ?? r?.open);
     } catch {
       return false;
     }

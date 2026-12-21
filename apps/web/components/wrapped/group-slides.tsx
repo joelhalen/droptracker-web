@@ -8,7 +8,7 @@
  * for frame. The backend decides which slides appear; an `event` slide
  * carries `index`, the position of its event in `facts.events`.
  */
-import { formatGp } from "@/lib/format";
+import { formatGp as formatGpBase } from "@/lib/format";
 import {
   countUp,
   dayLabel,
@@ -42,6 +42,19 @@ function clanName(w: GroupWrapped): string {
   return w.facts.clan.name ?? w.subject.name ?? "Your clan";
 }
 
+/** The site's own formatter stops at B; the global story runs to trillions. */
+function formatGp(value: number): string {
+  const abs = Math.abs(value);
+  if (abs >= 1_000_000_000_000) return `${value < 0 ? "-" : ""}${(abs / 1_000_000_000_000).toFixed(2)}T`;
+  return formatGpBase(value);
+}
+
+/** The global story (disc services/wrapped_global.py) is the whole site's year,
+ *  stored as group 2's: its pages talk about every player, never "the clan". */
+function isGlobal(f: GroupWrappedFacts): boolean {
+  return (f as { global?: unknown }).global === true;
+}
+
 function Intro({ w, f, t, mode }: GroupSlideProps) {
   return (
     <Center>
@@ -66,7 +79,7 @@ function Intro({ w, f, t, mode }: GroupSlideProps) {
         <Line size={6.4} color="#fff">{clanName(w)}</Line>
       </Rise>
       <Rise t={t} at={1900}>
-        <Line>A year of loot, told by {f.clan.members_active.toLocaleString()} members.</Line>
+        <Line>A year of loot, told by {f.clan.members_active.toLocaleString()} {isGlobal(f) ? "players" : "members"}.</Line>
       </Rise>
       {mode === "live" ? (
         <Rise t={t} at={2600}>
@@ -174,7 +187,7 @@ function Mvps({ f, t }: GroupSlideProps) {
               </div>
               <div style={{ textAlign: "right", fontSize: cq(3.6) }}>
                 <div style={{ fontWeight: 700 }}>{formatGp(m.loot)}</div>
-                <div style={{ color: MUTED, fontSize: cq(2.9) }}>{Math.round(m.share * 1000) / 10}% of the clan</div>
+                <div style={{ color: MUTED, fontSize: cq(2.9) }}>{Math.round(m.share * 1000) / 10}% of {isGlobal(f) ? "all loot" : "the clan"}</div>
               </div>
             </div>
           </Rise>
@@ -203,7 +216,9 @@ function BiggestDrops({ f, t }: GroupSlideProps) {
         <Line size={3.6}>
           {[top.player, top.source ? `from ${top.source}` : null, top.date ? dayLabel(top.date) : null].filter(Boolean).join(" · ")}
         </Line>
-        {top.count && top.count > 1 ? <Line size={3.4} color="#fff">The clan got {top.count} this year</Line> : null}
+        {top.count && top.count > 1 ? (
+          <Line size={3.4} color="#fff">{isGlobal(f) ? `${top.count} dropped this year` : `The clan got ${top.count} this year`}</Line>
+        ) : null}
       </Rise>
       <div style={{ width: "100%", marginTop: cq(5), display: "grid", gap: cq(1.8) }}>
         {rest.slice(0, 4).map((d, i) => (
@@ -213,7 +228,7 @@ function BiggestDrops({ f, t }: GroupSlideProps) {
               <div style={{ flex: 1, minWidth: 0, fontSize: cq(3.6) }}>
                 <div style={{ fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{d.item}</div>
                 <div style={{ color: MUTED, fontSize: cq(3) }}>
-                  {d.player}{d.count && d.count > 1 ? ` · ${d.count} in the clan` : ""}
+                  {d.player}{d.count && d.count > 1 ? ` · ${d.count} ${isGlobal(f) ? "this year" : "in the clan"}` : ""}
                 </div>
               </div>
               <div style={{ fontSize: cq(3.6), fontWeight: 700 }}>{formatGp(d.value)}</div>
@@ -349,7 +364,7 @@ function Pets({ f, t }: GroupSlideProps) {
       <Rise t={t} at={300}>
         <Big size={14}>{countUp(pets.total, prog(t, 300, 1100))}</Big>
         <Line>
-          {pets.total === 1 ? "pet" : "pets"} joined the clan
+          {pets.total === 1 ? "pet" : "pets"} {isGlobal(f) ? "found an owner" : "joined the clan"}
           {pets.kinds && pets.kinds > 1 ? `, ${pets.kinds} different kinds` : ""}
         </Line>
       </Rise>
@@ -461,7 +476,7 @@ function Deaths({ f, t }: GroupSlideProps) {
       <Rise t={t} at={100}>
         <Kicker>Oh dear, you are dead</Kicker>
         <Big size={13}>{countUp(d.total, prog(t, 200, 1200)).toLocaleString()}</Big>
-        <Line>deaths across the clan{d.since ? ` since ${monthLabel(d.since, true)}` : ""}</Line>
+        <Line>deaths across {isGlobal(f) ? "all players" : "the clan"}{d.since ? ` since ${monthLabel(d.since, true)}` : ""}</Line>
       </Rise>
       <Rise t={t} at={1500} style={{ width: "100%", marginTop: cq(4) }}>
         <Panel style={{ borderColor: "rgba(240,199,94,0.6)", textAlign: "center" }}>
@@ -526,7 +541,7 @@ function Skills({ f, t }: GroupSlideProps) {
       <Rise t={t} at={100}>
         <Kicker>Experience earned</Kicker>
         <Big size={14}><span style={{ color: GOLD }}>{formatXp(countUp(sk.xp, prog(t, 200, 1600)))}</span></Big>
-        <Line>XP between {sk.measured} members{sk.levels ? `, ${sk.levels.toLocaleString()} levels` : ""}</Line>
+        <Line>XP between {sk.measured?.toLocaleString()} {isGlobal(f) ? "players" : "members"}{sk.levels ? `, ${sk.levels.toLocaleString()} levels` : ""}</Line>
       </Rise>
       <div style={{ width: "100%", marginTop: cq(5), display: "grid", gap: cq(1.8) }}>
         {sk.skills.slice(0, 6).map((x, i) => (
@@ -664,7 +679,7 @@ function Awards({ f, t }: GroupSlideProps) {
   return (
     <Center>
       <Rise t={t} at={100}>
-        <Kicker>The clan awards</Kicker>
+        <Kicker>{isGlobal(f) ? "The DropTracker awards" : "The clan awards"}</Kicker>
       </Rise>
       <div style={{ width: "100%", marginTop: cq(6), display: "grid", gap: cq(2.2) }}>
         {awards.map((a, i) => (
@@ -797,7 +812,7 @@ function Habits({ f, t }: GroupSlideProps) {
   return (
     <Center>
       <Rise t={t} at={100}>
-        <Kicker>When the clan played</Kicker>
+        <Kicker>{isGlobal(f) ? "When everyone played" : "When the clan played"}</Kicker>
       </Rise>
       <Rise t={t} at={300}>
         <Big size={13}>{hourLabel(h.prime_hour)}</Big>
@@ -819,7 +834,11 @@ function Habits({ f, t }: GroupSlideProps) {
       ) : null}
       {h.night_share ? (
         <Rise t={t} at={2600} style={{ marginTop: cq(4) }}>
-          <Line>{Math.round(h.night_share * 100)}% of the clan&apos;s active hours were after midnight</Line>
+          <Line>
+            {isGlobal(f)
+              ? `${Math.round(h.night_share * 100)}% of all drops landed after midnight (UTC)`
+              : <>{Math.round(h.night_share * 100)}% of the clan&apos;s active hours were after midnight</>}
+          </Line>
         </Rise>
       ) : null}
     </Center>
@@ -863,7 +882,7 @@ function Summary({ w, f, t, extra }: GroupSlideProps) {
   const rows: [string, string][] = [];
   rows.push(["Loot", `${formatGp(f.loot.total)} GP`]);
   if (f.rank) rows.push(["Clan rank", `#${f.rank.position} of ${f.rank.of}`]);
-  rows.push(["Members with loot", f.clan.members_active.toLocaleString()]);
+  rows.push([isGlobal(f) ? "Players with loot" : "Members with loot", f.clan.members_active.toLocaleString()]);
   const top = f.members?.[0];
   if (top?.name) rows.push(["Top looter", top.name]);
   const moment = f.moments?.[0];
