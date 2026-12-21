@@ -30,6 +30,7 @@ const LABELS: Record<EventServerChannelKey, { label: string; hint: string }> = {
   admin: { label: "Staff channel", hint: "Reviews and sync problems" },
   team_category: { label: "Team category", hint: "Where each team's private channel goes" },
   register: { label: "Registration", hint: "Clan leaders ask to join here" },
+  clan_staff: { label: "Clan staff", hint: "Every clan's Staff role and Event Staff can see it" },
 };
 
 function ServerCard({

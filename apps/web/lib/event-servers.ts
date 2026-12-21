@@ -11,6 +11,7 @@ export const EVENT_SERVER_CHANNEL_KEYS = [
   "admin",
   "team_category",
   "register",
+  "clan_staff",
 ] as const;
 export type EventServerChannelKey = (typeof EVENT_SERVER_CHANNEL_KEYS)[number];
 
