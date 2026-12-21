@@ -468,6 +468,15 @@ function Grind({ f, t }: GroupSlideProps) {
   );
 }
 
+function DeathRow({ name, deaths }: { name: string | null | undefined; deaths: number }) {
+  return (
+    <div style={{ display: "flex", justifyContent: "space-between", gap: cq(1.2), fontSize: cq(3.3), minWidth: 0 }}>
+      <span title={name ?? undefined} style={{ flex: "1 1 auto", minWidth: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{name}</span>
+      <b style={{ flex: "0 0 auto", whiteSpace: "nowrap" }}>{deaths.toLocaleString()}</b>
+    </div>
+  );
+}
+
 function Deaths({ f, t }: GroupSlideProps) {
   const d = f.deaths;
   if (!d?.total || !d.planker) return null;
@@ -490,27 +499,20 @@ function Deaths({ f, t }: GroupSlideProps) {
           ) : null}
         </Panel>
       </Rise>
-      <div style={{ display: "grid", gridTemplateColumns: d.foes?.length ? "1fr 1fr" : "1fr", gap: cq(3), width: "100%", marginTop: cq(4), textAlign: "left" }}>
+      {/* minmax(0, 1fr): a plain 1fr column never shrinks below its longest
+          name, which pushed the counts off the page ("The Corrupted Gauntlet
+          18,90…" on the global story). Names give way; counts never do. */}
+      <div style={{ display: "grid", gridTemplateColumns: d.foes?.length ? "minmax(0, 1fr) minmax(0, 1fr)" : "minmax(0, 1fr)", gap: cq(3), width: "100%", marginTop: cq(4), textAlign: "left" }}>
         {d.places?.length ? (
-          <Rise t={t} at={2600}>
+          <Rise t={t} at={2600} style={{ minWidth: 0 }}>
             <Line size={3} color={GOLD}>DEADLIEST PLACES</Line>
-            {d.places.map((p) => (
-              <div key={p.name} style={{ display: "flex", justifyContent: "space-between", gap: cq(1), fontSize: cq(3.3) }}>
-                <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{p.name}</span>
-                <b>{p.deaths.toLocaleString()}</b>
-              </div>
-            ))}
+            {d.places.map((p) => <DeathRow key={p.name} name={p.name} deaths={p.deaths} />)}
           </Rise>
         ) : null}
         {d.foes?.length ? (
-          <Rise t={t} at={3200}>
+          <Rise t={t} at={3200} style={{ minWidth: 0 }}>
             <Line size={3} color={GOLD}>DEADLIEST FOES</Line>
-            {d.foes.map((p) => (
-              <div key={p.name} style={{ display: "flex", justifyContent: "space-between", gap: cq(1), fontSize: cq(3.3) }}>
-                <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{p.name}</span>
-                <b>{p.deaths.toLocaleString()}</b>
-              </div>
-            ))}
+            {d.foes.map((p) => <DeathRow key={p.name} name={p.name} deaths={p.deaths} />)}
           </Rise>
         ) : null}
       </div>
@@ -635,9 +637,9 @@ function Nines({ f, t }: GroupSlideProps) {
           </Panel>
         </Rise>
       ) : null}
-      <div style={{ width: "100%", marginTop: cq(4), display: "grid", gridTemplateColumns: "1fr 1fr", gap: cq(1.6) }}>
+      <div style={{ width: "100%", marginTop: cq(4), display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", gap: cq(1.6) }}>
         {n.list.slice(-8).reverse().map((x, i) => (
-          <Rise key={`${x.name}-${x.skill}-${i}`} t={t} at={2400 + i * 200}>
+          <Rise key={`${x.name}-${x.skill}-${i}`} t={t} at={2400 + i * 200} style={{ minWidth: 0 }}>
             <div style={{ display: "flex", alignItems: "center", gap: cq(1.4), textAlign: "left" }}>
               <Icon src={skillIcon(x.skill.toLowerCase())} size={6} t={t} at={2400 + i * 200} />
               <div style={{ minWidth: 0, fontSize: cq(3) }}>
