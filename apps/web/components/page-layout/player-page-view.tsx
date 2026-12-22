@@ -14,6 +14,7 @@ import type { api } from "@/lib/api";
 import { BLOCK_DEF } from "@/lib/page-layout/catalog";
 import { msg, type Translator } from "@/lib/i18n";
 import { getT } from "@/lib/i18n/server";
+import { formatDate } from "@/lib/format";
 import { entityPath } from "@/lib/slug";
 import { SOON_BADGE, soonTitle, STATE_SYNC_RELEASED } from "@/lib/plugin-features";
 import { momDelta, percentileHint } from "@/lib/player-profile";
@@ -100,6 +101,7 @@ async function PlayerHeader({ ctx, theme }: { ctx: PlayerPageContext; theme: Pag
           <div className="min-w-0">
             {name}
             {subtitle}
+            <PreviousNames names={player.previous_names} t={t} banner centered={false} />
           </div>
         </div>
       </BannerFrame>
@@ -111,8 +113,42 @@ async function PlayerHeader({ ctx, theme }: { ctx: PlayerPageContext; theme: Pag
       <div className="min-w-0">
         {name}
         {subtitle}
+        <PreviousNames names={player.previous_names} t={t} banner={false} centered={centered} />
       </div>
     </header>
+  );
+}
+
+/** Names the account used to have, newest first. Closed, it reads "Formerly
+ * X"; open, it lists every earlier name with the date the account left it. */
+function PreviousNames({
+  names,
+  t,
+  banner,
+  centered,
+}: {
+  names: PlayerPageContext["player"]["previous_names"];
+  t: Translator;
+  banner: boolean;
+  centered: boolean;
+}) {
+  if (!names || names.length === 0) return null;
+  return (
+    <details className={`mt-1 text-xs ${banner ? "text-white/80" : "text-osrs-parchment-dark/75"}`}>
+      <summary className={`cursor-pointer select-none ${centered ? "inline-block" : ""}`}>
+        {names.length > 1
+          ? t("Formerly {name} and {count} more", { name: names[0].name, count: names.length - 1 })
+          : t("Formerly {name}", { name: names[0].name })}
+      </summary>
+      <ul className={`mt-1 space-y-0.5 ${centered ? "inline-block text-left" : ""}`}>
+        {names.map((entry) => (
+          <li key={entry.name}>
+            <span className={banner ? "font-semibold text-white" : "text-osrs-parchment font-semibold"}>{entry.name}</span>{" "}
+            {t("until {date}", { date: formatDate(Math.floor(Date.parse(entry.changed_at) / 1000), t) })}
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
 

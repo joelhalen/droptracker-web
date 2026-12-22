@@ -1031,6 +1031,9 @@ export const PlayerProfileSchema = PlayerSummarySchema.extend({
   model_has_pet: z.boolean().optional(),
   /** Pretty-URL slug to declare canonical (null when the RSN collides with another visible player). */
   canonical_slug: z.string().nullish(),
+  /** Names the account used to have, newest first; `changed_at` (ISO, UTC)
+   * is when it last left that name. Absent when it has never been renamed. */
+  previous_names: z.array(z.object({ name: z.string(), changed_at: z.string() })).optional(),
 });
 export type PlayerProfile = z.infer<typeof PlayerProfileSchema>;
 
@@ -9508,3 +9511,4 @@ export * from "./group-roles";
 export * from "./guildtracker";
 export * from "./discord-server";
 export * from "./event-task-io";
+export * from "./applications";
