@@ -589,24 +589,31 @@ export function EventBingoDesigner({
         onDragCancel={() => setActiveDrag(null)}
       >
         <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_24rem] lg:items-start">
-          <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${size}, minmax(0, 1fr))` }}>
-            {cells.map((cell, idx) => {
-              const isSelected = selected === idx;
-              return (
-                <GridCell
-                  key={idx}
-                  idx={idx}
-                  cell={cell}
-                  tasks={tasks}
-                  selected={isSelected}
-                  onClick={() => {
-                    if (armed) return commitCells(bingoDrop(cells, armed, idx));
-                    if (isSelected) closeEditor();
-                    else setSelected(idx);
-                  }}
-                />
-              );
-            })}
+          <div className="min-w-0 space-y-3">
+            <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${size}, minmax(0, 1fr))` }}>
+              {cells.map((cell, idx) => {
+                const isSelected = selected === idx;
+                return (
+                  <GridCell
+                    key={idx}
+                    idx={idx}
+                    cell={cell}
+                    tasks={tasks}
+                    selected={isSelected}
+                    onClick={() => {
+                      if (armed) return commitCells(bingoDrop(cells, armed, idx));
+                      if (isSelected) closeEditor();
+                      else setSelected(idx);
+                    }}
+                  />
+                );
+              })}
+            </div>
+            <p className="text-osrs-parchment-dark/50 text-xs">
+              {t(
+                "Click a cell to bind it to a task, pick one from the library, or leave it free. Or drag tasks from the list onto cells, drag a cell onto another to swap them, or back onto the list to clear it. Free cells complete for every team the moment the event starts. Changes save automatically.",
+              )}
+            </p>
           </div>
           <BoardTaskPalette
             kind="bingo"
@@ -640,11 +647,6 @@ export function EventBingoDesigner({
           />
         </CellEditorModal>
       )}
-      <p className="text-osrs-parchment-dark/50 text-xs">
-        {t(
-          "Click a cell to bind it to a task, pick one from the library, or leave it free. Or drag tasks from the list onto cells, drag a cell onto another to swap them, or back onto the list to clear it. Free cells complete for every team the moment the event starts. Changes save automatically.",
-        )}
-      </p>
     </div>
   );
 }

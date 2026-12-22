@@ -1351,105 +1351,160 @@ export function EventBoardDesigner({
         onDragEnd={onDragEnd}
         onDragCancel={onDragCancel}
       >
+        {/* On a wide screen the task palette is a side column running the full
+            height of the designer, and everything else stacks in the left one,
+            so a long task list never pushes the tile editor away from the board
+            (suggestion #284). The 1fr second row is what takes up any height
+            the palette has to spare; with two auto rows it would be shared out
+            and open a gap above the settings. On a phone the order is board,
+            tile editor, palette, settings. */}
         <div
-          hidden={view !== "board"}
-          className={editable ? "grid gap-3 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_24rem] lg:items-start" : ""}
+          className={
+            editable && view === "board"
+              ? "grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[auto_1fr] xl:grid-cols-[minmax(0,1fr)_24rem]"
+              : "space-y-4"
+          }
         >
-          {/* The board surface */}
           <div
-            ref={imgRef}
-            onClick={onBoardClick}
-            className="border-osrs-bronze/30 relative w-full overflow-hidden rounded border bg-black/30 select-none"
-            style={{ aspectRatio: `${aspect}` }}
-            role="application"
-            aria-label={
-              linkPickFor != null
-                ? t("Board designer — click the tile that tile {idx} should link to", {
-                    idx: linkPickFor,
-                  })
-                : placeMode
-                  ? t("Board designer: click to place a tile")
-                  : t("Board designer: click a tile to edit it")
-            }
+            hidden={view !== "board"}
+            className="min-w-0 space-y-4 lg:col-start-1 lg:row-start-1"
           >
-            {board.background_url ? (
-              <img
-                src={board.background_url}
-                alt=""
-                className="pointer-events-none absolute inset-0 h-full w-full object-fill"
-                draggable={false}
+            {/* The board surface */}
+            <div
+              ref={imgRef}
+              onClick={onBoardClick}
+              className="border-osrs-bronze/30 relative w-full overflow-hidden rounded border bg-black/30 select-none"
+              style={{ aspectRatio: `${aspect}` }}
+              role="application"
+              aria-label={
+                linkPickFor != null
+                  ? t("Board designer — click the tile that tile {idx} should link to", {
+                      idx: linkPickFor,
+                    })
+                  : placeMode
+                    ? t("Board designer: click to place a tile")
+                    : t("Board designer: click a tile to edit it")
+              }
+            >
+              {board.background_url ? (
+                <img
+                  src={board.background_url}
+                  alt=""
+                  className="pointer-events-none absolute inset-0 h-full w-full object-fill"
+                  draggable={false}
+                />
+              ) : (
+                <div className="text-osrs-parchment-dark/40 pointer-events-none absolute inset-0 flex items-center justify-center text-sm">
+                  {t("Upload a board image, or use the zig-zag layout on a plain background.")}
+                </div>
+              )}
+              <BoardLinksOverlay
+                tiles={tiles.map((t, i) => ({
+                  idx: i,
+                  x: t.x,
+                  y: t.y,
+                  jump_to: t.jumpTo,
+                  jump_when: t.jumpWhen,
+                }))}
+                width={board.bg_width ?? 1600}
+                height={board.bg_height ?? 1000}
+                highlight={selected}
               />
-            ) : (
-              <div className="text-osrs-parchment-dark/40 pointer-events-none absolute inset-0 flex items-center justify-center text-sm">
-                {t("Upload a board image, or use the zig-zag layout on a plain background.")}
-              </div>
-            )}
-            <BoardLinksOverlay
-              tiles={tiles.map((t, i) => ({
-                idx: i,
-                x: t.x,
-                y: t.y,
-                jump_to: t.jumpTo,
-                jump_when: t.jumpWhen,
-              }))}
-              width={board.bg_width ?? 1600}
-              height={board.bg_height ?? 1000}
-              highlight={selected}
-            />
-            {linkPickFor != null && (
-              <div className="text-osrs-gold pointer-events-none absolute inset-x-0 top-0 z-30 bg-black/75 px-3 py-1.5 text-center text-xs">
-                {t("Click the tile that tile {idx} should link to — click the board to cancel.", {
-                  idx: linkPickFor,
-                })}
-              </div>
-            )}
-            {tiles.map((tile, i) => (
-              <TileMarker
-                key={i}
-                tile={tile}
-                idx={i}
-                renderMode={render?.mode ?? "rune"}
-                outlineWidth={render?.outline_width ?? 2}
-                outlineColor={render?.outline_color ?? "#ffcc33"}
-                iconSize={render?.icon_size ?? 20}
-                selected={selected === i}
+              {linkPickFor != null && (
+                <div className="text-osrs-gold pointer-events-none absolute inset-x-0 top-0 z-30 bg-black/75 px-3 py-1.5 text-center text-xs">
+                  {t("Click the tile that tile {idx} should link to — click the board to cancel.", {
+                    idx: linkPickFor,
+                  })}
+                </div>
+              )}
+              {tiles.map((tile, i) => (
+                <TileMarker
+                  key={i}
+                  tile={tile}
+                  idx={i}
+                  renderMode={render?.mode ?? "rune"}
+                  outlineWidth={render?.outline_width ?? 2}
+                  outlineColor={render?.outline_color ?? "#ffcc33"}
+                  iconSize={render?.icon_size ?? 20}
+                  selected={selected === i}
+                  editable={editable}
+                  assignMode={editable && mode === "assign"}
+                  dropTarget={dropIdx === i || (activeDrag?.kind === "tile" && activeDrag.idx === i)}
+                  taskLabel={tile.taskId != null ? (taskById.get(tile.taskId)?.label ?? null) : null}
+                  onPointerDown={onTilePointerDown(i)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (dragIdx.current != null) return;
+                    if (armed && editable) {
+                      dropOnTile(armed, i);
+                      return;
+                    }
+                    if (linkPickFor != null) {
+                      if (i !== linkPickFor) updateTile(linkPickFor, { jumpTo: i });
+                      setLinkPickFor(null);
+                      return;
+                    }
+                    setSelected((prev) => (prev === i ? null : i));
+                  }}
+                />
+              ))}
+            </div>
+            {view === "board" && selected != null && tiles[selected] && (
+              <TileEditor
+                // Keyed by tile so switching tiles resets the editor's own UI state
+                // (task search box, open task form) instead of carrying it over.
+                key={selected}
+                groupId={groupId}
+                eventId={event.id}
+                tile={tiles[selected]}
+                idx={selected}
+                count={tiles.length}
+                tasks={tasks}
+                taskById={taskById}
                 editable={editable}
-                assignMode={editable && mode === "assign"}
-                dropTarget={dropIdx === i || (activeDrag?.kind === "tile" && activeDrag.idx === i)}
-                taskLabel={tile.taskId != null ? (taskById.get(tile.taskId)?.label ?? null) : null}
-                onPointerDown={onTilePointerDown(i)}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  if (dragIdx.current != null) return;
-                  if (armed && editable) {
-                    dropOnTile(armed, i);
-                    return;
-                  }
-                  if (linkPickFor != null) {
-                    if (i !== linkPickFor) updateTile(linkPickFor, { jumpTo: i });
-                    setLinkPickFor(null);
-                    return;
-                  }
-                  setSelected((prev) => (prev === i ? null : i));
-                }}
+                // The LAYOUT locks once the game starts, but the tasks it points at
+                // stay editable until the event is a frozen record.
+                taskEditable={event.status !== "past"}
+                liveEvent={event.status === "active"}
+                onChange={(patch) => updateTile(selected, patch)}
+                onTaskUpdated={onTaskUpdated}
+                onDelete={() => deleteTile(selected)}
+                onClose={closeEditor}
+                picking={linkPickFor === selected}
+                onPickOnBoard={() => setLinkPickFor((cur) => (cur === selected ? null : selected))}
               />
-            ))}
+            )}
           </div>
           {editable && (
-            <BoardTaskPalette
-              tasks={placeable}
-              placements={placed}
-              armed={armed}
-              onArm={setArmed}
-              unpinActive={activeDrag?.kind === "tile"}
-              tierIcon={(d) => <ItemDbIcon itemId={RUNE_ITEM_IDS[d]} size={20} />}
-              setAside={parked}
-              holdActive={
-                activeDrag != null &&
-                holdAction(activeDrag, "hold", tiles, isSetAside) != null
-              }
-            />
+            <div
+              hidden={view !== "board"}
+              className="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1"
+            >
+              <BoardTaskPalette
+                tasks={placeable}
+                placements={placed}
+                armed={armed}
+                onArm={setArmed}
+                unpinActive={activeDrag?.kind === "tile"}
+                tierIcon={(d) => <ItemDbIcon itemId={RUNE_ITEM_IDS[d]} size={20} />}
+                setAside={parked}
+                holdActive={
+                  activeDrag != null &&
+                  holdAction(activeDrag, "hold", tiles, isSetAside) != null
+                }
+              />
+            </div>
           )}
+          <div className="min-w-0 space-y-4 lg:col-start-1 lg:row-start-2">
+            <BoardSettingsSection
+              groupId={groupId}
+              event={event}
+              settings={board.settings}
+              onSaved={(settings) => setBoard((prev) => (prev ? { ...prev, settings } : prev))}
+            />
+
+            <GamePiecesSection groupId={groupId} event={event} />
+          </div>
         </div>
         <DragOverlay dropAnimation={null}>
           {activeDrag ? (
@@ -1457,41 +1512,6 @@ export function EventBoardDesigner({
           ) : null}
         </DragOverlay>
       </DndContext>
-
-      {view === "board" && selected != null && tiles[selected] && (
-        <TileEditor
-          // Keyed by tile so switching tiles resets the editor's own UI state
-          // (task search box, open task form) instead of carrying it over.
-          key={selected}
-          groupId={groupId}
-          eventId={event.id}
-          tile={tiles[selected]}
-          idx={selected}
-          count={tiles.length}
-          tasks={tasks}
-          taskById={taskById}
-          editable={editable}
-          // The LAYOUT locks once the game starts, but the tasks it points at
-          // stay editable until the event is a frozen record.
-          taskEditable={event.status !== "past"}
-          liveEvent={event.status === "active"}
-          onChange={(patch) => updateTile(selected, patch)}
-          onTaskUpdated={onTaskUpdated}
-          onDelete={() => deleteTile(selected)}
-          onClose={closeEditor}
-          picking={linkPickFor === selected}
-          onPickOnBoard={() => setLinkPickFor((cur) => (cur === selected ? null : selected))}
-        />
-      )}
-
-      <BoardSettingsSection
-        groupId={groupId}
-        event={event}
-        settings={board.settings}
-        onSaved={(settings) => setBoard((prev) => (prev ? { ...prev, settings } : prev))}
-      />
-
-      <GamePiecesSection groupId={groupId} event={event} />
     </div>
   );
 }
@@ -2038,7 +2058,7 @@ function BoardSettingsSection({
       <legend className="text-osrs-gold px-1 text-sm font-semibold">{t("Board settings")}</legend>
       {error && <Alert variant="error">{error}</Alert>}
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <label className="block text-sm">
           <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">{t("Movement")}</span>
           <select
@@ -2213,7 +2233,7 @@ function BoardSettingsSection({
         )}
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <label className="flex items-center gap-2 text-sm">
           <input
             type="checkbox"
