@@ -137,8 +137,8 @@ function PreviousNames({
     <details className={`mt-1 text-xs ${banner ? "text-white/80" : "text-osrs-parchment-dark/75"}`}>
       <summary className={`cursor-pointer select-none ${centered ? "inline-block" : ""}`}>
         {names.length > 1
-          ? t("Formerly {name} and {count} more", { name: names[0].name, count: names.length - 1 })
-          : t("Formerly {name}", { name: names[0].name })}
+          ? t("Formerly {name} and {count} more", { name: names[0]!.name, count: names.length - 1 })
+          : t("Formerly {name}", { name: names[0]!.name })}
       </summary>
       <ul className={`mt-1 space-y-0.5 ${centered ? "inline-block text-left" : ""}`}>
         {names.map((entry) => (
