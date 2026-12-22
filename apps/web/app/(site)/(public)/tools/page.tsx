@@ -1,7 +1,5 @@
 import type { Metadata } from "next";
-import { forbidden } from "next/navigation";
-import { api, ApiError } from "@/lib/api";
-import { requireUser } from "@/lib/auth";
+import { api } from "@/lib/api";
 import { Alert } from "@/components/ui";
 import { ToolsDirectory } from "@/components/tools/tools-directory";
 import { FeaturedToolCard } from "@/components/tools/featured-tool";
@@ -15,17 +13,13 @@ export async function generateMetadata(): Promise<Metadata> {
     description: t(
       "Tools and communities The DropTracker uses or recommends for Old School RuneScape players and clans.",
     ),
-    // Staff preview for now; drop this when the page goes public.
-    robots: { index: false, follow: false },
   };
 }
 export const dynamic = "force-dynamic";
 
 export default async function ToolsPage() {
-  // Staff preview: the Web API only answers staff and the maintainers of a
-  // listing (so they can edit theirs). Going public means opening up
-  // GET /tools/listings and dropping the sign-in here and `robots` above.
-  await requireUser("/tools");
+  // Public. The Web API adds edit rights and hidden listings for staff and a
+  // listing's maintainers, which is why the read carries the session.
   const t = await getT();
 
   let directory: ToolDirectory | null = null;
@@ -33,17 +27,14 @@ export default async function ToolsPage() {
   try {
     directory = await api.toolListings();
   } catch (err) {
-    if (err instanceof ApiError && err.status === 403) forbidden();
-    loadError = err instanceof Error ? err.message : t("Could not load the directory.");
+    console.error("[tools] directory failed to load", err);
+    loadError = t("Could not load the directory.");
   }
 
   return (
     <div className="space-y-12">
       <header className="max-w-2xl">
-        <span className="bg-osrs-red/20 text-osrs-red rounded px-2 py-0.5 text-xs font-medium">
-          {t("Staff preview")}
-        </span>
-        <h1 className="text-osrs-gold mt-2 text-4xl font-bold">{t("Tools")}</h1>
+        <h1 className="text-osrs-gold text-4xl font-bold">{t("Tools")}</h1>
         <p className="text-osrs-parchment-dark/80 mt-3 text-lg">
           {t("Tools and communities for Old School RuneScape players and clans. Some we built, the rest we use and recommend.")}
         </p>

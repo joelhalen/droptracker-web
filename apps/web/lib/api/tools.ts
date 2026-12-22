@@ -12,9 +12,9 @@ import {
 import { mockToolDirectory } from "../mock-data";
 
 export const toolsApi = {
-  // --- /tools directory (staff preview; staff + maintainers) -------------
-  /** Throws ApiError 403 (`staff_required`) for anyone who is neither staff
-   * nor a maintainer of some listing. No mock fallback: the page handles it. */
+  // --- /tools directory (public read; staff + maintainers edit) ----------
+  /** Public. The session is sent so staff and maintainers also get their edit
+   * rights and hidden listings. */
   async toolListings(): Promise<ToolDirectory> {
     return withFallback(
       async () => ToolDirectorySchema.parse(await apiGet(`/tools/listings`, { authed: true })),

@@ -35,8 +35,7 @@ const HEADER_TABS: NavTab[] = [
     ],
   },
   { href: "/events", label: msg("Events"), matchPrefix: true },
-  // Staff preview until the directory is public (web_api community_listings).
-  { href: "/tools", label: msg("Tools"), matchPrefix: true, staffOnly: true },
+  { href: "/tools", label: msg("Tools"), matchPrefix: true },
   // hide news for now - { href: "/announcements", label: msg("News"), matchPrefix: true },
   { href: "/docs", label: msg("Docs"), matchPrefix: true },
   { href: "/suggestions", label: msg("Suggestions") },
