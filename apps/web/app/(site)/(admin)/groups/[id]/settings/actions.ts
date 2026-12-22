@@ -333,6 +333,14 @@ export async function setGuildTrackerNamesClan(groupId: number) {
   }
 }
 
+/** Server Action: the GuildTracker card again, while an admin is connecting it
+ * in another tab. */
+export async function fetchGuildTrackerCard(groupId: number) {
+  const user = await getUser();
+  if (!user || !hasGroupPermission(user, groupId, "settings.edit")) return null;
+  return api.groupGuildTracker(groupId).catch(() => null);
+}
+
 /** Server Action: queue a full nickname re-sync (once per 10 minutes). */
 export async function resyncGuildTrackerNames(groupId: number) {
   const user = await getUser();

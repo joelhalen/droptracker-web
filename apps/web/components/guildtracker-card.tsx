@@ -1,17 +1,18 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import {
   GUILDTRACKER_ISSUE_KINDS,
   type GuildTrackerCard,
   type GuildTrackerIssueKind,
 } from "@droptracker/api-types";
-import { Badge, Button } from "@/components/ui";
+import { Badge, Button, buttonVariants } from "@/components/ui";
 import { LocalTime } from "@/components/local-time";
 import { getErrorMessage } from "@/lib/errors";
 import { rich } from "@/lib/i18n";
 import { useT } from "@/lib/i18n/areas/groups";
 import {
+  fetchGuildTrackerCard,
   resyncGuildTrackerNames,
   setGuildTrackerNamesClan,
 } from "@/app/(site)/(admin)/groups/[id]/settings/actions";
@@ -41,6 +42,27 @@ export function GuildTrackerPanel({
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // While the admin connects it (or changes something) in GuildTracker's tab,
+  // keep asking until this side has seen it. Ten minutes at most.
+  const [watching, setWatching] = useState(false);
+  useEffect(() => {
+    if (!watching) return;
+    let live = true;
+    const started = Date.now();
+    const timer = setInterval(async () => {
+      if (Date.now() - started > 10 * 60_000) return setWatching(false);
+      if (document.hidden) return;
+      const next = await fetchGuildTrackerCard(groupId).catch(() => null);
+      if (!live || !next?.available) return;
+      setCard(next);
+      if (next.connected) setWatching(false);
+    }, 8000);
+    return () => {
+      live = false;
+      clearInterval(timer);
+    };
+  }, [watching, groupId]);
+
   if (!card.available) return null;
 
   const blurb = t(
@@ -63,7 +85,14 @@ export function GuildTrackerPanel({
       href={card.connect_url}
       target="_blank"
       rel="noopener noreferrer"
-      className="text-osrs-gold text-sm underline underline-offset-2"
+      onClick={() => {
+        if (!card.connected) setWatching(true);
+      }}
+      className={
+        card.connected
+          ? "text-osrs-gold text-sm underline underline-offset-2"
+          : buttonVariants({ variant: "primary", size: "sm" })
+      }
     >
       {card.connected ? t("Open GuildTracker") : t("Connect GuildTracker")}
     </a>
@@ -79,10 +108,15 @@ export function GuildTrackerPanel({
                 "GuildTracker was disconnected from your Discord server. Connect it again to carry on.",
               )
             : t(
-                "Add GuildTracker to your Discord server, then turn on The DropTracker in its settings. This page updates within a few minutes.",
+                "GuildTracker is a free Discord bot from the same team. Add it to your Discord server, then press Connect next to The DropTracker.",
               )}
         </p>
         <div className="mt-3">{connectLink}</div>
+        {watching && (
+          <p className="text-osrs-parchment-dark/70 mt-2 text-xs" role="status">
+            {t("Waiting for GuildTracker. This page updates by itself once it's connected.")}
+          </p>
+        )}
         <p className="text-osrs-parchment-dark/60 mt-2 text-xs">
           {rich(
             t,
@@ -189,14 +223,24 @@ export function GuildTrackerPanel({
           {!names?.allowed
             ? t("Turned off in GuildTracker. Allow The DropTracker to set names there to use this.")
             : names.switched_off
-              ? t("Nickname syncing is switched off in GuildTracker for this server.")
+              ? t("In-game names are off in GuildTracker, so nicknames are left alone.")
               : names.this_clan
                 ? t("Members' nicknames follow their main account in this clan.")
                 : t("Nicknames on this server come from {clan}.", {
                     clan: namesClan?.group_name ?? t("another clan"),
                   })}
         </span>
-        {names?.allowed && names.this_clan && names.last_full_sync_at && (
+        {names?.allowed && names.switched_off && names.settings_url && (
+          <a
+            href={names.settings_url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-osrs-gold text-xs underline underline-offset-2"
+          >
+            {t("Turn on nicknames in GuildTracker")}
+          </a>
+        )}
+        {names?.allowed && names.this_clan && !names.switched_off && names.last_full_sync_at && (
           <span className="text-osrs-parchment-dark/50 block text-xs">
             {t("Last full check")} <LocalTime unix={toUnix(names.last_full_sync_at)} />
           </span>

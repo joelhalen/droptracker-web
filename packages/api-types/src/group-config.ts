@@ -62,7 +62,8 @@ export interface ConfigField {
    * For `channel` fields: which kind of channel this setting wants. Defaults
    * to "sendable" (text channels and threads — somewhere the bot can post).
    * "voice" is for the `vc_to_display_*` stat displays, which rename a voice
-   * channel every 10 minutes rather than write to it. Presentational only:
+   * channel every 10 minutes rather than write to it. On a `csv` field,
+   * "voice" makes it a list of voice channels picked one at a time. Presentational only:
    * every channel field still stores a plain channel id.
    */
   channelKind?: "sendable" | "voice";
@@ -706,7 +707,7 @@ export const GROUP_CONFIG_FIELDS: ConfigField[] = [
   { key: "voice_points_daily_cap", label: "Daily limit per member", category: "guildtracker", group: "Voice time points", type: "int", help: "The most voice time points one member can earn in a day (UTC). 0 means no limit.", default: 0, min: 0, max: 100000 },
   { key: "voice_count_alone", label: "Count time alone", category: "guildtracker", group: "Voice time points", type: "boolean", help: "Count time a member spends in a voice channel with nobody else there. Bots don't count as company.", default: false },
   { key: "voice_count_deafened", label: "Count deafened time", category: "guildtracker", group: "Voice time points", type: "boolean", help: "Count time a member spends deafened.", default: true },
-  { key: "voice_excluded_channels", label: "Channels that don't count", category: "guildtracker", group: "Voice time points", type: "csv", help: "Voice channels where time never earns points. Paste channel IDs, separated by commas.", default: "" },
+  { key: "voice_excluded_channels", label: "Channels that don't count", category: "guildtracker", group: "Voice time points", type: "csv", channelKind: "voice", help: "Voice channels where time never earns points.", default: "" },
   { key: "vc_join_to_create", label: "Join-to-create voice channel", category: "voice", group: "Join-to-create", type: "channel", channelKind: "voice", help: "Members who join this voice channel get their own temporary voice channel next to it and are moved into it. Anyone can join them there, and it is deleted once it is empty. On the hub's category, allow the DropTracker bot's role View Channel, Manage Channels, Connect, Move Members and Manage Permissions (or give it Administrator). If one is missing, the bot says which in the hub's chat.", default: null, advanced: true },
   { key: "vc_join_to_create_name", label: "Temporary channel name", category: "voice", group: "Join-to-create", type: "string", help: "Name for each temporary voice channel. Placeholders: {name}, the member's server name, and {number}, the room's slot (01, 02, ...) for generic names like \"Channel {number}\".", default: "{name}'s Channel", templateTokens: [{ token: "{name}", sample: "Zezima" }, { token: "{number}", sample: "01" }], advanced: true },
 

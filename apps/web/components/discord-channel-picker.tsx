@@ -267,3 +267,75 @@ export function ChannelListDelayHint({ className = "" }: { className?: string })
     </p>
   );
 }
+
+/** Several voice channels, stored as comma-separated ids: chips for the chosen
+ * ones and the normal picker to add another. */
+export function VoiceChannelListPicker({
+  channels,
+  value,
+  onChange,
+  disabled = false,
+}: {
+  channels: DiscordChannel[];
+  value: string;
+  onChange: (v: string) => void;
+  disabled?: boolean;
+}) {
+  const t = useT();
+  const voice = channels.filter((c) => c.type === "voice");
+  // No channel list (the bot hasn't cached one yet): plain ids, as typed.
+  if (voice.length === 0) {
+    return (
+      <Input
+        type="text"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={t("Channel IDs, separated by commas")}
+        disabled={disabled}
+        className="w-full disabled:cursor-not-allowed disabled:opacity-60"
+      />
+    );
+  }
+  const ids = value
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return (
+    <div className="space-y-2">
+      {ids.length > 0 && (
+        <ul className="flex flex-wrap gap-1.5">
+          {ids.map((id) => {
+            const name = voice.find((c) => c.id === id)?.name;
+            const label = name ? `🔊 ${name}` : t("Unknown channel ({id})", { id });
+            return (
+              <li
+                key={id}
+                className="border-osrs-bronze/40 flex max-w-full items-center gap-1.5 rounded border px-2 py-1 text-xs"
+              >
+                <span className="truncate">{label}</span>
+                <button
+                  type="button"
+                  disabled={disabled}
+                  onClick={() => onChange(ids.filter((x) => x !== id).join(","))}
+                  aria-label={t("Remove {name}", { name: label })}
+                  className="text-osrs-parchment-dark/60 hover:text-osrs-gold-bright disabled:opacity-50"
+                >
+                  ×
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <DiscordChannelPicker
+        // Remount after each pick so the box is empty for the next one.
+        key={ids.join(",")}
+        channels={voice.filter((c) => !ids.includes(c.id))}
+        value=""
+        onChange={(id) => id && /^\d{17,20}$/.test(id) && !ids.includes(id) && onChange([...ids, id].join(","))}
+        disabled={disabled}
+        mode="voice"
+      />
+    </div>
+  );
+}

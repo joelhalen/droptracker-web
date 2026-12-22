@@ -574,10 +574,12 @@ test("only the voice settings ask for a voice channel", () => {
     "vc_to_display_bank_balance",
     "vc_to_display_droptracker_users",
     "vc_to_display_monthly_loot",
+    "voice_excluded_channels",
   ]);
   // Marking a non-channel field would silently do nothing — catch it here.
   for (const f of GROUP_CONFIG_FIELDS) {
-    if (f.channelKind) assert.equal(f.type, "channel", `${f.key} is not a channel field`);
+    // (a voice "csv" is a list of voice channels: voice_excluded_channels)
+    if (f.channelKind) assert.ok(["channel", "csv"].includes(f.type), `${f.key} is not a channel field`);
   }
   // Seasonal mirrors resolve to the base field, so they inherit the kind
   // rather than needing their own mark.

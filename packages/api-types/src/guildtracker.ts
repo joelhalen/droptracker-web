@@ -37,6 +37,7 @@ export const GuildTrackerCardSchema = z.object({
   names: z
     .object({
       allowed: z.boolean(),
+      settings_url: z.string().nullable().optional(),
       this_clan: z.boolean(),
       switched_off: z.boolean(),
       last_full_sync_at: z.string().nullable(),

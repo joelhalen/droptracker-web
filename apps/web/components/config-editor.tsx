@@ -43,7 +43,7 @@ import { broadcastRosterPrompt, type BroadcastRosterPrompt } from "@/lib/clan-br
 import { viewerZone } from "@/components/local-time";
 import { Alert, Badge, Button, Card, controlClass, EmptyState, Input, Select, Textarea } from "@/components/ui";
 import { GpInput } from "@/components/gp-input";
-import { ChannelListDelayHint, DiscordChannelPicker } from "@/components/discord-channel-picker";
+import { ChannelListDelayHint, DiscordChannelPicker, VoiceChannelListPicker } from "@/components/discord-channel-picker";
 import { DiscordRolePicker } from "@/components/discord-role-picker";
 import { fetchDiscordRoles } from "@/app/(site)/(admin)/groups/[id]/announcements/actions";
 import { BossListPicker } from "@/components/boss-list-picker";
@@ -1165,6 +1165,13 @@ function InputField({
           // The vc_to_display_* stat displays want a voice channel; everything
           // else wants somewhere postable.
           mode={field.channelKind === "voice" ? "voice" : "sendable"}
+        />
+      ) : field.type === "csv" && field.channelKind === "voice" ? (
+        <VoiceChannelListPicker
+          channels={channels}
+          value={String(value ?? "")}
+          onChange={(v) => onChange(v)}
+          disabled={disabled}
         />
       ) : field.type === "multiselect" ? (
         <MultiSelectOptions
