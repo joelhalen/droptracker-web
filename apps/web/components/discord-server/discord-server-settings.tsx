@@ -337,14 +337,16 @@ function ModuleForm({
   );
 }
 
-function NotReady({
+/** Why the settings can't be shown yet and what to do about it. Shared with the
+ * "Applications" tab. */
+export function NotReady({
   groupId,
   server,
   busy,
   onRetry,
 }: {
   groupId: number;
-  server: DiscordServer;
+  server: Pick<DiscordServer, "state" | "connect_url">;
   busy: boolean;
   onRetry: () => void;
 }) {

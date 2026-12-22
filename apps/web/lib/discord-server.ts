@@ -29,6 +29,7 @@ export function channelsFor(
   const fits = (type: number | null) => {
     if (type === null) return false;
     if (any || kind === "any") return type !== CATEGORY;
+    if (kind === "category") return type === CATEGORY;
     if (kind === "voice") return VOICE.has(type);
     if (kind === "voice_or_category") return VOICE.has(type) || type === CATEGORY;
     return TEXT.has(type);

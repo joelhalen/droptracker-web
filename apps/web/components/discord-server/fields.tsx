@@ -233,7 +233,7 @@ function Control({ field, value, onChange, ctx, aria }: ControlProps & { aria: A
   }
 }
 
-function roleOptions(roles: DiscordServerRole[], grants?: boolean): Option[] {
+export function roleOptions(roles: DiscordServerRole[], grants?: boolean): Option[] {
   return [...roles]
     .sort((a, b) => (b.position ?? 0) - (a.position ?? 0))
     .map((r) => ({
@@ -266,7 +266,7 @@ function OptionList({ options }: { options: Option[] }) {
   );
 }
 
-function OneOf({
+export function OneOf({
   options,
   value,
   empty,
@@ -299,7 +299,7 @@ function OneOf({
   );
 }
 
-function ManyOf({
+export function ManyOf({
   options,
   value,
   max,

@@ -42,6 +42,7 @@ export const GROUP_PAGE_PERMISSIONS: ReadonlyArray<{ path: string; perm: GroupPe
   { path: "website", perm: "branding.edit" },
   { path: "announcements", perm: "announcements.post" },
   { path: "members", perm: "members.view" },
+  { path: "applications", perm: "settings.edit" },
   { path: "submissions", perm: "submissions.view" },
   { path: "bank", perm: "bank.view" },
   { path: "roles", perm: "roles.manage" },

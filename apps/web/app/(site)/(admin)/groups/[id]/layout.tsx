@@ -53,7 +53,7 @@ export default async function GroupAdminLayout({
   // admin tab. Best-effort: header still renders if the billing API is down.
   // The manual-review pending count drives the Submissions tab badge (small
   // payload; best-effort so a hiccup never blocks the shell).
-  const [subscription, tiers, manualQueue, bank, setup, discordServer] = await Promise.all([
+  const [subscription, tiers, manualQueue, bank, setup, discordServer, applications] = await Promise.all([
     api.groupSubscription(groupId).catch(() => null),
     api.subscriptionTiers().catch(() => []),
     api.manualSubmissions(groupId).catch(() => null),
@@ -63,6 +63,7 @@ export default async function GroupAdminLayout({
     isAdmin ? api.groupSetupStatus(groupId).catch(() => null) : null,
     // GuildTracker settings tab: staff only while it is being tried out.
     perms.has("settings.edit") ? api.discordServerAvailable(groupId) : false,
+    perms.has("settings.edit") ? api.applicationsAvailable(groupId) : false,
   ]);
   // The Wrapped designer tab shows once the year is open to this viewer
   // (staff only until launch; the switch is WRAPPED_PUBLIC_YEARS on the API).
@@ -114,6 +115,7 @@ export default async function GroupAdminLayout({
         { href: `/groups/${groupId}/website`, label: t("Website") },
         { href: `/groups/${groupId}/announcements`, label: t("Announcements") },
         { href: `/groups/${groupId}/members`, label: t("Members") },
+        ...(applications ? [{ href: `/groups/${groupId}/applications`, label: t("Applications") }] : []),
         {
           href: `/groups/${groupId}/submissions`,
           label: t("Submissions"),
@@ -159,7 +161,7 @@ export default async function GroupAdminLayout({
     ? [
         area(t("Overview"), ["admin"]),
         area(t("Settings"), ["settings", "discord-server", "recaps", "wrapped", "embeds"]),
-        area(t("Members"), ["members", "roles", "submissions", "authorized"]),
+        area(t("Members"), ["members", "applications", "roles", "submissions", "authorized"]),
         area(t("Activities"), ["events", "points/manage", "hall-of-fame", "announcements", "bank"]),
         area(t("Branding"), ["page-builder", "website", "bot"]),
         area(t("Plan & tools"), ["subscription", "diagnostics", "api"]),

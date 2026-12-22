@@ -59,6 +59,7 @@ import { wrappedApi } from "./wrapped";
 import { platformInfraApi } from "./platform-infra";
 import { lootboardSeasonsApi } from "./lootboard-seasons";
 import { discordServerApi } from "./discord-server";
+import { applicationsApi } from "./applications";
 import { guildTrackerApi } from "./guildtracker";
 
 export const api = {
@@ -115,6 +116,7 @@ export const api = {
   ...platformInfraApi,
   ...lootboardSeasonsApi,
   ...discordServerApi,
+  ...applicationsApi,
   ...guildTrackerApi,
 };
 
