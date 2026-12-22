@@ -28,9 +28,7 @@ export function FeaturedToolCard({ tool }: { tool: FeaturedTool }) {
             </span>
             <h3 className="text-osrs-gold-bright mt-0.5 text-2xl font-bold">{tool.name}</h3>
           </div>
-          <p className="text-osrs-parchment-dark/90 max-w-2xl">
-            {t(tool.summary)} <span className="text-osrs-parchment font-medium">{t(tool.note)}</span>
-          </p>
+          <p className="text-osrs-parchment-dark/90 max-w-2xl">{t(tool.summary)}</p>
           <ul className="flex flex-wrap gap-1.5">
             {tool.features.map((f) => (
               <li

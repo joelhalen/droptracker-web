@@ -109,7 +109,6 @@ export type FeaturedTool = {
   logo: string;
   kicker: string;
   summary: string;
-  note: string;
   features: string[];
   cta: string;
 };
@@ -122,9 +121,8 @@ export const FEATURED_TOOLS: FeaturedTool[] = [
     logo: "/tools/guildtracker.png",
     kicker: msg("New from our team"),
     summary: msg(
-      "One Discord bot for running your clan's server, set up from a web dashboard instead of a pile of commands.",
+      "An all-in-one Discord bot that aims to give you everything the big premium bots offer, for free.",
     ),
-    note: msg("Every feature is free for every server."),
     features: [
       msg("Moderation"),
       msg("Auto moderation"),
