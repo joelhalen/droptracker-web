@@ -58,6 +58,7 @@ import { rankRolesApi } from "./rank-roles";
 import { wrappedApi } from "./wrapped";
 import { platformInfraApi } from "./platform-infra";
 import { lootboardSeasonsApi } from "./lootboard-seasons";
+import { discordServerApi } from "./discord-server";
 import { guildTrackerApi } from "./guildtracker";
 
 export const api = {
@@ -113,6 +114,7 @@ export const api = {
   ...wrappedApi,
   ...platformInfraApi,
   ...lootboardSeasonsApi,
+  ...discordServerApi,
   ...guildTrackerApi,
 };
 

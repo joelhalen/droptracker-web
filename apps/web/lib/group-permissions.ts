@@ -34,6 +34,7 @@ export type GroupPermission = (typeof GROUP_PERMISSIONS)[number];
 export const GROUP_PAGE_PERMISSIONS: ReadonlyArray<{ path: string; perm: GroupPermission }> = [
   { path: "settings", perm: "settings.edit" },
   { path: "recaps", perm: "settings.edit" },
+  { path: "discord-server", perm: "settings.edit" },
   { path: "embeds", perm: "settings.edit" },
   { path: "hall-of-fame", perm: "settings.edit" },
   { path: "bot", perm: "integrations.manage" },

@@ -9506,4 +9506,5 @@ export * from "./recap-design";
 export * from "./plugin-registration";
 export * from "./group-roles";
 export * from "./guildtracker";
+export * from "./discord-server";
 export * from "./event-task-io";
