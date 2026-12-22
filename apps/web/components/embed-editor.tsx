@@ -140,6 +140,7 @@ const PLACEHOLDERS: Record<EmbedType, PlaceholderDoc[]> = {
     { token: "{npc_link}", help: msg("NPC / source linked to its wiki page"), sample: "[Abyssal demon](https://oldschool.runescape.wiki/w/Abyssal_demon)" },
     { token: "{npc_id}", help: msg("NPC id"), sample: "415" },
     { token: "{kill_count}", help: msg("Kill count at the drop (if tracked)"), sample: "1,204" },
+    { token: "{team_size}", help: msg("Team size for the kill, on raids and group bosses. A field or line holding it is left out everywhere else. ~ means it was counted from the players nearby"), sample: "3" },
     { token: "{month_name}", help: msg("Current month name"), sample: "July" },
     { token: "{player_total_month}", help: msg("Player's loot total this month"), sample: "48.2M" },
     { token: "{group_total_month}", help: msg("Group's loot total this month"), sample: "1.2B" },

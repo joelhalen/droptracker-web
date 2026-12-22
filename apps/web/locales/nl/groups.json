@@ -2485,6 +2485,7 @@
   "Team scores for a running event.": "Teamscores van een lopend event.",
   "Team size": "Teamgrootte",
   "Team size for the kill": "Teamgrootte bij de kill",
+  "Team size for the kill, on raids and group bosses. A field or line holding it is left out everywhere else. ~ means it was counted from the players nearby": "Teamgrootte bij de kill, bij raids en groepsbazen. Een veld of regel met deze waarde wordt overal elders weggelaten. ~ betekent dat er geteld is op basis van spelers in de buurt",
   "Team sizes": "Teamgroottes",
   "Team sizes (all)": "Teamgroottes (alle)",
   "Team sizes per boss": "Teamgroottes per boss",
