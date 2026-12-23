@@ -18,6 +18,7 @@ import type { EventMetaEntry, LootSweepDecayMode } from "@droptracker/api-types"
 import { ItemDbIcon } from "@/components/item-db-icon";
 import { QuantityInput } from "@/components/quantity-input";
 import { useT } from "@/lib/i18n/areas/events";
+import { OSRS_SKILLS } from "@/lib/events";
 import { decaySequence, defaultMaxAwards } from "@/lib/loot-sweep";
 
 export type LootSweepEntity = { name: string; id?: number | null };
@@ -29,8 +30,16 @@ export type LootSweepItemDraft = {
   awardsPerTier: number;
   maxAwards?: number | null;
   countsForGroup: boolean;
-  /** "drop" (NPC-scoped) or "pet" (credited from a pet submission by name). */
-  source: "drop" | "pet";
+  /** "drop" (NPC-scoped), "pet" (credited from a pet submission by name), or
+   * an amount: "xp" (every `per` XP in `skill`) / "kc" (every `per` kills of
+   * `npcs`, else the group's). For xp/kc the name is a display label. */
+  source: "drop" | "pet" | "xp" | "kc";
+  /** xp/kc: XP or kills that make one receipt. */
+  per?: number;
+  /** xp: the skill. */
+  skill?: string;
+  /** kc: NPCs whose kills count; empty = the group's NPCs. */
+  npcs?: LootSweepEntity[];
   /** Alternate drop names that credit this same entry (vestige + gold ring,
    * or an "any ancestral piece" pool listing every piece). */
   matchNames: string[];
@@ -112,7 +121,17 @@ export function lootSweepFromConfig(config: Record<string, unknown> | null | und
       awardsPerTier: typeof it.awards_per_tier === "number" ? it.awards_per_tier : 1,
       maxAwards: typeof it.max_awards === "number" ? it.max_awards : null,
       countsForGroup: it.counts_for_group !== false,
-      source: it.source === "pet" ? "pet" : "drop",
+      source: it.source === "pet" || it.source === "xp" || it.source === "kc" ? it.source : "drop",
+      ...(it.source === "xp" || it.source === "kc"
+        ? {
+            per: typeof it.per === "number" && it.per > 0 ? it.per : 1,
+            skill: typeof it.skill === "string" ? it.skill : undefined,
+            npcs: (Array.isArray(it.npcs) ? (it.npcs as unknown[]) : []).map((n) => ({
+              name: String(n),
+              id: null,
+            })),
+          }
+        : {}),
       matchNames: Array.isArray(it.match_names) ? (it.match_names as unknown[]).map(String) : [],
       required: typeof it.required === "number" && it.required > 1 ? it.required : 1,
       virtual: it.virtual === true,
@@ -142,21 +161,60 @@ export function lootSweepToConfig(d: LootSweepDraft): string {
       ...(g.imageUrl ? { image_url: g.imageUrl } : {}),
       bonus_points: g.bonusPoints,
       bonus_max: g.bonusMax,
-      items: g.items.map((i) => ({
-        item_name: i.name,
-        ...(i.id != null ? { item_id: i.id } : {}),
-        points: i.points,
-        ...(i.awardsPerTier > 1 ? { awards_per_tier: i.awardsPerTier } : {}),
-        ...(i.maxAwards != null ? { max_awards: i.maxAwards } : {}),
-        ...(i.countsForGroup ? {} : { counts_for_group: false }),
-        ...(i.source === "pet" ? { source: "pet" } : {}),
-        ...(i.matchNames.length ? { match_names: i.matchNames } : {}),
-        ...(i.required > 1 ? { required: i.required } : {}),
-        ...(i.virtual ? { virtual: true } : {}),
-        ...(i.perDrop && i.source !== "pet" ? { per_drop: true } : {}),
-      })),
+      items: g.items.map((i) =>
+        isMetricDraft(i)
+          ? metricToConfig(i)
+          : {
+              item_name: i.name,
+              ...(i.id != null ? { item_id: i.id } : {}),
+              points: i.points,
+              ...(i.awardsPerTier > 1 ? { awards_per_tier: i.awardsPerTier } : {}),
+              ...(i.maxAwards != null ? { max_awards: i.maxAwards } : {}),
+              ...(i.countsForGroup ? {} : { counts_for_group: false }),
+              ...(i.source === "pet" ? { source: "pet" } : {}),
+              ...(i.matchNames.length ? { match_names: i.matchNames } : {}),
+              ...(i.required > 1 ? { required: i.required } : {}),
+              ...(i.virtual ? { virtual: true } : {}),
+              ...(i.perDrop && i.source !== "pet" ? { per_drop: true } : {}),
+            },
+      ),
     })),
   });
+}
+
+const isMetricDraft = (i: LootSweepItemDraft) => i.source === "xp" || i.source === "kc";
+
+function metricToConfig(i: LootSweepItemDraft) {
+  return {
+    item_name: i.name.trim(),
+    source: i.source,
+    per: Math.max(1, Math.floor(i.per ?? 1)),
+    points: i.points,
+    ...(i.source === "xp" ? { skill: i.skill ?? "" } : {}),
+    ...(i.source === "kc" && i.npcs?.length ? { npcs: i.npcs.map((n) => n.name) } : {}),
+    ...(i.awardsPerTier > 1 ? { awards_per_tier: i.awardsPerTier } : {}),
+    ...(i.maxAwards != null ? { max_awards: i.maxAwards } : {}),
+    ...(i.countsForGroup ? {} : { counts_for_group: false }),
+    ...(i.required > 1 ? { required: i.required } : {}),
+  };
+}
+
+/** A fresh XP / kill-count entry for the "+ XP" / "+ kills" buttons. */
+function newMetricDraft(source: "xp" | "kc"): LootSweepItemDraft {
+  return {
+    name: source === "xp" ? "Slayer XP" : "Kills",
+    id: null,
+    points: 1,
+    awardsPerTier: 1,
+    maxAwards: null,
+    countsForGroup: true,
+    source,
+    matchNames: [],
+    required: 1,
+    virtual: false,
+    per: source === "xp" ? 500_000 : 25,
+    ...(source === "xp" ? { skill: "Slayer" } : { npcs: [] }),
+  };
 }
 
 const field =
@@ -275,6 +333,120 @@ function InlineSearch({
             })
           )}
         </ul>
+      )}
+    </div>
+  );
+}
+
+/** The XP / kill-count part of an entry row: its label, the amount that makes
+ * one receipt, and the skill or the NPCs. */
+function MetricFields({
+  item,
+  groupNpcs,
+  onPatch,
+  searchNpcs,
+  disabled,
+}: {
+  item: LootSweepItemDraft;
+  groupNpcs: LootSweepEntity[];
+  onPatch: (p: Partial<LootSweepItemDraft>) => void;
+  searchNpcs: (q: string) => Promise<EventMetaEntry[]>;
+  disabled?: boolean;
+}) {
+  const t = useT();
+  const own = item.npcs ?? [];
+  const taken = new Set(own.map((n) => n.name.toLowerCase()));
+  return (
+    <div className="grid min-w-0 flex-1 gap-1.5">
+      <div className="flex flex-wrap items-center gap-2">
+        <input
+          value={item.name}
+          onChange={(e) => onPatch({ name: e.target.value })}
+          placeholder={item.source === "xp" ? t("Slayer XP") : t("Zulrah kills")}
+          disabled={disabled}
+          className={`${field} min-w-0 flex-1`}
+          title={t("Name shown on the board. Must be different from every other entry in the set.")}
+        />
+        <label className="flex items-center gap-1 text-xs">
+          <span className="text-osrs-parchment-dark/70">{t("every")}</span>
+          <QuantityInput
+            min={1}
+            value={item.per ?? 1}
+            onChange={(n) => onPatch({ per: n })}
+            disabled={disabled}
+            className={`${field} w-24`}
+            title={
+              item.source === "xp" ? t("XP gained for one receipt.") : t("Kills for one receipt.")
+            }
+          />
+        </label>
+        {item.source === "xp" ? (
+          <select
+            value={item.skill ?? ""}
+            onChange={(e) => onPatch({ skill: e.target.value })}
+            disabled={disabled}
+            className={field}
+            aria-label={t("Skill")}
+          >
+            {OSRS_SKILLS.map((s) => (
+              <option key={s} value={s}>
+                {t("{skill} XP", { skill: s })}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <span className="text-osrs-parchment-dark/70 text-xs">{t("kills")}</span>
+        )}
+      </div>
+      {item.source === "kc" && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-osrs-parchment-dark/50 text-[10px] font-medium uppercase tracking-wider">
+            {t("kills of")}
+          </span>
+          {own.length === 0 ? (
+            <span className="text-osrs-parchment-dark/60 text-[11px]">
+              {groupNpcs.length
+                ? t("this group's NPCs ({names})", {
+                    names: groupNpcs.map((n) => n.name).join(", "),
+                  })
+                : t("no NPCs yet: add some to the group, or pick them here")}
+            </span>
+          ) : (
+            own.map((n) => (
+              <span
+                key={n.name}
+                className="border-osrs-bronze/30 text-osrs-parchment/80 flex items-center gap-1 rounded border px-1.5 py-0.5 text-[11px]"
+              >
+                {n.name}
+                {!disabled && (
+                  <button
+                    type="button"
+                    onClick={() => onPatch({ npcs: own.filter((x) => x.name !== n.name) })}
+                    className="text-osrs-parchment-dark/50 hover:text-osrs-red"
+                    aria-label={t("Remove {name}", { name: n.name })}
+                  >
+                    ×
+                  </button>
+                )}
+              </span>
+            ))
+          )}
+          {!disabled && (
+            <div className="w-56">
+              <InlineSearch
+                kind="npc"
+                search={searchNpcs}
+                taken={taken}
+                placeholder={t("Count a different NPC…")}
+                onPick={(e) =>
+                  !taken.has(e.name.toLowerCase()) &&
+                  onPatch({ npcs: [...own, { name: e.name, id: e.id }] })
+                }
+                disabled={disabled}
+              />
+            </div>
+          )}
+        </div>
       )}
     </div>
   );
@@ -535,6 +707,30 @@ function GroupCard({
             {t("+ pooled slot")}
           </button>
         )}
+        {!disabled && (
+          <button
+            type="button"
+            onClick={() => patch({ items: [...group.items, newMetricDraft("xp")] })}
+            className="border-osrs-bronze/40 text-osrs-parchment-dark/80 hover:text-osrs-gold-bright shrink-0 rounded border px-2 py-1.5 text-xs"
+            title={t(
+              "Score every so much XP gained in a skill, like an item: e.g. every 500k Slayer XP.",
+            )}
+          >
+            {t("+ XP")}
+          </button>
+        )}
+        {!disabled && (
+          <button
+            type="button"
+            onClick={() => patch({ items: [...group.items, newMetricDraft("kc")] })}
+            className="border-osrs-bronze/40 text-osrs-parchment-dark/80 hover:text-osrs-gold-bright shrink-0 rounded border px-2 py-1.5 text-xs"
+            title={t(
+              "Score every so many kills, like an item: e.g. every 25 Zulrah kills. Counts this group's NPCs unless you pick others.",
+            )}
+          >
+            {t("+ kills")}
+          </button>
+        )}
       </div>
       {group.items.length === 0 ? (
         <p className="border-osrs-bronze/20 text-osrs-parchment-dark/40 rounded border border-dashed px-3 py-4 text-center text-xs">
@@ -550,8 +746,25 @@ function GroupCard({
                 key={idx}
                 className="border-osrs-bronze/20 bg-osrs-brown-dark/40 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded border p-2"
               >
-                <ItemDbIcon itemId={it.id} size={26} />
-                {it.virtual ? (
+                {isMetricDraft(it) ? (
+                  <span
+                    className="border-osrs-gold/40 text-osrs-gold-bright flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded border text-[10px] font-semibold"
+                    aria-hidden
+                  >
+                    {it.source === "xp" ? "XP" : "KC"}
+                  </span>
+                ) : (
+                  <ItemDbIcon itemId={it.id} size={26} />
+                )}
+                {isMetricDraft(it) ? (
+                  <MetricFields
+                    item={it}
+                    groupNpcs={group.npcs}
+                    onPatch={(p) => patchItem(idx, p)}
+                    searchNpcs={searchNpcs}
+                    disabled={disabled}
+                  />
+                ) : it.virtual ? (
                   <input
                     value={it.name}
                     onChange={(e) => patchItem(idx, { name: e.target.value })}
@@ -639,7 +852,7 @@ function GroupCard({
                   />
                   <span className="text-osrs-parchment-dark/70">{t("In group")}</span>
                 </label>
-                {it.source !== "pet" && (
+                {it.source !== "pet" && !isMetricDraft(it) && (
                   <label
                     className="flex items-center gap-1.5 text-xs"
                     title={t(
@@ -662,18 +875,22 @@ function GroupCard({
                 >
                   {seqPts.join(" · ")}
                 </span>
-                {!disabled && !it.virtual && it.matchNames.length === 0 && aliasOpenFor !== idx && (
-                  <button
-                    type="button"
-                    onClick={() => setAliasOpenFor(idx)}
-                    className="text-osrs-parchment-dark/50 hover:text-osrs-gold-bright text-[11px]"
-                    title={t(
-                      "Add another item name that credits this same entry (e.g. Gold ring on a vestige)",
-                    )}
-                  >
-                    {t("+ also counts")}
-                  </button>
-                )}
+                {!disabled &&
+                  !it.virtual &&
+                  !isMetricDraft(it) &&
+                  it.matchNames.length === 0 &&
+                  aliasOpenFor !== idx && (
+                    <button
+                      type="button"
+                      onClick={() => setAliasOpenFor(idx)}
+                      className="text-osrs-parchment-dark/50 hover:text-osrs-gold-bright text-[11px]"
+                      title={t(
+                        "Add another item name that credits this same entry (e.g. Gold ring on a vestige)",
+                      )}
+                    >
+                      {t("+ also counts")}
+                    </button>
+                  )}
                 {(it.virtual || it.matchNames.length > 0 || aliasOpenFor === idx) && (
                   <div className="flex w-full flex-wrap items-center gap-1.5 pl-9">
                     <span className="text-osrs-parchment-dark/50 text-[10px] font-medium uppercase tracking-wider">

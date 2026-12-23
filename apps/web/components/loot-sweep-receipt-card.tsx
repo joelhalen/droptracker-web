@@ -19,10 +19,18 @@ import Link from "next/link";
 import type { LootSweepConfigItem, LootSweepReceipts, LootSweepSet } from "@droptracker/api-types";
 import { fetchLootSweepReceipts } from "@/app/(site)/(public)/events/[id]/actions";
 import { CARD_SECTION_CLASS } from "@/components/hover-card";
-import { IconCluster } from "@/components/loot-sweep-info-cards";
+import { IconCluster, metricSource } from "@/components/loot-sweep-info-cards";
 import { useT } from "@/lib/i18n/areas/events";
 import { decaySequence } from "@/lib/loot-sweep";
-import { fmtPoints, iconIdsOf, maxAwardsOf, timeAgo } from "@/lib/loot-sweep-matrix";
+import {
+  fmtPoints,
+  iconIdsOf,
+  isMetricItem,
+  maxAwardsOf,
+  metricProgressLabel,
+  metricStepLabel,
+  timeAgo,
+} from "@/lib/loot-sweep-matrix";
 
 /** The board's transport for the receipt ledger — the website passes its
  * cookie server action, the Discord activity its bearer BFF twin. */
@@ -148,7 +156,7 @@ export function LootSweepReceiptCard({
   return (
     <div className="p-3 text-sm">
       <div className="flex items-center gap-2.5">
-        <IconCluster ids={ids} size={30} max={6} />
+        <IconCluster ids={ids} size={30} max={6} metric={metricSource(item)} />
         <div className="min-w-0 flex-1">
           <p className="text-osrs-parchment truncate font-semibold leading-tight">
             {item.item_name}
@@ -158,7 +166,10 @@ export function LootSweepReceiptCard({
               </span>
             )}
           </p>
-          <p className="text-osrs-parchment-dark/60 truncate text-xs">{set.label}</p>
+          <p className="text-osrs-parchment-dark/60 truncate text-xs">
+            {set.label}
+            {isMetricItem(item) && ` · ${metricStepLabel(item, t)}`}
+          </p>
           {(item.match_names?.length ?? 0) > 0 && (
             <p className="text-osrs-parchment-dark/50 truncate text-[11px]">
               {t("Also counts: {pieces}", { pieces: item.match_names!.join(", ") })}
@@ -190,6 +201,15 @@ export function LootSweepReceiptCard({
                   next: fmt(seq[scored] ?? 0),
                 })}
         </p>
+        {isMetricItem(item) && data && (
+          <p className="text-osrs-parchment-dark/70 mt-0.5 text-[11px]">
+            {metricProgressLabel(
+              item,
+              data.teams.find((row) => row.team_id === team.id)?.progress ?? 0,
+              t,
+            )}
+          </p>
+        )}
         {(item.required ?? 1) > 1 && (
           <p className="text-osrs-parchment-dark/60 mt-0.5 text-[11px]">
             {t(

@@ -21,12 +21,20 @@ import {
   fmtPoints,
   groupClearPoints,
   iconIdsOf,
+  isMetricItem,
   maxAwardsOf,
+  metricStepLabel,
   sectionClearPoints,
   sectionMaxPoints,
 } from "@/lib/loot-sweep-matrix";
+import { LootSweepMetricGlyph } from "@/components/loot-sweep-metric-glyph";
 
 const fmt = fmtPoints;
+
+/** The glyph source for an XP / kill-count entry, else undefined. */
+export function metricSource(item: LootSweepConfigItem): "xp" | "kc" | undefined {
+  return item.source === "xp" || item.source === "kc" ? item.source : undefined;
+}
 
 /** Rail icon(s) for an entry. One id → a plain icon; several → a wrapped
  * cluster of the pieces (pooled / virtual entries). */
@@ -35,13 +43,17 @@ export function IconCluster({
   size = 22,
   max = 4,
   title,
+  metric,
 }: {
   ids: number[];
   size?: number;
+  /** An XP / kill-count entry: shows its "XP" / "KC" glyph (no item art). */
+  metric?: "xp" | "kc";
   /** Cap the icons shown; the rest collapse into a "+N". */
   max?: number;
   title?: string;
 }) {
+  if (metric) return <LootSweepMetricGlyph source={metric} size={size} />;
   if (ids.length === 0) {
     return <span style={{ width: size, height: size }} className="inline-block shrink-0" />;
   }
@@ -113,7 +125,7 @@ export function ItemInfoCard({
   return (
     <div className="p-3 text-sm">
       <div className="flex items-center gap-2.5">
-        <IconCluster ids={ids} size={30} max={6} />
+        <IconCluster ids={ids} size={30} max={6} metric={metricSource(item)} />
         <div className="min-w-0 flex-1">
           <p className="text-osrs-parchment truncate font-semibold leading-tight">
             {item.item_name}
@@ -124,6 +136,7 @@ export function ItemInfoCard({
             )}
           </p>
           <p className="text-osrs-parchment-dark/60 truncate text-xs">
+            {isMetricItem(item) && `${metricStepLabel(item, t)} · `}
             {t("worth {points} first, up to {max}", { points: fmt(item.points), max })}
           </p>
         </div>

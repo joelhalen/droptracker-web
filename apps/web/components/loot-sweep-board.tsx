@@ -22,6 +22,8 @@ import type {
 } from "@droptracker/api-types";
 import { fetchEventLootSweep } from "@/app/(site)/(public)/events/[id]/actions";
 import { ItemDbIcon } from "@/components/item-db-icon";
+import { LootSweepMetricGlyph } from "@/components/loot-sweep-metric-glyph";
+import { isMetricItem, metricProgressLabel, metricStepLabel } from "@/lib/loot-sweep-matrix";
 import { rich } from "@/lib/i18n";
 import { useT } from "@/lib/i18n/areas/events";
 import { useEventStream } from "@/lib/use-event-stream";
@@ -70,7 +72,10 @@ function ItemCell({
           perTier,
         })
       : t("worth {points} each, up to {max}", { points: def.points, max: maxAwards });
-  const title = `${nameLabel} — ${detail}`;
+  const metric = isMetricItem(def);
+  const title = metric
+    ? `${def.item_name} (${metricStepLabel(def, t)}): ${metricProgressLabel(def, prog?.progress, t)} · ${detail}`
+    : `${nameLabel} — ${detail}`;
   const filled = Math.min(count, maxAwards);
   return (
     <div
@@ -87,7 +92,11 @@ function ItemCell({
       >
         {fmt(shownPts)}
       </span>
-      <ItemDbIcon itemId={def.item_id} size={38} gray={!obtained} className={obtained ? "" : "opacity-25"} />
+      {metric ? (
+        <LootSweepMetricGlyph source={def.source as "xp" | "kc"} size={38} dim={!obtained} />
+      ) : (
+        <ItemDbIcon itemId={def.item_id} size={38} gray={!obtained} className={obtained ? "" : "opacity-25"} />
+      )}
       {/* one tab per allowed receipt; filled for each one obtained */}
       <div className="flex max-w-[44px] flex-wrap justify-center gap-[2px]" aria-label={t("{count} of {max} received", { count, max: maxAwards })}>
         {Array.from({ length: maxAwards }).map((_, i) => (

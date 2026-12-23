@@ -4938,6 +4938,14 @@ export type BoardDetail = z.infer<typeof BoardDetailSchema>;
 export const LOOT_SWEEP_DECAY_MODES = ["linear", "geometric"] as const;
 export type LootSweepDecayMode = (typeof LOOT_SWEEP_DECAY_MODES)[number];
 
+/** How a `loot_sweep` entry is credited (see LootSweepConfigItemSchema). */
+export const LOOT_SWEEP_ITEM_SOURCES = ["drop", "pet", "xp", "kc"] as const;
+export type LootSweepItemSource = (typeof LOOT_SWEEP_ITEM_SOURCES)[number];
+/** xp/kc entries: amount-based (receipts = floor(total / per)). */
+export const LOOT_SWEEP_METRIC_SOURCES = ["xp", "kc"] as const;
+export const isLootSweepMetric = (source: string | null | undefined): boolean =>
+  source === "xp" || source === "kc";
+
 /** One item in a `loot_sweep` group. */
 export const LootSweepConfigItemSchema = z.object({
   item_name: z.string(),
@@ -4968,9 +4976,19 @@ export const LootSweepConfigItemSchema = z.object({
   /** Whether the item gates its GROUP's bonus (false = a scoring extra like a
    * pet or mega-rare). Omitted = true. */
   counts_for_group: z.boolean().optional(),
-  /** How it's credited: "drop" (NPC-scoped drop, default) or "pet" (a `pet`
-   * submission matched by name — a pet only comes from its boss). */
-  source: z.enum(["drop", "pet"]).optional(),
+  /** How it's credited: "drop" (NPC-scoped drop, default), "pet" (a `pet`
+   * submission matched by name — a pet only comes from its boss), or a running
+   * amount: "xp" (every `per` XP in `skill`) / "kc" (every `per` kills of
+   * `npcs`, else the group's). For xp/kc, `item_name` is a display label. */
+  source: z.enum(LOOT_SWEEP_ITEM_SOURCES).optional(),
+  /** xp/kc: raw XP or kills that make one receipt. */
+  per: z.number().int().optional(),
+  /** xp: the skill (OSRS skill name). */
+  skill: z.string().nullable().optional(),
+  /** kc: the NPCs whose kills count; omitted = the group's NPCs. */
+  npcs: z.array(z.string()).optional(),
+  /** Board only, xp/kc: the NPCs actually counted (own or the group's). */
+  metric_npcs: z.array(z.string()).optional(),
 });
 export type LootSweepConfigItem = z.infer<typeof LootSweepConfigItemSchema>;
 
@@ -5011,6 +5029,8 @@ export const LootSweepTeamItemSchema = z.object({
   count: z.number().int(),
   scored: z.number().int(),
   points: z.number(),
+  /** xp/kc entries: the raw XP or kills so far (`count` = progress / per). */
+  progress: z.number().int().optional(),
 });
 export type LootSweepTeamItem = z.infer<typeof LootSweepTeamItemSchema>;
 
@@ -5099,10 +5119,17 @@ export const LootSweepReceiptsSchema = z.object({
   required: z.number().int().optional(),
   match_names: z.array(z.string()).optional(),
   icon_ids: z.array(z.number().int()).optional(),
+  /** xp/kc entries: listed receipts are the rows that crossed a step. */
+  source: z.enum(LOOT_SWEEP_ITEM_SOURCES).optional(),
+  per: z.number().int().optional(),
+  skill: z.string().nullable().optional(),
+  metric_npcs: z.array(z.string()).optional(),
   teams: z.array(
     z.object({
       team_id: z.number().int(),
       receipts: z.array(LootSweepReceiptSchema),
+      /** xp/kc entries: the team's raw XP or kills so far. */
+      progress: z.number().int().optional(),
     }),
   ),
 });

@@ -33,7 +33,12 @@ import type {
 import { fetchEventLootSweep, fetchLootSweepReceipts } from "@/app/(site)/(public)/events/[id]/actions";
 import { HoverCard } from "@/components/hover-card";
 import { ItemDbIcon } from "@/components/item-db-icon";
-import { IconCluster, ItemInfoCard, SectionInfoCard } from "@/components/loot-sweep-info-cards";
+import {
+  IconCluster,
+  ItemInfoCard,
+  SectionInfoCard,
+  metricSource,
+} from "@/components/loot-sweep-info-cards";
 import {
   LootSweepReceiptCard,
   clearLootSweepReceiptsCache,
@@ -46,7 +51,9 @@ import {
   fmtPoints,
   gatingCounts,
   iconIdsOf,
+  isMetricItem,
   maxAwardsOf,
+  metricStepLabel,
   sectionClearPoints,
   sectionMaxPoints,
   sweepCategories,
@@ -1013,7 +1020,12 @@ export function LootSweepMatrix({
                           {fmt(row.item.points)}
                         </span>
                       )}
-                      <IconCluster ids={iconIdsOf(row.item)} size={compact ? 18 : 22} max={compact ? 3 : 4} />
+                      <IconCluster
+                        ids={iconIdsOf(row.item)}
+                        size={compact ? 18 : 22}
+                        max={compact ? 3 : 4}
+                        metric={metricSource(row.item)}
+                      />
                       {/* Name on top; the pet / bonus tag sits BELOW it. */}
                       <span className="flex min-w-0 flex-1 flex-col leading-tight">
                         <span className={`text-osrs-parchment truncate ${compact ? "text-xs" : "text-sm"}`}>
@@ -1024,6 +1036,11 @@ export function LootSweepMatrix({
                             </span>
                           )}
                         </span>
+                        {isMetricItem(row.item) && (
+                          <span className="text-osrs-parchment-dark/50 text-[10px]">
+                            {metricStepLabel(row.item, t)}
+                          </span>
+                        )}
                         {(isPet || !row.gates) && (
                           <span className="mt-0.5 flex items-center gap-1">
                             {isPet && (

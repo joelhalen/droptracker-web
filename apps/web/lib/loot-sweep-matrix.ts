@@ -53,6 +53,55 @@ export function maxAwardsOf(item: LootSweepConfigItem): number {
   return item.max_awards ?? defaultMaxAwards(item.awards_per_tier ?? 1);
 }
 
+/** True for an XP / kill-count entry (every `per` XP or kills = a receipt). */
+export function isMetricItem(item: Pick<LootSweepConfigItem, "source">): boolean {
+  return item.source === "xp" || item.source === "kc";
+}
+
+function compactNum(n: number): string {
+  if (n >= 1_000_000) return `${+(n / 1_000_000).toFixed(2)}M`;
+  if (n >= 10_000) return `${+(n / 1_000).toFixed(1)}k`;
+  return n.toLocaleString("en-US");
+}
+
+const titleCase = (s: string) => s.replace(/\b\w/g, (c) => c.toUpperCase());
+
+/** "every 25 kills" / "every 500k Slayer XP" for an XP / kill-count entry,
+ * "" for anything else. */
+export function metricStepLabel(item: LootSweepConfigItem, t: Translator = EN): string {
+  if (!isMetricItem(item)) return "";
+  const per = Math.max(item.per ?? 1, 1);
+  if (item.source === "xp") {
+    return t("every {n} {skill} XP", {
+      n: compactNum(per),
+      skill: item.skill ? titleCase(item.skill) : "",
+    }).replace(/\s{2,}/g, " ");
+  }
+  return per === 1 ? t("every kill") : t("every {n} kills", { n: compactNum(per) });
+}
+
+/** "37 kills · 13 to the next" for a team's raw progress on an XP / kill-count
+ * entry (`progress` from the board), or "" when it isn't one. */
+export function metricProgressLabel(
+  item: LootSweepConfigItem,
+  progress: number | undefined,
+  t: Translator = EN,
+): string {
+  if (!isMetricItem(item)) return "";
+  const per = Math.max(item.per ?? 1, 1);
+  const raw = Math.max(progress ?? 0, 0);
+  const toNext = per - (raw % per);
+  const n = compactNum(raw);
+  const have =
+    item.source === "xp"
+      ? t("{n} XP", { n })
+      : raw === 1
+        ? t("{n} kill", { n })
+        : t("{n} kills", { n });
+  if (raw >= per * maxAwardsOf(item)) return have;
+  return t("{have} · {n} to the next", { have, n: compactNum(toNext) });
+}
+
 /** Game ids of the piece icons an entry displays: the resolved `icon_ids` from
  * the board (a pooled/virtual entry shows all its pieces), falling back to the
  * single primary icon. */
@@ -208,11 +257,19 @@ export function timeAgo(
 export function itemCellTitle(args: {
   teamName: string;
   item: LootSweepConfigItem;
-  prog: { count: number; scored: number; points: number } | undefined;
+  prog: { count: number; scored: number; points: number; progress?: number } | undefined;
   decayPercent: number;
   decayMode: LootSweepSet["decay_mode"];
 }): string {
   const { teamName, item, prog, decayPercent, decayMode } = args;
+  if (isMetricItem(item)) {
+    const head = `${item.item_name} (${metricStepLabel(item)}): ${teamName}`;
+    const so = metricProgressLabel(item, prog?.progress);
+    const max = maxAwardsOf(item);
+    if (!prog || prog.count === 0)
+      return `${head}: ${so} · worth ${fmt(item.points)} each, up to ${max}`;
+    return `${head}: ${so} · ${prog.count} ${prog.count === 1 ? "receipt" : "receipts"} · ${fmt(prog.points)} pts banked`;
+  }
   const max = maxAwardsOf(item);
   const apt = item.awards_per_tier ?? 1;
   const required = item.required ?? 1;

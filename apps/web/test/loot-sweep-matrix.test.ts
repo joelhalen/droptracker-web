@@ -7,8 +7,11 @@ import {
   filterMatrixRows,
   gatingCounts,
   iconIdsOf,
+  isMetricItem,
   itemCellTitle,
   maxAwardsOf,
+  metricProgressLabel,
+  metricStepLabel,
   sectionClearPoints,
   sweepCategories,
   sweepCategoryOf,
@@ -342,4 +345,43 @@ test("sweepCategories: tab order, counts, missing category is other", () => {
     { key: "other", count: 1 },
     { key: "mystery", count: 1 },
   ]);
+});
+
+// --- XP / kill-count entries ------------------------------------------------
+
+test("metric entries: step and progress labels", () => {
+  const kc = { item_name: "Zulrah kills", points: 5, source: "kc" as const, per: 25 };
+  const xp = {
+    item_name: "Slayer XP",
+    points: 4,
+    source: "xp" as const,
+    per: 500_000,
+    skill: "slayer",
+  };
+  assert.equal(isMetricItem(kc), true);
+  assert.equal(isMetricItem({ source: "drop" }), false);
+  assert.equal(metricStepLabel(kc), "every 25 kills");
+  assert.equal(metricStepLabel({ ...kc, per: 1 }), "every kill");
+  assert.equal(metricStepLabel(xp), "every 500k Slayer XP");
+  assert.equal(metricProgressLabel(kc, 37), "37 kills · 13 to the next");
+  assert.equal(metricProgressLabel(kc, 1), "1 kill · 24 to the next");
+  assert.equal(metricProgressLabel(xp, 1_250_000), "1.25M XP · 250k to the next");
+  // Capped (5 receipts × 25): no "to the next".
+  assert.equal(metricProgressLabel(kc, 200), "200 kills");
+  assert.equal(metricProgressLabel({ item_name: "X", points: 1 }, 5), "");
+});
+
+test("metric entries: cell title shows progress", () => {
+  const kc = { item_name: "Zulrah kills", points: 5, source: "kc" as const, per: 25 };
+  const title = itemCellTitle({
+    teamName: "Red",
+    item: kc,
+    prog: { count: 1, scored: 1, points: 5, progress: 30 },
+    decayPercent: 20,
+    decayMode: "linear",
+  });
+  assert.equal(
+    title,
+    "Zulrah kills (every 25 kills): Red: 30 kills · 20 to the next · 1 receipt · 5 pts banked",
+  );
 });
