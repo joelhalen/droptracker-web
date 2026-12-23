@@ -325,6 +325,7 @@ export function LootSweepMatrix({
   initial,
   live,
   viewerTeamId,
+  teamId,
   fetchBoard = fetchEventLootSweep,
   fetchReceipts = fetchLootSweepReceipts,
   stickyTop,
@@ -335,6 +336,9 @@ export function LootSweepMatrix({
   initial: LootSweepBoard;
   live: boolean;
   viewerTeamId?: number | null;
+  /** A team page: lock the board to this one team's column (full-size icon
+   * view) and drop the team switcher. */
+  teamId?: number | null;
   /** Board transport — website cookie action by default; the Discord activity
    * passes its bearer BFF twin. */
   fetchBoard?: (eventId: number) => Promise<LootSweepBoard>;
@@ -354,7 +358,7 @@ export function LootSweepMatrix({
   const [collapsed, setCollapsed] = useState<Set<number>>(new Set());
   // null = show all teams; a team id = focus that one column (its receipt
   // tabs render at full size — the "zoom into one team" view for big events).
-  const [focusTeamId, setFocusTeamId] = useState<number | null>(null);
+  const [focusTeamId, setFocusTeamId] = useState<number | null>(teamId ?? null);
   // Public filters for big boards: a content tab ("all" or a category key)
   // and a free-text search over boss, NPC and item names.
   const [category, setCategory] = useState("all");
@@ -645,7 +649,7 @@ export function LootSweepMatrix({
         </div>
       )}
 
-      {!preview && columns.length > 1 && (
+      {!preview && columns.length > 1 && teamId == null && (
         <div className="border-osrs-bronze/25 bg-osrs-surface-1 flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-sm">
           <span className="text-osrs-parchment-dark/60 text-xs">{t("View")}</span>
           <button

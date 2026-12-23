@@ -88,5 +88,17 @@ export default async function EventTeamPage({ params }: { params: Params }) {
       );
     }
   }
-  return <EventTeamView detail={detail} live={detail.event.status === "active"} />;
+  // Loot Sweep: the team's sets draw as the event's icon board, locked to
+  // this team (not readable while the organisers hide the tasks).
+  const sweep =
+    detail.event.kind === "loot_sweep" && !detail.tasks_hidden
+      ? await api.eventLootSweep(eventId).catch(() => null)
+      : null;
+  return (
+    <EventTeamView
+      detail={detail}
+      live={detail.event.status === "active"}
+      lootSweep={sweep ? { board: sweep } : null}
+    />
+  );
 }

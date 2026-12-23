@@ -28,6 +28,7 @@ import type {
   EventTeamDetail,
   EventTeamMemberStats,
   EventTeamRole,
+  LootSweepBoard,
 } from "@droptracker/api-types";
 import {
   assignTeamLeadership,
@@ -62,6 +63,8 @@ import { TeamNotificationsButton } from "@/components/event-teams-panel";
 import { EventTeamContributionLog } from "@/components/event-team-contribution-log";
 import { TaskProgressBar, type ProgressCell } from "@/components/event-task-progress";
 import { EventTeamLootboard } from "@/components/event-team-lootboard";
+import { LootSweepMatrix } from "@/components/loot-sweep-matrix";
+import type { ReceiptsFetcher } from "@/components/loot-sweep-receipt-card";
 import { msg, rich } from "@/lib/i18n";
 import { useT } from "@/lib/i18n/areas/events";
 
@@ -151,6 +154,7 @@ export function EventTeamView({
   onOpenPlayer,
   loadContributions,
   openLink,
+  lootSweep,
 }: {
   detail: EventTeamDetail;
   live: boolean;
@@ -168,6 +172,16 @@ export function EventTeamView({
   /** Discord Activity: opens submission-log screenshots through the SDK
    * (`target="_blank"` does nothing inside the iframe). */
   openLink?: (url: string) => void;
+  /** Loot Sweep events: the event's collection-log board, shown locked to
+   * this team in place of the flat task bars (each set is one task, and a
+   * bar can't show which items it holds). The Activity passes its bearer
+   * transports and a stickyTop of 0. */
+  lootSweep?: {
+    board: LootSweepBoard;
+    fetchBoard?: (eventId: number) => Promise<LootSweepBoard>;
+    fetchReceipts?: ReceiptsFetcher;
+    stickyTop?: number;
+  } | null;
 }) {
   const { event, team, members, tasks } = detail;
   const t = useT();
@@ -809,7 +823,19 @@ export function EventTeamView({
         <h2 className="heading-rule text-osrs-gold mb-3 pb-1 text-lg font-semibold">
           {t("Task progress")}
         </h2>
-        {tasks.length ? (
+        {lootSweep && !detail.tasks_hidden ? (
+          <LootSweepMatrix
+            eventId={event.id}
+            initial={lootSweep.board}
+            live={live}
+            teamId={team.id}
+            fetchBoard={lootSweep.fetchBoard}
+            fetchReceipts={lootSweep.fetchReceipts}
+            stickyTop={lootSweep.stickyTop}
+            onOpenPlayer={onOpenPlayer}
+            openLink={openLink}
+          />
+        ) : tasks.length ? (
           <ul className="divide-osrs-bronze/20 divide-y">
             {tasks.map((task) => {
               const cell = progress.get(task.id);

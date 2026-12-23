@@ -8,12 +8,21 @@
  * in-app view pushes.
  */
 import { useCallback, useEffect, useState } from "react";
-import type { EventCompetitionBoard, EventTeamDetail } from "@droptracker/api-types";
+import type {
+  EventCompetitionBoard,
+  EventTeamDetail,
+  LootSweepBoard,
+} from "@droptracker/api-types";
 import { EventTeamView } from "@/components/event-team-view";
 import { CompetitionTeamView } from "@/components/competition-team-view";
 import { useCompetitionTransports } from "@/components/activity/competition-board";
 import { BackBar, ErrorNote, LoadingBlock } from "@/components/activity/bits";
-import { eventTeam, eventTeamContributions } from "@/lib/activity/api";
+import {
+  eventTeam,
+  eventTeamContributions,
+  lootSweepBoard,
+  lootSweepReceipts,
+} from "@/lib/activity/api";
 import { isCompetitionKind } from "@/lib/competition";
 import { useActivityAuth } from "@/lib/activity/auth-context";
 import { openExternal } from "@/lib/activity/discord-sdk";
@@ -51,6 +60,32 @@ export function ActivityEventTeamView({
       cancelled = true;
     };
   }, [isRace, fetchRaceBoard]);
+
+  // Loot Sweep: the event's icon board, locked to this team, stands in for
+  // the flat task bars. Bearer transports (cookies don't reach the iframe).
+  const isLootSweep = detail?.event.kind === "loot_sweep" && !detail.tasks_hidden;
+  const [sweep, setSweep] = useState<LootSweepBoard | null>(null);
+  useEffect(() => {
+    if (!isLootSweep) return;
+    let cancelled = false;
+    lootSweepBoard(eventId, sessionToken)
+      .then((b) => {
+        if (!cancelled) setSweep(b);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [isLootSweep, eventId, sessionToken]);
+  const sweepFetchBoard = useCallback(
+    (id: number) => lootSweepBoard(id, sessionToken),
+    [sessionToken],
+  );
+  const sweepFetchReceipts = useCallback(
+    (id: number, taskId: number, item: string, group?: number) =>
+      lootSweepReceipts(id, taskId, item, sessionToken, group),
+    [sessionToken],
+  );
 
   // The submission log paginates on its own, through the bearer-authed
   // activity BFF (the shared view's default cookie fetch can't work here).
@@ -116,6 +151,16 @@ export function ActivityEventTeamView({
       onOpenPlayer={(playerId) => nav.push({ name: "player", id: playerId })}
       loadContributions={loadContributions}
       openLink={(url) => void openExternal(url)}
+      lootSweep={
+        sweep
+          ? {
+              board: sweep,
+              fetchBoard: sweepFetchBoard,
+              fetchReceipts: sweepFetchReceipts,
+              stickyTop: 0,
+            }
+          : null
+      }
     />
   );
 }
