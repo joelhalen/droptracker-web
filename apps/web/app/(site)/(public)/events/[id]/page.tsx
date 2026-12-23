@@ -174,7 +174,7 @@ export default async function EventDetailPage({ params }: { params: Params }) {
     const active = event.status === "active";
     const data = event.status === "draft" ? null : await api.lootRush(eventId).catch(() => null);
     const [bosses, queue] = await Promise.all([
-      data?.rules.sources.mode === "selected"
+      data?.rules.sources.mode === "selected" || data?.rotation?.length
         ? api.platformBosses().then((result) => result.bosses).catch(() => [])
         : [],
       data && active && user && event.group_id != null && canAdminGroup(user, event.group_id)
@@ -193,6 +193,9 @@ export default async function EventDetailPage({ params }: { params: Params }) {
               active={active}
               board={data}
               sources={data ? sourceNames(data.rules.sources, bosses) : []}
+              rotation={data?.rotation?.map(slot => ({
+                start: slot.start, end: slot.end, names: sourceNames(slot.sources, bosses),
+              }))}
               queue={queue}
             />
             {active && participatePanel}

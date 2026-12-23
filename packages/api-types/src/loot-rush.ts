@@ -20,9 +20,27 @@ export const LootRushRulesSchema = z
   .strict();
 export type LootRushRules = z.infer<typeof LootRushRulesSchema>;
 
+const rotationSlot = z.object({
+  start: z.number().int(),
+  end: z.number().int(),
+  sources: z.object({ mode: z.literal("selected"), npc_ids: ids }),
+});
+export const LootRushTrackingSchema = z.object({
+  revision: z.number().int().nonnegative(),
+  reveal: z.enum(["slot", "event"]),
+  slots: z.array(rotationSlot),
+});
+export const LootRushEditSchema = LootRushTrackingSchema.extend({
+  scope: z.enum(["draft", "future", "all"]),
+  rules: LootRushRulesSchema,
+}).strict();
+export type LootRushEdit = z.infer<typeof LootRushEditSchema>;
+
 export const LootRushBoardSchema = z.object({
   event_id: id,
   rules: LootRushRulesSchema,
+  paused: z.boolean().optional(),
+  rotation: z.array(rotationSlot).optional(),
   starts_at: z.number().int(),
   ends_at: z.number().int(),
   status: z.enum(["provisional", "final"]),
@@ -43,6 +61,7 @@ export type LootRushBoard = z.infer<typeof LootRushBoardSchema>;
 export const LootRushConfigSchema = z.object({
   event_id: id,
   config: LootRushRulesSchema.nullable(),
+  tracking: LootRushTrackingSchema.nullish(),
   /** Names of the selected NPC IDs, keyed by ID (variants share a name). */
   npc_names: z.record(z.string(), z.string()).default({}),
 });

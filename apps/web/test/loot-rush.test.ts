@@ -124,3 +124,14 @@ test("review decisions require positive identifiers, an explicit revision and no
   for (const change of [{ drop_id: 0 }, { revision: null }, { decision: "award" }, { gp: 1 }])
     assert.ok(!LootRushDecisionSchema.safeParse({ ...row, decision: "approve", ...change }).success);
 });
+
+test("rotation slots carry selected bosses and require an explicit edit scope", async () => {
+  const { LootRushEditSchema } = await import("@droptracker/api-types");
+  const slot = { start: 100, end: 200, sources: { mode: "selected", npc_ids: [11] } };
+  const input = { revision: 1, rules: base, slots: [slot], reveal: "slot" };
+  assert.ok(!LootRushEditSchema.safeParse(input).success);
+  for (const scope of ["draft", "future", "all"]) {
+    assert.ok(LootRushEditSchema.safeParse({ ...input, scope }).success);
+  }
+  assert.ok(!LootRushEditSchema.safeParse({ ...input, scope: "all", slots: [{ ...slot, sources: { mode: "all" } }] }).success);
+});

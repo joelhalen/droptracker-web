@@ -18,11 +18,15 @@ export function LootRushRulesForm({
   value,
   onChange,
   disabled = false,
+  lockRules = false,
+  rotating = false,
 }: {
   groupId: number;
   value: LootRushDraft;
   onChange: (next: LootRushDraft) => void;
   disabled?: boolean;
+  lockRules?: boolean;
+  rotating?: boolean;
 }) {
   const t = useT();
   const set = (patch: Partial<LootRushDraft>) => onChange({ ...value, ...patch });
@@ -34,7 +38,7 @@ export function LootRushRulesForm({
           {t("Win condition")}
           <select
             className={fieldInputClass}
-            disabled={disabled}
+            disabled={disabled || lockRules}
             value={value.ranking}
             onChange={(e) => set({ ranking: e.target.value as LootRushDraft["ranking"] })}
           >
@@ -46,7 +50,7 @@ export function LootRushRulesForm({
           {t("Competitors")}
           <select
             className={fieldInputClass}
-            disabled={disabled}
+            disabled={disabled || lockRules}
             value={value.competitors}
             onChange={(e) => set({ competitors: e.target.value as LootRushDraft["competitors"] })}
           >
@@ -58,7 +62,7 @@ export function LootRushRulesForm({
           {t("Drop credit")}
           <select
             className={fieldInputClass}
-            disabled={disabled}
+            disabled={disabled || lockRules}
             value={value.credit}
             onChange={(e) => set({ credit: e.target.value as LootRushDraft["credit"] })}
           >
@@ -66,20 +70,22 @@ export function LootRushRulesForm({
             <option value="recorded_shares">{t("Recorded shares")}</option>
           </select>
         </label>
-        <label className="grid gap-1">
-          {t("Loot sources")}
-          <select
-            className={fieldInputClass}
-            disabled={disabled}
-            value={value.all ? "all" : "selected"}
-            onChange={(e) => set({ all: e.target.value === "all" })}
-          >
-            <option value="all">{t("All tracked sources")}</option>
-            <option value="selected">{t("Selected bosses")}</option>
-          </select>
-        </label>
+        {!rotating && (
+          <label className="grid gap-1">
+            {t("Loot sources")}
+            <select
+              className={fieldInputClass}
+              disabled={disabled}
+              value={value.all ? "all" : "selected"}
+              onChange={(e) => set({ all: e.target.value === "all" })}
+            >
+              <option value="all">{t("All tracked sources")}</option>
+              <option value="selected">{t("Selected bosses")}</option>
+            </select>
+          </label>
+        )}
       </div>
-      {!value.all && (
+      {!rotating && !value.all && (
         <ItemNpcPicker
           kind="npc"
           selected={value.selected}
@@ -92,7 +98,11 @@ export function LootRushRulesForm({
         <p>
           {value.competitors === "team" ? t("Teams") : t("Players")} ·{" "}
           {value.ranking === "total_gp" ? t("Total GP") : t("Largest drop")} ·{" "}
-          {value.all ? t("All tracked sources") : value.selected.map((p) => p.name).join(", ")}
+          {rotating
+            ? t("Boss rotation")
+            : value.all
+              ? t("All tracked sources")
+              : value.selected.map((p) => p.name).join(", ")}
         </p>
         {value.credit === "recorded_shares" ? (
           <>
@@ -108,7 +118,7 @@ export function LootRushRulesForm({
         ) : (
           <p>{t("The looter receives the full stack value.")}</p>
         )}
-        {!valid && <p>{t("Choose at least one boss with a valid NPC ID.")}</p>}
+        {!rotating && !valid && <p>{t("Choose at least one boss with a valid NPC ID.")}</p>}
       </div>
     </div>
   );

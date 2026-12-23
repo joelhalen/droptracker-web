@@ -157,3 +157,15 @@ test("settingIdFromHash only accepts known ids", () => {
   assert.equal(settingIdFromHash("#join-code"), null);
   assert.equal(settingIdFromHash(""), null);
 });
+
+test("Loot Rush opens tracking without task or board search results", () => {
+  for (const status of ["draft", "active", "past"]) {
+    const rush = ctx({ kind: "loot_rush", status });
+    const tabs = visibleManagerTabs(rush);
+    assert.ok(tabs.includes("loot_rush"));
+    assert.ok(!tabs.includes("tasks") && !tabs.includes("board"));
+    assert.ok(search("tracking", rush).includes("tab-loot_rush"));
+    assert.ok(!ids(buildEventSettingsIndex(1, rush)).includes("tasks-new"));
+  }
+  assert.ok(!visibleManagerTabs(ctx()).includes("loot_rush"));
+});

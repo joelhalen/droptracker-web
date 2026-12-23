@@ -20,6 +20,7 @@ import {
   isTeamRace,
   teamScoreText,
 } from "@/lib/competition";
+import { LootRushManager } from "@/components/loot-rush-manager";
 import { CompetitionSetup } from "@/components/competition-setup";
 import {
   EVENT_MODE_LABELS,
@@ -328,6 +329,7 @@ export function EventManager({
     if (isManagerTab(asked) && visibleManagerTabs({ kind: initialEvent.kind, groupId }).includes(asked)) {
       return asked;
     }
+    if (initialEvent.kind === "loot_rush") return "loot_rush";
     return isCompetitionKind(initialEvent.kind) ? "competition" : "tasks";
   });
   // SOTW/BOTW (web105a): the Competition tab's buffered settings.
@@ -1087,7 +1089,7 @@ export function EventManager({
               readiness={readiness}
               onGoto={(target) => {
                 const t = READINESS_TARGET_TAB[target];
-                if (t) selectTab(t);
+                if (t) selectTab(event.kind === "loot_rush" && (t === "tasks" || t === "board") ? "loot_rush" : t);
               }}
               onDismiss={() => setReadiness(null)}
             />
@@ -1246,6 +1248,12 @@ export function EventManager({
         />
       </section>
 
+      {event.kind === "loot_rush" && groupId != null && (
+        <section data-setting-tab="loot_rush" hidden={tab !== "loot_rush"}>
+          <LootRushManager key={event.id} groupId={groupId} event={event} />
+        </section>
+      )}
+
       {/* Competition (sotw/botw, web105a) */}
       {isCompetitionKind(event.kind) && (
         <section data-setting-tab="competition" className={tab === "competition" ? "" : "hidden"}>
@@ -1316,7 +1324,7 @@ export function EventManager({
       )}
 
       {/* Tasks */}
-      <section data-setting-tab="tasks" className={tab === "tasks" ? "" : "hidden"}>
+      {event.kind !== "loot_rush" && <section data-setting-tab="tasks" className={tab === "tasks" ? "" : "hidden"}>
         <div className="mb-4 flex items-center justify-between">
           <h3 className="heading-rule text-osrs-gold pb-1 text-lg font-semibold">{t("Tasks")}</h3>
           <span className="flex items-center gap-2">
@@ -1751,11 +1759,11 @@ export function EventManager({
         ) : (
           <EmptyState title={t("No tasks yet")} />
         )}
-      </section>
+      </section>}
 
       {/* Progress matrix — the admin transparency view: every task × team
           rollup at a glance (same numbers the public pages render live). */}
-      {tasks.length > 0 && teams.length > 0 && (
+      {event.kind !== "loot_rush" && tasks.length > 0 && teams.length > 0 && (
         <section data-setting-tab="tasks" className={tab === "tasks" ? "" : "hidden"}>
           <h3 data-setting="tasks-progress" className="heading-rule text-osrs-gold mb-4 pb-1 text-lg font-semibold">
             {t("Progress")}
@@ -1979,7 +1987,7 @@ export function EventManager({
       {/* Board designer: dice board for board_game events (web44a), the
           bingo grid for everything else (Task 20). Loot Sweep has no
           designable board — its icon board is built from the set tasks. */}
-      {event.kind === "loot_sweep" ? null : event.kind === "conquest" ? (
+      {event.kind === "loot_rush" || event.kind === "loot_sweep" ? null : event.kind === "conquest" ? (
         <section data-setting-tab="board" className={tab === "board" ? "" : "hidden"}>
           <h3 data-setting="board-designer" className="heading-rule text-osrs-gold mb-4 pb-1 text-lg font-semibold">
             {t("Map")}
