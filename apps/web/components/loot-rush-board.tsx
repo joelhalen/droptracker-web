@@ -6,16 +6,19 @@ import type { LootRushBoard, LootRushDecision, LootRushQueue } from "@droptracke
 import { submitLootRushReview } from "@/app/(site)/(public)/events/[id]/actions";
 import { Button, Card, fieldInputClass } from "@/components/ui";
 import { useT } from "@/lib/i18n/areas/events";
+import { LocalTime } from "@/components/local-time";
 import { displayGp } from "@/lib/loot-rush";
 
 export function LootRushStandings({
   board,
   sources,
+  rotation,
   active,
   queue,
 }: {
   board: LootRushBoard | null;
   sources: string[];
+  rotation?: { start: number; end: number; names: string[] }[];
   active: boolean;
   queue?: LootRushQueue | null;
 }) {
@@ -69,8 +72,20 @@ export function LootRushStandings({
         <p className="text-sm">
           {teams ? t("Teams") : t("Players")} ·{" "}
           {rules.credit === "full_value" ? t("Full value to looter") : t("Recorded shares")} ·{" "}
-          {sources.length ? sources.join(", ") : t("All tracked sources")}
+          {board.paused ? t("Scoring paused") : sources.length ? sources.join(", ") : t("All tracked sources")}
         </p>
+        {!!rotation?.length && (
+          <details className="text-sm">
+            <summary className="cursor-pointer">{t("Boss rotation")}</summary>
+            <ol className="mt-2 space-y-2">
+              {rotation.map(slot => (
+                <li key={slot.start}>
+                  <LocalTime unix={slot.start} /> – <LocalTime unix={slot.end} /> · {slot.names.join(", ")}
+                </li>
+              ))}
+            </ol>
+          </details>
+        )}
         {teams && rules.credit === "recorded_shares" && (
           <p className="text-sm">{t("Teammates’ shares of the same drop count together.")}</p>
         )}

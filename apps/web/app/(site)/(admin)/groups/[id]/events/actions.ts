@@ -24,6 +24,9 @@ import {
   EventTemplateSaveInputSchema,
   LootRushRulesSchema,
   type LootRushRules,
+  type LootRushEdit,
+  type LootRushConfig,
+  LootRushEditSchema,
   type BingoBoardInput,
   type EventAwardInput,
   type EventChannelConfigInput,
@@ -1043,12 +1046,29 @@ export async function fetchLootRushConfig(
   groupId: EventGroupId,
   eventId: number,
 ): Promise<
-  { ok: true; config: LootRushRules | null; npcNames: Record<string, string> } | ActionFailure
+  { ok: true; config: LootRushRules | null; npcNames: Record<string, string>; tracking: LootRushConfig["tracking"] } | ActionFailure
 > {
   await assertCanManageEvent(groupId);
   try {
     const res = await api.lootRushConfig(eventId);
-    return { ok: true, config: res.config, npcNames: res.npc_names };
+    return { ok: true, config: res.config, npcNames: res.npc_names, tracking: res.tracking };
+  } catch (err) {
+    const failure = apiFailure(err);
+    if (failure) return failure;
+    throw err;
+  }
+}
+
+export async function editLootRushTracking(
+  groupId: EventGroupId,
+  eventId: number,
+  edit: LootRushEdit,
+): Promise<{ ok: true; result: LootRushConfig } | ActionFailure> {
+  await assertCanManageEvent(groupId);
+  try {
+    const result = await api.editLootRushTracking(eventId, LootRushEditSchema.parse(edit));
+    revalidatePath(eventAdminPath(groupId, eventId));
+    return { ok: true, result };
   } catch (err) {
     const failure = apiFailure(err);
     if (failure) return failure;

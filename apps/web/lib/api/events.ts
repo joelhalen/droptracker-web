@@ -10,6 +10,7 @@ import {
   LootRushDecisionSchema,
   type LootRushDecision,
   type LootRushRules,
+  type LootRushEdit,
   BingoBoardSchema,
   BoardDetailSchema,
   type BoardDetail,
@@ -115,6 +116,12 @@ export const eventsApi = {
   async saveLootRushConfig(eventId: number, config: LootRushRules) {
     return LootRushConfigSchema.parse(
       await apiSend("PUT", `/events/${eventId}/loot-rush/config`, config),
+    );
+  },
+
+  async editLootRushTracking(eventId: number, edit: LootRushEdit) {
+    return LootRushConfigSchema.parse(
+      await apiSend("POST", `/events/${eventId}/loot-rush/tracking`, edit),
     );
   },
 

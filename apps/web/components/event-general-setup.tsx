@@ -455,7 +455,7 @@ export function EventGeneralSetup({
           onChange={(v) => set("allowLiveEdits", v)}
           setting="live-edits"
           label={t("Allow live edits after the event starts")}
-          help={t("Keeps the bingo board editable while the event runs. Tasks and teams are always adjustable mid-event, and scoring changes ask whether to re-score existing progress. Every change is audited.")}
+          help={event.kind === "loot_rush" ? t("Allow organizers to change tracked bosses and the rotation during Loot Rush.") : t("Keeps the bingo board editable while the event runs. Tasks and teams are always adjustable mid-event, and scoring changes ask whether to re-score existing progress. Every change is audited.")}
         />
       </Section>
 

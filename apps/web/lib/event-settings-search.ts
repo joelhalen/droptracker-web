@@ -22,6 +22,7 @@ import { msg } from "@/lib/i18n";
 export const MANAGER_TABS = [
   { key: "general", label: msg("General") },
   { key: "competition", label: msg("Competition") },
+  { key: "loot_rush", label: msg("Loot Rush") },
   { key: "tasks", label: msg("Tasks") },
   { key: "teams", label: msg("Teams") },
   { key: "board", label: msg("Board") },
@@ -58,6 +59,8 @@ export function visibleManagerTabs(ctx: Pick<EventSearchContext, "kind" | "group
   const competition = isCompetitionKind(ctx.kind);
   return MANAGER_TABS.map((t) => t.key).filter(
     (key) =>
+      (key !== "loot_rush" || ctx.kind === "loot_rush") &&
+      !(ctx.kind === "loot_rush" && (key === "tasks" || key === "board")) &&
       !(key === "board" && ctx.kind === "loot_sweep") &&
       !(key === "points" && ctx.groupId == null) &&
       (competition ? !["tasks", "board"].includes(key) : key !== "competition"),
@@ -122,6 +125,7 @@ export const EVENT_SETTINGS: readonly EventSettingDef[] = [
       kind: "tab",
       words: {
         general: "details basics settings setup name dates privacy",
+        loot_rush: "boss bosses rotation schedule tracking loot sources jackpot gp",
         competition: "sotw botw skill boss race metric",
         tasks: "task list items requirements",
         teams: "team roster participants players members sign-ups signups",
