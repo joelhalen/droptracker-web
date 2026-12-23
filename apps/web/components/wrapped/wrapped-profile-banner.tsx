@@ -26,10 +26,10 @@ export async function WrappedProfileBanner({ kind, id }: { kind: "players" | "gr
 
   const href = (kind === "players" ? `/wrapped/${year}/${id}` : `/wrapped/${year}/groups/${id}`) as Route;
   const name = teaser.name ?? "";
-  const title =
-    kind === "players"
-      ? t("{name}'s {year} Wrapped", { name, year })
-      : t("{clan}'s {year} Wrapped", { clan: name, year });
+  // "Realists' 2026 Wrapped", not "Realists's".
+  const title = /s$/i.test(name)
+    ? t("{name}' {year} Wrapped", { name, year })
+    : t("{name}'s {year} Wrapped", { name, year });
   const line = teaser.total_loot
     ? kind === "players"
       ? t("{gp} GP looted this year on The DropTracker.", { gp: formatGp(teaser.total_loot) })
