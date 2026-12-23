@@ -218,10 +218,16 @@ async function buildTaskInput(raw: RawGeneration): Promise<{
 
 /* ----------------------- config name plumbing ----------------------- */
 
-type ItemRef = string | { item_name?: string; name?: string; points?: number };
+type ItemRef =
+  | string
+  | { item_name?: string; name?: string; points?: number; source?: string; match_names?: unknown };
 
 const refName = (i: ItemRef): string =>
   typeof i === "string" ? i : (i.item_name ?? i.name ?? "");
+
+/** A loot_sweep pet entry is matched against the pet taxonomy, not the item
+ * DB, so it is neither resolved nor rewritten as an item. */
+const isPetRef = (i: ItemRef): boolean => typeof i !== "string" && i.source === "pet";
 
 function collectNames(
   type: string,
@@ -237,9 +243,14 @@ function collectNames(
   if (!config) return;
   const addItems = (list: unknown) => {
     if (Array.isArray(list)) {
-      for (const i of list) {
-        const n = refName(i as ItemRef).trim();
+      for (const i of list as ItemRef[]) {
+        if (isPetRef(i)) continue;
+        const n = refName(i).trim();
         if (n) items.add(n);
+        // loot_sweep "also counts as" aliases are real item names too.
+        if (typeof i !== "string" && Array.isArray(i.match_names)) {
+          for (const m of i.match_names) if (typeof m === "string" && m.trim()) items.add(m.trim());
+        }
       }
     }
   };
@@ -258,7 +269,10 @@ function collectNames(
     }
   }
   if (Array.isArray(config.groups)) {
-    for (const g of config.groups as { items?: unknown }[]) addItems(g.items);
+    for (const g of config.groups as { items?: unknown; npcs?: unknown }[]) {
+      addItems(g.items);
+      addNpcs(g.npcs); // loot_sweep groups carry their source NPCs
+    }
   }
   if (Array.isArray(config.paths)) {
     for (const p of config.paths as Record<string, unknown>[]) {
@@ -282,7 +296,20 @@ function rewriteNames(
       ? list.map((i: ItemRef) =>
           typeof i === "string"
             ? item(i)
-            : { ...i, item_name: item(refName(i)), name: undefined },
+            : isPetRef(i)
+              ? i
+              : {
+                  ...i,
+                  item_name: item(refName(i)),
+                  name: undefined,
+                  ...(Array.isArray(i.match_names)
+                    ? {
+                        match_names: i.match_names.map((m) =>
+                          typeof m === "string" ? item(m) : m,
+                        ),
+                      }
+                    : {}),
+                },
         )
       : list;
   const mapNpcs = (list: unknown): unknown =>
@@ -301,6 +328,7 @@ function rewriteNames(
     out.groups = (out.groups as Record<string, unknown>[]).map((g) => ({
       ...g,
       items: mapItems(g.items),
+      ...(g.npcs ? { npcs: mapNpcs(g.npcs) } : {}),
     }));
   }
   if (Array.isArray(out.paths)) {
