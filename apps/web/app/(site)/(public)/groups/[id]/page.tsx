@@ -8,6 +8,7 @@ import { loadGroupPageContext } from "@/lib/page-layout/load";
 import { EntityDisambiguation } from "@/components/entity-disambiguation";
 import { GroupPageView } from "@/components/page-layout/group-page-view";
 import { getT } from "@/lib/i18n/server";
+import { WrappedProfileBanner } from "@/components/wrapped/wrapped-profile-banner";
 
 export const revalidate = 30;
 
@@ -44,5 +45,10 @@ export default async function GroupPage({ params }: { params: Params }) {
     api.groupPageLayout(group.id).catch(() => null),
     loadGroupPageContext(group),
   ]);
-  return <GroupPageView layout={layout ?? defaultGroupLayout()} ctx={ctx} />;
+  return (
+    <>
+      <WrappedProfileBanner kind="groups" id={group.id} />
+      <GroupPageView layout={layout ?? defaultGroupLayout()} ctx={ctx} />
+    </>
+  );
 }

@@ -10,10 +10,33 @@ import {
   type WrappedMedia,
   type WrappedMediaKind,
 } from "../wrapped";
+import { z } from "zod";
 import { ApiError, apiGet, apiSend } from "./_client";
 import { DesignStateSchema, DesignSaveSchema, type DesignState, type DesignSave, type WrappedDesign } from "../wrapped-design";
 
+export const WrappedTeaserSchema = z.object({
+  exists: z.boolean(),
+  year: z.number().nullish(),
+  name: z.string().nullish(),
+  total_loot: z.number().nullish(),
+  persona: z.string().nullish(),
+  gif_url: z.string().nullish(),
+});
+export type WrappedTeaser = z.infer<typeof WrappedTeaserSchema>;
+
 export const wrappedApi = {
+  /** Does this player or clan have a stored story, and a line from it? Never
+   *  builds one (a profile view must not start a story compute). Public and
+   *  cached; null on any failure so a profile never breaks over it. */
+  async wrappedTeaser(year: number, kind: "players" | "groups", id: number): Promise<WrappedTeaser | null> {
+    try {
+      const t = WrappedTeaserSchema.parse(await apiGet(`/wrapped/${year}/${kind}/${id}/teaser`, { revalidate: 600 }));
+      return t.exists ? t : null;
+    } catch {
+      return null;
+    }
+  },
+
   /** May this viewer use the clan designer this year? Open to clan admins
    *  once staff open the designer (`designer`), before the stories go public
    *  (`open`); staff always. Older APIs only send `open`. */

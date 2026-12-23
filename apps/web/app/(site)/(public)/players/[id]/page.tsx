@@ -8,6 +8,7 @@ import { loadPlayerPageContext } from "@/lib/page-layout/load";
 import { EntityDisambiguation } from "@/components/entity-disambiguation";
 import { PlayerPageView } from "@/components/page-layout/player-page-view";
 import { getT } from "@/lib/i18n/server";
+import { WrappedProfileBanner } from "@/components/wrapped/wrapped-profile-banner";
 
 export const revalidate = 30;
 
@@ -78,6 +79,7 @@ export default async function PlayerPage({ params }: { params: Params }) {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <WrappedProfileBanner kind="players" id={playerId} />
       <PlayerPageView layout={chosen?.layout ?? defaultPlayerLayout()} ctx={ctx} />
     </>
   );
