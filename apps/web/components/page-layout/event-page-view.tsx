@@ -58,6 +58,15 @@ function formatDate(ts: number | null): string | null {
   return new Date(ts * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 }
 
+/** Date plus the GMT time, when the event doesn't start or end on a midnight
+ * ("15 Jan 2027, 18:00 GMT"). Kick-off times are the whole point of a header. */
+function formatDateTime(ts: number | null): string | null {
+  const date = formatDate(ts);
+  if (!date || !ts || ts % 86400 === 0) return date;
+  const time = new Date(ts * 1000).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "UTC" });
+  return `${date}, ${time} GMT`;
+}
+
 function fmtScore(n: number): string {
   return Number.isInteger(n) ? n.toLocaleString("en-US") : n.toFixed(2);
 }
@@ -102,8 +111,8 @@ function EventHero({
   t: Translator;
 }) {
   const { event } = ctx;
-  const start = formatDate(event.starts_at);
-  const end = formatDate(event.ends_at);
+  const start = formatDateTime(event.starts_at);
+  const end = formatDateTime(event.ends_at);
   const body = (
     <div className={`flex w-full flex-col gap-3 ${ALIGN_TEXT[block.align]}`}>
       <div className={`flex flex-wrap items-center gap-2 ${ALIGN_FLEX[block.align]}`}>
@@ -255,7 +264,7 @@ function TeamStandings({
   const points = !unscored && eventUsesPoints(event);
   const ranked = rankedTeams(event).slice(0, block.limit);
   const top = Math.max(1, ...ranked.map((team) => team.score));
-  const start = formatDate(event.starts_at);
+  const start = formatDateTime(event.starts_at);
   return (
     <ol className="space-y-2">
       {unscored && start && (
