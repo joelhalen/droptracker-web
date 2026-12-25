@@ -49,6 +49,7 @@
   <p id="about"></p>
   <p>Drag to orbit. Scroll or pinch to zoom. Right-drag or shift-drag to pan. Space plays and pauses.</p>
   <details><summary>Credits</summary><pre>Rendering code and demo clips from HC Kill Cam (github.com/Dextiz/hcw-killcam).
+Destination arrow from Improved Tile Indicators (github.com/LeikvollE/tileindicators), Copyright (c) 2021, LeikvollE, under the same license.
 
 BSD 2-Clause License
 
@@ -443,16 +444,19 @@ function label_(text, color, x, y, left) {
   o.drawImage(c, Math.round(left ? x : x - c.width / 2), Math.round(y - font.up));
 }
 
+// From Improved Tile Indicators; see the credits.
+const arrow = new Image(); arrow.src = 'data:image/png;base64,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';
+
 /** Rows of kind, colour, fill, width, text, count and that many numbers: over the world, under the interface. */
 function markers(port) {
   shapes = [];
   if (!marked) return;
   const f = api.shapes(), k = port[2] / canvas.width / 16;
-  for (let i = 0; i < f.length; i += 6 + f[i + 5]) shapes.push({ kind: f[i], color: f[i + 1], fill: f[i + 2], wide: f[i + 3] / 100, text: labels[f[i + 4]], at: f.slice(i + 6, i + 6 + f[i + 5]) });
+  for (let i = 0; i < f.length; i += 6 + f[i + 5]) shapes.push({ kind: f[i], color: f[i + 1], fill: f[i + 2], wide: f[i + 3] / 100, text: labels[f[i + 4]], part: f[i + 4], at: f.slice(i + 6, i + 6 + f[i + 5]) });
   o.save();
   o.beginPath(); o.rect(...port); o.clip();
   o.lineJoin = 'miter';
-  for (const { kind, color, fill, wide, text, at } of shapes) {
+  for (const { kind, color, fill, wide, text, part, at } of shapes) {
     if (kind === 0) {
       o.beginPath();
       for (let i = 0; i < at.length; i += 2) o.lineTo(port[0] + at[i] * k, port[1] + at[i + 1] * k);
@@ -460,6 +464,24 @@ function markers(port) {
       o.fillStyle = css(fill); o.fill();
       if (wide) { o.lineWidth = wide; o.strokeStyle = css(color); o.stroke(); }
     } else if (kind === 1) label_(text, color, port[0] + at[0] * k, port[1] + at[1] * k);
+    else if (kind === 4) {
+      const p = [0, 1, 2, 3].map(i => [port[0] + at[2 * i] * k, port[1] + at[2 * i + 1] * k]);
+      o.lineWidth = wide; o.strokeStyle = css(color); o.lineCap = 'square';
+      if (wide) p.forEach(([x, y], i) => {
+        for (const [u, v] of [p[i + 1 & 3], p[i + 3 & 3]]) { o.beginPath(); o.moveTo(x, y); o.lineTo(x + (u - x) / part, y + (v - y) / part); o.stroke(); }
+      });
+      o.lineCap = 'butt';
+      o.beginPath(); for (const v of p) o.lineTo(...v);
+      o.closePath(); o.fillStyle = css(fill); o.fill();
+    } else if (kind === 5 && arrow.complete) o.drawImage(arrow, port[0] + at[0] * k - 21 * wide, port[1] + at[1] * k - 16, 42 * wide, 32 * wide);
+  }
+  // Whoever the player had in front of the markers.
+  const cut = api.cut();
+  if (cut.length) {
+    const d = image32(cut[2], cut[3]), j = 16 * k;
+    for (let i = 0; i < d.px.length; i++) if (cut[4 + (i >> 5)] >> (i & 31) & 1) d.px[i] = 0xff000000;
+    o.globalCompositeOperation = 'destination-out';
+    o.drawImage(canvasOf(d), port[0] + cut[0] * j, port[1] + cut[1] * j, cut[2] * j, cut[3] * j);
   }
   o.restore();
 }
