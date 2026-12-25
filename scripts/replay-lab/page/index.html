@@ -116,7 +116,7 @@ function setOwn(on) {
 function readPlayer() {
   hasView = api.own(true);
   clicks = table(api.clicks(), 4); sounds = table(api.sounds(), 3);
-  buffers.clear();
+  buffers.clear(); quiet(); speech.clear();
   crosses = [];
   const flat = api.crosses();
   for (let i = 0; i < flat.length;) {
@@ -129,10 +129,294 @@ function readPlayer() {
     }
     crosses.push({ c, x, y }); i += w * h;
   }
-  $('sound').hidden = !sounds.length;
-  $('about').textContent = hasView ? 'This clip has the player\'s own camera, mouse, clicks' + (sounds.length ? ' and sounds' : '')
-    + '. The inventory, chat and other panels are not recorded.' : 'This clip has no recorded camera or mouse.';
+  readScreen();
+  $('sound').hidden = !sounds.length && !loops.length;
+  $('about').textContent = !hasView ? 'This clip has no recorded camera or mouse.'
+    : screens.length ? "This clip has the player's own camera, mouse and screen. Music, RuneLite overlays and other players' messages are not in it."
+    : "This clip has the player's own camera and mouse. It was made before the test build recorded the inventory, chat and other panels.";
   setOwn(true);
+}
+
+// ---- the game's own interface ----
+const ITEM = 1 << 24, DOT = 1 << 25, MARK = 1 << 26, WORD = { lt: '<', gt: '>', nbsp: ' ', br: '\n' };
+let parts = [], texts = [], screens = [], says = [], dots = [], maps = [], icons = [], loops = [], sprites = new Map(), fonts = new Map();
+let listed = [], shown = -1, layers = [];
+
+function tables(kind) { const all = []; for (let n = 0, t; (t = api.table(kind, n)).length; n++) all.push(Array.from(t)); return all; }
+const image32 = (w, h) => { const d = new ImageData(w, h); return { d, px: new Uint32Array(d.data.buffer), w, h }; };
+const swap = p => (p & 255) << 16 | p & 0xff00 | p >> 16 & 255;
+function canvasOf(d) { const c = document.createElement('canvas'); c.width = d.w; c.height = d.h; c.getContext('2d').putImageData(d.d, 0, 0); return c; }
+
+function readScreen() {
+  parts = table(api.table(20, 0), 24);
+  const words = api.texts();
+  texts = words.length ? JSON.parse(new TextDecoder().decode(new Uint8Array(words))) : [];
+  screens = []; dots = []; sprites = new Map(); fonts = new Map(); maps = []; loops = [];
+  let f = api.table(22, 0);
+  for (let i = 0; i < f.length; i += 4 + f[i + 3]) screens.push({ at: f[i], head: f[i + 1], tail: f[i + 2], ids: Array.from(f.slice(i + 4, i + 4 + f[i + 3])) });
+  f = api.table(18, 0);
+  for (let i = 0; i < f.length; i += 2 + f[i + 1] * 3) dots.push({ at: f[i], all: table(f.slice(i + 2, i + 2 + f[i + 1] * 3), 3) });
+  f = api.table(14, 0);
+  for (let i = 0; i < f.length; i += 2 + f[i + 1] * 2) loops.push({ id: f[i], all: table(f.slice(i + 2, i + 2 + f[i + 1] * 2), 2) });
+  says = table(api.table(23, 0), 3);
+  icons = table(api.table(13, 0), 4);
+  for (const t of tables(17)) sprites.set(t[0], { w: t[1], h: t[2], x: t[3], y: t[4], fw: t[5], fh: t[6], px: t.slice(7) });
+  for (const t of tables(12)) {
+    const d = image32(t[1], t[1]);
+    for (let i = 0; i < d.px.length; i++) d.px[i] = 0xff000000 | swap(t[i + 2]);
+    maps[t[0]] = canvasOf(d);
+  }
+  for (const t of tables(19)) {
+    const font = { ascent: t[1], glyphs: [] };
+    let i = 3, top = 0, bottom = 0;
+    for (let n = 0; n < t[2]; n++) {
+      const [advance, w, h, x, y] = t.slice(i, i += 5);
+      font.glyphs.push({ advance, w, h, x, y, px: t.slice(i, i += w * h) });
+      if (h) { top = Math.min(top, y); bottom = Math.max(bottom, y + h); }
+    }
+    font.up = font.ascent - top; font.down = bottom - font.ascent;
+    fonts.set(t[0], font);
+  }
+  for (const v of sprites.values()) v.c = null;
+  listed = []; shown = -1; layers = [];
+}
+
+const pictures = v => {
+  if (v && !v.c && v.w && v.h) {
+    const d = image32(v.w, v.h);
+    for (let i = 0; i < v.px.length; i++) { const p = v.px[i]; if (p) d.px[i] = (p >>> 24 || 255) << 24 | swap(p); }
+    v.c = canvasOf(d);
+  }
+  return v;
+};
+
+/** Mixes one pixel into a layer that is itself see-through. */
+function put(to, x, y, clip, color, a) {
+  if (x < clip[0] || y < clip[1] || x >= clip[2] || y >= clip[3] || a <= 0) return;
+  const i = y * to.w + x, old = to.px[i], under = old >>> 24;
+  if (a >= 255 || !under) { to.px[i] = Math.min(255, a) << 24 | swap(color); return; }
+  const all = a + under * (255 - a) / 255, m = (c, o) => (c * a + o * under * (255 - a) / 255) / all & 255;
+  to.px[i] = all << 24 | m(color & 255, old >> 16 & 255) << 16 | m(color >> 8 & 255, old >> 8 & 255) << 8 | m(color >> 16 & 255, old & 255);
+}
+function fill(to, x, y, w, h, clip, color, a) {
+  const l = Math.max(x, clip[0]), t = Math.max(y, clip[1]), r = Math.min(x + w, clip[2]), b = Math.min(y + h, clip[3]);
+  for (let j = t; j < b; j++) for (let i = l; i < r; i++) put(to, i, j, clip, color, a);
+}
+function frame(to, x, y, w, h, clip, color, a) {
+  fill(to, x, y, w, 1, clip, color, a); fill(to, x, y + h - 1, w, 1, clip, color, a);
+  fill(to, x, y + 1, 1, h - 2, clip, color, a); fill(to, x + w - 1, y + 1, 1, h - 2, clip, color, a);
+}
+/** A sprite's box is its full size; the pixels sit somewhere inside. */
+function stamp(to, s, x, y, w, h, clip, a, flags) {
+  const kx = w / s.fw, ky = h / s.fh, plain = w === s.fw && h === s.fh;
+  const sx = flags & 8 ? s.fw - s.x - s.w : s.x, sy = flags & 16 ? s.fh - s.y - s.h : s.y;
+  const l = x + (sx * kx | 0), t = y + (sy * ky | 0), W = plain ? s.w : Math.ceil(s.w * kx), H = plain ? s.h : Math.ceil(s.h * ky);
+  for (let j = Math.max(0, clip[1] - t); j < Math.min(H, clip[3] - t); j++) for (let i = Math.max(0, clip[0] - l); i < Math.min(W, clip[2] - l); i++) {
+    let u = plain ? i : Math.min(s.w - 1, i / kx | 0), v = plain ? j : Math.min(s.h - 1, j / ky | 0);
+    if (flags & 8) u = s.w - 1 - u;
+    if (flags & 16) v = s.h - 1 - v;
+    const p = s.px[v * s.w + u];
+    if (p) put(to, l + i, t + j, clip, p & 0xffffff, (p >>> 24 || 255) * a / 255);
+  }
+}
+
+/** Splits text with the game's tags into lines of glyphs. */
+function lay(text, font, wide, color, shadow) {
+  const lines = [[]];
+  let ink = color, shade = shadow, width = 0, gap = -1, gapWidth = 0;
+  const glyph = c => { const n = c.charCodeAt(0); return font.glyphs[n === 160 ? 32 : n > 255 ? 63 : n]; };
+  const add = (g, w, mark) => {
+    const line = lines[lines.length - 1];
+    if (wide && width + w > wide && gap >= 0) {
+      const rest = line.splice(gap + 1); line.pop();
+      line.width = gapWidth;
+      lines.push(rest);
+      width = rest.reduce((n, r) => n + r.w, 0); gap = -1;
+    }
+    lines[lines.length - 1].push({ g, w, ink, shade, mark }); width += w;
+    lines[lines.length - 1].width = width;
+  };
+  for (const [bit] of text.replaceAll('\u2026', '...').matchAll(/<[^<>]*>|[^]/g)) {
+    let c = bit;
+    if (bit.length > 1) {
+      const [, tag, value] = bit.match(/^<([^=]*)=?(.*)>$/);
+      if (tag === 'col') ink = parseInt(value, 16) || 0;
+      else if (tag === '/col') ink = color;
+      else if (tag === 'shad') shade = value ? parseInt(value, 16) || 0 : 0;
+      else if (tag === '/shad') shade = shadow;
+      else if (tag === 'img') { const m = sprites.get(MARK + +value); if (m) add(null, m.fw, m); }
+      if (!(c = WORD[tag])) continue;
+    }
+    if (c === '\n') { lines.push([]); width = 0; gap = -1; continue; }
+    const g = glyph(c);
+    if (!g) continue;
+    add(g, g.advance);
+    if (c === ' ') { gap = lines[lines.length - 1].length - 1; gapWidth = width - g.advance; }
+  }
+  return lines;
+}
+/** One line, its baseline at y. */
+function write(to, line, font, x, y, clip, a) {
+  for (const { g, w, ink, shade, mark } of line) {
+    if (mark) stamp(to, mark, x, y - font.ascent + (font.ascent - mark.fh >> 1), mark.fw, mark.fh, clip, a, 0);
+    else for (let i = 0; i < g.px.length; i++) if (g.px[i]) {
+      const px = x + g.x + i % g.w, py = y - font.ascent + g.y + (i / g.w | 0);
+      if (shade >= 0) put(to, px + 1, py + 1, clip, shade, a);
+    }
+    x += w;
+  }
+  x -= line.reduce((n, r) => n + r.w, 0);
+  for (const { g, w, ink } of line) {
+    if (g) for (let i = 0; i < g.px.length; i++) if (g.px[i]) put(to, x + g.x + i % g.w, y - font.ascent + g.y + (i / g.w | 0), clip, ink, a);
+    x += w;
+  }
+}
+const amount = n => n < 1e5 ? [String(n), 0xffff00] : n < 1e7 ? [(n / 1e3 | 0) + 'K', 0xffffff] : [(n / 1e6 | 0) + 'M', 0x00ff80];
+
+function paint(to, v, words) {
+  const [type, x, y, w, h] = v, clip = [Math.max(0, v[5]), Math.max(0, v[6]), Math.min(to.w, v[7]), Math.min(to.h, v[8])], a = 255 - (v[14] & 255), flags = v[15];
+  if (type === 3) (flags & 1 ? fill : frame)(to, x, y, w, h, clip, v[13], a);
+  else if (type === 9) {
+    const n = Math.max(Math.abs(w), Math.abs(h), 1), thick = Math.max(1, v[19]);
+    for (let i = 0; i <= n; i++) fill(to, Math.round(x + w * i / n), Math.round(y + h * i / n), w > h ? 1 : thick, w > h ? thick : 1, clip, v[13], a);
+  } else if (type === 5) {
+    const s = sprites.get(v[9]);
+    if (s?.w) {
+      if (flags & 2) for (let j = y; j < y + h; j += s.fh) for (let i = x; i < x + w; i += s.fw)
+        stamp(to, s, i, j, s.fw, s.fh, [clip[0], clip[1], Math.min(clip[2], x + w), Math.min(clip[3], y + h)], a, flags);
+      else stamp(to, s, x, y, w, h, clip, a, flags);
+    }
+    const font = fonts.get(494);
+    if (v[10] >= 0 && v[12] === 1 && font) {
+      const [t, color] = amount(v[11]);
+      write(to, lay(t, font, 0, color, 0)[0], font, x, y + 9, clip, a);
+    }
+  } else if (type === 4 && words) {
+    const font = fonts.get(v[16]) ?? fonts.get(495);
+    if (!font) return;
+    const step = v[19] || font.ascent, tall = font.up + font.down, one = h < step + tall && h < step * 2;
+    let lines = lay(words, font, one ? 0 : w, v[13], flags & 4 ? 0 : -1);
+    const spare = h - tall - step * (lines.length - 1);
+    let top = y + font.up + (v[18] === 1 ? spare / 2 | 0 : v[18] === 2 ? spare : 0);
+    for (const line of lines) {
+      const over = w - (line.width || 0);
+      write(to, line, font, x + (v[17] === 1 ? over / 2 | 0 : v[17] === 2 ? over : 0), top, clip, a);
+      top += step;
+    }
+  } else if (type === 21 && words && fonts.has(496)) write(to, lay(words, fonts.get(496), 0, 0xffffff, 0)[0], fonts.get(496), v[1] + 4, v[2] + 15, clip, 255);
+}
+
+/** The list of parts on screen at a moment. */
+function listAt(now) {
+  if (shown >= 0 && screens[shown].at > now) { shown = -1; listed = []; }
+  let moved = false;
+  while (shown + 1 < screens.length && (screens[shown + 1].at <= now || shown < 0)) {
+    const s = screens[++shown];
+    listed = [...listed.slice(0, s.head), ...s.ids, ...listed.slice(listed.length - s.tail)];
+    moved = true;
+  }
+  return moved;
+}
+
+/** Repaints only the layers that changed. What moves with the camera sits between them. */
+function interface_(now, w, h, port) {
+  if (!listAt(now) && layers.length && layers.w === w && layers.h === h) return;
+  const next = [];
+  let run = [];
+  const close = () => { if (run.length) next.push({ ids: run, key: run.join() }); run = []; };
+  for (const id of listed) {
+    const v = parts[id];
+    if (!v) continue;
+    if (v[21] === 1338 || v[21] === 1339 || v[0] === 20) { close(); next.push({ live: v, words: texts[id] }); } else run.push(id);
+  }
+  close();
+  const old = layers.w === w && layers.h === h ? layers : [];
+  for (const layer of next) {
+    if (layer.live) continue;
+    const same = old.find(l => l.key === layer.key);
+    if (same) { layer.c = same.c; continue; }
+    // Only as large as what it holds.
+    let l = w, t = h, r = 0, b = 0;
+    const own = layer.ids.map(id => { const v = parts[id].slice(); if (v[0] === 21) { v[1] = port[0]; v[2] = port[1]; v[5] = v[6] = 0; v[7] = w; v[8] = h; v[3] = w - port[0]; v[4] = 20; } return [v, texts[id]]; });
+    for (const [v] of own) { const loose = v[0] === 4 || v[0] === 9; l = Math.min(l, loose ? v[5] : Math.max(v[1], v[5])); t = Math.min(t, loose ? v[6] : Math.max(v[2], v[6])); r = Math.max(r, loose ? v[7] : Math.min(v[1] + v[3], v[7])); b = Math.max(b, loose ? v[8] : Math.min(v[2] + v[4], v[8])); }
+    l = Math.max(0, l); t = Math.max(0, t); r = Math.min(w, r); b = Math.min(h, b);
+    if (r <= l || b <= t) continue;
+    const to = image32(r - l, b - t);
+    for (const [v, words] of own) { v[1] -= l; v[2] -= t; v[5] -= l; v[7] -= l; v[6] -= t; v[8] -= t; paint(to, v, words); }
+    layer.c = canvasOf(to); layer.x = l; layer.y = t;
+  }
+  for (const layer of next) if (layer.key && layer.c && layer.x === undefined) { const same = old.find(l => l.key === layer.key); layer.x = same.x; layer.y = same.y; }
+  layers = next; layers.w = w; layers.h = h;
+}
+
+function circle(v, draw) {
+  const [, x, y, w, h] = v;
+  o.save();
+  o.beginPath(); o.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, 7); o.clip();
+  o.translate(x + w / 2, y + h / 2);
+  draw(w, h);
+  o.restore();
+}
+
+function minimap(v, zoom, yaw) {
+  const [scene, west, south, px, py] = api.places(), map = maps[scene];
+  circle(v, (w, h) => {
+    o.fillStyle = '#000'; o.fillRect(-w, -h, 2 * w, 2 * h);
+    if (!map) return;
+    const k = zoom / 4, turn = yaw / 8192 * Math.PI, sin = Math.sin(turn), cos = Math.cos(turn), n = map.height;
+    o.save();
+    o.rotate(turn); o.scale(k, k);
+    o.drawImage(map, -px / 32, py / 32 - n);
+    o.restore();
+    const spot = (x, y, id, wide) => {
+      const s = pictures(sprites.get(id));
+      if (!s?.c) return;
+      const dx = (x - west * 128 - px) / 32 * k, dy = (py - (y - south * 128)) / 32 * k;
+      o.drawImage(s.c, Math.round(dx * cos - dy * sin - (wide ? s.w : s.fw) / 2 + (wide ? 0 : s.x)), Math.round(dx * sin + dy * cos - (wide ? s.h : s.fh) / 2 + (wide ? 0 : s.y)));
+    };
+    for (const [s, x, y, id] of icons) if (s === scene) spot(x * 128 + 64, y * 128 + 64, id, true);
+    let now = null;
+    for (const d of dots) { if (d.at > time) break; now = d; }
+    for (const [kind, x, y] of now?.all ?? []) spot(x, y, DOT + kind);
+    o.fillStyle = '#fff'; o.fillRect(-1, -1, 3, 3);
+  });
+}
+
+function compass(v, yaw) {
+  const s = pictures(sprites.get(169));
+  if (s?.c) circle(v, () => { o.rotate(yaw / 8192 * Math.PI); o.drawImage(s.c, s.x - s.fw / 2, s.y - s.fh / 2); });
+}
+
+function menuBox(v, words, mx, my) {
+  const [, x, y, w, h] = v, font = fonts.get(496);
+  if (!font || w < 4 || h < 4) return;
+  const to = image32(w, h), all = [0, 0, w, h];
+  fill(to, 0, 0, w, h, all, 0x5d5447, 255); fill(to, 1, 1, w - 2, 16, all, 0, 255); frame(to, 1, 18, w - 2, h - 19, all, 0, 255);
+  write(to, lay('Choose Option', font, 0, 0x5d5447, -1)[0], font, 3, 14, all, 255);
+  (words || '').split('\n').forEach((line, i) => {
+    const at = 31 + 15 * i, over_ = mx > x && mx < x + w && my > y + at - 13 && my < y + at + 3;
+    write(to, lay(line, font, 0, over_ ? 0xffff00 : 0xffffff, 0)[0], font, 3, at, all, 255);
+  });
+  o.drawImage(canvasOf(to), x, y);
+}
+
+const speech = new Map();
+function speak(port, scale) {
+  const font = fonts.get(496);
+  if (!says.length || !font) return;
+  const heads = table(api.places().slice(5), 3), now = new Map();
+  for (const [at, who, id] of says) if (at <= time && time - at < 3000) now.set(who, id);
+  for (const [who, id] of now) {
+    const head = heads.find(p => p[0] === who), words = texts[id];
+    if (!head || !words) continue;
+    if (!speech.has(words)) {
+      const line = lay(words, font, 0, 0xffff00, 0)[0], to = image32((line.width || 0) + 2, font.up + font.down + 2);
+      write(to, line, font, 0, font.up, [0, 0, to.w, to.h], 255);
+      speech.set(words, canvasOf(to));
+    }
+    const c = speech.get(words);
+    o.drawImage(c, Math.round(port[0] + head[1] * scale - c.width / 2), Math.round(port[1] + head[2] * scale - c.height - 6));
+  }
 }
 
 /** Fits the picture into the player's game window, and draws the mouse over it. */
@@ -150,14 +434,25 @@ function overlay() {
   o.setTransform(1, 0, 0, 1, 0, 0);
   o.clearRect(0, 0, W, H);
   if (!own) return;
-  const k = W / w, [mx, my, button, keys] = s.slice(6);
+  const k = W / w, [mx, my, button, keys, zoom, yaw] = s.slice(6);
   o.setTransform(k, 0, 0, k, 0, 0);
-  o.imageSmoothingEnabled = false;
+  // Whole steps keep the game's pixels square; anything else reads better smoothed.
+  o.imageSmoothingEnabled = k % 1 !== 0;
   // As in the game: one mark at a time, four frames of 100 ms.
   let hit = null;
   for (const c of clicks) if (c[0] <= time && time - c[0] < 400) hit = c;
   const mark = hit && crosses[(hit[3] - 1) * 4 + ((time - hit[0]) / 100 | 0)];
   if (mark?.c.width) o.drawImage(mark.c, hit[1] - 8 + mark.x, hit[2] - 8 + mark.y);
+  speak(port, port[2] / canvas.width);
+  if (screens.length) {
+    interface_(time, w, h, port);
+    for (const layer of layers) {
+      if (layer.c) o.drawImage(layer.c, layer.x, layer.y);
+      else if (layer.live?.[21] === 1338) minimap(layer.live, zoom / 100, yaw);
+      else if (layer.live?.[21] === 1339) compass(layer.live, yaw);
+      else if (layer.live) menuBox(layer.live, layer.words, mx, my);
+    }
+  }
   // The pointer keeps a readable size when a large game window is shown small.
   const z = Math.max(1, .8 * dpr / k);
   if (mx >= 0) {
@@ -201,6 +496,26 @@ function hear(from, to) {
     source.connect(gain).connect(audio.destination); source.start();
   }
 }
+/** Fountains, fires and machines: always running, louder up close. */
+const running = new Map();
+function ambience() {
+  const on = soundOn && playing && ready;
+  for (const loop of loops) {
+    let volume = 0;
+    if (on) for (const [at, v] of loop.all) { if (at > time) break; volume = v; }
+    let r = running.get(loop.id);
+    if (!r && volume) {
+      const b = buffer(loop.id);
+      if (!b) continue;
+      r = { source: audio.createBufferSource(), gain: audio.createGain() };
+      r.source.buffer = b; r.source.loop = true; r.gain.gain.value = 0;
+      r.source.connect(r.gain).connect(audio.destination); r.source.start();
+      running.set(loop.id, r);
+    }
+    if (r && r.volume !== volume) { r.volume = volume; r.gain.gain.setTargetAtTime(volume / 127 * .6, audio.currentTime, .1); }
+  }
+}
+function quiet() { for (const r of running.values()) r.source.stop(); running.clear(); }
 $('sound').onclick = async () => {
   soundOn = !soundOn;
   audio ??= new AudioContext();
@@ -273,6 +588,7 @@ function draw() {
 function loop(now) {
   if (ready) {
     if (playing) { const was = time; time += Math.min(250, now - last) * $('speed').value; hear(was, time); if (time > duration) time = start; $('seek').value = time; }
+    ambience();
     if (playing || dirty) {
       dirty = false;
       try { draw(); } catch (e) { ready = false; say('The renderer stopped. ' + e.message); console.error(e); }
