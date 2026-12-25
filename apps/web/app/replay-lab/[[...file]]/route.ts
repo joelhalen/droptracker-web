@@ -46,9 +46,6 @@ export async function GET(_req: Request, { params }: { params: Promise<{ file?: 
         "Content-Type": file.type,
         "Content-Length": String(size),
         "X-Content-Type-Options": "nosniff",
-        ...(file.type === "application/zip"
-          ? { "Content-Disposition": 'attachment; filename="droptracker-replay-test.zip"' }
-          : {}),
       },
     });
   } catch {

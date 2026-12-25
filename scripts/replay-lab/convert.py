@@ -5,6 +5,7 @@ Run by replay-lab-convert.path whenever inbox/ has something in it. The work
 happens on the dev box (~/replay-lab there); this only moves files. Every clip
 leaves the inbox, converted or marked as failed, or the path unit would spin.
 """
+import gzip
 import json
 import os
 import re
@@ -44,6 +45,16 @@ def convert(clip_id, source):
         dev(f"rm -f replay-lab/in/{clip_id}.*")
 
 
+def player(source):
+    """Whose clip it is. The plugin writes the name first, so the start is enough."""
+    try:
+        with gzip.open(source) as f:
+            found = re.search(rb'"name":("(?:[^"\\]|\\.){1,40}")', f.read(300))
+        return json.loads(found.group(1)).replace("\u00a0", " ") if found else None
+    except (OSError, EOFError, ValueError):
+        return None
+
+
 def write(path, data):
     part = path.with_name(path.name + ".part")
     part.write_bytes(data)
@@ -64,7 +75,7 @@ def main():
         if not ID.fullmatch(clip_id):
             source.unlink()
             continue
-        meta = {}
+        meta = {"name": player(source)}
         for attempt in range(3):
             try:
                 meta["from"], bundle = convert(clip_id, source)

@@ -23,7 +23,6 @@ const FILES: Readonly<Record<string, { name: string; type: string }>> = {
   doom: { name: "doom.bundle.gz", type: "application/gzip" },
   gauntlet: { name: "gauntlet.bundle.gz", type: "application/gzip" },
   obor: { name: "obor.bundle.gz", type: "application/gzip" },
-  client: { name: "client.zip", type: "application/zip" },
 };
 
 const CLIP_ID = /^\d{14}-[0-9a-f]{8}$/;
