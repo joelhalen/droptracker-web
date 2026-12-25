@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Replay lab</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #12100d; color: #d8d0c0; font: 15px/1.45 system-ui, sans-serif; }
+  main { max-width: 1062px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 20px; margin: 0 0 12px; color: #ffb83f; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
+  button, select { font: inherit; color: inherit; background: #2a251d; border: 1px solid #4a4233; border-radius: 6px; padding: 7px 12px; min-height: 40px; }
+  button:hover, select:hover { border-color: #ffb83f; }
+  :focus-visible { outline: 2px solid #ffb83f; outline-offset: 2px; }
+  #stage { position: relative; background: #000; aspect-ratio: 708 / 408; border-radius: 6px; overflow: hidden; }
+  canvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; image-rendering: pixelated; }
+  canvas:active { cursor: grabbing; }
+  #msg { position: absolute; inset: 0; display: grid; place-items: center; background: #000a; padding: 16px; text-align: center; }
+  #msg[hidden] { display: none; }
+  #seek { flex: 1 1 200px; min-height: 40px; accent-color: #ffb83f; }
+  #info { font-variant-numeric: tabular-nums; color: #a39a88; }
+  a { color: #ffb83f; }
+  p, details { color: #a39a88; } pre { white-space: pre-wrap; font-size: 12px; }
+</style>
+<main>
+  <h1>Replay lab</h1>
+  <div class="bar">
+    <label>Clip <select id="clip">
+      <optgroup label="Your clips" id="mine" hidden></optgroup>
+      <optgroup label="Demos"><option value="doom">Doom</option><option value="gauntlet">Corrupted Gauntlet</option><option value="obor">Obor</option></optgroup>
+    </select></label>
+    <button id="reset">Recorded camera</button>
+    <span id="info"></span>
+  </div>
+  <p id="news" role="status">Looking for your clips…</p>
+  <div id="stage"><canvas id="c" width="708" height="408" aria-label="3D replay"></canvas><div id="msg" role="status">Loading…</div></div>
+  <div class="bar">
+    <button id="play">Pause</button>
+    <input id="seek" type="range" min="0" value="0" aria-label="Position in the replay">
+    <label>Speed <select id="speed"><option value="0.25">0.25x</option><option value="0.5">0.5x</option><option value="1" selected>1x</option><option value="2">2x</option></select></label>
+  </div>
+  <p><a href="/replay-lab/client" download>Download the test client</a>, then press "Clip that" in the DropTracker panel's Extras tab. The clip shows up here by itself.</p>
+  <p>Drag to orbit. Scroll or pinch to zoom. Right-drag or shift-drag to pan. Space plays and pauses.</p>
+  <details><summary>Credits</summary><pre>Rendering code and demo clips from HC Kill Cam (github.com/Dextiz/hcw-killcam).
+
+BSD 2-Clause License
+
+Copyright (c) 2026, SANDR
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS &quot;AS IS&quot;
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE
+LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+POSSIBILITY OF SUCH DAMAGE.
+</pre></details>
+</main>
+<script type="module">
+const $ = id => document.getElementById(id);
+const base = '/replay-lab/', canvas = $('c'), g = canvas.getContext('2d');
+const image = g.createImageData(708, 408), px = new Uint32Array(image.data.buffer);
+const ORBIT = 111, ZOOM = 122, PAN = 109, RESET = 114;
+let api, engine, duration = 0, start = 0, time = 0, playing = true, last = 0, dirty = true, ready = false, turn = 0, ms = 0;
+
+function say(text) { $('msg').textContent = text; $('msg').hidden = !text; }
+
+async function boot() {
+  if (!new URLSearchParams(location.search).has('js')) {
+    try {
+      const runtime = await import(base + 'runtime');
+      api = (await runtime.load(base + 'wasm')).exports;
+      engine = 'WebAssembly';
+      return;
+    } catch (e) { console.warn('WebAssembly unavailable, using JavaScript', e); }
+  }
+  api = await import(base + 'viewer');
+  engine = 'JavaScript';
+}
+
+const clips = new Map();
+const mine_from = name => clips.get(name.replace('clip/', ''))?.from ?? 0;
+const when = id => new Date(id.replace(/^(....)(..)(..)(..)(..)(..).*/, '$1-$2-$3T$4:$5:$6Z')).toLocaleString([], { dateStyle: 'medium', timeStyle: 'medium' });
+
+/** Keeps the list current. Opens a clip that finished while you were here. */
+async function refresh(first) {
+  let list;
+  try {
+    const r = await fetch(base + 'clips');
+    if (!r.ok) throw new Error(r.status);
+    list = await r.json();
+  } catch (e) { $('news').textContent = 'Could not check for clips (' + e.message + '). Trying again.'; return; }
+  const before = new Set(clips.keys());
+  const fresh = list.filter(c => !c.waiting && !before.has(c.id));
+  for (const c of fresh) clips.set(c.id, c);
+  const good = [...clips.values()].filter(c => !c.error).sort((a, b) => b.id < a.id ? -1 : 1);
+  if (fresh.length) {
+    const chosen = $('clip').value;
+    $('mine').replaceChildren(...good.map(c => new Option(when(c.id), 'clip/' + c.id)));
+    $('mine').hidden = !good.length;
+    $('clip').value = chosen;
+  }
+  const waiting = list.filter(c => c.waiting).length, bad = list[0]?.error;
+  $('news').textContent = waiting ? 'Building ' + (waiting > 1 ? waiting + ' clips' : 'a clip') + '…'
+    : bad ? 'The latest clip could not be built: ' + bad
+    : good.length ? good.length + (good.length > 1 ? ' clips' : ' clip') + '. Newest: ' + when(good[0].id) + '.' : 'No clips of yours yet.';
+  const next = fresh.find(c => !c.error);
+  if (next) { $('clip').value = 'clip/' + next.id; if (!first) await open($('clip').value); }
+}
+
+async function open(name) {
+  const mine = ++turn;
+  ready = false;
+  say('Loading…');
+  try {
+    const r = await fetch(base + name);
+    if (!r.ok) throw new Error('The clip did not download (' + r.status + ').');
+    const data = new Int8Array(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+    if (mine !== turn) return;
+    duration = api.load(data);
+    $('seek').max = duration;
+    // A clip made soon after logging in or teleporting has no first seconds.
+    start = mine_from(name); $('seek').min = start;
+    time = start; $('seek').value = time; ready = dirty = true;
+    say('');
+  } catch (e) { if (mine === turn) say('Could not open this clip. ' + e.message); console.error(e); }
+}
+
+function draw() {
+  const a = performance.now(), f = api.frame(time | 0);
+  for (let i = 0; i < px.length; i++) { const p = f[i]; px[i] = 0xff000000 | (p & 255) << 16 | p & 0xff00 | p >> 16 & 255; }
+  g.putImageData(image, 0, 0);
+  ms = ms ? ms * .9 + (performance.now() - a) * .1 : performance.now() - a;
+}
+
+function loop(now) {
+  if (ready) {
+    if (playing) { time += Math.min(250, now - last) * $('speed').value; if (time > duration) time = start; $('seek').value = time; }
+    if (playing || dirty) {
+      dirty = false;
+      try { draw(); } catch (e) { ready = false; say('The renderer stopped. ' + e.message); console.error(e); }
+      $('info').textContent = ((time - start) / 1000).toFixed(1) + ' / ' + ((duration - start) / 1000).toFixed(1) + ' s, ' + ms.toFixed(0) + ' ms per frame, ' + engine;
+    }
+  }
+  last = now;
+  requestAnimationFrame(loop);
+}
+
+function camera(op, a, b) { if (ready) { api.camera(op, a | 0, b | 0); dirty = true; } }
+function setPlaying(on) { playing = on; $('play').textContent = on ? 'Pause' : 'Play'; }
+
+const held = new Map();
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('pointerdown', e => { held.set(e.pointerId, e); canvas.setPointerCapture(e.pointerId); });
+for (const end of ['pointerup', 'pointercancel']) canvas.addEventListener(end, e => held.delete(e.pointerId));
+canvas.addEventListener('pointermove', e => {
+  const old = held.get(e.pointerId);
+  if (!old) return;
+  const k = 708 / canvas.clientWidth;
+  if (held.size === 2) {
+    const other = [...held.values()].find(p => p.pointerId !== e.pointerId);
+    const from = Math.hypot(old.clientX - other.clientX, old.clientY - other.clientY), to = Math.hypot(e.clientX - other.clientX, e.clientY - other.clientY);
+    if (Math.abs(to - from) < 12) return;
+    camera(ZOOM, to > from ? -1 : 1, 0);
+  } else {
+    const dx = Math.trunc((e.clientX - old.clientX) * k), dy = Math.trunc((e.clientY - old.clientY) * k);
+    if (!dx && !dy) return;
+    camera(e.buttons & 2 || e.shiftKey ? PAN : ORBIT, dx, dy);
+  }
+  held.set(e.pointerId, e);
+});
+canvas.addEventListener('wheel', e => { e.preventDefault(); camera(ZOOM, Math.sign(e.deltaY), 0); }, { passive: false });
+$('reset').onclick = () => camera(RESET, 0, 0);
+$('play').onclick = () => setPlaying(!playing);
+$('seek').oninput = () => { time = +$('seek').value; setPlaying(false); dirty = true; };
+$('clip').onchange = () => open($('clip').value);
+addEventListener('keydown', e => { if (e.code === 'Space' && !/SELECT|BUTTON/.test(e.target.tagName)) { e.preventDefault(); setPlaying(!playing); } });
+
+try { await boot(); requestAnimationFrame(loop); await refresh(true); await open($('clip').value); }
+catch (e) { say('The viewer could not start. ' + e.message); console.error(e); }
+setInterval(() => { if (!document.hidden) refresh(); }, 5000);
+</script>
+</html>

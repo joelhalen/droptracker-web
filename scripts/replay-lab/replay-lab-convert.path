@@ -1,0 +1,8 @@
+[Unit]
+Description=Replay lab: watch for uploaded clips
+
+[Path]
+DirectoryNotEmpty=/var/www/droptracker-replay-lab/inbox
+
+[Install]
+WantedBy=multi-user.target

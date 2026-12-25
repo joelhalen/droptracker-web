@@ -1,0 +1,15 @@
+# Started by replay-lab-convert.path. A private test feature: it only copies
+# files to and from the dev box, and is capped so it can never matter here.
+# Remove everything with: systemctl disable --now replay-lab-convert.path
+[Unit]
+Description=Replay lab: convert uploaded clips on the dev box
+
+[Service]
+Type=oneshot
+User=debian
+ExecStart=/usr/bin/python3 -I /store/droptracker/web/scripts/replay-lab/convert.py
+TimeoutStartSec=30m
+Nice=15
+IOSchedulingClass=idle
+CPUQuota=25%
+MemoryMax=256M
