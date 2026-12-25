@@ -47,7 +47,7 @@
   </div>
   <p>Get the test build from <a href="/bug-testing">the bug testing page</a>, then press "Clip that" in the DropTracker panel's Extras tab. The clip shows up here by itself.</p>
   <p id="about"></p>
-  <p>Drag to orbit. Scroll or pinch to zoom. Right-drag or shift-drag to pan. Space plays and pauses.</p>
+  <p>Drag to orbit, or turn off "Player's view", for your own camera around the player. Scroll or pinch to zoom. Right-drag or shift-drag to pan. Space plays and pauses.</p>
   <details><summary>Credits</summary><pre>Rendering code and demo clips from HC Kill Cam (github.com/Dextiz/hcw-killcam).
 Destination arrow from Improved Tile Indicators (github.com/LeikvollE/tileindicators), Copyright (c) 2021, LeikvollE, under the same license.
 
@@ -152,7 +152,7 @@ function readPlayer() {
 
 // ---- the game's own interface ----
 const ITEM = 1 << 24, DOT = 1 << 25, MARK = 1 << 26, WORD = { lt: '<', gt: '>', nbsp: ' ', br: '\n' };
-let parts = [], texts = [], screens = [], says = [], dots = [], maps = [], icons = [], loops = [], sprites = new Map(), fonts = new Map();
+let holds = [], parts = [], texts = [], screens = [], says = [], dots = [], maps = [], icons = [], loops = [], sprites = new Map(), fonts = new Map();
 let listed = [], shown = -1, layers = [];
 
 function tables(kind) { const all = []; for (let n = 0, t; (t = api.table(kind, n)).length; n++) all.push(Array.from(t)); return all; }
@@ -172,6 +172,8 @@ function readScreen() {
   f = api.table(14, 0);
   for (let i = 0; i < f.length; i += 2 + f[i + 1] * 2) loops.push({ id: f[i], all: table(f.slice(i + 2, i + 2 + f[i + 1] * 2), 2) });
   says = table(api.table(23, 0), 3);
+  // While the next area loaded, the game stood still.
+  holds = table(api.table(34, 0), 2);
   icons = table(api.table(13, 0), 4);
   f = api.table(31, 0); labels = [];
   for (let i = 0; i < f.length; i += 1 + f[i]) labels.push(String.fromCharCode(...f.slice(i + 1, i + 1 + f[i])));
@@ -669,11 +671,17 @@ async function open(name) {
 }
 
 function draw() {
-  const a = performance.now(), f = api.frame(time | 0);
+  const a = performance.now(), real = time;
+  for (const [from, until] of holds) if (time >= from && time < until) time = from;
+  try { paintFrame(); } finally { time = real; }
+  ms = ms ? ms * .9 + (performance.now() - a) * .1 : performance.now() - a;
+}
+
+function paintFrame() {
+  const f = api.frame(time | 0);
   for (let i = 0; i < px.length; i++) { const p = f[i]; px[i] = 0xff000000 | (p & 255) << 16 | p & 0xff00 | p >> 16 & 255; }
   g.putImageData(image, 0, 0);
   overlay();
-  ms = ms ? ms * .9 + (performance.now() - a) * .1 : performance.now() - a;
 }
 
 function loop(now) {
@@ -714,7 +722,7 @@ canvas.addEventListener('pointermove', e => {
   held.set(e.pointerId, e);
 });
 canvas.addEventListener('wheel', e => { e.preventDefault(); camera(ZOOM, Math.sign(e.deltaY), 0); }, { passive: false });
-$('reset').onclick = () => { if (!ready) return; api.camera(RESET, 0, 0); setOwn(true); };
+$('reset').onclick = () => { if (!ready) return; if (own) return setOwn(false); api.camera(RESET, 0, 0); setOwn(true); };
 addEventListener('resize', () => { dirty = true; });
 $('play').onclick = () => setPlaying(!playing);
 $('seek').oninput = () => { time = +$('seek').value; setPlaying(false); dirty = true; };
