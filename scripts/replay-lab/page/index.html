@@ -13,9 +13,12 @@
   button, select { font: inherit; color: inherit; background: #2a251d; border: 1px solid #4a4233; border-radius: 6px; padding: 7px 12px; min-height: 40px; }
   button:hover, select:hover { border-color: #ffb83f; }
   :focus-visible { outline: 2px solid #ffb83f; outline-offset: 2px; }
-  #stage { position: relative; background: #000; aspect-ratio: 708 / 408; border-radius: 6px; overflow: hidden; }
-  canvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; image-rendering: pixelated; }
-  canvas:active { cursor: grabbing; }
+  #stage { position: relative; background: #000; aspect-ratio: 708 / 408; max-height: 86vh; margin: 0 auto; border-radius: 6px; overflow: hidden; }
+  canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }
+  #c { touch-action: none; cursor: grab; }
+  #c:active { cursor: grabbing; }
+  #over { pointer-events: none; }
+  [aria-pressed=true] { border-color: #ffb83f; color: #ffb83f; }
   #msg { position: absolute; inset: 0; display: grid; place-items: center; background: #000a; padding: 16px; text-align: center; }
   #msg[hidden] { display: none; }
   #seek { flex: 1 1 200px; min-height: 40px; accent-color: #ffb83f; }
@@ -30,17 +33,19 @@
       <optgroup label="Clips" id="mine" hidden></optgroup>
       <optgroup label="Demos"><option value="doom">Doom</option><option value="gauntlet">Corrupted Gauntlet</option><option value="obor">Obor</option></optgroup>
     </select></label>
-    <button id="reset">Recorded camera</button>
+    <button id="reset">Reset camera</button>
+    <button id="sound" aria-pressed="false" hidden>Sound off</button>
     <span id="info"></span>
   </div>
   <p id="news" role="status">Looking for clips…</p>
-  <div id="stage"><canvas id="c" width="708" height="408" aria-label="3D replay"></canvas><div id="msg" role="status">Loading…</div></div>
+  <div id="stage"><canvas id="c" width="708" height="408" aria-label="3D replay"></canvas><canvas id="over" aria-hidden="true"></canvas><div id="msg" role="status">Loading…</div></div>
   <div class="bar">
     <button id="play">Pause</button>
     <input id="seek" type="range" min="0" value="0" aria-label="Position in the replay">
     <label>Speed <select id="speed"><option value="0.25">0.25x</option><option value="0.5">0.5x</option><option value="1" selected>1x</option><option value="2">2x</option></select></label>
   </div>
   <p>Get the test build from <a href="/bug-testing">the bug testing page</a>, then press "Clip that" in the DropTracker panel's Extras tab. The clip shows up here by itself.</p>
+  <p id="about"></p>
   <p>Drag to orbit. Scroll or pinch to zoom. Right-drag or shift-drag to pan. Space plays and pauses.</p>
   <details><summary>Credits</summary><pre>Rendering code and demo clips from HC Kill Cam (github.com/Dextiz/hcw-killcam).
 
@@ -74,7 +79,7 @@ POSSIBILITY OF SUCH DAMAGE.
 <script type="module">
 const $ = id => document.getElementById(id);
 const base = '/replay-lab/', canvas = $('c'), g = canvas.getContext('2d');
-const image = g.createImageData(708, 408), px = new Uint32Array(image.data.buffer);
+let image, px;
 const ORBIT = 111, ZOOM = 122, PAN = 109, RESET = 114;
 let api, engine, duration = 0, start = 0, time = 0, playing = true, last = 0, dirty = true, ready = false, turn = 0, ms = 0;
 
@@ -92,6 +97,117 @@ async function boot() {
   api = await import(base + 'viewer');
   engine = 'JavaScript';
 }
+
+// ---- what the player saw and did ----
+const KEYS = ['←', '→', '↑', '↓', 'Shift', 'Ctrl', 'Alt', 'Esc', 'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'F11', 'F12'];
+const over = $('over'), o = over.getContext('2d');
+let hasView = false, own = false, clicks = [], sounds = [], crosses = [], shape = '';
+
+const table = (flat, n) => { const out = []; for (let i = 0; i + n <= flat.length; i += n) out.push(Array.from(flat.slice(i, i + n))); return out; };
+
+function setOwn(on) {
+  own = on && hasView;
+  api.own(own);
+  $('reset').textContent = hasView ? "Player's view" : 'Reset camera';
+  $('reset').setAttribute('aria-pressed', own);
+  dirty = true;
+}
+
+function readPlayer() {
+  hasView = api.own(true);
+  clicks = table(api.clicks(), 4); sounds = table(api.sounds(), 3);
+  buffers.clear();
+  crosses = [];
+  const flat = api.crosses();
+  for (let i = 0; i < flat.length;) {
+    const [w, h, x, y] = flat.slice(i, i += 4), c = document.createElement('canvas');
+    if (w && h) {
+      c.width = w; c.height = h;
+      const d = new ImageData(w, h), to = new Uint32Array(d.data.buffer);
+      for (let j = 0; j < w * h; j++) { const p = flat[i + j]; to[j] = p & 0xffffff ? 0xff000000 | (p & 255) << 16 | p & 0xff00 | p >> 16 & 255 : 0; }
+      c.getContext('2d').putImageData(d, 0, 0);
+    }
+    crosses.push({ c, x, y }); i += w * h;
+  }
+  $('sound').hidden = !sounds.length;
+  $('about').textContent = hasView ? 'This clip has the player\'s own camera, mouse, clicks' + (sounds.length ? ' and sounds' : '')
+    + '. The inventory, chat and other panels are not recorded.' : 'This clip has no recorded camera or mouse.';
+  setOwn(true);
+}
+
+/** Fits the picture into the player's game window, and draws the mouse over it. */
+function overlay() {
+  const s = own ? api.screen(time | 0) : [], w = s[0] || canvas.width, h = s[1] || canvas.height, port = own && s[4] ? s.slice(2, 6) : [0, 0, w, h];
+  const next = [w, h, ...port].join();
+  if (next !== shape) {
+    shape = next;
+    $('stage').style.aspectRatio = w + ' / ' + h;
+    $('stage').style.maxWidth = 'calc(86vh * ' + w / h + ')';
+    Object.assign(canvas.style, { left: port[0] / w * 100 + '%', top: port[1] / h * 100 + '%', width: port[2] / w * 100 + '%', height: port[3] / h * 100 + '%' });
+  }
+  const dpr = devicePixelRatio || 1, W = Math.round(over.clientWidth * dpr), H = Math.round(over.clientHeight * dpr);
+  if (over.width !== W || over.height !== H) { over.width = W; over.height = H; }
+  o.setTransform(1, 0, 0, 1, 0, 0);
+  o.clearRect(0, 0, W, H);
+  if (!own) return;
+  const k = W / w, [mx, my, button, keys] = s.slice(6);
+  o.setTransform(k, 0, 0, k, 0, 0);
+  o.imageSmoothingEnabled = false;
+  // As in the game: one mark at a time, four frames of 100 ms.
+  let hit = null;
+  for (const c of clicks) if (c[0] <= time && time - c[0] < 400) hit = c;
+  const mark = hit && crosses[(hit[3] - 1) * 4 + ((time - hit[0]) / 100 | 0)];
+  if (mark?.c.width) o.drawImage(mark.c, hit[1] - 8 + mark.x, hit[2] - 8 + mark.y);
+  // The pointer keeps a readable size when a large game window is shown small.
+  const z = Math.max(1, .8 * dpr / k);
+  if (mx >= 0) {
+    if (button) { o.beginPath(); o.arc(mx, my, 13 * z, 0, 7); o.lineWidth = 2.5 * z; o.strokeStyle = button === 1 ? '#ffb83f' : '#6fc3ff'; o.stroke(); }
+    o.save(); o.translate(mx, my); o.scale(z, z);
+    o.beginPath();
+    for (const [x, y] of [[0, 0], [0, 16], [3.7, 12.6], [6.2, 18.4], [8.6, 17.4], [6.1, 11.7], [11, 11.4]]) o.lineTo(x, y);
+    o.closePath(); o.fillStyle = '#fff'; o.fill(); o.lineWidth = 1.1; o.strokeStyle = '#000'; o.stroke();
+    o.restore();
+  }
+  let x = 8 * z;
+  o.font = 'bold ' + 13 * z + 'px system-ui, sans-serif'; o.textBaseline = 'middle';
+  KEYS.forEach((name, i) => {
+    if (!(keys >> i & 1)) return;
+    const wide = o.measureText(name).width + 14 * z;
+    o.fillStyle = '#000b'; o.fillRect(x, h - 32 * z, wide, 24 * z);
+    o.fillStyle = '#ffb83f'; o.fillText(name, x + 7 * z, h - 19.5 * z);
+    x += wide + 5 * z;
+  });
+}
+
+let audio = null, soundOn = false;
+const buffers = new Map();
+function buffer(id) {
+  if (!buffers.has(id)) {
+    const raw = api.sound(id), b = raw.length ? audio.createBuffer(1, raw.length, 22050) : null;
+    if (b) { const to = b.getChannelData(0); for (let i = 0; i < raw.length; i++) to[i] = raw[i] / 128; }
+    buffers.set(id, b);
+  }
+  return buffers.get(id);
+}
+/** Starts what sounded between two moments of the replay. */
+function hear(from, to) {
+  if (!soundOn || to <= from || to - from > 1000) return;
+  for (const [at, id, volume] of sounds) {
+    if (at <= from || at > to) continue;
+    const b = buffer(id);
+    if (!b) continue;
+    const source = audio.createBufferSource(), gain = audio.createGain();
+    source.buffer = b; source.playbackRate.value = +$('speed').value; gain.gain.value = volume / 127 * .6;
+    source.connect(gain).connect(audio.destination); source.start();
+  }
+}
+$('sound').onclick = async () => {
+  soundOn = !soundOn;
+  audio ??= new AudioContext();
+  if (soundOn) await audio.resume();
+  $('sound').textContent = soundOn ? 'Sound on' : 'Sound off';
+  $('sound').setAttribute('aria-pressed', soundOn);
+};
 
 const clips = new Map();
 const mine_from = name => clips.get(name.replace('clip/', ''))?.from ?? 0;
@@ -135,6 +251,9 @@ async function open(name) {
     const data = new Int8Array(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
     if (mine !== turn) return;
     duration = api.load(data);
+    canvas.width = api.width(); canvas.height = api.height();
+    image = g.createImageData(canvas.width, canvas.height); px = new Uint32Array(image.data.buffer);
+    readPlayer();
     $('seek').max = duration;
     // A clip made soon after logging in or teleporting has no first seconds.
     start = mine_from(name); $('seek').min = start;
@@ -147,12 +266,13 @@ function draw() {
   const a = performance.now(), f = api.frame(time | 0);
   for (let i = 0; i < px.length; i++) { const p = f[i]; px[i] = 0xff000000 | (p & 255) << 16 | p & 0xff00 | p >> 16 & 255; }
   g.putImageData(image, 0, 0);
+  overlay();
   ms = ms ? ms * .9 + (performance.now() - a) * .1 : performance.now() - a;
 }
 
 function loop(now) {
   if (ready) {
-    if (playing) { time += Math.min(250, now - last) * $('speed').value; if (time > duration) time = start; $('seek').value = time; }
+    if (playing) { const was = time; time += Math.min(250, now - last) * $('speed').value; hear(was, time); if (time > duration) time = start; $('seek').value = time; }
     if (playing || dirty) {
       dirty = false;
       try { draw(); } catch (e) { ready = false; say('The renderer stopped. ' + e.message); console.error(e); }
@@ -163,7 +283,7 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 
-function camera(op, a, b) { if (ready) { api.camera(op, a | 0, b | 0); dirty = true; } }
+function camera(op, a, b) { if (ready) { if (own) setOwn(false); api.camera(op, a | 0, b | 0); dirty = true; } }
 function setPlaying(on) { playing = on; $('play').textContent = on ? 'Pause' : 'Play'; }
 
 const held = new Map();
@@ -173,7 +293,7 @@ for (const end of ['pointerup', 'pointercancel']) canvas.addEventListener(end, e
 canvas.addEventListener('pointermove', e => {
   const old = held.get(e.pointerId);
   if (!old) return;
-  const k = 708 / canvas.clientWidth;
+  const k = canvas.width / canvas.clientWidth;
   if (held.size === 2) {
     const other = [...held.values()].find(p => p.pointerId !== e.pointerId);
     const from = Math.hypot(old.clientX - other.clientX, old.clientY - other.clientY), to = Math.hypot(e.clientX - other.clientX, e.clientY - other.clientY);
@@ -187,7 +307,8 @@ canvas.addEventListener('pointermove', e => {
   held.set(e.pointerId, e);
 });
 canvas.addEventListener('wheel', e => { e.preventDefault(); camera(ZOOM, Math.sign(e.deltaY), 0); }, { passive: false });
-$('reset').onclick = () => camera(RESET, 0, 0);
+$('reset').onclick = () => { if (!ready) return; api.camera(RESET, 0, 0); setOwn(true); };
+addEventListener('resize', () => { dirty = true; });
 $('play').onclick = () => setPlaying(!playing);
 $('seek').oninput = () => { time = +$('seek').value; setPlaying(false); dirty = true; };
 $('clip').onchange = () => open($('clip').value);
