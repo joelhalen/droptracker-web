@@ -35,6 +35,7 @@
     </select></label>
     <button id="reset">Reset camera</button>
     <button id="sound" aria-pressed="false" hidden>Sound off</button>
+    <button id="marks" aria-pressed="true" hidden>Markers on</button>
     <span id="info"></span>
   </div>
   <p id="news" role="status">Looking for clips…</p>
@@ -105,6 +106,16 @@ let hasView = false, own = false, clicks = [], sounds = [], crosses = [], shape 
 
 const table = (flat, n) => { const out = []; for (let i = 0; i + n <= flat.length; i += n) out.push(Array.from(flat.slice(i, i + n))); return out; };
 
+let marked = false, shapes = [], labels = [], markFont = 494;
+function setMarks(on) {
+  const any = api.marks(on);
+  marked = on && any; dirty = true;
+  $('marks').hidden = !any;
+  $('marks').textContent = on ? 'Markers on' : 'Markers off';
+  $('marks').setAttribute('aria-pressed', on);
+}
+$('marks').onclick = () => { if (ready) setMarks(!marked); };
+
 function setOwn(on) {
   own = on && hasView;
   api.own(own);
@@ -131,8 +142,9 @@ function readPlayer() {
   }
   readScreen();
   $('sound').hidden = !sounds.length && !loops.length;
+  setMarks(true);
   $('about').textContent = !hasView ? 'This clip has no recorded camera or mouse.'
-    : screens.length ? "This clip has the player's own camera, mouse and screen. Music, RuneLite overlays and other players' messages are not in it."
+    : screens.length ? "This clip has the player's own camera, mouse and screen. Music, other players' messages and most RuneLite overlays are not in it. Ground, tile, NPC and object markers are, if the player had them on."
     : "This clip has the player's own camera and mouse. It was made before the test build recorded the inventory, chat and other panels.";
   setOwn(true);
 }
@@ -160,6 +172,9 @@ function readScreen() {
   for (let i = 0; i < f.length; i += 2 + f[i + 1] * 2) loops.push({ id: f[i], all: table(f.slice(i + 2, i + 2 + f[i + 1] * 2), 2) });
   says = table(api.table(23, 0), 3);
   icons = table(api.table(13, 0), 4);
+  f = api.table(31, 0); labels = [];
+  for (let i = 0; i < f.length; i += 1 + f[i]) labels.push(String.fromCharCode(...f.slice(i + 1, i + 1 + f[i])));
+  markFont = api.table(30, 0)[0] || 494; words_.clear();
   for (const t of tables(17)) sprites.set(t[0], { w: t[1], h: t[2], x: t[3], y: t[4], fw: t[5], fh: t[6], px: t.slice(7) });
   for (const t of tables(12)) {
     const d = image32(t[1], t[1]);
@@ -378,6 +393,18 @@ function minimap(v, zoom, yaw) {
     let now = null;
     for (const d of dots) { if (d.at > time) break; now = d; }
     for (const [kind, x, y] of now?.all ?? []) spot(x, y, DOT + kind);
+    const place = (x, y) => { const dx = (x - west * 128 - px) / 32 * k, dy = (py - (y - south * 128)) / 32 * k; return [dx * cos - dy * sin, dx * sin + dy * cos]; };
+    for (const { kind, color, text, at } of shapes) {
+      if (kind === 2) {
+        o.beginPath();
+        for (const [i, j] of [[0, 0], [1, 0], [1, 1], [0, 1]]) o.lineTo(...place((at[0] + i) * 128, (at[1] + j) * 128));
+        o.closePath(); o.lineWidth = 1; o.strokeStyle = css(color); o.stroke();
+      } else if (kind === 3) {
+        const [x, y] = place(at[0], at[1]).map(Math.round);
+        for (const [ink, down] of [['#000', 1], [css(color | 0xff000000), 0]]) { o.beginPath(); o.arc(x, y + down, 2, 0, 7); o.fillStyle = ink; o.fill(); }
+        if (text) label_(text, color, x, y, true);
+      }
+    }
     o.fillStyle = '#fff'; o.fillRect(-1, -1, 3, 3);
   });
 }
@@ -398,6 +425,43 @@ function menuBox(v, words, mx, my) {
     write(to, lay(line, font, 0, over_ ? 0xffff00 : 0xffffff, 0)[0], font, 3, at, all, 255);
   });
   o.drawImage(canvasOf(to), x, y);
+}
+
+// ---- the markers RuneLite drew ----
+const css = c => 'rgba(' + (c >> 16 & 255) + ',' + (c >> 8 & 255) + ',' + (c & 255) + ',' + (c >>> 24) / 255 + ')';
+const words_ = new Map();
+/** Words in RuneLite's font, centred at x (or starting there) with their baseline at y. */
+function label_(text, color, x, y, left) {
+  const font = fonts.get(markFont), key = color + text;
+  if (!font || !text) return;
+  if (!words_.has(key)) {
+    const line = lay(text.replaceAll('<', '<lt>'), font, 0, color & 0xffffff, 0)[0], to = image32((line.width || 0) + 2, font.up + font.down + 2);
+    write(to, line, font, 0, font.up, [0, 0, to.w, to.h], 255);
+    words_.set(key, canvasOf(to));
+  }
+  const c = words_.get(key);
+  o.drawImage(c, Math.round(left ? x : x - c.width / 2), Math.round(y - font.up));
+}
+
+/** Rows of kind, colour, fill, width, text, count and that many numbers: over the world, under the interface. */
+function markers(port) {
+  shapes = [];
+  if (!marked) return;
+  const f = api.shapes(), k = port[2] / canvas.width / 16;
+  for (let i = 0; i < f.length; i += 6 + f[i + 5]) shapes.push({ kind: f[i], color: f[i + 1], fill: f[i + 2], wide: f[i + 3] / 100, text: labels[f[i + 4]], at: f.slice(i + 6, i + 6 + f[i + 5]) });
+  o.save();
+  o.beginPath(); o.rect(...port); o.clip();
+  o.lineJoin = 'miter';
+  for (const { kind, color, fill, wide, text, at } of shapes) {
+    if (kind === 0) {
+      o.beginPath();
+      for (let i = 0; i < at.length; i += 2) o.lineTo(port[0] + at[i] * k, port[1] + at[i + 1] * k);
+      o.closePath();
+      o.fillStyle = css(fill); o.fill();
+      if (wide) { o.lineWidth = wide; o.strokeStyle = css(color); o.stroke(); }
+    } else if (kind === 1) label_(text, color, port[0] + at[0] * k, port[1] + at[1] * k);
+  }
+  o.restore();
 }
 
 const speech = new Map();
@@ -433,11 +497,16 @@ function overlay() {
   if (over.width !== W || over.height !== H) { over.width = W; over.height = H; }
   o.setTransform(1, 0, 0, 1, 0, 0);
   o.clearRect(0, 0, W, H);
-  if (!own) return;
+  if (!own) {
+    o.setTransform(W / w, 0, 0, H / h, 0, 0);
+    markers(port);
+    return;
+  }
   const k = W / w, [mx, my, button, keys, zoom, yaw] = s.slice(6);
   o.setTransform(k, 0, 0, k, 0, 0);
   // Whole steps keep the game's pixels square; anything else reads better smoothed.
   o.imageSmoothingEnabled = k % 1 !== 0;
+  markers(port);
   // As in the game: one mark at a time, four frames of 100 ms.
   let hit = null;
   for (const c of clicks) if (c[0] <= time && time - c[0] < 400) hit = c;
