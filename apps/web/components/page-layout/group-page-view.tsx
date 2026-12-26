@@ -28,7 +28,6 @@ import { BLOCK_DEF, boardPeriods } from "@/lib/page-layout/catalog";
 import { msg, type Translator } from "@/lib/i18n";
 import { getT } from "@/lib/i18n/server";
 import { GroupBankPanel } from "@/components/group-bank-panel";
-import { GroupSupportCard } from "@/components/group-support-card";
 import { LiveDropTicker } from "@/components/live-drop-ticker";
 import { RecordsShowcase, TopPlayersList } from "@/components/profile-stats";
 import { SubmissionList } from "@/components/submission-list";
@@ -62,7 +61,6 @@ export type GroupPageContext = {
   group: GroupProfile;
   /** Pretty base for the group's own sub-pages (slug or id). */
   base: string;
-  subSummary: Awaited<ReturnType<Api["groupSubscriptionSummary"]>> | null;
   bank: Awaited<ReturnType<Api["groupBank"]>> | null;
   latestRecap: string | null;
   signedIn: boolean;
@@ -180,9 +178,9 @@ function renderGroupBlock(block: PageBlock, ctx: GroupPageContext, light: boolea
     case "group_links":
       return <LinkRow items={groupLinks(ctx, block.items, t)} style={block.style} align={block.align} />;
     case "support_card":
-      return ctx.subSummary ? (
-        <GroupSupportCard groupId={group.id} summary={ctx.subSummary} signedIn={ctx.signedIn} />
-      ) : null;
+      // Retired: the contribution card no longer shows on group pages. The
+      // type stays so saved layouts that still hold one keep parsing.
+      return null;
     case "stats_row":
       return <GroupStats ctx={ctx} stats={block.stats} columns={block.columns} tileStyle={block.tile_style} />;
     case "bank":
@@ -322,7 +320,7 @@ function renderGroupBlock(block: PageBlock, ctx: GroupPageContext, light: boolea
 }
 
 const EMPTY_HINT: Partial<Record<string, string>> = {
-  support_card: msg("Shows when the group can take contributions."),
+  support_card: msg("No longer shown on group pages. You can remove this block."),
   bank: msg("Shows once the clan bank has entries (and isn't private)."),
   records: msg("Shows once members set personal bests."),
   top_players: msg("Shows once loot comes in this month."),

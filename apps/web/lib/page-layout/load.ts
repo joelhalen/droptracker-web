@@ -12,8 +12,7 @@ import type { PlayerPageContext } from "@/components/page-layout/player-page-vie
 export async function loadGroupPageContext(group: GroupProfile): Promise<GroupPageContext> {
   const groupId = group.id;
   // Every extra is best-effort: the page renders without any of them.
-  const [subSummary, viewer, recaps, bank, activeEvents, pastEvents] = await Promise.all([
-    api.groupSubscriptionSummary(groupId).catch(() => null),
+  const [viewer, recaps, bank, activeEvents, pastEvents] = await Promise.all([
     getUser().catch(() => null),
     // The recap archive had no way in from the clan's own page (t272).
     api.recapIndex("group", groupId).catch(() => null),
@@ -30,7 +29,6 @@ export async function loadGroupPageContext(group: GroupProfile): Promise<GroupPa
     // Pretty base for the group's own sub-nav (slug when the name is unique,
     // else id). Sub-routes resolve either form.
     base: group.canonical_slug ? `/groups/${group.canonical_slug}` : `/groups/${groupId}`,
-    subSummary,
     bank,
     latestRecap: recaps?.periods[0]?.period ?? null,
     events: publicGroupEvents(activeEvents, pastEvents),

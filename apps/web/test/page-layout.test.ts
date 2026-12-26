@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { PageBlockSchema, PageLayoutSchema } from "@droptracker/api-types";
 import {
+  BLOCK_DEF,
   BLOCK_DEFS,
   GROUP_TEMPLATES,
   boardPeriods,
@@ -55,7 +56,9 @@ test("scopes keep their own blocks", () => {
   const group = new Set(defsForScope("group").map((d) => d.type));
   const member = new Set(defsForScope("member_default").map((d) => d.type));
   const player = new Set(defsForScope("player").map((d) => d.type));
-  assert.ok(group.has("support_card") && !player.has("support_card"));
+  assert.ok(group.has("bank") && !player.has("bank"));
+  // Retired: saved layouts may hold one, but the library no longer offers it.
+  assert.ok(!group.has("support_card") && BLOCK_DEF.support_card);
   assert.ok(player.has("player_showcase") && !group.has("player_showcase"));
   assert.deepEqual([...member].sort(), [...player].sort());
   for (const shared of ["markdown", "image", "buttons", "divider"] as const) {

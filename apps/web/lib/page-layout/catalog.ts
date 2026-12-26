@@ -35,6 +35,8 @@ export type BlockDef = {
   props: Record<string, unknown>;
   /** At most one per page (it would only repeat itself). */
   single?: boolean;
+  /** No longer offered in the library; saved layouts may still hold one. */
+  retired?: boolean;
 };
 
 export const BLOCK_CATEGORIES: { key: BlockCategory; label: string }[] = [
@@ -62,7 +64,7 @@ export const BLOCK_DEFS: BlockDef[] = [
   { type: "points_leaderboard", label: msg("Clan points"), description: msg("Top members by clan points, for any time frame."), icon: "✦", category: "clan", scope: "group", surface: "card", props: { limit: 10, period: "month", switchable: false, periods: ["month", "all"], show_link: true } },
   { type: "pvp_summary", label: msg("PvP"), description: msg("Kills, PvP loot and top killers."), icon: "☠", category: "loot", scope: "group", surface: "card", props: { period: "month", limit: 5, show_recent: true, show_link: true } },
   { type: "highlights", label: msg("Highlights"), description: msg("Recent pets, log slots, PBs: you pick which."), icon: "✨", category: "loot", scope: "group", surface: "card", props: { types: ["pet", "clog", "pb"], limit: 8 } },
-  { type: "support_card", label: msg("Support card"), description: msg("Lets members chip in toward your plan."), icon: "♥", category: "clan", scope: "group", surface: "plain", props: {}, single: true },
+  { type: "support_card", label: msg("Support card"), description: msg("Lets members chip in toward your plan."), icon: "♥", category: "clan", scope: "group", surface: "plain", props: {}, single: true, retired: true },
   { type: "bank", label: msg("Clan bank"), description: msg("Your bank balance and recent entries."), icon: "⛁", category: "clan", scope: "group", surface: "plain", props: {}, single: true },
   { type: "member_roster", label: msg("Member list"), description: msg("Your members, ranked or alphabetical."), icon: "👥", category: "clan", scope: "group", surface: "card", props: { limit: 50, sort: "monthly", layout: "cards", show_rank: true, sortable: true } },
   // loot
@@ -127,7 +129,7 @@ export function layoutKind(scope: LayoutScope): LayoutKind {
 
 export function defsForScope(scope: LayoutScope): BlockDef[] {
   const kind = layoutKind(scope);
-  return BLOCK_DEFS.filter((d) => d.scope === "both" || d.scope === kind);
+  return BLOCK_DEFS.filter((d) => !d.retired && (d.scope === "both" || d.scope === kind));
 }
 
 export function newBlockId(): string {
@@ -171,7 +173,6 @@ export function defaultGroupLayout(): PageLayout {
     theme: { ...DEFAULT_THEME },
     blocks: [
       std("std-links", "group_links"),
-      std("std-support", "support_card"),
       std("std-stats", "stats_row"),
       // Live and recent events (suggestion #210); left out until the group has one.
       std("std-events", "events_list", { title: "Events" }),
