@@ -621,7 +621,7 @@ const clips = new Map();
 const mine_from = name => clips.get(name.replace('clip/', ''))?.from ?? 0;
 const when = id => new Date(id.replace(/^(....)(..)(..)(..)(..)(..).*/, '$1-$2-$3T$4:$5:$6Z')).toLocaleString([], { dateStyle: 'medium', timeStyle: 'medium' });
 
-const label = c => (c.name ? c.name + ', ' : '') + when(c.id);
+const label = c => [c.name, c.moments?.map(m => m[1]).join(' + '), when(c.id)].filter(Boolean).join(', ');
 
 /** Keeps the list current. Opens a clip that finished while you were here. */
 async function refresh(first) {

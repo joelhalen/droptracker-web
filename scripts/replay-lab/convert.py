@@ -15,7 +15,7 @@ import time
 from pathlib import Path
 
 LAB = Path(sys.argv[1] if len(sys.argv) > 1 else "/var/www/droptracker-replay-lab")
-KEEP = 40
+KEEP = 100
 ID = re.compile(r"\d{14}-[0-9a-f]{8}")
 SSH = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", "dtdev"]
 
@@ -55,6 +55,18 @@ def player(source):
         return None
 
 
+def moments(source):
+    """What the clip shows, as [type, name, submission id, ms after its moment]. Written right after the name."""
+    try:
+        with gzip.open(source) as f:
+            text = f.read(20_000).decode("utf-8", "replace")
+        at = text.index('"moments":')
+        found = json.JSONDecoder().raw_decode(text, at + len('"moments":'))[0]
+        return [[str(kind)[:40], str(name)[:120], str(guid)[:80], int(ms)] for kind, name, guid, ms in found[:20]]
+    except (OSError, EOFError, ValueError, TypeError):
+        return []
+
+
 def write(path, data):
     part = path.with_name(path.name + ".part")
     part.write_bytes(data)
@@ -75,7 +87,7 @@ def main():
         if not ID.fullmatch(clip_id):
             source.unlink()
             continue
-        meta = {"name": player(source)}
+        meta = {"name": player(source), "moments": moments(source)}
         for attempt in range(3):
             try:
                 meta["from"], bundle = convert(clip_id, source)
