@@ -145,7 +145,7 @@ function readPlayer() {
   $('sound').hidden = !sounds.length && !loops.length;
   setMarks(true);
   $('about').textContent = !hasView ? 'This clip has no recorded camera or mouse.'
-    : screens.length ? "This clip has the player's own camera, mouse and screen. Music, other players' messages and most RuneLite overlays are not in it. Ground, tile, NPC and object markers are, if the player had them on."
+    : screens.length ? "This clip has the player's own camera, mouse and screen. Music, other players' messages and most RuneLite overlays are not in it. Ground, tile, NPC and object markers and ground item labels are, if the player had them on."
     : "This clip has the player's own camera and mouse. It was made before the test build recorded the inventory, chat and other panels.";
   setOwn(true);
 }
