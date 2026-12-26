@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import type { ResolveCandidate } from "@droptracker/api-types";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import { isNumericId, legacyRefId, type EntityKind } from "@/lib/slug";
 
 /** Singular kind used by the `/resolve` API (vs. the plural URL path segment). */
@@ -30,6 +30,33 @@ export async function resolveRef(kind: ResolveKind, segment: string): Promise<En
   const legacyId = legacyRefId(decoded);
   if (legacyId !== null) return { ambiguous: false, id: legacyId };
 
+  const result = await api.resolve(kind, decoded);
+  if (result.match) return { ambiguous: false, id: result.match.id, name: result.match.name };
+  if (result.candidates.length > 0) return { ambiguous: true, candidates: result.candidates };
+  notFound();
+}
+
+/**
+ * `resolveRef` for a page whose entity can be NAMED with digits only (players,
+ * clans). A numeric segment is still an id first, so every existing id link
+ * keeps its meaning; only when no entity has that id is the segment tried as a
+ * name, so a hand-typed `/players/222019` reaches the player called "222019".
+ * `load` is the page's own by-id fetch (it throws the API's 404).
+ */
+export async function resolveRefIdThenName(
+  kind: "group" | "player",
+  segment: string,
+  load: (id: number) => Promise<unknown>,
+): Promise<EntityRef> {
+  const decoded = decodeURIComponent(segment);
+  if (!isNumericId(decoded)) return resolveRef(kind, segment);
+  const id = Number(decoded);
+  try {
+    await load(id);
+    return { ambiguous: false, id };
+  } catch (err) {
+    if (!(err instanceof ApiError && err.status === 404)) throw err;
+  }
   const result = await api.resolve(kind, decoded);
   if (result.match) return { ambiguous: false, id: result.match.id, name: result.match.name };
   if (result.candidates.length > 0) return { ambiguous: true, candidates: result.candidates };

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { api } from "@/lib/api";
 import { orNotFound } from "@/lib/fetch";
-import { resolveRef } from "@/lib/entity-ref";
+import { resolveRefIdThenName } from "@/lib/entity-ref";
 import { entityCanonical, entitySocialMetadata } from "@/lib/seo";
 import { defaultPlayerLayout } from "@/lib/page-layout/catalog";
 import { loadPlayerPageContext } from "@/lib/page-layout/load";
@@ -17,7 +17,7 @@ type Params = Promise<{ id: string }>;
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { id } = await params;
   const t = await getT();
-  const ref = await resolveRef("player", id).catch(() => null);
+  const ref = await resolveRefIdThenName("player", id, (n) => api.player(n)).catch(() => null);
   if (!ref || ref.ambiguous) return { title: t("Player") };
   try {
     const player = await api.player(ref.id);
@@ -47,7 +47,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 
 export default async function PlayerPage({ params }: { params: Params }) {
   const { id } = await params;
-  const ref = await resolveRef("player", id);
+  const ref = await resolveRefIdThenName("player", id, (n) => api.player(n));
   if (ref.ambiguous) {
     return (
       <EntityDisambiguation

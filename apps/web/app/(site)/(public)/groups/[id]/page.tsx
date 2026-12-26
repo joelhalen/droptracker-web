@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { api } from "@/lib/api";
 import { orNotFound } from "@/lib/fetch";
-import { resolveRef } from "@/lib/entity-ref";
+import { resolveRefIdThenName } from "@/lib/entity-ref";
 import { groupSocialMetadata, entityCanonical } from "@/lib/seo";
 import { defaultGroupLayout } from "@/lib/page-layout/catalog";
 import { loadGroupPageContext } from "@/lib/page-layout/load";
@@ -17,7 +17,7 @@ type Params = Promise<{ id: string }>;
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { id } = await params;
   const t = await getT();
-  const ref = await resolveRef("group", id).catch(() => null);
+  const ref = await resolveRefIdThenName("group", id, (n) => api.group(n)).catch(() => null);
   if (!ref || ref.ambiguous) return { title: t("Group") };
   try {
     const group = await api.group(ref.id);
@@ -32,7 +32,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 
 export default async function GroupPage({ params }: { params: Params }) {
   const { id } = await params;
-  const ref = await resolveRef("group", id);
+  const ref = await resolveRefIdThenName("group", id, (n) => api.group(n));
   if (ref.ambiguous) {
     return (
       <EntityDisambiguation kind="groups" slug={decodeURIComponent(id)} candidates={ref.candidates} />

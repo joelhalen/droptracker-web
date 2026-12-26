@@ -19,8 +19,9 @@ export function slugify(name: string | null | undefined): string {
     .replace(/^-+|-+$/g, "");
 }
 
-/** True when a URL segment is a bare numeric id (which we always treat as an id,
- *  never a slug — so an entity named only with digits can't get a pretty URL). */
+/** True when a URL segment is a bare numeric id. A numeric segment is read as
+ *  an id first, so an entity named only with digits ("222019") gets no pretty
+ *  URL: `entityPath` links it by id. */
 export function isNumericId(segment: string): boolean {
   return /^\d+$/.test(segment);
 }
@@ -53,5 +54,6 @@ export function legacyRefId(segment: string): number | null {
  */
 export function entityPath(kind: EntityKind, id: number | string, name?: string | null): Route {
   const slug = slugify(name);
-  return `/${kind}/${slug || String(id)}` as Route;
+  // A digits-only slug would be read back as an id (someone else's, or none).
+  return `/${kind}/${slug && !isNumericId(slug) ? slug : String(id)}` as Route;
 }

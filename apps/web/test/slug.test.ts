@@ -61,3 +61,9 @@ test("legacyRefId never fires on a modern slug", () => {
     assert.equal(legacyRefId(slugify(name)), null, `slugify(${name}) must not look like a ref`);
   }
 });
+
+test("entityPath links a digits-only name by id, never as a slug", () => {
+  assert.equal(entityPath("players", 5762051, "222019"), "/players/5762051");
+  assert.equal(entityPath("players", 7, "2 0 9"), "/players/2-0-9");
+  assert.equal(entityPath("groups", 12, "1337"), "/groups/12");
+});
