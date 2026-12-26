@@ -1762,6 +1762,7 @@ export function EventSetupWizard({
           hasSchedule={detail.schedule != null}
           onDirtyChange={setDiscordDirty}
           eventKind={detail.kind}
+        reveal={detail}
         />
       )}
 

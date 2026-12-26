@@ -367,6 +367,7 @@ export function EventClanPanel({ groupId, event }: { groupId: number; event: Eve
           eventId={event.id}
           lockedScope={groupId}
           eventKind={event.kind}
+        reveal={event}
         />
       )}
     </div>

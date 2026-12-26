@@ -2089,6 +2089,7 @@ export function EventManager({
           hasSchedule={event.schedule != null}
           onDirtyChange={setDiscordDirty}
           eventKind={event.kind}
+        reveal={event}
         />
       </section>
 

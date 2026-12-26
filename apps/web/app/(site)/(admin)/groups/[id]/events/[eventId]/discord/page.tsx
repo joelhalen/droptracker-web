@@ -55,6 +55,7 @@ export default async function EventDiscordPage({ params }: { params: Params }) {
         eventId={event.id}
         hasSchedule={event.schedule != null}
         eventKind={event.kind}
+        reveal={event}
       />
     </div>
   );

@@ -246,9 +246,14 @@ export function EventDiscordSettings({
   onDirtyChange,
   lockedScope,
   eventKind,
+  reveal,
 }: {
   groupId: number | null;
   eventId: number;
+  /** The event's reveal fields. While a draft is hidden until its start the
+   * backend provisions no team roles or channels, so the panel says so
+   * instead of showing a table of blank statuses. */
+  reveal?: { hide_until_start?: boolean; status: string; starts_at?: number | null };
   /** The event's format — kind-specific message toggles (Conquest) only show
    * for their own kind. */
   eventKind?: string;
@@ -264,6 +269,10 @@ export function EventDiscordSettings({
   onDirtyChange?: (dirty: boolean) => void;
 }) {
   const t = useT();
+  const heldUntilStart =
+    !!reveal?.hide_until_start &&
+    reveal.status === "draft" &&
+    (reveal.starts_at == null || reveal.starts_at > Date.now() / 1000);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -1126,6 +1135,18 @@ export function EventDiscordSettings({
               checked={teamDiscord.captain_config}
               onChange={(v) => patchTeamDiscord({ captain_config: v })}
             />
+
+            {heldUntilStart &&
+              (teamDiscord.roles_enabled ||
+                teamDiscord.channels_enabled ||
+                teamDiscord.voice_enabled) && (
+                <p
+                  role="status"
+                  className="rounded border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-300/90"
+                >
+                  {t("This event is hidden until it starts, so the team roles and channels are created when it starts, not now. To create them sooner, turn off \"Hide event until it starts\" in the event settings.")}
+                </p>
+              )}
 
             {teamDiscord.teams.length > 0 && (
               <div className="border-osrs-bronze/20 overflow-hidden rounded border">
