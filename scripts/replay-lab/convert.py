@@ -102,6 +102,8 @@ def main():
                 meta["error"] = str(e)[:200]
                 break
         write(LAB / "clips" / f"{clip_id}.json", json.dumps(meta).encode())
+        # May hold names and chat, which only the player's own clan may ever see.
+        source.chmod(0o600)
         source.replace(LAB / "raw" / source.name)
     prune(LAB / "clips", ".json")
     prune(LAB / "raw", ".json.gz")
