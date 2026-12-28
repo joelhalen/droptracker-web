@@ -1,5 +1,5 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
-import { mkdir, open, readFile, readdir, rename, writeFile } from "node:fs/promises";
+import { mkdir, open, readFile, readdir, rename, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { constants, inflateRawSync } from "node:zlib";
 
@@ -11,6 +11,11 @@ import { constants, inflateRawSync } from "node:zlib";
  * Clips arrive from a test build of the plugin into `inbox/`; a systemd path
  * unit (scripts/replay-lab/) has the dev box turn each into a bundle in
  * `clips/`. Nothing here touches the database or the submission pipeline.
+ *
+ * Each finished clip is also made into a video, by render workers on rented
+ * machines (scripts/replay-lab/worker/). A worker asks for the next clip,
+ * downloads it and sends the video back, all with the render key. The video
+ * lands next to the clip as `clips/{id}.mp4`.
  *
  * The files are build output from outside this repo, so they live on disk next
  * to the other out-of-repo builds instead of in `public/`, where anyone could
@@ -39,6 +44,8 @@ export function replayLabFile(segments: readonly string[] | undefined) {
   const key = (segments ?? []).join("/");
   if (segments?.length === 2 && segments[0] === "clip" && CLIP_ID.test(segments[1]!))
     return { name: `clips/${segments[1]}.bundle.gz`, type: "application/gzip" };
+  if (segments?.length === 2 && segments[0] === "video" && CLIP_ID.test(segments[1]!))
+    return { name: `clips/${segments[1]}.mp4`, type: "video/mp4" };
   return Object.hasOwn(FILES, key) ? FILES[key]! : null;
 }
 
@@ -61,9 +68,10 @@ export function replayLabOwns(viewer: ReplayLabViewer, clipName: unknown) {
   return viewer.names.some((n) => plainName(n) === plainName(clipName));
 }
 
-/** The id of the clip a /replay-lab path asks for, if it asks for one. */
+/** The id of the clip a /replay-lab path asks for, as a clip or as its video, if it asks for one. */
 export function replayLabClipId(segments: readonly string[] | undefined) {
-  return segments?.length === 2 && segments[0] === "clip" && CLIP_ID.test(segments[1]!) ? segments[1]! : null;
+  const [kind, id] = segments ?? [];
+  return segments?.length === 2 && (kind === "clip" || kind === "video") && CLIP_ID.test(id!) ? id! : null;
 }
 
 /** Whether this viewer may open a finished clip. An unreadable clip belongs to nobody. */
@@ -101,10 +109,13 @@ export async function replayLabClips(dir = REPLAY_LAB_DIR, viewer: ReplayLabView
   const list = (sub: string) => readdir(path.join(dir, sub)).catch(() => [] as string[]);
   const ids = (names: string[], end: string) =>
     names.filter((n) => n.endsWith(end) && CLIP_ID.test(n.slice(0, -end.length))).map((n) => n.slice(0, -end.length));
+  const files = await list("clips");
+  const videos = new Set(ids(files, ".mp4"));
   const done = await Promise.all(
-    ids(await list("clips"), ".json").map(async (id) => {
+    ids(files, ".json").map(async (id) => {
       try {
-        return { ...JSON.parse(await readFile(path.join(dir, "clips", `${id}.json`), "utf8")), id };
+        const said = JSON.parse(await readFile(path.join(dir, "clips", `${id}.json`), "utf8"));
+        return { ...said, id, ...(videos.has(id) ? { video: true } : {}) };
       } catch {
         return { id, error: "unreadable" };
       }
@@ -121,12 +132,82 @@ export async function replayLabClips(dir = REPLAY_LAB_DIR, viewer: ReplayLabView
   );
 }
 
-/** Only the test build carries the key; the server keeps its hash. */
-export async function replayLabKeyOk(header: string | null, dir = REPLAY_LAB_DIR) {
+async function keyOk(header: string | null, file: string) {
   const given = /^Bearer (\S{32,128})$/.exec(header ?? "")?.[1];
-  const want = (await readFile(path.join(dir, "upload-key.sha256"), "utf8").catch(() => "")).trim();
+  const want = (await readFile(file, "utf8").catch(() => "")).trim();
   if (!given || !/^[0-9a-f]{64}$/.test(want)) return false;
   return timingSafeEqual(createHash("sha256").update(given).digest(), Buffer.from(want, "hex"));
+}
+
+/** Only the test build carries the key; the server keeps its hash. */
+export const replayLabKeyOk = (header: string | null, dir = REPLAY_LAB_DIR) =>
+  keyOk(header, path.join(dir, "upload-key.sha256"));
+
+/** The render workers have a key of their own, so a leaked test build cannot read clips. */
+export const replayLabRenderKeyOk = (header: string | null, dir = REPLAY_LAB_DIR) =>
+  keyOk(header, path.join(dir, "render-key.sha256"));
+
+export const MAX_VIDEO_BYTES = 96 * 1024 * 1024;
+/** A worker that has not sent the video back in this long is taken to have died. */
+const RENDER_CLAIM_MS = 15 * 60_000;
+const RENDER_TRIES = 2;
+
+/**
+ * Hands a worker the newest clip that has no video yet, or null. A clip is
+ * handed out by creating `clips/{id}.try{n}`, which only one caller can do, so
+ * two workers never get the same clip. After RENDER_TRIES it is left alone.
+ */
+export async function replayLabRenderNext(dir = REPLAY_LAB_DIR, now = Date.now()) {
+  const clips = path.join(dir, "clips");
+  const files = new Set(await readdir(clips).catch(() => [] as string[]));
+  const waiting = [...files]
+    .filter((n) => n.endsWith(".bundle.gz") && CLIP_ID.test(n.slice(0, -10)))
+    .map((n) => n.slice(0, -10))
+    .filter((id) => !files.has(`${id}.mp4`))
+    .sort()
+    .reverse();
+  next: for (const id of waiting) {
+    for (let n = 1; n <= RENDER_TRIES; n++) {
+      const claim = path.join(clips, `${id}.try${n}`);
+      if (files.has(`${id}.try${n}`)) {
+        const made = await stat(claim).then((s) => s.mtimeMs, () => now);
+        if (now - made < RENDER_CLAIM_MS) continue next;
+        continue;
+      }
+      try {
+        await writeFile(claim, "", { flag: "wx" });
+      } catch {
+        continue next;
+      }
+      try {
+        const said = JSON.parse(await readFile(path.join(clips, `${id}.json`), "utf8"));
+        return { id, from: Number(said.from) || 0, name: said.name ?? null, moments: said.moments ?? [] };
+      } catch {
+        continue next;
+      }
+    }
+  }
+  return null;
+}
+
+/** The clip a worker was handed, for it to download. */
+export function replayLabRenderFile(id: string) {
+  return CLIP_ID.test(id) ? { name: `clips/${id}.bundle.gz`, type: "application/gzip" } : null;
+}
+
+/** Keeps a worker's video. Returns true, or the HTTP status to refuse it with. */
+export async function replayLabRenderStore(id: string, body: Uint8Array, dir = REPLAY_LAB_DIR): Promise<true | number> {
+  if (!CLIP_ID.test(id)) return 404;
+  if (body.length > MAX_VIDEO_BYTES) return 413;
+  // Every MP4 starts with a box named "ftyp".
+  if (body.length < 12 || Buffer.from(body.subarray(4, 8)).toString("latin1") !== "ftyp") return 415;
+  const clips = path.join(dir, "clips");
+  // Pruned while it was being made.
+  if (!(await stat(path.join(clips, `${id}.bundle.gz`)).catch(() => null))) return 404;
+  const part = path.join(dir, `${id}.mp4.part`);
+  await writeFile(part, body);
+  await rename(part, path.join(clips, `${id}.mp4`));
+  return true;
 }
 
 /** Queues an uploaded clip. Returns its id, or the HTTP status to refuse it with. */

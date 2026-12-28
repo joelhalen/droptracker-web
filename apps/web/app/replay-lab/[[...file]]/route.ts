@@ -1,6 +1,7 @@
 /**
  * Replay test page for Bug Testers and site admins (see lib/replay-lab.ts).
- * The check runs for every file, not just the page. A tester gets only the
+ * The check runs for every file, not just the page, except under render/,
+ * which is for the render workers and asks for their key. A tester gets only the
  * clips from their own accounts. Everyone else gets a plain 404, and nothing
  * here may be cached by Cloudflare or it would reach visitors who skipped the
  * check.
@@ -17,12 +18,17 @@ import { getUser } from "@/lib/auth";
 import { env } from "@/lib/env";
 import {
   MAX_CLIP_BYTES,
+  MAX_VIDEO_BYTES,
   REPLAY_LAB_DIR,
   replayLabClipId,
   replayLabClips,
   replayLabFile,
   replayLabKeyOk,
   replayLabMayOpen,
+  replayLabRenderFile,
+  replayLabRenderKeyOk,
+  replayLabRenderNext,
+  replayLabRenderStore,
   replayLabStore,
   type ReplayLabViewer,
 } from "@/lib/replay-lab";
@@ -67,18 +73,7 @@ async function viewerFor(user: Me): Promise<ReplayLabViewer | null> {
   return { all: false, names: user.players.map((p) => p.name) };
 }
 
-export async function GET(_req: Request, { params }: { params: Promise<{ file?: string[] }> }) {
-  const user = await getUser();
-  if (!user) return redirectTo("/api/auth/login?redirect=%2Freplay-lab");
-  const segments = (await params).file;
-  const viewer = await viewerFor(user);
-  // The bug testing page explains who this is for and how to join.
-  if (!viewer) return segments?.length ? notFound() : redirectTo("/bug-testing");
-  if (segments?.join("/") === "clips")
-    return NextResponse.json(await replayLabClips(REPLAY_LAB_DIR, viewer), { headers: PRIVATE });
-  const clipId = replayLabClipId(segments);
-  const file = clipId && !(await replayLabMayOpen(viewer, clipId)) ? null : replayLabFile(segments);
-  if (!file) return notFound();
+async function send(file: { name: string; type: string }) {
   try {
     const full = path.join(REPLAY_LAB_DIR, file.name);
     const { size } = await stat(full);
@@ -91,14 +86,56 @@ export async function GET(_req: Request, { params }: { params: Promise<{ file?: 
       },
     });
   } catch {
-    console.error(`[replay-lab] missing file ${file.name}`);
+    // A clip's video may simply not be made yet.
+    if (!file.name.endsWith(".mp4")) console.error(`[replay-lab] missing file ${file.name}`);
     return notFound();
   }
 }
 
+/**
+ * For the render workers, which have a key instead of a login:
+ *   GET  render/next   the next clip to make a video of (204 when there is none)
+ *   GET  render/{id}   that clip
+ *   POST render/{id}   its video
+ */
+async function renderGet(req: Request, segments: string[]) {
+  if (segments.length !== 2 || !(await replayLabRenderKeyOk(req.headers.get("authorization")))) return notFound();
+  if (segments[1] === "next") {
+    const job = await replayLabRenderNext();
+    return job ? NextResponse.json(job, { headers: PRIVATE }) : new Response(null, { status: 204, headers: PRIVATE });
+  }
+  const file = replayLabRenderFile(segments[1]!);
+  return file ? send(file) : notFound();
+}
+
+export async function GET(req: Request, { params }: { params: Promise<{ file?: string[] }> }) {
+  const segments = (await params).file;
+  if (segments?.[0] === "render") return renderGet(req, segments);
+  const user = await getUser();
+  if (!user) return redirectTo("/api/auth/login?redirect=%2Freplay-lab");
+  const viewer = await viewerFor(user);
+  // The bug testing page explains who this is for and how to join.
+  if (!viewer) return segments?.length ? notFound() : redirectTo("/bug-testing");
+  if (segments?.join("/") === "clips")
+    return NextResponse.json(await replayLabClips(REPLAY_LAB_DIR, viewer), { headers: PRIVATE });
+  const clipId = replayLabClipId(segments);
+  const file = clipId && !(await replayLabMayOpen(viewer, clipId)) ? null : replayLabFile(segments);
+  return file ? send(file) : notFound();
+}
+
 /** A clip from the test build of the plugin. Authorised by the build's key, not a login. */
 export async function POST(req: Request, { params }: { params: Promise<{ file?: string[] }> }) {
-  if ((await params).file?.length || !(await replayLabKeyOk(req.headers.get("authorization")))) return notFound();
+  const segments = (await params).file;
+  if (segments?.length === 2 && segments[0] === "render") {
+    if (!(await replayLabRenderKeyOk(req.headers.get("authorization")))) return notFound();
+    if (!(Number(req.headers.get("content-length")) <= MAX_VIDEO_BYTES))
+      return new Response("Too large", { status: 413, headers: PRIVATE });
+    const kept = await replayLabRenderStore(segments[1]!, new Uint8Array(await req.arrayBuffer()));
+    return kept === true
+      ? new Response(null, { status: 204, headers: PRIVATE })
+      : new Response("Not accepted", { status: kept, headers: PRIVATE });
+  }
+  if (segments?.length || !(await replayLabKeyOk(req.headers.get("authorization")))) return notFound();
   if (!(Number(req.headers.get("content-length")) <= MAX_CLIP_BYTES))
     return new Response("Too large", { status: 413, headers: PRIVATE });
   const stored = await replayLabStore(new Uint8Array(await req.arrayBuffer()));

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readdir, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -13,6 +13,9 @@ import {
   replayLabKeyOk,
   replayLabMayOpen,
   replayLabOwns,
+  replayLabRenderKeyOk,
+  replayLabRenderNext,
+  replayLabRenderStore,
   replayLabStore,
 } from "@/lib/replay-lab";
 
@@ -92,4 +95,41 @@ test("a tester's list and files leave out other players' clips", async () => {
   assert.equal(replayLabClipId(["clip", mine]), mine);
   for (const bad of [["clip"], ["clip", "x"], ["clips"], undefined]) assert.equal(replayLabClipId(bad), null);
   assert.equal(replayLabFile(["mp4"])?.name, "mp4.js");
+});
+
+test("render workers are handed each clip once, and their video is kept and listed", async () => {
+  const dir = await lab();
+  const clips = path.join(dir, "clips");
+  await mkdir(clips);
+  const [old, fresh] = ["20261225151000-0123abcd", "20261226151000-0123abcd"];
+  for (const id of [old, fresh]) {
+    await writeFile(path.join(clips, `${id}.bundle.gz`), "x");
+    await writeFile(path.join(clips, `${id}.json`), JSON.stringify({ name: "Alice", from: 12, moments: [] }));
+  }
+  const key = "r".repeat(40);
+  await writeFile(path.join(dir, "render-key.sha256"), createHash("sha256").update(key).digest("hex"));
+  await writeFile(path.join(dir, "upload-key.sha256"), createHash("sha256").update("u".repeat(40)).digest("hex"));
+  assert.equal(await replayLabRenderKeyOk(`Bearer ${key}`, dir), true);
+  assert.equal(await replayLabRenderKeyOk(`Bearer ${"u".repeat(40)}`, dir), false, "the build's key is not the workers' key");
+
+  const now = Date.now();
+  assert.deepEqual(await replayLabRenderNext(dir, now), { id: fresh, from: 12, name: "Alice", moments: [] });
+  assert.equal((await replayLabRenderNext(dir, now))?.id, old);
+  assert.equal(await replayLabRenderNext(dir, now), null, "both are being made");
+
+  const mp4 = new Uint8Array([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 1, 2, 3, 4]);
+  assert.equal(await replayLabRenderStore(fresh, new Uint8Array(12), dir), 415);
+  assert.equal(await replayLabRenderStore("20261227151000-0123abcd", mp4, dir), 404, "no such clip");
+  assert.equal(await replayLabRenderStore(fresh, mp4, dir), true);
+  assert.deepEqual(new Uint8Array(await readFile(path.join(clips, `${fresh}.mp4`))), mp4);
+  assert.deepEqual((await replayLabClips(dir)).map((c) => c.video), [true, undefined]);
+  assert.equal(replayLabFile(["video", fresh])?.name, `clips/${fresh}.mp4`);
+  assert.equal(replayLabClipId(["video", fresh]), fresh);
+
+  // A worker that never answers loses the clip after a while, once.
+  const longAgo = new Date(now - 60 * 60_000);
+  await utimes(path.join(clips, `${old}.try1`), longAgo, longAgo);
+  assert.equal((await replayLabRenderNext(dir, now))?.id, old);
+  await utimes(path.join(clips, `${old}.try2`), longAgo, longAgo);
+  assert.equal(await replayLabRenderNext(dir, now), null, "given up on");
 });

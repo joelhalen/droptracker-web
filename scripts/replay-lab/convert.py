@@ -4,6 +4,10 @@
 Run by replay-lab-convert.path whenever inbox/ has something in it. The work
 happens on the dev box (~/replay-lab there); this only moves files. Every clip
 leaves the inbox, converted or marked as failed, or the path unit would spin.
+
+Afterwards the render machines are started (worker/), which make a video of
+every clip that has none and stop themselves when there is nothing left.
+`convert.py --wake` only does that part.
 """
 import gzip
 import json
@@ -12,9 +16,16 @@ import re
 import subprocess
 import sys
 import time
+import urllib.error
+import urllib.request
 from pathlib import Path
 
-LAB = Path(sys.argv[1] if len(sys.argv) > 1 else "/var/www/droptracker-replay-lab")
+ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
+LAB = Path(ARGS[0] if ARGS else "/var/www/droptracker-replay-lab")
+# {"app": "...", "token": "...", "machines": ["id", ...]}; only this account may read it.
+RENDER = Path.home() / ".config" / "replay-render.json"
+# Clips one machine gets through in a few minutes; more than that wakes the next one too.
+PER_MACHINE = 12
 KEEP = 100
 ID = re.compile(r"\d{14}-[0-9a-f]{8}")
 SSH = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", "dtdev"]
@@ -79,7 +90,31 @@ def prune(folder, suffix):
             f.unlink()
 
 
+def wake():
+    """Starts as many render machines as the clips without a video call for. Never raises."""
+    try:
+        fly = json.loads(RENDER.read_text())
+    except (OSError, ValueError):
+        return  # Not set up: clips simply get no video.
+    names = {f.name for f in (LAB / "clips").iterdir()}
+    todo = sum(1 for n in names if n.endswith(".bundle.gz")
+               and n[:23] + ".mp4" not in names and n[:23] + ".try2" not in names)
+    token = fly["token"]
+    auth = token if token.startswith("FlyV1 ") else "Bearer " + token
+    for machine in fly["machines"][:-(-todo // PER_MACHINE)]:
+        url = f"https://api.machines.dev/v1/apps/{fly['app']}/machines/{machine}/start"
+        try:
+            urllib.request.urlopen(urllib.request.Request(url, data=b"", headers={"Authorization": auth}), timeout=20)
+            print(f"render machine {machine} started for {todo} clips", flush=True)
+        except urllib.error.HTTPError as e:
+            print(f"render machine {machine} did not start: {e.code} {e.read()[:200]!r}", flush=True)
+        except OSError as e:
+            print(f"render machine {machine} did not start: {e}", flush=True)
+
+
 def main():
+    if "--wake" in sys.argv:
+        return wake()
     for name in ("clips", "raw"):
         (LAB / name).mkdir(exist_ok=True)
     for source in sorted((LAB / "inbox").iterdir()):
@@ -107,6 +142,7 @@ def main():
         source.replace(LAB / "raw" / source.name)
     prune(LAB / "clips", ".json")
     prune(LAB / "raw", ".json.gz")
+    wake()
 
 
 if __name__ == "__main__":
