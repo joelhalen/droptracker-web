@@ -4,11 +4,14 @@ import { CompletionHistorySchema, EventAuditSchema, type CompletionHistory, type
 import { ScoreChangeFieldSchema, type EventScoreChange } from "../event-credit-receipt";
 import {
   type EventTaskTabsPatch,
+  LightningRoundInputSchema,
+  LightningRoundsSchema,
   LootRushBoardSchema,
   LootRushConfigSchema,
   LootRushQueueSchema,
   LootRushDecisionSchema,
   type LootRushDecision,
+  type LightningRoundInput,
   type LootRushRules,
   type LootRushEdit,
   BingoBoardSchema,
@@ -96,6 +99,31 @@ import {
 } from "../mock-data";
 
 export const eventsApi = {
+  /** Lightning rounds this viewer may see (organisers also get the planned ones). */
+  async lightningRounds(eventId: number) {
+    return LightningRoundsSchema.parse(await apiGet(`/events/${eventId}/lightning`, { authed: true }));
+  },
+
+  /** Plan a round, change one (`roundId` set), or start/end/remove it. */
+  async changeLightningRound(
+    eventId: number,
+    change:
+      | { do: "create"; round: LightningRoundInput }
+      | { do: "update"; id: number; round: LightningRoundInput }
+      | { do: "start" | "end" | "delete"; id: number },
+  ) {
+    const base = `/events/${eventId}/lightning`;
+    const res =
+      change.do === "create"
+        ? await apiSend("POST", base, LightningRoundInputSchema.parse(change.round))
+        : change.do === "update"
+          ? await apiSend("PATCH", `${base}/${change.id}`, LightningRoundInputSchema.parse(change.round))
+          : change.do === "delete"
+            ? await apiSend("DELETE", `${base}/${change.id}`, undefined)
+            : await apiSend("POST", `${base}/${change.id}/${change.do}`, {});
+    return LightningRoundsSchema.parse(res);
+  },
+
   async lootRush(eventId: number) {
     const data = await apiGet(`/events/${eventId}/loot-rush`, { authed: true });
     return LootRushBoardSchema.extend({ event_id: z.literal(eventId) }).parse(data);

@@ -234,6 +234,18 @@ export const GROUP_CONFIG_FIELDS: ConfigField[] = [
   { key: "group_description", label: "Description", category: "profile", type: "text", help: "Short description shown on the public group page.", default: "", maxLength: 255 },
   { key: "discord_url", label: "Discord invite URL", category: "profile", type: "string", help: "Public Discord invite shown on the group page.", default: "" },
   { key: "auto_set_member_nicknames", label: "Set member nicknames to their RSN", category: "profile", type: "boolean", help: "Sets members' server nicknames to their claimed RuneScape name. Turning this on renames everyone in this group who has already claimed an account, and anyone who claims one later (with /claim-rsn or on the website) is renamed as they do. The bot needs the Manage Nicknames permission, and its role must sit above the member's highest role. It can't rename the server owner.", default: false },
+  {
+    key: "member_nickname_format",
+    label: "Nickname format",
+    category: "profile",
+    type: "select",
+    help: "Used while the setting above is on. Main and alts puts the member's main account first, then their other accounts in this clan. Members pick their main in their account settings. Hidden accounts are never shown, and a name that doesn't fit Discord's 32 characters is left out. Changing this renames members who already claimed an account. Not used where GuildTracker sets the nicknames.",
+    default: "rsn",
+    options: [
+      { value: "rsn", label: "RSN only" },
+      { value: "main_alts", label: "Main | alts" },
+    ],
+  },
 
   // --- Discord channels ---------------------------------------------------
   // Notification routing reads the channel_id_to_post_* keys (backend
@@ -256,10 +268,9 @@ export const GROUP_CONFIG_FIELDS: ConfigField[] = [
   { key: "activity_launch_channel", label: "Activity launcher channel", category: "channels", group: "Other channels", type: "channel", help: "Post an “Open DropTracker” card in this channel with a button that opens the in-Discord app. The bot keeps one card here and moves or removes it when you change this.", default: null },
   { key: "channel_id_to_send_logs", label: "Member log channel", category: "channels", group: "Other channels", type: "channel", help: "Channel where member join/leave log messages are posted. Leave unset to disable.", default: null },
   // Submit button (suggestion #198): members send an entry from a button
-  // instead of remembering /submit — on the launcher card, its own card, or both.
+  // instead of remembering /submit — on the launcher card, on Submit cards
+  // (components/submit-cards-card.tsx, not registry fields), or both.
   { key: "submit_on_launch_card", label: "Submit button on the launcher card", category: "channels", group: "Submit button", type: "boolean", help: "Add a Submit button to the Open DropTracker card, so members can send a drop, PB or other entry without a slash command.", default: false },
-  { key: "submit_panel_channel", label: "Submit card channel", category: "channels", group: "Submit button", type: "channel", help: "Post a card with a Submit button in this channel. The bot keeps one card here and moves or removes it when you change this.", default: null },
-  { key: "submit_panel_message", label: "Submit card message", category: "channels", group: "Submit button", type: "string", help: "Optional. The text on the Submit card. Leave blank for the default.", default: "", maxLength: 250, advanced: true },
 
   // --- Notification style -------------------------------------------------
   // Read at send time (backend services/notification_text.py). Free for every group.

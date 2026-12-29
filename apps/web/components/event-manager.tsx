@@ -20,6 +20,7 @@ import {
   isTeamRace,
   teamScoreText,
 } from "@/lib/competition";
+import { LightningRoundsManager } from "@/components/lightning-rounds-manager";
 import { LootRushManager } from "@/components/loot-rush-manager";
 import { CompetitionSetup } from "@/components/competition-setup";
 import {
@@ -2053,6 +2054,16 @@ export function EventManager({
         />
         </div>
       </div>
+
+      {/* Lightning rounds: timed bonuses, any event kind (web194a). */}
+      <section data-setting-tab="lightning" className={tab === "lightning" ? "" : "hidden"}>
+        <h3 className="heading-rule text-osrs-gold mb-4 pb-1 text-lg font-semibold">
+          {t("Lightning rounds")}
+        </h3>
+        {tab === "lightning" && (
+          <LightningRoundsManager groupId={groupId} event={event} tasks={tasks} />
+        )}
+      </section>
 
       {/* Prize pot: buy-ins, donations, distribution config (web52a). */}
       <section data-setting-tab="prizes" className={tab === "prizes" ? "" : "hidden"}>

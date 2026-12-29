@@ -686,6 +686,7 @@ export function EventDiscordSettings({
       | "event_conquest_summary"
       | "event_conquest_alert"
       | "event_conquest_news"
+      | "event_lightning"
       | "event_starting_soon"
       | "event_ending_soon"
       | "event_competition_bonus",
@@ -1383,6 +1384,13 @@ export function EventDiscordSettings({
                 hint={t("A heads-up shortly before the event ends, with the top 3 so far.")}
                 checked={boardToggle("event_ending_soon", true)}
                 onChange={(v) => setToggle("event_ending_soon", v)}
+              />
+              <ToggleRow
+                setting="msg-lightning"
+                label={t("Lightning rounds")}
+                hint={t("A lightning round starts, or someone claims its first-team bonus. Off means players only hear about it in game.")}
+                checked={boardToggle("event_lightning", true)}
+                onChange={(v) => setToggle("event_lightning", v)}
               />
             </div>
 

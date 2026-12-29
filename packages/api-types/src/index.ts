@@ -4236,6 +4236,9 @@ export const EVENT_MESSAGE_TOGGLE_KEYS = [
   "event_conquest_alert",
   /** Conquest: a phase begins, or a region becomes a hot zone (default ON). */
   "event_conquest_news",
+  /** Lightning rounds (web194a): one starts, or its first-team bonus is
+   * claimed (default ON). */
+  "event_lightning",
 ] as const;
 export type EventMessageToggleKey = (typeof EVENT_MESSAGE_TOGGLE_KEYS)[number];
 
@@ -6948,6 +6951,77 @@ export const EventScheduledEventStateSchema = z.object({
 });
 export type EventScheduledEventState = z.infer<typeof EventScheduledEventStateSchema>;
 
+/** Lightning rounds (web194a, suggestion #306): timed bonuses inside an event.
+ * Only organisers are sent rounds that haven't started. */
+export const LIGHTNING_EFFECTS = ["credit_multiplier", "points_multiplier", "first_points"] as const;
+export type LightningEffect = (typeof LIGHTNING_EFFECTS)[number];
+
+export const LightningTargetSchema = z.object({
+  type: z.enum(["npc", "item"]),
+  id: z.number().nullable().optional(),
+  name: z.string(),
+});
+export type LightningTarget = z.infer<typeof LightningTargetSchema>;
+
+export const LightningRoundSchema = z.object({
+  id: z.number(),
+  title: z.string(),
+  description: z.string(),
+  status: z.enum(["upcoming", "active", "ended"]),
+  starts_at: z.number(),
+  ends_at: z.number(),
+  credit_multiplier: z.number(),
+  points_multiplier: z.number(),
+  first_points: z.number(),
+  task_ids: z.array(z.number()),
+  task_labels: z.array(z.string()),
+  targets: z.array(LightningTargetSchema),
+  winner: z
+    .object({
+      team_id: z.number().nullable(),
+      team_name: z.string().nullable(),
+      player_name: z.string().nullable(),
+    })
+    .nullable(),
+  earned: z.array(
+    z.object({
+      team_id: z.number().nullable(),
+      team_name: z.string().nullable(),
+      points: z.number(),
+      credit: z.number(),
+      troops: z.number(),
+    }),
+  ),
+});
+export type LightningRound = z.infer<typeof LightningRoundSchema>;
+
+export const LightningRoundsSchema = z.object({
+  organiser: z.boolean(),
+  surprise_rounds: z.boolean(),
+  /** What a round can do on this kind of event. */
+  effects: z.array(z.enum(LIGHTNING_EFFECTS)),
+  now: z.number(),
+  limit: z.number(),
+  rounds: z.array(LightningRoundSchema),
+});
+export type LightningRounds = z.infer<typeof LightningRoundsSchema>;
+
+/** Create or change a round. A running round takes only `ends_at`. */
+export const LightningRoundInputSchema = z.object({
+  title: z.string().max(80).optional(),
+  description: z.string().max(1000).optional(),
+  start_now: z.boolean().optional(),
+  starts_at: z.number().int().optional(),
+  ends_at: z.number().int().optional(),
+  credit_multiplier: z.number().int().optional(),
+  points_multiplier: z.number().int().optional(),
+  first_points: z.number().int().optional(),
+  scope: z
+    .object({ task_ids: z.array(z.number()), targets: z.array(LightningTargetSchema) })
+    .optional(),
+});
+export type LightningRoundInput = z.infer<typeof LightningRoundInputSchema>;
+
 /** Per-event message verbosity + live-leaderboard knobs
  * (web_events.message_config). GET always returns this fully merged with the
  * server defaults, so the UI never needs its own default table; the PUT body
@@ -6976,6 +7050,7 @@ export const EventMessageConfigSchema = z.object({
     event_conquest_summary: z.boolean().optional(),
     event_conquest_alert: z.boolean().optional(),
     event_conquest_news: z.boolean().optional(),
+    event_lightning: z.boolean().optional(),
     /** Reminders (web105a) and SOTW/BOTW bonus awards: optional for the same
      * reason (all default ON). Without them here the panel could not show
      * them, so a leader had no way to switch bonus posts off (bug #266). */
@@ -9554,3 +9629,30 @@ export * from "./discord-server";
 export * from "./event-task-io";
 export * from "./applications";
 export * from "./player-clips";
+
+/** A clan's Submit cards (suggestion #307). Empty text means the default
+ * wording; `posted` is false until the bot has the message up in its channel. */
+export const SubmitCardSchema = z.object({
+  id: z.number().int(),
+  channel_id: z.string(),
+  title: z.string(),
+  message: z.string(),
+  button_label: z.string(),
+  color: z.string(),
+  posted: z.boolean(),
+});
+export type SubmitCard = z.infer<typeof SubmitCardSchema>;
+export const SubmitCardListSchema = z.object({
+  cards: z.array(SubmitCardSchema),
+  limit: z.number().int(),
+});
+export type SubmitCardList = z.infer<typeof SubmitCardListSchema>;
+/** What the editor saves. Limits mirror `web_api/routes/submit_cards.py`. */
+export const SubmitCardInputSchema = z.object({
+  channel_id: z.string().min(1),
+  title: z.string().max(100),
+  message: z.string().max(1000),
+  button_label: z.string().max(80),
+  color: z.string().regex(/^(#[0-9a-fA-F]{6})?$/),
+});
+export type SubmitCardInput = z.infer<typeof SubmitCardInputSchema>;

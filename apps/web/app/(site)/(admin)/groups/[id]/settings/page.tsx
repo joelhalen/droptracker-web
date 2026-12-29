@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import type { GroupMemberDeathMessages, GuildTrackerCard, NotificationBlacklist } from "@droptracker/api-types";
+import type { GroupMemberDeathMessages, GuildTrackerCard, NotificationBlacklist, SubmitCardList } from "@droptracker/api-types";
 import { api } from "@/lib/api";
 import { getUser, requireGroupPermissionPage } from "@/lib/auth";
 import { ConfigEditor } from "@/components/config-editor";
@@ -12,6 +12,7 @@ import {
 } from "@/components/notification-blacklist-card";
 import { TimeframeBoardPanel } from "@/components/timeframe-board-card";
 import { BoardRepostPanel } from "@/components/board-repost-card";
+import { SubmitCardsPanel } from "@/components/submit-cards-card";
 import { GuildTrackerPanel } from "@/components/guildtracker-card";
 import { getT } from "@/lib/i18n/server";
 
@@ -46,6 +47,7 @@ export default async function GroupSettingsPage({ params }: { params: Params }) 
     memberPbMessages,
     startingValues,
     guildTracker,
+    submitCards,
   ] = await Promise.all([
     api.groupConfig(groupId),
     api.groupSubscription(groupId).catch(() => null),
@@ -71,6 +73,7 @@ export default async function GroupSettingsPage({ params }: { params: Params }) 
     api.groupConfigStartingValues(groupId).catch(() => null),
     // Hidden unless rolled out to this group; a failed read hides it too.
     api.groupGuildTracker(groupId).catch((): GuildTrackerCard => ({ available: false, connected: false, shared_with: [], issues: {} })),
+    api.groupSubmitCards(groupId).catch((): SubmitCardList | null => null),
   ]);
 
   // One page, one column of sections: the editor lays out every section —
@@ -100,6 +103,7 @@ export default async function GroupSettingsPage({ params }: { params: Params }) 
         hiddenSections={guildTracker.available ? [] : ["guildtracker"]}
         extras={{
           guildtrackerCard: <GuildTrackerPanel groupId={groupId} initial={guildTracker} />,
+          submitCards: <SubmitCardsPanel groupId={groupId} initial={submitCards} />,
           groupIcon: <GroupIconPanel groupId={groupId} initialIconUrl={group?.icon_url} />,
           blacklist: <NotificationBlacklistPanel groupId={groupId} initial={blacklist} />,
           always: <NotificationAlwaysListPanel groupId={groupId} initial={alwaysList} />,

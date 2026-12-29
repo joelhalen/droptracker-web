@@ -214,7 +214,8 @@ export type SettingsInsertId =
   | "clanLogRepost"
   | "bankBoardRepost"
   | "pointsBoardRepost"
-  | "guildtrackerCard";
+  | "guildtrackerCard"
+  | "submitCards";
 
 export interface SettingsInsert {
   id: SettingsInsertId;
@@ -252,6 +253,13 @@ export const SETTINGS_INSERTS: readonly SettingsInsert[] = [
     position: "bottom",
     label: "Custom timeframe lootboard",
     keywords: ["timeframe", "date range", "custom board", "generate", "png", "image", "event", "competition"],
+  },
+  {
+    id: "submitCards",
+    section: "channels",
+    position: "bottom",
+    label: "Submit cards",
+    keywords: ["submit", "button", "card", "title", "message", "color", "manual", "sotw", "botw", "bingo", "channel"],
   },
   // Re-post board: stands in for the bot-managed message id, which is no
   // longer shown (ConfigField.managed).
@@ -403,6 +411,7 @@ export const WIDE_TYPES: ReadonlySet<ConfigField["type"]> = new Set([
  */
 const SHOWN_WHEN: Record<string, { key: string; equals: string }> = {
   notify_pet_duplicate_pets: { key: "notify_pet_duplicates", equals: "selected" },
+  member_nickname_format: { key: "auto_set_member_nicknames", equals: "true" },
 };
 
 /** Whether `field` is shown, given the form's current (unsaved) values.

@@ -1020,6 +1020,7 @@ export function contributionSummary(c: EventMemberLastContribution, t: Translato
   }
   if (c.source_type === "manual") return t("admin award");
   if (c.source_type === "bonus") return t("bonus");
+  if (c.source_type === "lightning") return t("lightning round");
   return qty > 1 ? `×${qty.toLocaleString()}` : t("credited");
 }
 

@@ -935,7 +935,9 @@ function FieldGrid({
   isFieldLocked: (field: ConfigField) => boolean;
   groupId: number;
 }) {
-  const { leadWithToggles, toggles, compact, wide } = blockLayout(fields);
+  const { leadWithToggles, toggles, compact, wide } = blockLayout(
+    fields.filter((f) => isFieldShown(f, keyFor, values)),
+  );
   const hasInputs = compact.length > 0 || wide.length > 0;
   const divider = "border-osrs-bronze/20 mt-5 border-t pt-5";
 
@@ -960,7 +962,7 @@ function FieldGrid({
       )}
       {wide.length > 0 && (
         <div className={`space-y-4 ${compact.length > 0 ? "mt-4" : ""}`}>
-          {wide.filter((f) => isFieldShown(f, keyFor, values)).map((f) => (
+          {wide.map((f) => (
             <InputField
               key={keyFor(f)}
               field={f}

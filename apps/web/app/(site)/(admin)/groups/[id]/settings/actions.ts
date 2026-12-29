@@ -12,6 +12,9 @@ import {
   type MemberMessageType,
   type NotificationBlacklist,
   type RepostBoard,
+  SubmitCardInputSchema,
+  type SubmitCardInput,
+  type SubmitCardList,
 } from "@droptracker/api-types";
 import { api, ApiError, type DiscordChannelList, type LootboardStyleList, type PbBossList } from "@/lib/api";
 import { getUser, hasGroupPermission } from "@/lib/auth";
@@ -66,6 +69,28 @@ export async function repostGroupBoard(groupId: number, board: RepostBoard) {
     throw err;
   }
   return { ok: true as const };
+}
+
+/** Server Action: add (`cardId` null), change or remove (`card` null) one of
+ * the clan's Submit cards. Answers with the whole list. */
+export async function changeSubmitCard(
+  groupId: number,
+  cardId: number | null,
+  card: SubmitCardInput | null,
+): Promise<SubmitCardList> {
+  const user = await getUser();
+  if (!user || !hasGroupPermission(user, groupId, "settings.edit")) {
+    const t = await getT();
+    throw new Error(t("Forbidden: you do not administer this group."));
+  }
+  try {
+    if (card) return await api.saveGroupSubmitCard(groupId, cardId, SubmitCardInputSchema.parse(card));
+    if (cardId == null) return await api.groupSubmitCards(groupId);
+    return await api.deleteGroupSubmitCard(groupId, cardId);
+  } catch (err) {
+    if (err instanceof ApiError) throw new Error(err.message);
+    throw err;
+  }
 }
 
 /** Server Action: upload a new group icon (multipart 'file' entry). */

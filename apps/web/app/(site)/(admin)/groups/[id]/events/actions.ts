@@ -25,6 +25,7 @@ import {
   LootRushRulesSchema,
   type LootRushRules,
   type LootRushEdit,
+  type LightningRounds,
   type LootRushConfig,
   LootRushEditSchema,
   type BingoBoardInput,
@@ -1036,6 +1037,39 @@ export async function generateTaskFromDescription(
 export async function searchEventItems(groupId: EventGroupId, q: string) {
   await assertCanUseEventMeta(groupId);
   return api.searchEventItems(q.trim());
+}
+
+// --- Lightning rounds ----------------------------------------------------------
+
+export async function fetchLightningRounds(
+  groupId: EventGroupId,
+  eventId: number,
+): Promise<{ ok: true; result: LightningRounds } | ActionFailure> {
+  await assertCanManageEvent(groupId);
+  try {
+    return { ok: true, result: await api.lightningRounds(eventId) };
+  } catch (err) {
+    const failure = apiFailure(err);
+    if (failure) return failure;
+    throw err;
+  }
+}
+
+export async function changeLightningRound(
+  groupId: EventGroupId,
+  eventId: number,
+  change: Parameters<typeof api.changeLightningRound>[1],
+): Promise<{ ok: true; result: LightningRounds } | ActionFailure> {
+  await assertCanManageEvent(groupId);
+  try {
+    const result = await api.changeLightningRound(eventId, change);
+    revalidatePath(eventAdminPath(groupId, eventId));
+    return { ok: true, result };
+  } catch (err) {
+    const failure = apiFailure(err);
+    if (failure) return failure;
+    throw err;
+  }
 }
 
 /** NPC-name autocomplete for the task form. */

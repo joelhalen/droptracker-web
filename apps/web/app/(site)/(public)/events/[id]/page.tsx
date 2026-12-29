@@ -9,6 +9,7 @@ import { EventJoinPanel } from "@/components/event-join-panel";
 import { EventStandingsStrip } from "@/components/event-standings-strip";
 import { LootRushStandings } from "@/components/loot-rush-board";
 import { sourceNames } from "@/lib/loot-rush";
+import { LightningRoundsCard } from "@/components/lightning-rounds-card";
 import { LootSweepMatrix } from "@/components/loot-sweep-matrix";
 import { EventTaskBoard } from "@/components/event-task-progress";
 import { EventCompletionHistory } from "@/components/event-completion-history";
@@ -170,6 +171,15 @@ export default async function EventDetailPage({ params }: { params: Params }) {
     </div>
   ) : null;
 
+  // Lightning rounds (web194a): any kind. The API sends only what this viewer
+  // may know, so a failed read shows nothing rather than a hint.
+  const lightningCard = (
+    <LightningRoundsCard
+      event={{ id: event.id, kind: event.kind, status: event.status, competition: event.competition }}
+      data={event.status === "draft" ? null : await api.lightningRounds(eventId).catch(() => null)}
+    />
+  );
+
   if (event.kind === "loot_rush") {
     const active = event.status === "active";
     const data = event.status === "draft" ? null : await api.lootRush(eventId).catch(() => null);
@@ -184,6 +194,7 @@ export default async function EventDetailPage({ params }: { params: Params }) {
     return (
       <div className="space-y-6">
         <EventPageHeader event={event} />
+        {lightningCard}
         {event.status === "draft" ? (
           <p>{t("Loot Rush standings will appear after the event starts.")}</p>
         ) : (
@@ -214,6 +225,7 @@ export default async function EventDetailPage({ params }: { params: Params }) {
     return (
       <div className="space-y-8">
         <EventPageHeader event={event} />
+        {lightningCard}
 
         {/* Two columns above the standings: the race (podium, live totals,
             how it's scored) on the left; taking part (join, clan points,
@@ -308,6 +320,7 @@ export default async function EventDetailPage({ params }: { params: Params }) {
   return (
     <div className="space-y-8">
       <EventPageHeader event={event} />
+      {lightningCard}
 
       {/* Standings above the board, matching the Activity: a chip per team,
           best first, each opening that team's page. The board's own team

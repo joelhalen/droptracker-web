@@ -26,6 +26,7 @@ export const MANAGER_TABS = [
   { key: "tasks", label: msg("Tasks") },
   { key: "teams", label: msg("Teams") },
   { key: "board", label: msg("Board") },
+  { key: "lightning", label: msg("Lightning rounds") },
   { key: "prizes", label: msg("Prize Pot") },
   { key: "points", label: msg("Clan Points") },
   { key: "discord", label: msg("Discord") },
@@ -130,6 +131,7 @@ export const EVENT_SETTINGS: readonly EventSettingDef[] = [
         tasks: "task list items requirements",
         teams: "team roster participants players members sign-ups signups",
         board: "bingo board game map tiles layout designer",
+        lightning: "lightning round timed bonus surprise double triple points kills multiplier happy hour start now first team",
         prizes: "prize pot gp buy-in donations payout rewards",
         points: "clan points award payout",
         discord: "discord bot channels notifications messages server",
@@ -200,6 +202,9 @@ export const EVENT_SETTINGS: readonly EventSettingDef[] = [
   { id: "board-team-mover", title: msg("Move a team on the board"), tab: "board", kind: "action", words: "position move team tile correct fix", when: (c) => c.kind === "board_game" },
   { id: "board-shop", title: msg("Shop configuration"), tab: "board", kind: "setting", words: "shop items store prices stock restock coins", when: (c) => c.kind === "board_game" },
 
+  // ---- Lightning rounds ---------------------------------------------------
+  { id: "lightning-plan", title: msg("Plan a lightning round"), tab: "lightning", kind: "action", words: "timed bonus surprise double triple points kills multiplier start now", when: (c) => c.status !== "past" },
+
   // ---- Prize pot ----------------------------------------------------------
   { id: "prize-enable", title: msg("Enable prize pot"), tab: "prizes", kind: "setting", words: "prize pot gp rewards turn on" },
   { id: "prize-config", title: msg("Prize pot configuration"), tab: "prizes", kind: "section", words: "split payout distribution places percent" },
@@ -235,6 +240,7 @@ export const EVENT_SETTINGS: readonly EventSettingDef[] = [
   { id: "msg-ended", title: msg("Event ended + final standings"), tab: "discord", section: D_VERBOSITY, reveal: "discord-verbosity", kind: "setting", words: "end results winners final" },
   { id: "msg-starting-soon", title: msg("Starting soon reminder"), tab: "discord", section: D_VERBOSITY, reveal: "discord-verbosity", kind: "setting", words: "reminder heads up countdown" },
   { id: "msg-ending-soon", title: msg("Ending soon reminder"), tab: "discord", section: D_VERBOSITY, reveal: "discord-verbosity", kind: "setting", words: "reminder heads up countdown last chance" },
+  { id: "msg-lightning", title: msg("Lightning rounds"), tab: "discord", section: D_VERBOSITY, reveal: "discord-verbosity", kind: "setting", words: "timed bonus surprise announcement toggle" },
   { id: "msg-bonus", title: msg("Bonus awards"), tab: "discord", section: D_VERBOSITY, reveal: "discord-verbosity", kind: "setting", words: "bonus pets milestones", when: (c) => isCompetitionKind(c.kind) },
   { id: "msg-completions", title: msg("Task completions"), tab: "discord", section: D_VERBOSITY, reveal: "discord-verbosity", kind: "setting", words: "completion posts tile marked done" },
   { id: "msg-item-details", title: msg("Item & contribution details"), tab: "discord", section: D_VERBOSITY, reveal: "discord-verbosity", kind: "setting", words: "item contributors detail" },

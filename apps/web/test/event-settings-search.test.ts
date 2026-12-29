@@ -67,7 +67,7 @@ test("a tab entry exists for every manager tab", () => {
 
 test("visible tabs follow the event kind and the group", () => {
   assert.deepEqual(visibleManagerTabs({ kind: "sotw", groupId: 1 }), [
-    "general", "competition", "teams", "prizes", "points", "discord", "review", "audit",
+    "general", "competition", "teams", "lightning", "prizes", "points", "discord", "review", "audit",
   ]);
   assert.ok(!visibleManagerTabs({ kind: "loot_sweep", groupId: 1 }).includes("board"));
   assert.ok(visibleManagerTabs({ kind: "bingo", groupId: 1 }).includes("tasks"));

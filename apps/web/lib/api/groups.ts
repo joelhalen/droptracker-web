@@ -44,6 +44,9 @@ import {
   type NotificationBlacklist,
   NotificationBlacklistSchema,
   NotificationBlacklistMutationSchema,
+  type SubmitCardInput,
+  type SubmitCardList,
+  SubmitCardListSchema,
   NOTIFICATION_BLACKLIST_LIMIT,
   type AlwaysListEntryType,
   type GroupMemberDeathMessages,
@@ -413,6 +416,38 @@ export const groupsApi = {
     );
   },
 
+
+  /** The clan's Submit cards. Each write answers with the whole list. */
+  async groupSubmitCards(groupId: number): Promise<SubmitCardList> {
+    return withFallback(
+      async () => SubmitCardListSchema.parse(await apiGet(`/groups/${groupId}/submit-cards`, { authed: true })),
+      () => ({ cards: [], limit: 10 }),
+    );
+  },
+
+  async saveGroupSubmitCard(
+    groupId: number,
+    cardId: number | null,
+    card: SubmitCardInput,
+  ): Promise<SubmitCardList> {
+    return withFallback(
+      async () =>
+        SubmitCardListSchema.parse(
+          cardId == null
+            ? await apiSend("POST", `/groups/${groupId}/submit-cards`, card)
+            : await apiSend("PATCH", `/groups/${groupId}/submit-cards/${cardId}`, card),
+        ),
+      () => ({ cards: [{ ...card, id: cardId ?? 1, posted: false }], limit: 10 }),
+    );
+  },
+
+  async deleteGroupSubmitCard(groupId: number, cardId: number): Promise<SubmitCardList> {
+    return withFallback(
+      async () =>
+        SubmitCardListSchema.parse(await apiSend("DELETE", `/groups/${groupId}/submit-cards/${cardId}`, {})),
+      () => ({ cards: [], limit: 10 }),
+    );
+  },
 
   /** The named areas a "region" blacklist entry can be added under. Static
    * reference data, but group-scoped so it rides the same admin auth as the
