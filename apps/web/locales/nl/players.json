@@ -199,7 +199,7 @@
   "How": "Hoe?",
   "How DropTracker values items that are dropped with a 0gp in-game value because they are a component of a tradeable item.": "Hoe DropTracker items waardeert die met een in-game waarde van 0gp droppen omdat ze een onderdeel zijn van een tradeable item.",
   "How it’s valued": "Hoe het gewaardeerd wordt",
-  "Image generation isn't configured in this environment (mock mode).": "Het genereren van afbeeldingen is in deze omgeving niet ingesteld (mock-modus).",
+  "The lootboard image isn't available right now. Please try again later.": "De lootboard-afbeelding is nu niet beschikbaar. Probeer het later opnieuw.",
   "Import a boss's drop table": "Droptabel van een boss importeren",
   "in {month}": "in {month}",
   "In progress": "Bezig",

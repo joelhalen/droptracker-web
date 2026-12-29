@@ -30,7 +30,7 @@ export function LootboardGrid({ board }: { board: Lootboard }) {
         if (host) host.openExternal(url);
         else window.open(url, "_blank");
       }
-      else setNotice(t("Image generation isn't configured in this environment (mock mode)."));
+      else setNotice(t("The lootboard image isn't available right now. Please try again later."));
     });
 
   return (
