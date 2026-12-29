@@ -65,6 +65,8 @@ export function visibleManagerTabs(ctx: Pick<EventSearchContext, "kind" | "group
       (key !== "luck_ladder" || ctx.kind === "luck_ladder") &&
       !((ctx.kind === "loot_rush" || ctx.kind === "luck_ladder") && (key === "tasks" || key === "board")) &&
       !(key === "board" && ctx.kind === "loot_sweep") &&
+      // No lightning rounds: the ladder ranks real loot values, least GP included.
+      !(key === "lightning" && ctx.kind === "luck_ladder") &&
       !(key === "points" && (ctx.groupId == null || ctx.kind === "luck_ladder")) &&
       (competition ? !["tasks", "board"].includes(key) : key !== "competition"),
   );

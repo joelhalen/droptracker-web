@@ -31,6 +31,7 @@ test("Luck Ladder has its own creation, management and timeline entry", () => {
   assert.deepEqual(onlyKnownEventKinds([{ key: kind }]), [{ key: kind }]);
   const tabs = visibleManagerTabs({ kind, groupId: 7 });
   assert.ok(tabs.includes(kind) && !tabs.includes("tasks") && !tabs.includes("board"));
+  assert.ok(!tabs.includes("lightning"));
   assert.ok(!visibleManagerTabs({ kind: "loot_rush", groupId: 7 }).includes(kind));
   assert.equal(eventTypeLabel({ kind, has_bingo: false }), "Luck Ladder");
 });
