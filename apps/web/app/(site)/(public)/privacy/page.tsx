@@ -117,9 +117,7 @@ when you make a clip yourself. It holds the scene around you, your game screen,
 camera, mouse and game sounds, your RuneLite markers, and the names and gear of
 players near you. What you type is never recorded, and neither is anything
 players say, in the chat box, in private messages or above their heads. Only
-the game's own messages stay in the chat box. Test versions of the plugin
-before 6.1.50 did record what players said, so clips made with those can still
-hold it.
+the game's own messages stay in the chat box.
 
 If your clan's admins turned on video clips for their notifications, a video of
 a clip that belongs to such a post is made and added to it in your clan's own
