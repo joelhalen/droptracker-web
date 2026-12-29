@@ -91,6 +91,15 @@ export type EdgeMirrorState = z.output<typeof EdgeMirrorStateSchema>;
 
 export const adminApi = {
 
+  /** The plugin version players can install, or null when unknown. */
+  async pluginRelease(): Promise<{ version: string | null }> {
+    return withFallback(
+      async () =>
+        z.object({ version: z.string().nullable() }).parse(await apiGet(`/plugin-release`)),
+      () => ({ version: null }),
+    );
+  },
+
   /** Whether seasonal-world (Leagues/DMM) submission processing is globally on. */
   async seasonalStatus(): Promise<{ active: boolean }> {
     return withFallback(

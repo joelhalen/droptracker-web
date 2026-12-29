@@ -48,6 +48,7 @@ export default async function GroupSettingsPage({ params }: { params: Params }) 
     startingValues,
     guildTracker,
     submitCards,
+    pluginRelease,
   ] = await Promise.all([
     api.groupConfig(groupId),
     api.groupSubscription(groupId).catch(() => null),
@@ -74,6 +75,8 @@ export default async function GroupSettingsPage({ params }: { params: Params }) 
     // Hidden unless rolled out to this group; a failed read hides it too.
     api.groupGuildTracker(groupId).catch((): GuildTrackerCard => ({ available: false, connected: false, shared_with: [], issues: {} })),
     api.groupSubmitCards(groupId).catch((): SubmitCardList | null => null),
+    // Unknown keeps settings that wait for a plugin version locked.
+    api.pluginRelease().catch(() => ({ version: null })),
   ]);
 
   // One page, one column of sections: the editor lays out every section —
@@ -96,6 +99,7 @@ export default async function GroupSettingsPage({ params }: { params: Params }) 
         isSuperadmin={user?.is_superadmin}
         seasonalActive={seasonal.active}
         startingValues={startingValues}
+        pluginVersion={pluginRelease.version}
         panelsWithContent={{
           blacklist: blacklist.entries.length > 0,
           always: alwaysList.entries.length > 0,

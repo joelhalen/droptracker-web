@@ -6,6 +6,7 @@ import Link from "next/link";
 import {
   GROUP_CONFIG_FIELDS,
   comingSoonNote,
+  pluginIsOut,
   getConfigField,
   type ConfigField,
   type DiscordRole,
@@ -163,6 +164,7 @@ export function ConfigEditor({
   isSuperadmin = false,
   seasonalActive = true,
   startingValues = null,
+  pluginVersion = null,
   panelsWithContent,
   hiddenSections,
   extras,
@@ -177,6 +179,8 @@ export function ConfigEditor({
   /** What a brand-new group starts with, per key (GET …/config/starting-values).
    * Null when it couldn't be fetched: the registry defaults stand in. */
   startingValues?: Record<string, ConfigValue> | null;
+  /** The released plugin version (GET /plugin-release), for `minPlugin`. */
+  pluginVersion?: string | null;
   /** List editors that hold entries, for the "changed only" view. */
   panelsWithContent?: Partial<Record<SettingsPanelId, boolean>>;
   /** Sections this group doesn't get (e.g. a feature not rolled out to it). */
@@ -390,7 +394,12 @@ export function ConfigEditor({
     return () => observer.disconnect();
   }, [sections]);
 
+  // Waiting for a plugin release. One that is already on can be turned off.
+  const awaitsPlugin = (field: ConfigField) =>
+    Boolean(field.minPlugin && !pluginIsOut(field.minPlugin, pluginVersion) && !baseline[field.key]);
+
   const isFieldLocked = (field: ConfigField) =>
+    awaitsPlugin(field) ||
     Boolean(
       field.entitlement &&
         !hasEntitlement(subscription, field.entitlement as "events" | "hall_of_fame", {
@@ -1043,12 +1052,20 @@ function ToggleField({
       <span className="min-w-0">
         <span className="block text-sm font-medium">
           {t(field.label)}
-          {locked ? <span className="text-osrs-parchment-dark/50 ml-1 text-xs">🔒 Premium</span> : null}
-          {pendingNote ? <ComingSoonBadge /> : null}
+          {locked && !field.minPlugin ? (
+            <span className="text-osrs-parchment-dark/50 ml-1 text-xs">🔒 Premium</span>
+          ) : null}
+          {pendingNote || (locked && field.minPlugin) ? <ComingSoonBadge /> : null}
         </span>
         <span className="text-osrs-parchment-dark/60 mt-0.5 block text-xs">{t(field.help)}</span>
         {pendingNote ? <ComingSoonHint note={pendingNote} /> : null}
-        {locked ? <LockedFieldHint groupId={groupId} /> : null}
+        {locked && field.minPlugin ? (
+          <span className="mt-1 block text-xs text-sky-400/90">
+            {t("Available once plugin version {version} is out.", { version: field.minPlugin })}
+          </span>
+        ) : locked ? (
+          <LockedFieldHint groupId={groupId} />
+        ) : null}
       </span>
       <span
         aria-hidden="true"

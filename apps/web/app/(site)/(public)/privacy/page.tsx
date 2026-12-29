@@ -77,7 +77,7 @@ by default):
 - **Screenshots** (*Enable Screenshots*): a picture of your game client when one
   of these events happens. The screenshot shows whatever is on screen,
   including chat (private messages too) and nearby players, unless you set the
-  plugin's *Privacy mode* or *Hide PMs* to hide them.
+  plugin's *Privacy mode* to hide the chat.
 - **Clan chat sync** (*Clan chat sync*): only if one of your groups' admins
   has turned on the clan chat bridge for your clan. The plugin then sends the
   messages and system broadcasts in your clan chat, including what your
@@ -110,27 +110,28 @@ You can turn any of the settings above off at any time. Disabling or
 uninstalling the plugin stops everything.`),
   msg(`### Recorder clips
 
-Only if you turn on video clips on the plugin's *Recorder* tab (off by
+Only if you turn on *Capture video clips* in the plugin's settings (off by
 default), the plugin keeps a short recording of what the game shows around your
 character and sends it to us when you get a drop or another achievement, or
 when you make a clip yourself. It holds the scene around you, your game screen,
-camera, mouse and game sounds, your RuneLite markers, and players near you:
-their gear, and their names and chat as far as *Privacy mode* allows. What you
-type is never recorded.
+camera, mouse and game sounds, your RuneLite markers, and the names and gear of
+players near you. What you type is never recorded, and neither is anything
+players say, in the chat box, in private messages or above their heads. Only
+the game's own messages stay in the chat box. Test versions of the plugin
+before 6.1.50 did record what players said, so clips made with those can still
+hold it.
 
 If your clan's admins turned on video clips for their notifications, a video of
 a clip that belongs to such a post is made and added to it in your clan's own
-Discord server. That video does show the names and chat of nearby players. We
-delete our copy once it is posted; the one in Discord stays under that server's
-control.
+Discord server. That video does show the names of nearby players. We delete our
+copy once it is posted; the one in Discord stays under that server's control.
 
 A clip belongs to your DropTracker account. Only you can watch it, on your
-account page, and names and chat of other players are left out there. Our
-site administrators can open a clip, also without those names and chat, to fix
-problems or handle abuse; each time is logged. We keep your 200 newest
-automatic clips and up to 25 you made yourself. You can delete a clip at any
-time, which erases it from our servers at once, and removing your account
-erases them all.`),
+account page, and names of other players are left out there. Our site
+administrators can open a clip, also without those names, to fix problems or
+handle abuse; each time is logged. We keep your 200 newest automatic clips and
+up to 25 you made yourself. You can delete a clip at any time, which erases it
+from our servers at once, and removing your account erases them all.`),
   msg(`### Data about other players
 
 Some of what we collect is about players who may not use DropTracker:

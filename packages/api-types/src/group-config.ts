@@ -145,6 +145,26 @@ export interface ConfigField {
    * Clear the flag when the release ships — nothing expires it automatically.
    */
   comingSoon?: boolean | string;
+  /**
+   * The plugin version this setting needs. Until that version is out
+   * (GET /plugin-release) it can't be turned on; a group that has it on
+   * already can still turn it off. The backend enforces the same
+   * (`min_plugin` in web_api/config_registry.py).
+   */
+  minPlugin?: string;
+}
+
+/** Whether `released` is `wanted` or newer. An unknown release counts as older. */
+export function pluginIsOut(wanted: string, released: string | null): boolean {
+  const parse = (v: string | null) => {
+    const m = /^v?(\d+)\.(\d+)(?:\.(\d+))?/i.exec(v?.trim() ?? "");
+    return m ? [Number(m[1]), Number(m[2]), Number(m[3] ?? 0)] : null;
+  };
+  const a = parse(wanted);
+  const b = parse(released);
+  if (!a || !b) return false;
+  for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return b[i]! > a[i]!;
+  return true;
 }
 
 /** Identity marker so the web translation checker (apps/web/scripts/i18n-check.ts) sees this string. */
@@ -291,6 +311,8 @@ export const GROUP_CONFIG_FIELDS: ConfigField[] = [
   // Backend utils/display_kc.py.
   { key: "show_estimated_kc", label: "Show kill counts that may be inaccurate", category: "style", type: "boolean", help: "The game only announces a kill count for bosses. For other monsters we can show the count from the member's RuneLite Loot Tracker instead, marked with ~ (like ~6,262). It misses kills made on mobile or another computer, so it may be too low. Off: those posts leave the kill count out, unless the member has opened their Slayer log since logging in. Members need plugin version 6.1.35 or newer.", default: false },
   { key: "notifications_plain_text", label: "Send every notification as plain text", category: "style", type: "boolean", help: "Post a message line and the screenshot, without the embed. Covers drops, collection logs, personal bests and every other member notification. Your message text is used when you set one.", default: false, advanced: true },
+  // Backend db/clip_videos.py.
+  { key: "post_clip_videos", label: "Add video clips to notifications", category: "style", type: "boolean", help: "When a member records a clip with the DropTracker plugin, a short video of the moment is added to the post about a minute later. The video shows nearby players and their names, but no chat. Members choose in the plugin whether they record.", default: false, minPlugin: "6.1.50" },
   {
     key: "plain_text_notification_types",
     label: "Plain text for these types",

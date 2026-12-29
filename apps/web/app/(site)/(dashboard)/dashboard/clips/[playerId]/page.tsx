@@ -37,7 +37,7 @@ export default async function PlayerClipsPage({
         </h1>
         <p className="text-osrs-parchment-dark/70 mt-1 max-w-2xl text-sm">
           {t(
-            "Clips you recorded with the DropTracker plugin. Only you can see them, and other players' names and chat are left out.",
+            "Clips you recorded with the DropTracker plugin. Only you can see them, and other players' names are left out.",
           )}
         </p>
       </div>

@@ -30,7 +30,7 @@ export default async function AdminClipsPage({ searchParams }: { searchParams: S
     <div className="space-y-8">
       <p className="text-osrs-parchment-dark/70 text-sm">
         Clips uploaded by the plugin&apos;s recorder. Players only see their own. Watching one here
-        leaves out nearby players&apos; names and chat, and is written to the audit log.
+        leaves out nearby players&apos; names, and is written to the audit log.
       </p>
 
       <ClipsOverview data={overview} />
