@@ -1,14 +1,19 @@
 #!/usr/bin/env python3
 """Makes videos of replay-lab clips. Runs on a rented machine, not on our servers.
 
-Asks the render queue for the next job, plays its clip in headless Chromium
-with the viewer page (cdp.py, export.js), and sends the video back.
+Asks the render queue for the next job. A video: plays its clip in headless
+Chromium with the viewer page (cdp.py, export.js) and sends the MP4 back. A
+clip to prepare: turns the plugin's recording into the file the viewer plays
+(baker/, Java) and sends that back.
 
 The queue, all under RENDER_URL and with the key as a Bearer token:
-  GET  /next         204, or 200 {"id", "from", "name", "moments", "max_bytes"}
+  GET  /next?prepare=1   204, or 200 {"id", "from", "name", "moments", "max_bytes"},
+                         or {"kind": "prepare", "id", "group", "max_bytes"}
   GET  /{id}         the clip (.bundle.gz)
   POST /{id}         the MP4; 404 means the job is gone
   POST /{id}/failed  why it could not be made, as text
+  GET, POST /prepare/{id}, POST /prepare/{id}/failed   the same for preparing;
+                     ?from= is where the moment starts, ?retry=1 is "not its fault"
 
 A clip may hold other players' names and chat. Nothing from inside a clip is
 ever printed, and its files are gone as soon as the video has been sent.
@@ -21,6 +26,7 @@ env: RENDER_URL  the queue
 """
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -34,6 +40,9 @@ KEY = os.environ["RENDER_KEY"]
 IDLE = int(os.environ.get("IDLE", "45"))
 WORKERS = int(os.environ.get("WORKERS") or os.cpu_count() or 1)
 HERE = os.path.dirname(os.path.abspath(__file__))
+# Each takes two CPUs and up to half a GB for a few seconds.
+BAKING = threading.Semaphore(max(1, (os.cpu_count() or 1) // 2))
+BAKE_SECONDS = 240
 
 
 def ask(path, data=None, timeout=120, kind="video/mp4"):
@@ -98,11 +107,47 @@ def render(job, folder, port):
         return f.read(), timing[-1] if timing else ""
 
 
+class Machine(Exception):
+    """This machine failed, not the recording: the queue may try it again."""
+
+
+def prepare(job, folder):
+    """The recording as the file the viewer plays, and where its moment starts in ms."""
+    source, out = os.path.join(folder, "clip.json.gz"), os.path.join(folder, "clip.bundle")
+    with open(source, "wb") as f:
+        f.write(ask("/prepare/" + job["id"])[1])
+    env = {k: v for k, v in os.environ.items() if k != "RENDER_KEY"}
+    with BAKING:
+        try:
+            said = subprocess.run(
+                ["java", *(["-Dgroup=1"] if job.get("group") else []), "-Xmx1g", "-XX:ActiveProcessorCount=2",
+                 "-Dorg.slf4j.simpleLogger.defaultLogLevel=warn", "-cp", "classes:lib/*", "se.sandr.killcam.LabBake",
+                 "cache/cache", "243", source, out],
+                cwd=os.path.join(HERE, "baker"), env=env, capture_output=True, text=True, timeout=BAKE_SECONDS)
+        except FileNotFoundError:
+            raise Machine("java is missing")
+        except subprocess.TimeoutExpired:
+            raise RuntimeError(f"not ready after {BAKE_SECONDS} seconds")
+    if said.returncode in (-9, 137) or "OutOfMemoryError" in said.stderr:
+        raise Machine("out of memory")
+    if said.returncode or not os.path.isfile(out + ".gz") or os.path.getsize(out + ".gz") < 1000:
+        # The name of the error only: its message could quote the recording.
+        error = re.findall(r"^(?:Exception in thread \"[^\"]*\" |Caused by: )([\w.$]+)", said.stderr, re.M)
+        raise RuntimeError("could not read the recording" + (f" ({error[-1]})" if error else ""))
+    start = re.search(r"^clip .* from (\d+) ms", said.stdout, re.M)
+    with open(out + ".gz", "rb") as f:
+        bundle = f.read()
+    limit = int(job.get("max_bytes") or 0)
+    if limit and len(bundle) > limit:
+        raise RuntimeError(f"{len(bundle) / 1e6:.1f} MB is too large")
+    return bundle, int(start.group(1)) if start else 0
+
+
 def work(n):
     quiet_since, turn = time.time(), 0
     while time.time() - quiet_since < IDLE:
         try:
-            status, body = ask("/next", timeout=30)
+            status, body = ask("/next?prepare=1", timeout=30)
         except (urllib.error.URLError, OSError) as e:
             print(f"worker {n}: could not ask for work: {e}", flush=True)
             time.sleep(5)
@@ -113,8 +158,10 @@ def work(n):
         try:
             job = json.loads(body)
             job["id"] = str(job["id"])
-            if not job["id"].replace("-", "").isalnum():
+            if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", job["id"]) or ".." in job["id"]:
                 raise ValueError
+            preparing = job.get("kind") == "prepare"
+            path = ("/prepare/" if preparing else "/") + job["id"]
         except (ValueError, KeyError, TypeError):
             print(f"worker {n}: the queue's answer was not a job", flush=True)
             time.sleep(5)
@@ -122,16 +169,26 @@ def work(n):
         started, turn = time.time(), turn + 1
         try:
             with tempfile.TemporaryDirectory() as folder:
-                video, note = render(job, folder, 9000 + n * 2000 + turn % 900)
-            ask("/" + job["id"], data=video, timeout=300)
-            print(f"worker {n}: {job['id']} done in {time.time() - started:.0f}s, {len(video) / 1e6:.1f} MB, {note}", flush=True)
+                if preparing:
+                    made, start = prepare(job, folder)
+                    note = "prepared"
+                else:
+                    made, note = render(job, folder, 9000 + n * 2000 + turn % 900)
+            if preparing:
+                ask(f"{path}?from={start}", data=made, timeout=300, kind="application/gzip")
+            else:
+                ask(path, data=made, timeout=300)
+            print(f"worker {n}: {job['id']} done in {time.time() - started:.0f}s, {len(made) / 1e6:.1f} MB, {note}", flush=True)
         except Exception as e:  # One bad clip must not stop the others.
             gone = isinstance(e, urllib.error.HTTPError) and e.code == 404
             why = "the job is gone" if gone else f"{type(e).__name__}: {e}"[:300]
             print(f"worker {n}: {job['id']} failed after {time.time() - started:.0f}s: {why}", flush=True)
             if not gone:
                 try:
-                    ask(f"/{job['id']}/failed", data=why.encode(), timeout=30, kind="text/plain; charset=utf-8")
+                    # Losing the connection says nothing about the recording.
+                    refused = isinstance(e, urllib.error.HTTPError) and e.code < 500
+                    again = preparing and isinstance(e, (Machine, OSError)) and not refused
+                    ask(f"{path}/failed" + ("?retry=1" if again else ""), data=why.encode(), timeout=30, kind="text/plain; charset=utf-8")
                 except (urllib.error.URLError, OSError):
                     pass  # The queue hands it out again by itself after a while.
         quiet_since = time.time()
