@@ -7,6 +7,7 @@ import { submitLootRushReview } from "@/app/(site)/(public)/events/[id]/actions"
 import { Button, Card, fieldInputClass } from "@/components/ui";
 import { useT } from "@/lib/i18n/areas/events";
 import { LocalTime } from "@/components/local-time";
+import { CollectionRow } from "./loot-rush-collection";
 import { displayGp } from "@/lib/loot-rush";
 
 export function LootRushStandings({
@@ -125,19 +126,7 @@ export function LootRushStandings({
           </thead>
           <tbody>
             {matches.slice(0, limit).map((row) => (
-              <tr
-                key={row.competitor_id}
-                className={
-                  "border-osrs-bronze/25 border-t " +
-                  (row.rank === 1 ? "text-osrs-gold font-semibold" : "")
-                }
-              >
-                <td className="py-3">{row.rank ?? "—"}</td>
-                <th scope="row" className="break-words pr-2 font-medium">
-                  {row.name}
-                </th>
-                <td className="text-right">{displayGp(row.gp)}</td>
-              </tr>
+              <CollectionRow key={row.competitor_id} row={row} board={board} />
             ))}
           </tbody>
         </table>

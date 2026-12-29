@@ -36,6 +36,22 @@ export const LootRushEditSchema = LootRushTrackingSchema.extend({
 }).strict();
 export type LootRushEdit = z.infer<typeof LootRushEditSchema>;
 
+const amount = z.string().regex(/^(0|[1-9][0-9]*)$/);
+const stack = z.object({
+  item_id: id,
+  name: z.string(),
+  quantity: z.string().regex(/^[1-9][0-9]*$/),
+  gp: amount,
+  best_gp: amount,
+});
+export type LootRushItem = z.infer<typeof stack>;
+export const LootRushCollectionSchema = z.object({
+  event_id: id,
+  competitor_id: id,
+  revision: id,
+  items: z.array(stack),
+});
+
 export const LootRushBoardSchema = z.object({
   event_id: id,
   rules: LootRushRulesSchema,
@@ -52,6 +68,9 @@ export const LootRushBoardSchema = z.object({
       competitor_id: id,
       gp: z.string().regex(/^(0|[1-9][0-9]*)$/),
       rank: id.nullable(),
+      // Results frozen before collections were introduced have neither field.
+      items: z.array(stack).max(3).optional(),
+      item_count: z.number().int().nonnegative().optional(),
     }),
   ),
 });

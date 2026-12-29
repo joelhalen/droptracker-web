@@ -3326,5 +3326,13 @@
   "Points are worth": "Punten zijn waard",
   "Coins for the first team": "Munten voor het eerste team",
   "Points for the first team": "Punten voor het eerste team",
-  "Plan a lightning round": "Een bliksemronde plannen"
+  "Plan a lightning round": "Een bliksemronde plannen",
+  "View qualifying loot": "Bekijk meetellende buit",
+  "Qualifying loot": "Meetellende buit",
+  "Loading loot…": "Buit laden…",
+  "Unable to load loot. Refresh the standings and try again.": "Buit laden mislukt. Vernieuw de ranglijst en probeer het opnieuw.",
+  "Retry": "Opnieuw proberen",
+  "Quantities show whole drops. GP shows your credited share.": "Aantallen tonen hele drops. GP toont je toegekende aandeel.",
+  "Best drop": "Beste drop",
+  "Only the most valuable single drop determines the score.": "Alleen de waardevolste afzonderlijke drop bepaalt de score."
 }

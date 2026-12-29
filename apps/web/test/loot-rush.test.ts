@@ -5,6 +5,7 @@ import {
   EventInputSchema,
   onlyKnownEventKinds,
   LootRushBoardSchema,
+  LootRushCollectionSchema,
   LootRushRulesSchema,
   LootRushQueueSchema,
   LootRushDecisionSchema,
@@ -103,6 +104,19 @@ test("core owns ties and zero placements and GP remains exact", () => {
     LootRushBoardSchema.parse(data).standings.map((r) => r.rank),
     [1, 1, null],
   );
+  const stack = { item_id: 995, name: "Coins", quantity: gp, gp, best_gp: "1" };
+  const collection = { event_id: 6, competitor_id: 1, revision: 2, items: [stack] };
+  assert.deepEqual(LootRushCollectionSchema.parse(collection), collection);
+  const preview = { ...data.standings[0], items: [stack], item_count: 1 };
+  assert.deepEqual(LootRushBoardSchema.parse({ ...data, standings: [preview] }).standings, [preview]);
+  assert.equal(LootRushBoardSchema.safeParse({
+    ...data, standings: [{ ...preview, items: Array(4).fill(stack) }],
+  }).success, false);
+  for (const invalid of [{ quantity: "0" }, { gp: Number(gp) }, { best_gp: "-1" }, { item_id: -1 }]) {
+    assert.equal(LootRushCollectionSchema.safeParse({
+      ...collection, items: [{ ...stack, ...invalid }],
+    }).success, false);
+  }
   assert.equal(displayGp(gp), "9,007,199,254,740,993 GP");
   for (const invalid of [Number(gp), "0.1", "-1", "1e3"])
     assert.ok(

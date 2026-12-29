@@ -7,6 +7,7 @@ import {
   LightningRoundInputSchema,
   LightningRoundsSchema,
   LootRushBoardSchema,
+  LootRushCollectionSchema,
   LootRushConfigSchema,
   LootRushQueueSchema,
   LootRushDecisionSchema,
@@ -127,6 +128,16 @@ export const eventsApi = {
   async lootRush(eventId: number) {
     const data = await apiGet(`/events/${eventId}/loot-rush`, { authed: true });
     return LootRushBoardSchema.extend({ event_id: z.literal(eventId) }).parse(data);
+  },
+
+  async lootRushCollection(eventId: number, competitorId: number) {
+    const data = await apiGet(`/events/${eventId}/loot-rush?competitor_id=${competitorId}`, {
+      authed: true,
+    });
+    return LootRushCollectionSchema.extend({
+      event_id: z.literal(eventId),
+      competitor_id: z.literal(competitorId),
+    }).parse(data);
   },
 
   async lootRushReviews(eventId: number) {

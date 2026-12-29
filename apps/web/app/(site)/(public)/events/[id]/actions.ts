@@ -242,3 +242,12 @@ export async function submitLootRushReview(eventId: number, decision: LootRushDe
   revalidatePath(`/events/${eventId}`);
   return "ok";
 }
+
+export async function loadLootRushCollection(eventId: number, competitorId: number) {
+  if (![eventId, competitorId].every((id) => Number.isSafeInteger(id) && id > 0)) return null;
+  try {
+    return await api.lootRushCollection(eventId, competitorId);
+  } catch {
+    return null;
+  }
+}
