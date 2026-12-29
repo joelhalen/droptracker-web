@@ -6957,7 +6957,7 @@ export const LIGHTNING_EFFECTS = ["credit_multiplier", "points_multiplier", "fir
 export type LightningEffect = (typeof LIGHTNING_EFFECTS)[number];
 
 export const LightningTargetSchema = z.object({
-  type: z.enum(["npc", "item"]),
+  type: z.enum(["npc", "item", "skill"]),
   id: z.number().nullable().optional(),
   name: z.string(),
 });
@@ -7009,7 +7009,7 @@ export type LightningRounds = z.infer<typeof LightningRoundsSchema>;
 /** Create or change a round. A running round takes only `ends_at`. */
 export const LightningRoundInputSchema = z.object({
   title: z.string().max(80).optional(),
-  description: z.string().max(1000).optional(),
+  description: z.string().max(500).optional(),
   start_now: z.boolean().optional(),
   starts_at: z.number().int().optional(),
   ends_at: z.number().int().optional(),

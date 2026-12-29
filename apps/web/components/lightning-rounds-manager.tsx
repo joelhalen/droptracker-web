@@ -488,7 +488,7 @@ function RoundForm({
             {t("Message to players (optional)")}
             <Textarea
               value={description}
-              maxLength={1000}
+              maxLength={500}
               rows={2}
               disabled={pending}
               onChange={(e) => setDescription(e.target.value)}
