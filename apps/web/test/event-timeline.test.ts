@@ -61,6 +61,8 @@ test("timelineIsEmpty: only when every band is empty", () => {
 test("eventTypeLabel: kinds and the standard+bingo case", () => {
   assert.equal(eventTypeLabel({ kind: "sotw", has_bingo: false }), "Skill of the Week");
   assert.equal(eventTypeLabel({ kind: "botw", has_bingo: false }), "Boss of the Week");
+  assert.equal(eventTypeLabel({ kind: "loot_rush", has_bingo: false }), "Gold Rush");
+  assert.equal(eventTypeLabel({ kind: "loot_sweep", has_bingo: false }), "Loot Sweep");
   assert.equal(eventTypeLabel({ kind: "board_game", has_bingo: false }), "Board game");
   assert.equal(eventTypeLabel({ kind: "standard", has_bingo: true }), "Bingo");
   assert.equal(eventTypeLabel({ kind: "standard", has_bingo: false }), "Task race");

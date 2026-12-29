@@ -22,7 +22,7 @@ import { msg } from "@/lib/i18n";
 export const MANAGER_TABS = [
   { key: "general", label: msg("General") },
   { key: "competition", label: msg("Competition") },
-  { key: "loot_rush", label: msg("Loot Rush") },
+  { key: "loot_rush", label: msg("Gold Rush") },
   { key: "tasks", label: msg("Tasks") },
   { key: "teams", label: msg("Teams") },
   { key: "board", label: msg("Board") },
@@ -126,7 +126,7 @@ export const EVENT_SETTINGS: readonly EventSettingDef[] = [
       kind: "tab",
       words: {
         general: "details basics settings setup name dates privacy",
-        loot_rush: "boss bosses rotation schedule tracking loot sources jackpot gp",
+        loot_rush: "boss bosses rotation schedule tracking loot rush sources jackpot gp",
         competition: "sotw botw skill boss race metric",
         tasks: "task list items requirements",
         teams: "team roster participants players members sign-ups signups",

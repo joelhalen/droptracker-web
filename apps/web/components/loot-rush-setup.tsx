@@ -42,7 +42,7 @@ export function LootRushRulesForm({
             value={value.ranking}
             onChange={(e) => set({ ranking: e.target.value as LootRushDraft["ranking"] })}
           >
-            <option value="total_gp">{t("Loot Rush · total GP")}</option>
+            <option value="total_gp">{t("Gold Rush · total GP")}</option>
             <option value="largest_drop">{t("Jackpot · largest drop")}</option>
           </select>
         </label>

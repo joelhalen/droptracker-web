@@ -169,11 +169,11 @@ const COMPETITION_STEP: { key: StepKey; label: string; blurb: string; docs?: str
   docs: "/docs/events-competitions#setting-one-up",
 };
 
-/** Loot Rush (web176a): the kind-specific step that replaces Tasks — what
+/** Gold Rush (web176a): the kind-specific step that replaces Tasks — what
  * wins, who competes, how drop credit is shared and which sources count. */
 const LOOT_RUSH_STEP: { key: StepKey; label: string; blurb: string; docs?: string } = {
   key: "loot_rush",
-  label: msg("Loot Rush rules"),
+  label: msg("Gold Rush rules"),
   blurb: msg(
     "What wins (most GP, or the biggest single drop), who competes, how split drops are credited and which bosses count.",
   ),
@@ -301,7 +301,7 @@ export function EventSetupWizard({
       setMode("standard");
     }
   }, [kind, mode]);
-  // Loot Rush rules (the Loot Rush step), loaded from the draft once.
+  // Gold Rush rules (the Gold Rush step), loaded from the draft once.
   const [lootRush, setLootRush] = useState<LootRushDraft>(DEFAULT_LOOT_RUSH_DRAFT);
   const [lootRushLoaded, setLootRushLoaded] = useState(false);
   // Staff-hosted clan-vs-clan (web119a, global drafts only): players per clan.
@@ -433,7 +433,12 @@ export function EventSetupWizard({
   useEffect(() => {
     let cancelled = false;
     fetchEventKinds(groupId)
-      .then((rows) => !cancelled && setKinds(rows))
+      .then((rows) => {
+        // Both the picker and the review step read this server-provided label.
+        if (!cancelled) setKinds(rows.map((kind) =>
+          kind.key === "loot_rush" ? { ...kind, label: "Gold Rush" } : kind,
+        ));
+      })
       .catch(() => !cancelled && setKinds(null));
     return () => {
       cancelled = true;
@@ -477,7 +482,7 @@ export function EventSetupWizard({
     };
   }, [detail?.id, detail?.mode, step.key]);
 
-  // Loot Rush: read the draft's saved rules the first time the step opens.
+  // Gold Rush: read the draft's saved rules the first time the step opens.
   useEffect(() => {
     if (step.key !== "loot_rush" || !detail || groupId == null || lootRushLoaded) return;
     let cancelled = false;
@@ -1269,7 +1274,7 @@ export function EventSetupWizard({
         </div>
       )}
 
-      {/* ---- Loot Rush rules (loot_rush only) ---------------------------- */}
+      {/* ---- Gold Rush rules (loot_rush only) ---------------------------- */}
       {step.key === "loot_rush" && detail && groupId != null && (
         <LootRushRulesForm
           groupId={groupId}

@@ -196,7 +196,7 @@ export default async function EventDetailPage({ params }: { params: Params }) {
         <EventPageHeader event={event} />
         {lightningCard}
         {event.status === "draft" ? (
-          <p>{t("Loot Rush standings will appear after the event starts.")}</p>
+          <p>{t("Gold Rush standings will appear after the event starts.")}</p>
         ) : (
           <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
             <LootRushStandings

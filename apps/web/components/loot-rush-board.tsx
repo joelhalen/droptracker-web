@@ -48,7 +48,7 @@ export function LootRushStandings({
   if (!board)
     return (
       <Card className="space-y-3">
-        <h2 className="text-osrs-gold font-semibold">{t("Loot Rush")}</h2>
+        <h2 className="text-osrs-gold font-semibold">{t("Gold Rush")}</h2>
         <p>{t("Standings are unavailable. Please check again shortly.")}</p>
         {refresh}
       </Card>
@@ -63,7 +63,7 @@ export function LootRushStandings({
       <Card className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-osrs-gold text-xl font-bold">
-            {rules.ranking === "total_gp" ? t("Loot Rush · total GP") : t("Jackpot · largest drop")}
+            {rules.ranking === "total_gp" ? t("Gold Rush · total GP") : t("Jackpot · largest drop")}
           </h2>
           <span className="text-osrs-parchment-dark text-xs uppercase tracking-wide">
             {final ? t("Final") : t("Provisional")} · {t("Revision")} {board.revision}

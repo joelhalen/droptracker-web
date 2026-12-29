@@ -164,7 +164,7 @@ export function LootRushManager({ groupId, event }: { groupId: number; event: Ev
   }
   return (
     <div className="space-y-4 text-sm" onChange={() => setSaved(false)}>
-      <h3 className="text-osrs-gold text-lg font-semibold">{t("Loot Rush")}</h3>
+      <h3 className="text-osrs-gold text-lg font-semibold">{t("Gold Rush")}</h3>
       {locked && (
         <p>
           {live
