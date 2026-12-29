@@ -7,6 +7,7 @@ import { EventBoardView } from "@/components/event-board-view";
 import { ConquestView } from "@/components/conquest-view";
 import { EventJoinPanel } from "@/components/event-join-panel";
 import { EventStandingsStrip } from "@/components/event-standings-strip";
+import { LadderStandings } from "@/components/luck-ladder-board";
 import { LootRushStandings } from "@/components/loot-rush-board";
 import { sourceNames } from "@/lib/loot-rush";
 import { LightningRoundsCard } from "@/components/lightning-rounds-card";
@@ -179,6 +180,22 @@ export default async function EventDetailPage({ params }: { params: Params }) {
       data={event.status === "draft" ? null : await api.lightningRounds(eventId).catch(() => null)}
     />
   );
+
+  if (event.kind === "luck_ladder") {
+    const active = event.status === "active";
+    const board = event.status === "draft" ? null : await api.luckLadder(eventId).catch(() => null);
+    return (
+      <div className="space-y-6">
+        <EventPageHeader event={event} />
+        {event.status === "draft" ? <p>{t("Standings will appear after the event starts.")}</p> : (
+          <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+            <LadderStandings key={eventId} board={board} active={active} />
+            {active && participatePanel}
+          </div>
+        )}
+      </div>
+    );
+  }
 
   if (event.kind === "loot_rush") {
     const active = event.status === "active";

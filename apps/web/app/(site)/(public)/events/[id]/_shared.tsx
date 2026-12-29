@@ -198,7 +198,7 @@ export async function EventPageHeader({
           )}
         </p>
       )}
-      {event.kind !== "loot_rush" && <TabNav tabs={tabs} className="mt-4" />}
+      {event.kind !== "luck_ladder" && event.kind !== "loot_rush" && <TabNav tabs={tabs} className="mt-4" />}
     </header>
   );
 }

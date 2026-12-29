@@ -6,6 +6,10 @@ import {
   type EventTaskTabsPatch,
   LightningRoundInputSchema,
   LightningRoundsSchema,
+  LadderAdminSchema,
+  LadderBoardSchema,
+  LadderChangeSchema,
+  type LadderChange,
   LootRushBoardSchema,
   LootRushCollectionSchema,
   LootRushConfigSchema,
@@ -123,6 +127,17 @@ export const eventsApi = {
             ? await apiSend("DELETE", `${base}/${change.id}`, undefined)
             : await apiSend("POST", `${base}/${change.id}/${change.do}`, {});
     return LightningRoundsSchema.parse(res);
+  },
+
+  async luckLadder(eventId: number) {
+    return LadderBoardSchema.parse(await apiGet(`/events/${eventId}/luck-ladder`, { authed: true }));
+  },
+
+  async luckLadderSettings(eventId: number, change?: LadderChange) {
+    const path = `/events/${eventId}/luck-ladder/config`;
+    return LadderAdminSchema.parse(change
+      ? await apiSend("PUT", path, LadderChangeSchema.parse(change))
+      : await apiGet(path, { authed: true }));
   },
 
   async lootRush(eventId: number) {

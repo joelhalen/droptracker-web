@@ -17,6 +17,7 @@
  * server actions and embeds the same task form / library picker / board
  * designers, so anything configured here is the real thing, not a copy.
  */
+import { LadderEditor } from "./luck-ladder-editor";
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -151,6 +152,7 @@ type StepKey =
   | "basics"
   | "schedule"
   | "competition"
+  | "luck_ladder"
   | "loot_rush"
   | "rules"
   | "tasks"
@@ -237,6 +239,7 @@ const BLOCKER_STEP: Record<string, StepKey> = {
   board: "tasks",
   teams: "teams",
   competition: "competition",
+  luck_ladder: "luck_ladder",
   loot_rush: "loot_rush",
 };
 
@@ -245,6 +248,10 @@ const BLOCKER_STEP: Record<string, StepKey> = {
  * step either (its roster is automatic or sign-up); a team race keeps it,
  * after Joining & rules so the formation mode is chosen first. */
 function stepsForKind(kind: EventKind, teamRace = false): typeof STEPS {
+  if (kind === "luck_ladder") return STEPS.map((s) => s.key === "tasks" ? {
+    key: "luck_ladder", label: msg("Luck Ladder"),
+    blurb: msg("Choose how to win and set a target for each boss or clue tier."),
+  } : s);
   if (kind === "loot_rush") return STEPS.map((s) => (s.key === "tasks" ? LOOT_RUSH_STEP : s));
   if (!isCompetitionKind(kind)) return STEPS;
   return STEPS.flatMap((s) => {
@@ -284,6 +291,7 @@ export function EventSetupWizard({
   });
 
   // The real draft, once it exists. Before that the wizard buffers locally.
+  const ladder = useRef<{ save: () => Promise<boolean> }>(null);
   const [detail, setDetail] = useState<EventDetail | null>(initialEvent);
   // Set the moment createGroupEvent returns — survives a failed post-create
   // reload so retrying resumes the same draft instead of creating a twin.
@@ -297,7 +305,7 @@ export function EventSetupWizard({
   // Skill/Boss of the Week events are clan-locked: picking one resets the
   // ownership (and a draft made before the lock saves its way back to Standard).
   useEffect(() => {
-    if ((isCompetitionKind(kind) || kind === "loot_rush") && mode !== "standard") {
+    if ((isCompetitionKind(kind) || kind === "loot_rush" || kind === "luck_ladder") && mode !== "standard") {
       setMode("standard");
     }
   }, [kind, mode]);
@@ -661,6 +669,8 @@ export function EventSetupWizard({
             const { event: updated } = unwrapActionResult(res);
             setDetail(updated);
           }
+        } else if (step.key === "luck_ladder") {
+          if (!(await ladder.current?.save())) return;
         } else if (step.key === "loot_rush" && detail && groupId != null) {
           const rules = lootRushRulesFrom(lootRush);
           if (!rules.success) {
@@ -718,7 +728,7 @@ export function EventSetupWizard({
           setDetail(potRes.ok ? potRes.event : savedRules.event);
           // Clan points (web114a) — only written when switched on, or when
           // switching an existing payout off (no empty rows for every draft).
-          if (groupId != null && cpLoaded && (cpEnabled || cpWasEnabled)) {
+          if (groupId != null && kind !== "luck_ladder" && cpLoaded && (cpEnabled || cpWasEnabled)) {
             const cpRes = await saveEventClanPoints(groupId, detail.id, {
               enabled: cpEnabled,
               award_mode: cpMode,
@@ -981,7 +991,7 @@ export function EventSetupWizard({
                 </HelpTip>
               </span>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-3" role="radiogroup">
-                {kinds.map((k) => {
+                {kinds.filter((k) => groupId != null || k.key !== "luck_ladder").map((k) => {
                   const selected = kind === k.key;
                   return (
                     <button
@@ -1084,7 +1094,7 @@ export function EventSetupWizard({
               )}
             </p>
           )}
-          {groupId != null && !isCompetitionKind(kind) && (
+          {groupId != null && !isCompetitionKind(kind) && kind !== "luck_ladder" && (
             <label className="block text-sm">
               <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
                 {t("Ownership")}
@@ -1272,6 +1282,10 @@ export function EventSetupWizard({
             </p>
           )}
         </div>
+      )}
+
+      {step.key === "luck_ladder" && detail && groupId != null && (
+        <LadderEditor ref={ladder} groupId={groupId} event={detail} wizard />
       )}
 
       {/* ---- Gold Rush rules (loot_rush only) ---------------------------- */}
@@ -1559,7 +1573,7 @@ export function EventSetupWizard({
           {/* Clan points (web114a): paid in this clan's own points. The
               finer rules (more places, EHE floor/cap, active-only) live in the
               manager's Clan Points tab once the event exists. */}
-          {groupId != null && cpLoaded && (
+          {groupId != null && kind !== "luck_ladder" && cpLoaded && (
             <div className="border-osrs-bronze/20 space-y-3 rounded border border-dashed p-3">
               <label className="flex items-start gap-2 text-sm">
                 <input
@@ -1828,7 +1842,7 @@ export function EventSetupWizard({
                           ]
                         : []),
                     ]
-                  : [[t("Tasks"), String(tasks.length)]]),
+                  : detail.kind === "luck_ladder" ? [] : [[t("Tasks"), String(tasks.length)]]),
                 ...(isCompetitionKind(detail.kind) && !teamRace
                   ? []
                   : [

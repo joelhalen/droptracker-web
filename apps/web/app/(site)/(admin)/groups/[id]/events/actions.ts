@@ -66,6 +66,7 @@ import {
   validateDescription,
   type GenerateResult,
 } from "@/lib/ai-task-gen";
+import type { LadderChange } from "@droptracker/api-types";
 import { getUser, canManageEvents } from "@/lib/auth";
 import { hasEntitlement } from "@/lib/entitlements";
 import { getT } from "@/lib/i18n/server";
@@ -1073,6 +1074,20 @@ export async function changeLightningRound(
 }
 
 /** NPC-name autocomplete for the task form. */
+export async function ladderSettings(groupId: number, eventId: number, change?: LadderChange) {
+  await assertCanManageEvent(groupId);
+  if (!Number.isSafeInteger(eventId) || eventId <= 0) throw new Error("Invalid event");
+  try {
+    const data = await api.luckLadderSettings(eventId, change);
+    if (change) revalidatePath(`/events/${eventId}`);
+    return { ok: true as const, data };
+  } catch (err) {
+    const failure = apiFailure(err);
+    if (failure) return failure;
+    throw err;
+  }
+}
+
 // --- Loot Rush ---------------------------------------------------------------
 
 /** The draft's Loot Rush rules (null until saved). */

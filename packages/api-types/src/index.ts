@@ -9,6 +9,7 @@
  * and for React Hook Form on the client (FRONTEND_PLAN.md §4 "Forms/validation").
  */
 import { z } from "zod";
+export * from "./luck-ladder";
 import {
   GroupEntitlementsSchema,
   TierEntitlementsSchema,
@@ -3218,6 +3219,7 @@ export const EVENT_KINDS = [
   /** Loot Rush (web176a) — players or teams race for GP looted (total, or
    * their single biggest drop), across every source or chosen bosses. */
   "loot_rush",
+  "luck_ladder",
 ] as const;
 export type EventKind = (typeof EVENT_KINDS)[number];
 

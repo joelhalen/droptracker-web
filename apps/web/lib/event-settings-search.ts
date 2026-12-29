@@ -22,6 +22,7 @@ import { msg } from "@/lib/i18n";
 export const MANAGER_TABS = [
   { key: "general", label: msg("General") },
   { key: "competition", label: msg("Competition") },
+  { key: "luck_ladder", label: msg("Luck Ladder") },
   { key: "loot_rush", label: msg("Gold Rush") },
   { key: "tasks", label: msg("Tasks") },
   { key: "teams", label: msg("Teams") },
@@ -61,9 +62,10 @@ export function visibleManagerTabs(ctx: Pick<EventSearchContext, "kind" | "group
   return MANAGER_TABS.map((t) => t.key).filter(
     (key) =>
       (key !== "loot_rush" || ctx.kind === "loot_rush") &&
-      !(ctx.kind === "loot_rush" && (key === "tasks" || key === "board")) &&
+      (key !== "luck_ladder" || ctx.kind === "luck_ladder") &&
+      !((ctx.kind === "loot_rush" || ctx.kind === "luck_ladder") && (key === "tasks" || key === "board")) &&
       !(key === "board" && ctx.kind === "loot_sweep") &&
-      !(key === "points" && ctx.groupId == null) &&
+      !(key === "points" && (ctx.groupId == null || ctx.kind === "luck_ladder")) &&
       (competition ? !["tasks", "board"].includes(key) : key !== "competition"),
   );
 }
@@ -126,6 +128,7 @@ export const EVENT_SETTINGS: readonly EventSettingDef[] = [
       kind: "tab",
       words: {
         general: "details basics settings setup name dates privacy",
+        luck_ladder: "boss bosses clues caskets kc quota targets richest driest highest lowest review gp",
         loot_rush: "boss bosses rotation schedule tracking loot rush sources jackpot gp",
         competition: "sotw botw skill boss race metric",
         tasks: "task list items requirements",
