@@ -313,6 +313,21 @@ export const GROUP_CONFIG_FIELDS: ConfigField[] = [
   { key: "notifications_plain_text", label: "Send every notification as plain text", category: "style", type: "boolean", help: "Post a message line and the screenshot, without the embed. Covers drops, collection logs, personal bests and every other member notification. Your message text is used when you set one.", default: false, advanced: true },
   // Backend db/clip_videos.py.
   { key: "post_clip_videos", label: "Add video clips to notifications", category: "style", type: "boolean", help: "When a member records a clip with the DropTracker plugin, a short video of the moment is added to the post about a minute later. The video shows nearby players and their names, but no chat. Members choose in the plugin whether they record.", default: false, minPlugin: "6.1.50" },
+  // Backend utils/clip_card.py.
+  {
+    key: "clip_video_layout",
+    label: "Where the video and screenshot go",
+    category: "style",
+    type: "select",
+    help: "For posts that get a video clip. Video above: the screenshot stays where your design has it. Video inside: they trade places. Both above: neither is in the post. Switch button: the post shows one at a time, and a button under it swaps them for everyone. With the video inside or a switch button, the post is redrawn when the video arrives, so its fields are listed under each other. A post without a screenshot always gets its video above.",
+    default: "video_above",
+    options: [
+      { value: "video_above", label: "Video above, screenshot in the post" },
+      { value: "video_inside", label: "Screenshot above, video in the post" },
+      { value: "both_above", label: "Both above the post" },
+      { value: "switch_button", label: "One at a time, with a button to switch" },
+    ],
+  },
   {
     key: "plain_text_notification_types",
     label: "Plain text for these types",
