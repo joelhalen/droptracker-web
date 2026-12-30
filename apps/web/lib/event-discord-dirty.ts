@@ -39,6 +39,8 @@ export type DiscordDraft = {
   pings: Partial<Record<EventPingKey, string[]>>;
   perGroup: boolean;
   messages: EventMessageConfig | null;
+  /** Minutes before the start the Discord event is created. */
+  lead?: number;
 };
 
 /** Sections that can carry unsaved edits. `scoping` is the per-clan checkbox,
@@ -92,6 +94,8 @@ export function sectionFingerprints(
     }),
     scheduled: stableJson({
       policy: shared ? draft.policy : null,
+      // Only means anything while that choice is picked.
+      lead: shared && draft.policy === "on_activate" ? (draft.lead ?? 10) : null,
       event_created: pingRoles("event_created"),
     }),
     pings: stableJson({
@@ -117,6 +121,7 @@ export function configToDraft(config: EventChannelConfig): DiscordDraft {
     guildId: config.guild_id ?? "",
     channels: config.channels ?? {},
     policy: config.discord_event_policy ?? "on_activate",
+    lead: config.discord_event_lead ?? 10,
     pings: config.pings ?? {},
     perGroup: config.per_group_discord ?? false,
     messages: config.messages,

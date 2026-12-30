@@ -35,6 +35,7 @@ const config: EventChannelConfig = {
   guild_name: "Test guild",
   channels: { announcements: "111", completions: "222" },
   discord_event_policy: "on_activate",
+  discord_event_lead: 10,
   pings: { event_started: ["10", "20"] },
   messages,
   per_group_discord: false,
@@ -85,6 +86,10 @@ test("adding, editing and clearing a channel flags the channels section", () => 
     "channels",
   ]);
   assert.deepEqual(diff({ ...draft(), channels: { announcements: "111" } }), ["channels"]);
+});
+
+test("changing how early the Discord event appears flags only that section", () => {
+  assert.deepEqual(diff({ ...draft(), lead: 60 }), ["scheduled"]);
 });
 
 test("changing the scheduled-event policy flags only that section", () => {
@@ -192,6 +197,7 @@ test("a config that never had a guild is clean", () => {
     guild_id: null,
     channels: {},
     discord_event_policy: "on_activate",
+    discord_event_lead: 10,
     pings: {},
     messages,
     per_group_discord: false,

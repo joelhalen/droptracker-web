@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { api } from "@/lib/api";
 import { canAdminGroup, getUser } from "@/lib/auth";
+import { emojiToText } from "@/lib/emoji-text";
 import { BingoBoard } from "@/components/bingo-board";
 import { EventBoardView } from "@/components/event-board-view";
 import { ConquestView } from "@/components/conquest-view";
@@ -37,7 +38,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const { id } = await params;
   try {
     const event = await api.event(Number(id));
-    return { title: event.name, description: event.description };
+    return { title: event.name, description: event.description && emojiToText(event.description) };
   } catch {
     const t = await getT();
     return { title: t("Event") };

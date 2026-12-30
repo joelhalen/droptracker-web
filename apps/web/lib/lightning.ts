@@ -5,6 +5,7 @@
  */
 // i18n-area: events
 import type { EventDetail, LightningEffect, LightningRound } from "@droptracker/api-types";
+import { isCompetitionKind } from "@/lib/competition";
 import type { Translator } from "@/lib/i18n";
 
 type Kind = Pick<EventDetail, "kind" | "competition">;
@@ -36,6 +37,33 @@ export function effectLines(
     lines.push(`${effectLabel("first_points", event, t)}: +${round.first_points.toLocaleString("en-US")}`);
   }
   return lines;
+}
+
+/** The one multiplier a SOTW/BOTW round is about, or null when the full form
+ * is needed: another kind of event, or a round that already does more. */
+export function simpleRaceEffect(
+  event: Kind,
+  effects: readonly LightningEffect[],
+  round?: Pick<LightningRound, "credit_multiplier" | "points_multiplier" | "first_points" | "task_labels" | "targets">,
+): "points_multiplier" | "credit_multiplier" | null {
+  if (!isCompetitionKind(event.kind)) return null;
+  const effect = effects.includes("points_multiplier") ? "points_multiplier" : "credit_multiplier";
+  if (!effects.includes(effect)) return null;
+  const other = effect === "points_multiplier" ? "credit_multiplier" : "points_multiplier";
+  if (round && (round[other] > 1 || round.first_points > 0 || scopeText(round))) return null;
+  return effect;
+}
+
+/** What a race's multiplier does to an ordinary score, in one line. */
+export function raceExample(event: Kind, times: number, t: Translator): string {
+  if (event.competition?.ranking.mode === "points") {
+    return t("The race's own rules stay the same, bonuses included. Example: 10 points become {n}.", {
+      n: 10 * times,
+    });
+  }
+  return event.competition?.metric.kind === "skill"
+    ? t("Example: 1,000 XP counts as {n}.", { n: (1000 * times).toLocaleString("en-US") })
+    : t("Example: 1 kill counts as {n}.", { n: times });
 }
 
 /** What the round is about: its tasks and bosses/items, or null for everything. */

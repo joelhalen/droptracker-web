@@ -24,7 +24,7 @@ import type {
   RealtimeEvent,
 } from "@droptracker/api-types";
 import { ToggleChip } from "@droptracker/ui";
-import { formatGained, isTeamRace, scoreText, teamScoreText } from "@/lib/competition";
+import { bossDisplayName, formatGained, isTeamRace, scoreText, teamScoreText } from "@/lib/competition";
 import { teamColorMap } from "@/lib/events";
 import { useEventStream } from "@/lib/use-event-stream";
 import { EmptyState, RankMedal } from "@/components/ui";
@@ -71,7 +71,7 @@ function bossSplit(
 ): { label: string; value: number }[] {
   const by = row.by_npc ?? {};
   const out = npcs
-    .map((npc) => ({ label: npc.replace(/\b\w/g, (c) => c.toUpperCase()), value: by[npc] ?? 0 }))
+    .map((npc) => ({ label: bossDisplayName(npc).replace(/\b\w/g, (c) => c.toUpperCase()), value: by[npc] ?? 0 }))
     .filter((p) => p.value > 0);
   const other = row.gained - out.reduce((a, p) => a + p.value, 0);
   if (other > 0) out.push({ label: t("Other"), value: other });

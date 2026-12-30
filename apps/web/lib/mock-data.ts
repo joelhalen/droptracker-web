@@ -3750,6 +3750,7 @@ export function mockEventDiscord(_eventId: number): EventChannelConfig {
       last_error: null,
     },
     discord_event_policy: "on_activate",
+    discord_event_lead: 10,
     pings: {
       event_created: ["888888888888888888"],
     },

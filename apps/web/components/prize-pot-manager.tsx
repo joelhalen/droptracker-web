@@ -29,6 +29,7 @@ type PrizeConfigPatch = {
   show_contributors?: boolean;
   allow_leader_mark?: boolean;
   payout_active_only?: boolean;
+  count_in_bank?: boolean;
 };
 import { Card, EmptyState, Badge, Checkbox } from "@/components/ui";
 import { GpInput } from "@/components/gp-input";
@@ -36,6 +37,7 @@ import { QuantityInput } from "@/components/quantity-input";
 import { ProofAttach, type ProofUpload } from "@/components/proof-attach";
 import { GpAmount } from "@/components/gp-amount";
 import { PrizePayouts } from "@/components/prize-payouts";
+import { playersCompete } from "@/lib/competition";
 import { useT } from "@/lib/i18n/areas/events";
 import { msg, rich } from "@/lib/i18n";
 import {
@@ -48,6 +50,7 @@ import {
   updateEventBuyin,
   updateEventPotConfig,
 } from "@/app/(site)/(admin)/groups/[id]/events/actions";
+import { transferBankToEvent } from "@/app/(site)/(admin)/groups/[id]/bank/actions";
 
 type GroupId = number | null;
 
@@ -210,6 +213,8 @@ export function PrizePotManager({
   // no team (self-join / auto-assign place immediately). Its roster is what
   // the pre-draft checklist ticks against.
   const isPool = event.formation_mode === "signup_pool";
+  // Players win the pot themselves: a free-for-all, or a race without teams.
+  const players = playersCompete(event);
   const [pot, setPot] = useState<EventPrizePot | null>(null);
   const [pool, setPool] = useState<EventSignup[] | null>(null);
   const [loading, setLoading] = useState(true);
@@ -549,17 +554,17 @@ export function PrizePotManager({
                           : "border-osrs-bronze/30 hover:border-osrs-gold/40"
                       }`}
                     >
-                      {t(d.label)}
+                      {d.key === "top_n" && players ? t("Top players") : t(d.label)}
                     </button>
                   ))}
                 </div>
                 {config.distribution === "top_n" && (
                   <label className="mt-2 flex items-center gap-2 text-xs">
-                    <span className="text-osrs-parchment-dark/70">{t("Number of winning teams")}</span>
+                    <span className="text-osrs-parchment-dark/70">{players ? t("Number of winners") : t("Number of winning teams")}</span>
                     <QuantityInput
                       value={config.top_n}
                       min={1}
-                      max={Math.max(1, teams.length)}
+                      max={players ? 100 : Math.max(1, teams.length)}
                       commitOn="blur"
                       onChange={(v) => saveConfig({ top_n: v })}
                       className="w-20"
@@ -594,24 +599,41 @@ export function PrizePotManager({
                   disabled={busy.has("config")}
                   onChange={(v) => saveConfig({ show_contributors: v })}
                 />
-                <ToggleRow
-                  setting="prize-leaders-tick"
-                  label={t("Let team leaders tick their own team")}
-                  hint={t("Team leaders may mark their own team's buy-ins paid.")}
-                  checked={config.allow_leader_mark}
-                  disabled={busy.has("config")}
-                  onChange={(v) => saveConfig({ allow_leader_mark: v })}
-                />
-                <ToggleRow
-                  setting="prize-only-participants"
-                  label={t("Only pay members who took part")}
-                  hint={t(
-                    "Split a winning team's share across members with progress or tracked kills, not the whole roster.",
-                  )}
-                  checked={config.payout_active_only}
-                  disabled={busy.has("config")}
-                  onChange={(v) => saveConfig({ payout_active_only: v })}
-                />
+                {/* Both are about sharing within a team. */}
+                {!players && (
+                  <>
+                    <ToggleRow
+                      setting="prize-leaders-tick"
+                      label={t("Let team leaders tick their own team")}
+                      hint={t("Team leaders may mark their own team's buy-ins paid.")}
+                      checked={config.allow_leader_mark}
+                      disabled={busy.has("config")}
+                      onChange={(v) => saveConfig({ allow_leader_mark: v })}
+                    />
+                    <ToggleRow
+                      setting="prize-only-participants"
+                      label={t("Only pay members who took part")}
+                      hint={t(
+                        "Split a winning team's share across members with progress or tracked kills, not the whole roster.",
+                      )}
+                      checked={config.payout_active_only}
+                      disabled={busy.has("config")}
+                      onChange={(v) => saveConfig({ payout_active_only: v })}
+                    />
+                  </>
+                )}
+                {(pot.can_count_in_bank || config.count_in_bank) && (
+                  <ToggleRow
+                    setting="prize-count-in-bank"
+                    label={t("Count buy-ins in the clan bank")}
+                    hint={t(
+                      "Paid buy-ins and donations add to the bank's balance until you record the prizes as paid. A coffer deposit the bank already has isn't added twice.",
+                    )}
+                    checked={config.count_in_bank}
+                    disabled={busy.has("config")}
+                    onChange={(v) => saveConfig({ count_in_bank: v })}
+                  />
+                )}
               </div>
             </div>
           </Card>
@@ -643,7 +665,7 @@ export function PrizePotManager({
                   <div>
                     <div className="mb-1 flex items-center justify-between gap-2">
                       <span className="text-osrs-parchment-dark/70 text-xs font-medium uppercase">
-                        {t("Not yet drafted")}
+                        {players ? t("Paid early") : t("Not yet drafted")}
                       </span>
                       <SeedButton
                         busy={busy.has("seed:pool")}
@@ -661,7 +683,9 @@ export function PrizePotManager({
                       />
                     </div>
                     <p className="text-osrs-parchment-dark/50 mb-1 text-xs">
-                      {t("Recorded now, carried onto their team when the draft happens.")}
+                      {players
+                        ? t("Recorded before the start.")
+                        : t("Recorded now, carried onto their team when the draft happens.")}
                       {pot.unassigned && pot.unassigned.paid_count > 0 && (
                         <>
                           {" "}
@@ -716,6 +740,38 @@ export function PrizePotManager({
               </div>
             )}
           </Card>
+
+          {/* The clan bank's "Fund an event", from this side. */}
+          {groupId != null && pot.bank && (
+            <Card>
+              <h4 data-setting="prize-bank" className="text-osrs-gold text-sm font-semibold">
+                {t("Add GP from the clan bank")}
+              </h4>
+              <p className="text-osrs-parchment-dark/60 mb-3 mt-1 text-xs">
+                {rich(
+                  t,
+                  "The bank holds <gp/>. What you move shows under Donations as Clan bank. Remove it there to give it back.",
+                  { gp: () => <GpAmount money={pot.bank!.balance} /> },
+                )}
+              </p>
+              <BankFund
+                balance={pot.bank.balance.value}
+                busy={busy.has("fund")}
+                onFund={(amount, note, paidBy) =>
+                  withBusy("fund", async () => {
+                    const res = await transferBankToEvent(groupId, {
+                      event_id: eventId,
+                      amount,
+                      note,
+                      holder_rsn: paidBy,
+                    });
+                    if (!res.ok) setError(res.message);
+                    await reload();
+                  })
+                }
+              />
+            </Card>
+          )}
 
           {/* Donations */}
           <Card>
@@ -807,6 +863,7 @@ export function PrizePotManager({
                 config.top_n,
                 config.splits.join(","),
                 config.payout_active_only,
+                config.count_in_bank,
               ].join(":")}
             />
           )}
@@ -894,6 +951,72 @@ function CustomSplitEditor({
 /** Free-text donor + amount (+ optional screenshot) → a paid donation
  * (external sponsors welcome). The image is uploaded as it's picked and held
  * as a pending key until the donation is actually recorded. */
+/** Move GP from the clan bank into this pot. */
+function BankFund({
+  balance,
+  busy,
+  onFund,
+}: {
+  balance: number;
+  busy: boolean;
+  onFund: (amount: number, note: string | null, paidBy: string | null) => void;
+}) {
+  const t = useT();
+  const [amount, setAmount] = useState(0);
+  const [paidBy, setPaidBy] = useState("");
+  const [note, setNote] = useState("");
+  const input =
+    "border-osrs-bronze/30 bg-osrs-surface-2/50 focus:border-osrs-gold/60 rounded border px-2 py-1.5 text-sm outline-none";
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-start gap-2">
+        <label className="block">
+          <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">{t("Amount (GP)")}</span>
+          <GpInput value={amount} min={0} emptyAs={0} onChange={setAmount} className={`${input} w-32`} />
+        </label>
+        <label className="block">
+          <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">{t("Paid by (optional)")}</span>
+          <input
+            type="text"
+            value={paidBy}
+            maxLength={24}
+            onChange={(e) => setPaidBy(e.target.value)}
+            placeholder="RSN"
+            title={t("The staff member who hands it over, if someone holds GP for the clan.")}
+            className={`${input} w-36`}
+          />
+        </label>
+        <label className="block">
+          <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">{t("Note (optional)")}</span>
+          <input
+            type="text"
+            value={note}
+            maxLength={255}
+            onChange={(e) => setNote(e.target.value)}
+            className={`${input} w-44`}
+          />
+        </label>
+        <button
+          type="button"
+          disabled={busy || amount <= 0}
+          onClick={() => {
+            onFund(amount, note.trim() || null, paidBy.trim() || null);
+            setAmount(0);
+            setNote("");
+            setPaidBy("");
+          }}
+          className="border-osrs-gold/50 text-osrs-gold-bright hover:bg-osrs-gold/10 mt-5 rounded border px-3 py-1.5 text-sm disabled:opacity-50"
+        >
+          {t("Move to prize pot")}
+        </button>
+      </div>
+      {amount > balance && (
+        <p className="text-osrs-ember text-xs">{t("More than the bank holds.")}</p>
+      )}
+    </div>
+  );
+}
+
 function DonationAdd({
   onAdd,
   busy,

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { api } from "@/lib/api";
 import { orAccessDenied } from "@/lib/fetch";
+import { isTeamRace, raceTakesSignups } from "@/lib/competition";
 import { EventDiscordSettings } from "@/components/event-discord";
 import { requireSuperadmin } from "@/lib/auth";
 
@@ -26,7 +27,7 @@ export default async function AdminEventDiscordPage({ params }: { params: Params
   }
 
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className="max-w-6xl space-y-6">
       <div>
         <Link
           href={`/admin/events/${event.id}` as Route}
@@ -42,7 +43,9 @@ export default async function AdminEventDiscordPage({ params }: { params: Params
         eventId={event.id}
         hasSchedule={event.schedule != null}
         eventKind={event.kind}
-        reveal={event}
+          reveal={event}
+          teamRace={isTeamRace(event.competition)}
+          signups={raceTakesSignups(event)}
       />
     </div>
   );

@@ -106,6 +106,7 @@ const HOLDER_LABELS: Record<BankEntryKind, string> = {
   event_transfer: msg("Paid by"),
   adjustment: msg("Held by"),
   holder_transfer: msg("From"),
+  event_buyin: msg("Held by"),
 };
 
 /** A field label, with "(optional)" unless it's required. */
@@ -295,7 +296,18 @@ export function GroupBankManager({
         <StatTile
           label={t("Balance")}
           value={summary.balance ? <GpAmount money={summary.balance} /> : "0"}
-          hint={held && held.value !== 0 ? t("{amount} held by staff", { amount: held.value_formatted }) : undefined}
+          hint={
+            [
+              held && held.value !== 0
+                ? t("{amount} held by staff", { amount: held.value_formatted })
+                : null,
+              summary.buyin_total?.value
+                ? t("{amount} in event buy-ins", { amount: summary.buyin_total.value_formatted })
+                : null,
+            ]
+              .filter(Boolean)
+              .join(" · ") || undefined
+          }
           className={balance < 0 ? "ring-osrs-red/50 ring-1" : ""}
         />
         <StatTile
@@ -548,6 +560,10 @@ function outflowHint(summary: GroupBankSummary, t: Translator): string | undefin
 }
 
 function entryWho(e: GroupBankEntry, t: Translator): string {
+  if (e.kind === "event_buyin") return [e.rsn, e.event_name].filter(Boolean).join(" · ");
+  if (e.kind === "event_transfer" && e.amount.value > 0) {
+    return e.event_name ? t("From {name}", { name: e.event_name }) : t("From an event");
+  }
   if (e.kind === "event_transfer") return e.event_name ? t("To {name}", { name: e.event_name }) : t("To an event");
   if (e.kind === "holder_transfer") return e.rsn ? t("To {name}", { name: e.rsn }) : "";
   return e.rsn ?? "";
@@ -587,7 +603,7 @@ function LedgerRow({
 }) {
   const t = useT();
   const status = STATUS_BADGE[e.status];
-  const editable = e.status !== "void";
+  const editable = e.status !== "void" && !e.event_managed;
   const [editing, setEditing] = useState(false);
   const move = isHeldMove(e, neutral);
   const heldBy = holderNote(e, neutral, t);
@@ -614,6 +630,9 @@ function LedgerRow({
           {e.submitted_by && <> · {t("by {name}", { name: e.submitted_by })}</>}
           {e.note && <> · {e.note}</>}
           {e.review_note && <> · {t("Reason: {reason}", { reason: e.review_note })}</>}
+          {e.event_managed && e.status !== "void" && (
+            <> · {t("Change it on the event's Prize Pot tab")}</>
+          )}
         </div>
       </div>
       <ProofAttach

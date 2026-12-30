@@ -97,7 +97,7 @@ export function EventClanPanel({ groupId, event }: { groupId: number; event: Eve
   };
 
   return (
-    <div className="max-w-3xl min-w-0 space-y-6">
+    <div className="max-w-6xl min-w-0 space-y-6">
       <header className="space-y-1">
         <Link
           href={`/groups/${groupId}/events` as Route}

@@ -775,6 +775,74 @@ export async function saveBoardShopConfig(
   return config;
 }
 
+/** The event's banner: the browser has already cropped it (lib/event-banner). */
+export async function uploadEventBanner(groupId: EventGroupId, eventId: number, form: FormData) {
+  await assertCanManageEvent(groupId);
+  const res = await api.uploadEventBanner(eventId, form);
+  revalidatePath(eventAdminPath(groupId, eventId));
+  revalidatePath(`/events/${eventId}`);
+  return res;
+}
+
+export async function removeEventBanner(groupId: EventGroupId, eventId: number) {
+  await assertCanManageEvent(groupId);
+  const res = await api.removeEventBanner(eventId);
+  revalidatePath(eventAdminPath(groupId, eventId));
+  revalidatePath(`/events/${eventId}`);
+  return res;
+}
+
+/** A ready-made banner for a race. Refusals come back as a message to show. */
+export async function drawRaceBanner(
+  groupId: EventGroupId,
+  eventId: number,
+  input: { style: "plain" | "template"; last: string | null },
+) {
+  await assertCanManageEvent(groupId);
+  try {
+    const res = await api.drawRaceBanner(eventId, input);
+    revalidatePath(eventAdminPath(groupId, eventId));
+    revalidatePath(`/events/${eventId}`);
+    return { ok: true as const, ...res };
+  } catch (err) {
+    if (err instanceof ApiError) return { ok: false as const, message: err.message };
+    throw err;
+  }
+}
+
+export async function fetchBannerTemplate(groupId: EventGroupId, eventId: number) {
+  await assertCanManageEvent(groupId);
+  return api.bannerTemplate(eventId).catch(() => null);
+}
+
+export async function saveBannerTemplate(groupId: EventGroupId, eventId: number, form: FormData) {
+  await assertCanManageEvent(groupId);
+  try {
+    return { ok: true as const, template: await api.saveBannerTemplate(eventId, form) };
+  } catch (err) {
+    if (err instanceof ApiError) return { ok: false as const, message: err.message };
+    throw err;
+  }
+}
+
+export async function removeBannerTemplate(groupId: EventGroupId, eventId: number) {
+  await assertCanManageEvent(groupId);
+  try {
+    await api.removeBannerTemplate(eventId);
+    return { ok: true as const };
+  } catch (err) {
+    if (err instanceof ApiError) return { ok: false as const, message: err.message };
+    throw err;
+  }
+}
+
+/** Custom emojis for the description's picker. Never throws: without them the
+ * picker still offers the standard ones. */
+export async function listEventEmojis(groupId: EventGroupId, eventId: number | null) {
+  await assertCanManageEvent(groupId);
+  return api.eventDiscordEmojis(groupId, eventId).catch(() => ({ emojis: [], stale: false }));
+}
+
 /** Upload a custom board background image. */
 export async function uploadEventBoardBackground(
   groupId: EventGroupId,
@@ -1147,6 +1215,13 @@ export async function saveLootRushConfig(
 export async function searchEventNpcs(groupId: EventGroupId, q: string) {
   await assertCanUseEventMeta(groupId);
   return api.searchEventNpcs(q.trim());
+}
+
+/** What fits a race on these bosses. null when it can't be read: the form then
+ * offers every bonus, as before. */
+export async function fetchBossBonuses(groupId: EventGroupId, npcs: string[]) {
+  await assertCanUseEventMeta(groupId);
+  return api.bossBonuses(npcs).catch(() => null);
 }
 
 /** Items on one NPC's drop table — the task form's boss-import helper. */
@@ -1705,6 +1780,24 @@ export async function fetchEventPayouts(
   return api.eventPayouts(eventId);
 }
 
+/** Record the prizes as paid out of the clan bank (or undo it), and return the
+ * fresh checklist. A refusal comes back as text: a thrown one is masked. */
+export async function setEventPrizesPaid(
+  groupId: EventGroupId,
+  eventId: number,
+  paid: boolean,
+): Promise<{ ok: true; payouts: EventPayouts } | { ok: false; message: string }> {
+  await assertCanManageEvent(groupId);
+  try {
+    if (paid) await api.recordEventPrizes(eventId);
+    else await api.undoEventPrizes(eventId);
+    return { ok: true, payouts: await api.eventPayouts(eventId) };
+  } catch (err) {
+    if (err instanceof ApiError) return { ok: false, message: err.message };
+    throw err;
+  }
+}
+
 /** Record a buy-in or donation. */
 export async function recordEventBuyin(
   groupId: EventGroupId,
@@ -1822,6 +1915,7 @@ export async function updateEventPotConfig(
       show_contributors?: boolean;
       allow_leader_mark?: boolean;
       payout_active_only?: boolean;
+      count_in_bank?: boolean;
     };
   },
 ): Promise<

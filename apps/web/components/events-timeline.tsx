@@ -11,6 +11,7 @@
 import type { Route } from "next";
 import Link from "next/link";
 import type { EventSummary } from "@droptracker/api-types";
+import { EmojiText } from "@/components/emoji-text";
 import { EventTimelineStrip } from "@/components/event-timeline-strip";
 import { DateTile, DraftStartNote, LocalTime, RelativeTime } from "@/components/local-time";
 import {
@@ -223,7 +224,7 @@ function LiveNode({
         </span>
         {e.description && (
           <span className="text-osrs-parchment-dark/70 mt-1 line-clamp-2 text-sm">
-            {e.description}
+            <EmojiText>{e.description}</EmojiText>
           </span>
         )}
         {pct != null && (
@@ -290,7 +291,7 @@ function UpcomingNode({
         </span>
         {e.description && (
           <span className="text-osrs-parchment-dark/70 mt-1 line-clamp-1 text-sm">
-            {e.description}
+            <EmojiText>{e.description}</EmojiText>
           </span>
         )}
         <span className="text-osrs-parchment-dark/60 mt-1.5 block text-xs">

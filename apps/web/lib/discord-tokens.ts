@@ -1,3 +1,5 @@
+import { emojiUrl } from "@/lib/emoji-text";
+
 /**
  * remark plugin: render raw Discord entity markup as readable, styled chips.
  *
@@ -12,7 +14,7 @@
  *   - user    → `@username` (from the resolved `mentions` map) or `@unknown`
  *   - role    → `@role`
  *   - channel → `#channel`
- *   - emoji   → `:name:`
+ *   - emoji   → its picture (`:name:` when it can't load)
  *   - time    → an absolute UTC date
  *
  * It's a self-contained mdast transformer (no `unist-util-visit` dependency)
@@ -83,7 +85,21 @@ function tokenNode(m: RegExpExecArray, mentions: MentionMap): MdNode {
     return name ? chip(`@${name}`, "user", id) : chip("@unknown", "user-unknown", id);
   }
   // Branch 2: custom (animated) emoji.
-  if (m[4] !== undefined) return chip(`:${m[4]}:`, "emoji", m[5]);
+  if (m[4] !== undefined) {
+    return {
+      type: "dtToken",
+      data: {
+        hName: "img",
+        hProperties: {
+          src: emojiUrl(m[5]!, m[3] === "a"),
+          alt: `:${m[4]}:`,
+          title: `:${m[4]}:`,
+          className: ["dt-emoji"],
+        },
+      },
+      children: [],
+    };
+  }
   // Branch 3: timestamp.
   if (m[6] !== undefined) return chip(formatTimestamp(m[6]), "time");
   return { type: "text", value: m[0] };

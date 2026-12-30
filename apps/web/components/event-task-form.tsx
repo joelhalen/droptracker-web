@@ -74,13 +74,28 @@ import {
 } from "@/lib/events";
 import { getErrorMessage } from "@/lib/errors";
 import { Alert, Button } from "@/components/ui";
-import { msg, rich, type Translator } from "@/lib/i18n";
+import { msg, rich } from "@/lib/i18n";
 import { useT } from "@/lib/i18n/areas/events";
 import {
   ItemNpcPicker,
   type BossImportApi,
   type PickerEntry,
 } from "@/components/item-npc-picker";
+import { GroupListEditor } from "@/components/item-group-editor";
+import {
+  emptyPathDraft,
+  groupsFromConfig,
+  groupsNeed,
+  itemNpcsFromEntries,
+  pathsFromConfig,
+  PATH_KIND_LABELS,
+  petItemsFromEntries,
+  serializeGroups,
+  validateGroupDrafts,
+  type GroupDraft,
+  type PathDraft,
+  type PathKind,
+} from "@/lib/event-item-groups";
 import { ItemDbIcon } from "@/components/item-db-icon";
 import { ItemSourceRestriction } from "@/components/item-source-restriction";
 import {
@@ -138,7 +153,7 @@ const ITEM_MODE_HELP: Record<ItemMode, string> = {
   any_of:
     msg("Any items from the list count, including repeats of the same item. Set how many are needed (e.g. any 2 boaters)."),
   any_of_distinct:
-    msg("Each item on the list counts once, so a repeat of an item the team already has adds nothing. Set how many different items are needed (e.g. any 4 of 8 hilts)."),
+    msg("Each item on the list counts once, so a repeat of an item the team already has adds nothing. Set how many different items are needed (e.g. any 3 of the 6 Barrows weapons)."),
   all_of: msg("The team must collect every item on the list."),
   point_collection:
     msg("Each item is worth points and the team races to the points goal. Weight rare drops higher. To pay teams that fall short their share when the event ends, turn on partial points in the General tab."),
@@ -169,9 +184,6 @@ const PET_MODE_HELP: Record<PetMode, string> = {
   any: msg("Any pet at all — but trivial/stackable 'misc' pets are excluded. Pick the category mode and add 'Misc pets' to include them."),
 };
 
-/** One sub-requirement of a "Combined requirements" task. */
-type GroupDraft = { mode: "all_of" | "any_of" | "any_of_distinct"; need: number; items: PickerEntry[] };
-
 /** How a pb task completes: once (legacy), a kill count of qualifying beats,
  * N unique players, or every rostered member of the team. */
 type PbChoice = "once" | PbRequirementMode;
@@ -190,293 +202,8 @@ const PB_CHOICE_HELP: Record<PbChoice, string> = {
   whole_team: msg("Every player rostered on the team must record a qualifying time — the target scales to each team's size."),
 };
 
-/** What one "Either-or" path requires: an item checklist, a points race over
- * a weighted item list, a kill count at chosen NPC(s), or a GP total of drops
- * (optionally NPC-scoped). */
-type PathKind = "items" | "points" | "kc" | "loot_value";
-
-const PATH_KIND_LABELS: Record<PathKind, string> = {
-  items: msg("Items"),
-  points: msg("Points from a list"),
-  kc: msg("Kill count"),
-  loot_value: msg("Loot value (GP)"),
-};
-
 // Mirrors MAX_CONFIG_PATHS in the backend's event_task_validation.py.
 const MAX_PATHS = 20;
-
-/** One alternative of an "Either-or" task — its own requirement groups
- * (`items`), a weighted item list raced to a points goal (`points`: items +
- * need), or a metric goal (`kc` / `loot_value`: npcs + need). */
-type PathDraft = {
-  label: string;
-  kind: PathKind;
-  groups: GroupDraft[];
-  items: PickerEntry[];
-  npcs: PickerEntry[];
-  need: number;
-};
-
-const emptyPathDraft = (kind: PathKind, groupMode: "all_of" | "any_of" = "any_of"): PathDraft => ({
-  label: "",
-  kind,
-  groups: kind === "items" ? [{ mode: groupMode, need: 1, items: [] }] : [],
-  items: [],
-  npcs: [],
-  need: 1,
-});
-
-/** Lower-cased `{item_name: [npc]}` restriction lookup from a stored config. */
-function itemNpcsLookup(config: Record<string, unknown>): Record<string, string[]> {
-  const raw = config.item_npcs;
-  const out: Record<string, string[]> = {};
-  if (raw && typeof raw === "object") {
-    for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
-      if (Array.isArray(v)) {
-        const npcs = v.filter((n): n is string => typeof n === "string");
-        if (npcs.length) out[k.toLowerCase()] = npcs;
-      }
-    }
-  }
-  return out;
-}
-
-function parseGroupDrafts(
-  raw: unknown,
-  itemNpcs: Record<string, string[]> = {},
-  petNames: Set<string> = new Set(),
-): GroupDraft[] {
-  if (!Array.isArray(raw)) return [];
-  return (raw as { mode?: string; need?: number; items?: unknown[] }[]).map((g) => ({
-    mode: g.mode === "any_of" || g.mode === "any_of_distinct" ? g.mode : "all_of",
-    need: typeof g.need === "number" && g.need >= 1 ? g.need : 1,
-    items: (Array.isArray(g.items) ? g.items : []).flatMap((it): PickerEntry[] => {
-      const name = typeof it === "string" ? it : (it as { item_name?: string } | null)?.item_name;
-      if (!name) return [];
-      const npcs = itemNpcs[name.toLowerCase()];
-      return [
-        {
-          name,
-          ...(npcs ? { npcs } : {}),
-          ...(petNames.has(name.toLowerCase()) ? { isPet: true } : {}),
-        },
-      ];
-    }),
-  }));
-}
-
-function groupsFromConfig(config: Record<string, unknown>, petNames: Set<string>): GroupDraft[] {
-  return parseGroupDrafts(config.groups, itemNpcsLookup(config), petNames);
-}
-
-function pathsFromConfig(config: Record<string, unknown>, petNames: Set<string>): PathDraft[] {
-  if (config.kind !== "any_path" || !Array.isArray(config.paths)) return [];
-  const itemNpcs = itemNpcsLookup(config);
-  return (
-    config.paths as {
-      label?: unknown;
-      groups?: unknown;
-      metric?: unknown;
-      npcs?: unknown;
-      need?: unknown;
-      kind?: unknown;
-      items?: unknown;
-    }[]
-  ).map((p) => {
-    const label = typeof p.label === "string" ? p.label : "";
-    if (p.metric === "kc" || p.metric === "loot_value") {
-      return {
-        label,
-        kind: p.metric,
-        groups: [],
-        items: [],
-        npcs: (Array.isArray(p.npcs) ? p.npcs : [])
-          .filter((n): n is string => typeof n === "string" && n.trim().length > 0)
-          .map((name) => ({ name })),
-        need: typeof p.need === "number" && p.need >= 1 ? p.need : 1,
-      };
-    }
-    if (p.kind === "points") {
-      return {
-        label,
-        kind: "points" as const,
-        groups: [],
-        items: (Array.isArray(p.items) ? p.items : []).flatMap((it): PickerEntry[] => {
-          const name =
-            typeof it === "string" ? it : (it as { item_name?: string } | null)?.item_name;
-          if (!name) return [];
-          const pts = typeof it === "object" && it ? (it as { points?: number }).points : undefined;
-          const npcs = itemNpcs[name.toLowerCase()];
-          return [
-            {
-              name,
-              points: typeof pts === "number" && pts >= 1 ? pts : 1,
-              ...(npcs ? { npcs } : {}),
-              ...(petNames.has(name.toLowerCase()) ? { isPet: true } : {}),
-            },
-          ];
-        }),
-        npcs: [],
-        need: typeof p.need === "number" && p.need >= 1 ? p.need : 1,
-      };
-    }
-    return {
-      label,
-      kind: "items" as const,
-      groups: parseGroupDrafts(p.groups, itemNpcs, petNames),
-      items: [],
-      npcs: [],
-      need: 1,
-    };
-  });
-}
-
-function serializeGroups(groups: GroupDraft[]) {
-  return groups.map((g) =>
-    g.mode === "all_of"
-      ? { mode: "all_of", items: g.items.map((i) => i.name) }
-      : { mode: g.mode, need: g.need, items: g.items.map((i) => i.name) },
-  );
-}
-
-const groupsNeed = (groups: GroupDraft[]) =>
-  groups.reduce((n, g) => n + (g.mode === "all_of" ? g.items.length : g.need), 0);
-
-/** Flat `{item_name: [npc]}` source-restriction map from picked entries — only
- * the items that carry a restriction. Used for every multi-item config kind so
- * it survives groups/any_path (whose serialized item lists are bare strings).
- * Pets are skipped: they have no drop source (they ride in `pet_items`). */
-function itemNpcsFromEntries(items: PickerEntry[]): Record<string, string[]> {
-  const out: Record<string, string[]> = {};
-  for (const it of items) {
-    if (!it.isPet && it.npcs && it.npcs.length) out[it.name] = it.npcs;
-  }
-  return out;
-}
-
-/** Flat `pet_items` list from picked entries — the names flagged as pets
- * (credited from pet submissions). Same flat-map rationale as item_npcs. */
-function petItemsFromEntries(items: PickerEntry[]): string[] {
-  const seen = new Set<string>();
-  const out: string[] = [];
-  for (const it of items) {
-    if (it.isPet && !seen.has(it.name.toLowerCase())) {
-      seen.add(it.name.toLowerCase());
-      out.push(it.name);
-    }
-  }
-  return out;
-}
-
-/** null ⇒ valid; the shared group-list checks for groups mode and each path. */
-function validateGroupDrafts(groups: GroupDraft[], t: Translator, where = ""): string | null {
-  for (const [i, g] of groups.entries()) {
-    if (!g.items.length) return t("{where}Requirement {n}: add at least one item.", { where, n: i + 1 });
-    if (g.mode !== "all_of" && g.need < 1)
-      return t('{where}Requirement {n}: "how many" must be at least 1.', { where, n: i + 1 });
-    if (g.mode === "any_of_distinct" && g.need > g.items.length)
-      return t(
-        "{where}Requirement {n}: needs {need} different items but only lists {listed}. Each item counts once.",
-        { where, n: i + 1, need: g.need, listed: g.items.length },
-      );
-  }
-  const names = groups.flatMap((g) => g.items.map((it) => it.name.toLowerCase()));
-  if (new Set(names).size !== names.length)
-    return t("{where}An item can only appear in one requirement group.", { where });
-  return null;
-}
-
-/** Editable list of all-of / any-of / different-items requirement groups
- * (shared between the "Combined requirements" mode and each path of an
- * "Either-or" task). */
-function GroupListEditor({
-  groups,
-  onChange,
-  search,
-  resolve,
-  renderEntryExtra,
-  bossImport,
-  searchPets,
-}: {
-  groups: GroupDraft[];
-  onChange: (groups: GroupDraft[]) => void;
-  search: (q: string) => Promise<EventMetaEntry[]>;
-  resolve: (names: string[]) => Promise<EventMetaEntry[]>;
-  renderEntryExtra?: (entry: PickerEntry, setNpcs: (npcs: string[]) => void) => React.ReactNode;
-  bossImport?: BossImportApi;
-  searchPets?: (q: string) => Promise<EventMetaEntry[]>;
-}) {
-  const t = useT();
-  const patch = (gi: number, p: Partial<GroupDraft>) =>
-    onChange(groups.map((g, i) => (i === gi ? { ...g, ...p } : g)));
-  return (
-    <div className="grid gap-3">
-      {groups.map((g, gi) => (
-        <div key={gi} className="border-osrs-bronze/25 grid gap-2 rounded-lg border p-3">
-          <div className="flex flex-wrap items-end gap-2">
-            <span className="text-osrs-gold-bright/80 self-center text-xs font-semibold uppercase">
-              {t("Requirement {n}", { n: gi + 1 })}
-            </span>
-            <span className="grow" />
-            <label className="grid gap-1 text-sm">
-              <span className="text-osrs-parchment-dark/70 text-xs">{t("Mode")}</span>
-              <select
-                value={g.mode}
-                onChange={(e) => patch(gi, { mode: e.target.value as GroupDraft["mode"] })}
-                className={field}
-              >
-                <option value="all_of">{t("All of these")}</option>
-                <option value="any_of">{t("Any of these (repeats count)")}</option>
-                <option value="any_of_distinct">{t("Different items (each counts once)")}</option>
-              </select>
-            </label>
-            {g.mode !== "all_of" && (
-              <label className="grid gap-1 text-sm">
-                <span className="text-osrs-parchment-dark/70 text-xs">
-                  {g.mode === "any_of_distinct" ? t("How many different") : t("How many")}
-                </span>
-                <QuantityInput
-                  min={1}
-                  value={g.need}
-                  onChange={(need) => patch(gi, { need })}
-                  className={`${field} w-24`}
-                />
-              </label>
-            )}
-            {groups.length > 1 && (
-              <button
-                type="button"
-                onClick={() => onChange(groups.filter((_, i) => i !== gi))}
-                className="border-osrs-bronze/40 text-osrs-parchment-dark/70 hover:border-osrs-red hover:text-osrs-red rounded border px-2 py-2 text-xs"
-              >
-                {t("Remove")}
-              </button>
-            )}
-          </div>
-          <ItemNpcPicker
-            kind="item"
-            mode="list"
-            perDropToggle
-            selected={g.items}
-            onChange={(items) => patch(gi, { items })}
-            search={search}
-            resolve={resolve}
-            renderEntryExtra={renderEntryExtra}
-            bossImport={bossImport}
-            searchPets={searchPets}
-          />
-        </div>
-      ))}
-      <button
-        type="button"
-        onClick={() => onChange([...groups, { mode: "any_of", need: 1, items: [] }])}
-        className="border-osrs-bronze/40 text-osrs-parchment-dark/80 hover:border-osrs-gold hover:text-osrs-gold-bright justify-self-start rounded border px-3 py-1.5 text-xs"
-      >
-        {t("+ Add requirement group")}
-      </button>
-    </div>
-  );
-}
 
 /** Debounced name autocomplete against the item/NPC databases.
  * (Legacy single-input variant — the task form now uses ItemNpcPicker, but
@@ -604,6 +331,7 @@ export function EventTaskForm({
   eventTasks,
   repeatAllowed,
   taskTabs,
+  bonusKind = false,
 }: {
   groupId: number | null;
   eventId: number;
@@ -638,6 +366,10 @@ export function EventTaskForm({
   repeatAllowed?: boolean;
   /** The event's task tabs (web187a); a "Tab" picker shows when any exist. */
   taskTabs?: EventTaskTab[];
+  /** The form edits a competition bonus of one fixed kind: the type picker and
+   * the settings a bonus never uses (progress messages, task library, admin
+   * review) are left out. */
+  bonusKind?: boolean;
 }) {
   const t = useT();
   const draftMode = onDraftSubmit != null;
@@ -753,7 +485,7 @@ export function EventTaskForm({
     initial?.type === "item_collection" && initialItems.length ? (initial.target_value ?? 0) : 0,
   );
   // any_of: how many qualifying drops complete the task ("any 2 boaters").
-  // any_of_distinct shares it: how many DIFFERENT items ("any 4 of 8 hilts").
+  // any_of_distinct shares it: how many DIFFERENT items ("any 3 of 6 weapons").
   const [anyOfQty, setAnyOfQty] = useState(
     initial?.type === "item_collection" &&
       (initialConfig.kind === "any_of" || initialConfig.kind === "any_of_distinct")
@@ -1334,7 +1066,8 @@ export function EventTaskForm({
   const buildInput = (): EventTaskInput => {
     const base: EventTaskInput = {
       type,
-      label: label.trim() || suggestedLabel() || "Task",
+      // A bonus left unnamed stays unnamed: its sentence is written from the rule.
+      label: label.trim() || (bonusKind ? "" : suggestedLabel() || "Task"),
       points,
       requires_confirmation: requiresReview,
       visibility,
@@ -1805,6 +1538,7 @@ export function EventTaskForm({
       className="border-osrs-bronze/25 bg-osrs-brown-dark/30 grid gap-3 rounded-lg border p-4"
     >
       <div className="grid gap-3 sm:grid-cols-2">
+        {!bonusKind && (
         <label className="grid gap-1 text-sm">
           <span className="text-osrs-parchment-dark/80">{t("Task type")}</span>
           <select
@@ -1820,8 +1554,11 @@ export function EventTaskForm({
             ))}
           </select>
         </label>
+        )}
         <label className="grid gap-1 text-sm">
-          <span className="text-osrs-parchment-dark/80">{t("Label (shown to players)")}</span>
+          <span className="text-osrs-parchment-dark/80">
+            {bonusKind ? t("Bonus name (optional)") : t("Label (shown to players)")}
+          </span>
           <input
             value={label}
             onChange={(e) => setLabel(e.target.value)}
@@ -2839,7 +2576,7 @@ export function EventTaskForm({
           </label>
         )}
         {/* Sweep tiles announce via their own sweep messages, never task progress. */}
-        {type !== "loot_sweep" && (
+        {type !== "loot_sweep" && !bonusKind && (
           <label className="grid gap-1 text-sm">
             <span className="text-osrs-parchment-dark/80">{t("Progress notifications")}</span>
             <select
@@ -2857,6 +2594,8 @@ export function EventTaskForm({
             </select>
           </label>
         )}
+        {!bonusKind && (
+          <>
         <label className="grid gap-1 text-sm">
           <span className="text-osrs-parchment-dark/80">{t("Task library")}</span>
           <select
@@ -2877,6 +2616,8 @@ export function EventTaskForm({
           />
           {t("Completions require admin review")}
         </label>
+          </>
+        )}
         <div className="ml-auto flex items-center gap-2">
           {validate() !== null && (
             <span className="text-osrs-parchment-dark/50 text-xs">{validate()}</span>

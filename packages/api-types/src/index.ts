@@ -1588,6 +1588,19 @@ export const GroupDiscordRolesSchema = z.object({
 });
 export type GroupDiscordRoles = z.infer<typeof GroupDiscordRolesSchema>;
 
+/** A server's own emojis, for the picker on event descriptions. */
+export const DiscordEmojiSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  animated: z.boolean().default(false),
+});
+export type DiscordEmoji = z.infer<typeof DiscordEmojiSchema>;
+export const DiscordEmojiListSchema = z.object({
+  emojis: z.array(DiscordEmojiSchema).default([]),
+  stale: z.boolean().default(false),
+});
+export type DiscordEmojiList = z.infer<typeof DiscordEmojiListSchema>;
+
 /** Docs CMS (superadmin-editable, replaces the old static .mdx files). */
 export const DocSummarySchema = z.object({
   slug: z.string(),
@@ -3409,6 +3422,18 @@ export const CompetitionBonusRuleSchema = z.object({
   /** Total items (or achievements) behind `items_preview`. */
   item_count: z.number().int().optional(),
   tiers: z.array(z.string()).optional(),
+  /** task rules that price each item on its own. `every`: every drop pays its
+   * item's points. `distinct`: each item pays once per player, with an optional
+   * `set_bonus` for having them all. `max_awards` then counts drops and
+   * `points` is unused. */
+  drops: z
+    .object({ mode: z.string(), set_bonus: z.number().int().optional() })
+    .nullable()
+    .optional(),
+  /** Lowest and highest item points behind `drops`. */
+  points_range: z.array(z.number().int()).optional(),
+  /** The first few items with their points (`item_count` has the total). */
+  item_points: z.array(z.object({ name: z.string(), points: z.number().int() })).optional(),
   /** task rules: the criteria in the shape the wizard PATCHes back. The
    * projection fields above are for DISPLAY and can't be sent back, so
    * without this a manager round-trip (load block → edit → save) would erase
@@ -3696,6 +3721,14 @@ export const EventCompetitionInputSchema = z.object({
         scaling: z.enum(COMPETITION_KILL_RULE_SCALINGS).optional(),
         bonus_pct: z.number().int().positive().optional(),
         max_kc: z.number().int().positive().optional(),
+        /** task rules: price each listed item on its own (see the read schema). */
+        drops: z
+          .object({
+            mode: z.string(),
+            set_bonus: z.number().int().positive().optional(),
+          })
+          .nullable()
+          .optional(),
         /** task rules: the criteria, in the shape the task builder emits.
          * The server re-validates it through the very same validator a real
          * task goes through, then INJECTS the raced boss(es) into its source
@@ -4176,7 +4209,7 @@ export const EVENT_CHANNEL_KINDS = [
 
 /** When the mirrored Discord scheduled event goes live: on activation
  * (default — drafts create nothing on Discord) or immediately at creation. */
-export const EVENT_DISCORD_POLICIES = ["on_activate", "immediate"] as const;
+export const EVENT_DISCORD_POLICIES = ["on_activate", "immediate", "none"] as const;
 export type EventDiscordPolicy = (typeof EVENT_DISCORD_POLICIES)[number];
 
 /** Role-ping slots (web_events.ping_config): the companion message posted
@@ -4206,6 +4239,8 @@ export const EVENT_MESSAGE_TOGGLE_KEYS = [
   "event_line",
   "event_blackout",
   "event_lead_change",
+  /** SOTW/BOTW: the in-game half of a new leader, on its own switch. */
+  "event_lead_change_in_game",
   "event_pending",
   "event_activation_failed",
   /** A scheduled end failed / wrap-up incomplete — an admin should look. */
@@ -4410,6 +4445,8 @@ export const EventPrizeConfigSchema = z.object({
   allow_leader_mark: z.boolean().default(false),
   /** Payouts split only across members who took part (vs the whole roster). */
   payout_active_only: z.boolean().default(false),
+  /** Paid buy-ins and donations count in the clan bank until prizes are paid. */
+  count_in_bank: z.boolean().default(false),
 });
 export type EventPrizeConfig = z.infer<typeof EventPrizeConfigSchema>;
 
@@ -4447,6 +4484,11 @@ export const EventPrizePotSchema = z.object({
   unassigned: EventPrizePotUnassignedSchema.optional(),
   contributors: z.array(EventBuyinSchema).nullable().optional(),
   can_manage: z.boolean().default(false),
+  /** False for a pot several clans share, which no single bank can hold. */
+  can_count_in_bank: z.boolean().default(false),
+  /** The clan bank this pot can be funded from. Null unless the viewer may
+   * move GP out of it and the event hasn't ended. */
+  bank: z.object({ balance: MoneySchema }).nullable().optional(),
 });
 export type EventPrizePot = z.infer<typeof EventPrizePotSchema>;
 
@@ -4499,6 +4541,16 @@ export const EventPayoutsSchema = z.object({
   rounding: MoneySchema,
   /** A placed team's share with no eligible member to pay it to. */
   unallocated: MoneySchema,
+  /** The clan bank's side: whether this pot counts there, and whether the
+   * prizes have been taken out of it. */
+  bank: z
+    .object({
+      counts: z.boolean().default(false),
+      recorded: z.boolean().default(false),
+      paid_out: MoneySchema,
+      recorded_at: z.number().int().nullable().default(null),
+    })
+    .optional(),
 });
 export type EventPayouts = z.infer<typeof EventPayoutsSchema>;
 
@@ -4510,6 +4562,9 @@ export const EventPrizePotSummarySchema = z.object({
   advertise: z.boolean().default(false),
   distribution: z.enum(EVENT_PRIZE_DISTRIBUTIONS).default("first_only"),
   top_n: z.number().int().default(1),
+  count_in_bank: z.boolean().default(false),
+  /** Expected GP per player; 0 = no fixed stake. Absent on older payloads. */
+  default_buyin: z.number().int().optional(),
 });
 export type EventPrizePotSummary = z.infer<typeof EventPrizePotSummarySchema>;
 
@@ -5913,6 +5968,8 @@ export const EventSummarySchema = z.object({
   // both null and undefined here — a plain .optional() rejects null and made
   // the whole list parse throw once any event lacked a description.
   description: z.string().nullable().optional(),
+  /** 5:2 picture above the event page, also the Discord event's cover. */
+  banner_url: z.string().nullable().optional(),
   status: z.enum(EVENT_STATUS),
   /** "private" hides the event from the public site/lists — only
    * participating-group members + event admins see it. Defaulted for payloads
@@ -6807,6 +6864,8 @@ export const EventInputSchema = z.object({
   bonus_blackout_points: z.number().int().nonnegative().optional(),
   /** When the Discord scheduled event is created (default: on_activate). */
   discord_event_policy: z.enum(EVENT_DISCORD_POLICIES).optional(),
+  /** "on_activate": minutes before the start it is created (5 minutes to 7 days). */
+  discord_event_lead: z.number().int().min(5).max(10080).nullable().optional(),
   /** Role ids to ping per slot (max 10 each). */
   pings: z.record(z.enum(EVENT_PING_KEYS), z.array(z.string().regex(/^\d+$/)).max(10)).optional(),
   /** Team-leadership knobs (web48a); partial objects merge server-side. */
@@ -7064,6 +7123,9 @@ export const EventMessageConfigSchema = z.object({
     event_starting_soon: z.boolean().optional(),
     event_ending_soon: z.boolean().optional(),
     event_competition_bonus: z.boolean().optional(),
+    /** SOTW/BOTW: new leaders in game. Absent = follows event_lead_change. */
+    event_lead_change_in_game: z.boolean().optional(),
+    event_end_failed: z.boolean().optional(),
   }),
   task_progress: z.enum(EVENT_TASK_PROGRESS_MODES),
   /** Verbose completion detail: include the item that finished the task and
@@ -7078,6 +7140,8 @@ export const EventMessageConfigSchema = z.object({
     /** Attach the board picture (bingo grid, board-game map, SOTW/BOTW
      * standings table) to the live board and the start/end posts. */
     board_image: z.boolean().default(true),
+    /** SOTW/BOTW: a fixed-width table, or the medal list with its picture. */
+    style: z.enum(["table", "picture"]).optional(),
   }),
 });
 export type EventMessageConfig = z.infer<typeof EventMessageConfigSchema>;
@@ -7089,6 +7153,8 @@ export const EventChannelConfigSchema = z.object({
   channels: z.record(z.enum(EVENT_CHANNEL_KINDS), z.string()).default({}),
   scheduled_event: EventScheduledEventStateSchema.nullable().optional(),
   discord_event_policy: z.enum(EVENT_DISCORD_POLICIES).default("on_activate"),
+  /** "on_activate": minutes before the start it is created. */
+  discord_event_lead: z.number().int().default(10),
   pings: z.record(z.enum(EVENT_PING_KEYS), z.array(z.string())).default({}),
   messages: EventMessageConfigSchema,
   /** web48a: whether each clan runs its own Discord config, and which scope
@@ -7123,6 +7189,7 @@ export const EventChannelConfigInputSchema = z.object({
   channels: z.record(z.enum(EVENT_CHANNEL_KINDS), z.string().regex(/^\d+$/)).default({}),
   /** Absent keys leave the stored value unchanged (backend contract). */
   discord_event_policy: z.enum(EVENT_DISCORD_POLICIES).optional(),
+  discord_event_lead: z.number().int().min(5).max(10080).nullable().optional(),
   pings: z.record(z.enum(EVENT_PING_KEYS), z.array(z.string().regex(/^\d+$/)).max(10)).optional(),
   messages: EventMessageConfigSchema.optional(),
   /** web48a: write a clan's own scope instead of the shared one. Event-level
@@ -7443,8 +7510,41 @@ export const EventMetaEntrySchema = z.object({
   /** NPC search only: a one-line note on what this NPC counts for, where that
    * isn't obvious (Doom of Mokhaiotl's kill count, its per-level rows). */
   hint: z.string().nullable().optional(),
+  /** Boss drop lists only: the drop rate ("1 in 256"), when it is known. */
+  rate: z.string().nullable().optional(),
 });
 export type EventMetaEntry = z.infer<typeof EventMetaEntrySchema>;
+
+/** A clan's own banner that race bosses are put on (/events/{id}/banner/template). */
+export const BannerTemplateSchema = z.object({
+  url: z.string(),
+  side: z.enum(["left", "right", "center"]),
+  show_name: z.boolean(),
+});
+export type BannerTemplate = z.infer<typeof BannerTemplateSchema>;
+
+/** GET /events/meta/boss-bonuses: what fits a Boss of the Week on these bosses. */
+export const BossBonusesSchema = z.object({
+  /** Bosses DropTracker receives kill times for (a time bonus can pay). */
+  timed: z.array(z.string()).default([]),
+  /** Combat Achievement times, slowest first. `team` = "Trio", "5-scale"… */
+  times: z
+    .array(
+      z.object({
+        npc: z.string(),
+        tier: z.string(),
+        team: z.string().nullable(),
+        ms: z.number().int().positive(),
+      }),
+    )
+    .default([]),
+  /** Every boss can only be fought alone (clanmate bonuses can't pay). */
+  solo_only: z.boolean().default(false),
+  /** Suggested bonus points per unique and pet. */
+  items: z.array(z.object({ name: z.string(), points: z.number().int() })).default([]),
+  pets: z.array(z.object({ name: z.string(), points: z.number().int() })).default([]),
+});
+export type BossBonuses = z.infer<typeof BossBonusesSchema>;
 
 /** GET /events/meta/ai-quota — the caller's remaining AI task generations for
  * a group today. `limit` is the tier's `ai_task_gen_daily` entitlement (0 =

@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { api } from "@/lib/api";
 import { canAdminGroup, getUser } from "@/lib/auth";
 import { orAccessDenied } from "@/lib/fetch";
+import { isTeamRace, raceTakesSignups } from "@/lib/competition";
 import { EventDiscordSettings } from "@/components/event-discord";
 import { FeatureGate } from "@/components/feature-gate";
 import { getT } from "@/lib/i18n/server";
@@ -55,7 +56,9 @@ export default async function EventDiscordPage({ params }: { params: Params }) {
         eventId={event.id}
         hasSchedule={event.schedule != null}
         eventKind={event.kind}
-        reveal={event}
+          reveal={event}
+          teamRace={isTeamRace(event.competition)}
+          signups={raceTakesSignups(event)}
       />
     </div>
   );

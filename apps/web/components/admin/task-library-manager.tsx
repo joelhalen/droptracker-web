@@ -511,7 +511,7 @@ function PresetForm({
     initial?.type === "item_collection" && initialItems.length ? (initial.target_value ?? 0) : 0,
   );
   // any_of: how many qualifying drops complete the task ("any 2 boaters").
-  // any_of_distinct shares it: how many DIFFERENT items ("any 4 of 8 hilts").
+  // any_of_distinct shares it: how many DIFFERENT items ("any 3 of 6 weapons").
   const [anyOfQty, setAnyOfQty] = useState(
     initial?.type === "item_collection" &&
       (initialConfig.kind === "any_of" || initialConfig.kind === "any_of_distinct")

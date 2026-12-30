@@ -34,6 +34,18 @@ function activityLine(e: GroupBankEntry, t: Translator) {
   if (e.kind === "donation") {
     return rich(t, "<name/> donated", name);
   }
+  if (e.kind === "event_buyin") {
+    return e.event_name
+      ? rich(t, "<name/> bought in to {event}", name, { event: e.event_name })
+      : rich(t, "<name/> bought in to an event", name);
+  }
+  if (e.kind === "event_transfer" && e.amount.value > 0) {
+    return e.event_name ? (
+      <>{t("Back from {event}", { event: e.event_name })}</>
+    ) : (
+      <>{t("Back from an event")}</>
+    );
+  }
   if (e.kind === "event_transfer") {
     return e.outside_event ? (
       <>{t("Set aside for {event}", { event: e.event_name ?? "" })}</>

@@ -26,7 +26,7 @@ import { Alert, Badge, Button, fieldInputClass, Input, Textarea } from "@/compon
 import { getErrorMessage } from "@/lib/errors";
 import { isCompetitionKind } from "@/lib/competition";
 import { useT } from "@/lib/i18n/areas/events";
-import { effectLabel, effectLines, scopeText } from "@/lib/lightning";
+import { effectLabel, effectLines, raceExample, scopeText, simpleRaceEffect } from "@/lib/lightning";
 
 type Change = Parameters<typeof changeLightningRound>[2];
 
@@ -283,9 +283,12 @@ function RoundForm({
   const [starts, setStarts] = useState(round ? toLocalInput(round.starts_at) : "");
   const [ends, setEnds] = useState(round ? toLocalInput(round.ends_at) : "");
   const [minutes, setMinutes] = useState("60");
+  // A SOTW/BOTW round only asks how much everything counts (suggestion #312).
+  // A round that already does more keeps the full form.
+  const simple = simpleRaceEffect(event, effects, round);
   const [amounts, setAmounts] = useState({
-    credit_multiplier: round?.credit_multiplier ?? 1,
-    points_multiplier: round?.points_multiplier ?? 1,
+    credit_multiplier: round?.credit_multiplier ?? (simple === "credit_multiplier" ? 2 : 1),
+    points_multiplier: round?.points_multiplier ?? (simple === "points_multiplier" ? 2 : 1),
     first_points: round?.first_points ?? 0,
   });
   const [taskIds, setTaskIds] = useState<number[]>(round?.task_ids ?? []);
@@ -353,7 +356,7 @@ function RoundForm({
             <Input
               value={title}
               maxLength={80}
-              placeholder={t("Double Callisto")}
+              placeholder={simple ? t("Double points Saturday") : t("Double Callisto")}
               disabled={pending}
               onChange={(e) => setTitle(e.target.value)}
               className="w-full"
@@ -408,81 +411,104 @@ function RoundForm({
             )}
           </fieldset>
 
-          <fieldset className="space-y-2">
-            <legend className="mb-1 text-sm font-medium">{t("What it does")}</legend>
-            {effects.map((effect) => (
-              <label key={effect} className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                <span>{effectLabel(effect, event, t)}</span>
-                {effect === "first_points" ? (
-                  <Input
-                    type="number"
-                    min={0}
-                    max={100000}
-                    value={amounts.first_points}
-                    disabled={pending}
-                    onChange={(e) => setAmounts({ ...amounts, first_points: Math.max(0, Math.round(Number(e.target.value) || 0)) })}
-                    className="w-28"
-                  />
-                ) : (
-                  <select
-                    className={`${fieldInputClass} w-28`}
-                    value={amounts[effect]}
-                    disabled={pending}
-                    onChange={(e) => setAmounts({ ...amounts, [effect]: Number(e.target.value) })}
-                  >
-                    {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
-                      <option key={n} value={n}>
-                        {n === 1 ? t("Normal") : `${n}x`}
-                      </option>
-                    ))}
-                  </select>
-                )}
-              </label>
-            ))}
-          </fieldset>
-
-          <fieldset className="space-y-3">
-            <legend className="mb-1 text-sm font-medium">{t("What counts")}</legend>
-            <p className="text-osrs-parchment-dark/60 text-xs">
-              {t("Leave everything empty and the round covers the whole event.")}
-            </p>
-            {showTasks && (
-              <details open={taskIds.length > 0}>
-                <summary className="cursor-pointer text-sm">
-                  {taskIds.length
-                    ? t("Only these tasks ({n} chosen)", { n: taskIds.length })
-                    : t("Only some tasks")}
-                </summary>
-                <div className="mt-2 max-h-56 space-y-1 overflow-y-auto">
-                  {tasks.map((task) => (
-                    <label key={task.id} className="flex items-center gap-2 text-sm">
-                      <input
-                        type="checkbox"
-                        checked={taskIds.includes(task.id)}
+          {simple ? (
+            <label className="grid gap-1 text-sm">
+              {t("Everything counts")}
+              <select
+                className={`${fieldInputClass} w-32`}
+                value={amounts[simple]}
+                disabled={pending}
+                onChange={(e) => setAmounts({ ...amounts, [simple]: Number(e.target.value) })}
+              >
+                {[2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
+                  <option key={n} value={n}>
+                    {n}x
+                  </option>
+                ))}
+              </select>
+              <span className="text-osrs-parchment-dark/60 text-xs">
+                {raceExample(event, amounts[simple], t)}
+              </span>
+            </label>
+          ) : (
+            <>
+              <fieldset className="space-y-2">
+                <legend className="mb-1 text-sm font-medium">{t("What it does")}</legend>
+                {effects.map((effect) => (
+                  <label key={effect} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                    <span>{effectLabel(effect, event, t)}</span>
+                    {effect === "first_points" ? (
+                      <Input
+                        type="number"
+                        min={0}
+                        max={100000}
+                        value={amounts.first_points}
                         disabled={pending}
-                        onChange={(e) =>
-                          setTaskIds(e.target.checked ? [...taskIds, task.id] : taskIds.filter((x) => x !== task.id))
-                        }
+                        onChange={(e) => setAmounts({ ...amounts, first_points: Math.max(0, Math.round(Number(e.target.value) || 0)) })}
+                        className="w-28"
                       />
-                      {task.label}
-                    </label>
-                  ))}
-                </div>
-              </details>
-            )}
-            <details open={npcs.length > 0}>
-              <summary className="cursor-pointer text-sm">{t("Only some bosses")}</summary>
-              <div className="mt-2">
-                <ItemNpcPicker kind="npc" selected={npcs} disabled={pending} onChange={setNpcs} search={(q) => searchEventNpcs(groupId, q)} />
-              </div>
-            </details>
-            <details open={items.length > 0}>
-              <summary className="cursor-pointer text-sm">{t("Only some items")}</summary>
-              <div className="mt-2">
-                <ItemNpcPicker kind="item" selected={items} disabled={pending} onChange={setItems} search={(q) => searchEventItems(groupId, q)} />
-              </div>
-            </details>
-          </fieldset>
+                    ) : (
+                      <select
+                        className={`${fieldInputClass} w-28`}
+                        value={amounts[effect]}
+                        disabled={pending}
+                        onChange={(e) => setAmounts({ ...amounts, [effect]: Number(e.target.value) })}
+                      >
+                        {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
+                          <option key={n} value={n}>
+                            {n === 1 ? t("Normal") : `${n}x`}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </label>
+                ))}
+              </fieldset>
+
+              <fieldset className="space-y-3">
+                <legend className="mb-1 text-sm font-medium">{t("What counts")}</legend>
+                <p className="text-osrs-parchment-dark/60 text-xs">
+                  {t("Leave everything empty and the round covers the whole event.")}
+                </p>
+                {showTasks && (
+                  <details open={taskIds.length > 0}>
+                    <summary className="cursor-pointer text-sm">
+                      {taskIds.length
+                        ? t("Only these tasks ({n} chosen)", { n: taskIds.length })
+                        : t("Only some tasks")}
+                    </summary>
+                    <div className="mt-2 max-h-56 space-y-1 overflow-y-auto">
+                      {tasks.map((task) => (
+                        <label key={task.id} className="flex items-center gap-2 text-sm">
+                          <input
+                            type="checkbox"
+                            checked={taskIds.includes(task.id)}
+                            disabled={pending}
+                            onChange={(e) =>
+                              setTaskIds(e.target.checked ? [...taskIds, task.id] : taskIds.filter((x) => x !== task.id))
+                            }
+                          />
+                          {task.label}
+                        </label>
+                      ))}
+                    </div>
+                  </details>
+                )}
+                <details open={npcs.length > 0}>
+                  <summary className="cursor-pointer text-sm">{t("Only some bosses")}</summary>
+                  <div className="mt-2">
+                    <ItemNpcPicker kind="npc" selected={npcs} disabled={pending} onChange={setNpcs} search={(q) => searchEventNpcs(groupId, q)} />
+                  </div>
+                </details>
+                <details open={items.length > 0}>
+                  <summary className="cursor-pointer text-sm">{t("Only some items")}</summary>
+                  <div className="mt-2">
+                    <ItemNpcPicker kind="item" selected={items} disabled={pending} onChange={setItems} search={(q) => searchEventItems(groupId, q)} />
+                  </div>
+                </details>
+              </fieldset>
+            </>
+          )}
 
           <label className="grid gap-1 text-sm">
             {t("Message to players (optional)")}

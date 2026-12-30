@@ -21,10 +21,13 @@ import {
   SUBMISSION_POLICY_LABELS,
   soloAllowed,
 } from "@/lib/events";
+import { AddWeekButton } from "@/components/add-week-button";
+import { isCompetitionKind, isTeamRace, raceBanner, raceTakesSignups } from "@/lib/competition";
 import { getErrorMessage, unwrapActionResult } from "@/lib/errors";
 import { materializeSchedule } from "@/lib/event-schedule";
 import { useUnsavedChanges } from "@/lib/use-unsaved-changes";
 import { Alert, Button } from "@/components/ui";
+import { EventDescriptionField, SavedEventBanner } from "@/components/event-description-field";
 import { EventScheduleBuilder } from "@/components/event-schedule-builder";
 import { TimezoneNote } from "@/components/local-time";
 import { updateGroupEvent } from "@/app/(site)/(admin)/groups/[id]/events/actions";
@@ -171,6 +174,10 @@ export function EventGeneralSetup({
   };
 
   const isClanVsClan = event.mode === "clan_vs_clan";
+  // A SOTW/BOTW has no board or tasks, and a solo one has no teams, so those
+  // settings only show when an event already has them switched on.
+  const race = isCompetitionKind(event.kind);
+  const soloRace = race && !isTeamRace(event.competition);
 
   const save = () => {
     if (!draft.name.trim()) return;
@@ -267,17 +274,22 @@ export function EventGeneralSetup({
             className={field}
           />
         </label>
-        <label data-setting="event-description" className="block text-sm">
-          <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
-            {t("Description (optional)")}
-          </span>
-          <textarea
-            value={draft.description}
-            onChange={(e) => set("description", e.target.value)}
-            rows={3}
-            className={field}
-          />
-        </label>
+        <EventDescriptionField
+          setting="event-description"
+          groupId={groupId}
+          eventId={event.id}
+          value={draft.description}
+          onChange={(v) => set("description", v)}
+          className={field}
+        />
+        <SavedEventBanner
+          setting="event-banner"
+          groupId={groupId}
+          eventId={event.id}
+          url={event.banner_url ?? null}
+          onSaved={(banner_url) => onSaved({ ...event, banner_url })}
+          race={raceBanner(event)}
+        />
       </Section>
 
       <Section
@@ -303,11 +315,17 @@ export function EventGeneralSetup({
               onChange={(e) => set("endsAt", e.target.value)}
               className={field}
             />
+            <AddWeekButton
+              startsAt={draft.startsAt}
+              endsAt={draft.endsAt}
+              onChange={(v) => set("endsAt", v)}
+            />
           </label>
         </div>
         <TimezoneNote className="text-osrs-parchment-dark/60 block text-xs" />
         {/* Recurring windows (web82a): the same builder the setup wizard
             uses; elapsed windows on a live event are frozen server-side. */}
+        {(!race || event.schedule != null) && (
         <div data-setting="event-recurring">
         <EventScheduleBuilder
           value={draft.schedule}
@@ -318,108 +336,117 @@ export function EventGeneralSetup({
           status={event.status}
         />
         </div>
+        )}
       </Section>
 
-      <Section setting="general-signups" title={t("Teams and sign-ups")}>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <label data-setting="team-formation" className="block text-sm">
-            <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">{t("Team formation")}</span>
-            <select
-              value={draft.formationMode}
-              onChange={(e) =>
-                set("formationMode", e.target.value as EventDetail["formation_mode"])
-              }
-              className={field}
-            >
-              {EVENT_FORMATION_MODES.filter(
-                (m) =>
-                  m !== "solo" ||
-                  event.formation_mode === "solo" ||
-                  soloAllowed(event.kind, event.mode),
-              ).map((m) => (
-                <option key={m} value={m}>
-                  {t(FORMATION_MODE_LABELS[m])}
-                </option>
-              ))}
-            </select>
-            {draft.formationMode === "solo" && (
-              <span className="text-osrs-parchment-dark/60 mt-1 block text-xs">
-                {t(FORMATION_MODE_HELP.solo)}
-              </span>
-            )}
-          </label>
-          <label data-setting="join-code" className="block text-sm">
-            <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
-              {t("Join code (self join only, blank for open sign-up)")}
-            </span>
-            <input
-              value={draft.joinCode}
-              onChange={(e) => set("joinCode", e.target.value)}
-              maxLength={32}
-              placeholder={t("Optional code players must enter")}
-              className={field}
-            />
-          </label>
-        </div>
-        {draft.formationMode !== "admin_assign" && (
-          <Check
-            checked={draft.allowLateSignups}
-            onChange={(v) => set("allowLateSignups", v)}
-            setting="late-signups"
-            label={t("Keep sign-ups open after the event starts")}
-            help={t("Off by default: sign-ups close when the event begins and the Discord sign-up post drops its button. Turn this on to let latecomers join mid-event. You can still add players by hand either way.")}
-          />
-        )}
-        <Check
-          checked={draft.teamChatTags}
-          onChange={(v) => set("teamChatTags", v)}
-          setting="team-chat-tags"
-          label={t("Show team tags in clan chat")}
-          help={t("Players using the RuneLite plugin see each teammate's team tag and colour next to their name in clan chat. Turn this off for free-for-all events, where every player is their own team.")}
-        />
-
-        {/* Team leadership (web48a): leaders hold executive authority. On
-            board-game events they trigger the rolls and run the shop. */}
-        <fieldset className="border-osrs-bronze/20 space-y-3 rounded border p-3">
-          <legend className="text-osrs-parchment-dark/70 px-1 text-xs">{t("Team leadership")}</legend>
-          <Check
-            checked={draft.leadershipEnabled}
-            onChange={(v) => set("leadershipEnabled", v)}
-            setting="team-leaders"
-            label={t("Teams have a leader")}
-            help={t("The leader makes the executive calls for their team. On board-game events only they can trigger dice rolls and buy or use shop items. Pick each team's leader on the Teams tab.")}
-          />
-          {draft.leadershipEnabled && (
-            <>
-              <Check
-                checked={draft.coLeaders}
-                onChange={(v) => set("coLeaders", v)}
-                setting="co-leaders"
-            label={t("Allow a co-leader")}
-                help={t("Shares the leader's authority; the leader can appoint their own.")}
-              />
-              <label data-setting="leader-selection" className="block text-sm sm:max-w-xs">
-                <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
-                  {t("How leaders are chosen")}
-                </span>
+      {(!soloRace || raceTakesSignups(event)) && (
+        <Section setting="general-signups" title={soloRace ? t("Sign-ups") : t("Teams and sign-ups")}>
+          {!soloRace && (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <label data-setting="team-formation" className="block text-sm">
+                <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">{t("Team formation")}</span>
                 <select
-                  value={draft.leaderSelection}
+                  value={draft.formationMode}
                   onChange={(e) =>
-                    set("leaderSelection", e.target.value as "admin" | "election")
+                    set("formationMode", e.target.value as EventDetail["formation_mode"])
                   }
                   className={field}
                 >
-                  <option value="admin">{t("Admins assign leaders")}</option>
-                  <option value="election">{t("Teams elect their leader (majority vote)")}</option>
+                  {EVENT_FORMATION_MODES.filter(
+                    (m) =>
+                      m !== "solo" ||
+                      event.formation_mode === "solo" ||
+                      soloAllowed(event.kind, event.mode),
+                  ).map((m) => (
+                    <option key={m} value={m}>
+                      {t(FORMATION_MODE_LABELS[m])}
+                    </option>
+                  ))}
                 </select>
-                <span className="text-osrs-parchment-dark/60 mt-1 block text-xs">
-                  {t("Admin assignment always works as an override, either way. Members vote on their team's page.")}
-                </span>
+                {draft.formationMode === "solo" && (
+                  <span className="text-osrs-parchment-dark/60 mt-1 block text-xs">
+                    {t(FORMATION_MODE_HELP.solo)}
+                  </span>
+                )}
               </label>
+              <label data-setting="join-code" className="block text-sm">
+                <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
+                  {t("Join code (self join only, blank for open sign-up)")}
+                </span>
+                <input
+                  value={draft.joinCode}
+                  onChange={(e) => set("joinCode", e.target.value)}
+                  maxLength={32}
+                  placeholder={t("Optional code players must enter")}
+                  className={field}
+                />
+              </label>
+            </div>
+          )}
+          {(soloRace || draft.formationMode !== "admin_assign") && (
+            <Check
+              checked={draft.allowLateSignups}
+              onChange={(v) => set("allowLateSignups", v)}
+              setting="late-signups"
+              label={t("Keep sign-ups open after the event starts")}
+              help={t("Off by default: sign-ups close when the event begins and the Discord sign-up post drops its button. Turn this on to let latecomers join mid-event. You can still add players by hand either way.")}
+            />
+          )}
+          {!soloRace && (
+            <>
+              <Check
+                checked={draft.teamChatTags}
+                onChange={(v) => set("teamChatTags", v)}
+                setting="team-chat-tags"
+                label={t("Show team tags in clan chat")}
+                help={t("Players using the RuneLite plugin see each teammate's team tag and colour next to their name in clan chat. Turn this off for free-for-all events, where every player is their own team.")}
+              />
+
+              {/* Team leadership (web48a): leaders hold executive authority. On
+                  board-game events they trigger the rolls and run the shop. */}
+              <fieldset className="border-osrs-bronze/20 space-y-3 rounded border p-3">
+                <legend className="text-osrs-parchment-dark/70 px-1 text-xs">{t("Team leadership")}</legend>
+                <Check
+                  checked={draft.leadershipEnabled}
+                  onChange={(v) => set("leadershipEnabled", v)}
+                  setting="team-leaders"
+                  label={t("Teams have a leader")}
+                  help={t("The leader makes the executive calls for their team. On board-game events only they can trigger dice rolls and buy or use shop items. Pick each team's leader on the Teams tab.")}
+                />
+                {draft.leadershipEnabled && (
+                  <>
+                    <Check
+                      checked={draft.coLeaders}
+                      onChange={(v) => set("coLeaders", v)}
+                      setting="co-leaders"
+                      label={t("Allow a co-leader")}
+                      help={t("Shares the leader's authority; the leader can appoint their own.")}
+                    />
+                    <label data-setting="leader-selection" className="block text-sm sm:max-w-xs">
+                      <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
+                        {t("How leaders are chosen")}
+                      </span>
+                      <select
+                        value={draft.leaderSelection}
+                        onChange={(e) =>
+                          set("leaderSelection", e.target.value as "admin" | "election")
+                        }
+                        className={field}
+                      >
+                        <option value="admin">{t("Admins assign leaders")}</option>
+                        <option value="election">{t("Teams elect their leader (majority vote)")}</option>
+                      </select>
+                      <span className="text-osrs-parchment-dark/60 mt-1 block text-xs">
+                        {t("Admin assignment always works as an override, either way. Members vote on their team's page.")}
+                      </span>
+                    </label>
+                  </>
+                )}
+              </fieldset>
             </>
           )}
-        </fieldset>
-      </Section>
+        </Section>
+      )}
 
       <Section setting="general-submissions" title={t("Submissions and review")}>
         <label data-setting="submission-policy" className="block text-sm">
@@ -448,15 +475,18 @@ export function EventGeneralSetup({
           label={rich(t, "Require manual confirmation for <em>every</em> completion", {
             em: (c) => <em>{c}</em>,
           })}
-          help={t("All automatic completions queue in Review until an admin confirms them. You can also require review per task on the Tasks tab.")}
+          help={race ? t("Kills, XP and bonuses wait in Review until an admin confirms them. Leave this off unless you want to check everything by hand.") : t("All automatic completions queue in Review until an admin confirms them. You can also require review per task on the Tasks tab.")}
         />
-        <Check
-          checked={draft.allowLiveEdits}
-          onChange={(v) => set("allowLiveEdits", v)}
-          setting="live-edits"
-          label={t("Allow live edits after the event starts")}
-          help={event.kind === "loot_rush" ? t("Allow organizers to change tracked bosses and the rotation during Gold Rush.") : t("Keeps the bingo board editable while the event runs. Tasks and teams are always adjustable mid-event, and scoring changes ask whether to re-score existing progress. Every change is audited.")}
-        />
+        {/* Edits to the bingo board. */}
+        {(!race || event.allow_live_edits) && (
+          <Check
+            checked={draft.allowLiveEdits}
+            onChange={(v) => set("allowLiveEdits", v)}
+            setting="live-edits"
+            label={t("Allow live edits after the event starts")}
+            help={event.kind === "loot_rush" ? t("Allow organizers to change tracked bosses and the rotation during Gold Rush.") : t("Keeps the bingo board editable while the event runs. Tasks and teams are always adjustable mid-event, and scoring changes ask whether to re-score existing progress. Every change is audited.")}
+          />
+        )}
       </Section>
 
       {/* Partial points (web156a): only task and bingo events score on task
@@ -515,20 +545,26 @@ export function EventGeneralSetup({
               : t("Hidden from the public events list and search. Only members of the group and event admins can see it.")
           }
         />
-        <Check
-          checked={draft.tasksVisibility === "admins"}
-          onChange={(v) => set("tasksVisibility", v ? "admins" : "public")}
-          setting="hide-tasks"
-          label={t("Hide the board and tasks from participants")}
-          help={t("Only event admins and event managers see the task list, the bingo board or game-board tiles, and the board images posted to Discord and shown in-game. Everyone else still sees the event, its teams and standings, and is told what they completed as it happens. Use it to play blind, or to keep a board under wraps until you un-tick it and reveal it.")}
-        />
-        <Check
-          checked={draft.effortVisibility === "admins"}
-          onChange={(v) => set("effortVisibility", v ? "admins" : "public")}
-          setting="ehe-private"
-          label={t("Keep EHE private to event managers")}
-          help={t("EHE (Efficient Hours towards Event) estimates how long each player spent working on this event's tasks. It stays on the team and player pages by default; tick this to confine it to your effort report, which some clans prefer since a public per-member effort column can read as “here's who did the least”. Effort is recorded either way, so you can un-tick it later and the full history appears.")}
-        />
+        {/* Nothing to hide on a race. */}
+        {(!race || event.tasks_visibility === "admins") && (
+          <Check
+            checked={draft.tasksVisibility === "admins"}
+            onChange={(v) => set("tasksVisibility", v ? "admins" : "public")}
+            setting="hide-tasks"
+            label={t("Hide the board and tasks from participants")}
+            help={t("Only event admins and event managers see the task list, the bingo board or game-board tiles, and the board images posted to Discord and shown in-game. Everyone else still sees the event, its teams and standings, and is told what they completed as it happens. Use it to play blind, or to keep a board under wraps until you un-tick it and reveal it.")}
+          />
+        )}
+        {/* A race ranks on kills, XP or points, not on hours. */}
+        {(!race || event.effort_visibility === "admins") && (
+          <Check
+            checked={draft.effortVisibility === "admins"}
+            onChange={(v) => set("effortVisibility", v ? "admins" : "public")}
+            setting="ehe-private"
+            label={t("Keep EHE private to event managers")}
+            help={t("EHE (Efficient Hours towards Event) estimates how long each player spent working on this event's tasks. It stays on the team and player pages by default; tick this to confine it to your effort report, which some clans prefer since a public per-member effort column can read as “here's who did the least”. Effort is recorded either way, so you can un-tick it later and the full history appears.")}
+          />
+        )}
       </Section>
 
       <div className="border-osrs-bronze/30 bg-osrs-brown-dark/95 sticky bottom-0 z-20 flex flex-wrap items-center gap-3 rounded border px-4 py-3">

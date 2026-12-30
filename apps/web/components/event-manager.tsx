@@ -18,6 +18,8 @@ import {
   competitionBlockToInput,
   isCompetitionKind,
   isTeamRace,
+  raceIsWholeClan,
+  raceTakesSignups,
   teamScoreText,
 } from "@/lib/competition";
 import { LightningRoundsManager } from "@/components/lightning-rounds-manager";
@@ -328,7 +330,11 @@ export function EventManager({
   const searchParams = useSearchParams();
   const [tab, setTab] = useState<ManagerTab>(() => {
     const asked = searchParams.get("tab");
-    if (isManagerTab(asked) && visibleManagerTabs({ kind: initialEvent.kind, groupId }).includes(asked)) {
+    if (isManagerTab(asked) && visibleManagerTabs({
+        kind: initialEvent.kind,
+        groupId,
+        wholeClan: raceIsWholeClan(initialEvent),
+      }).includes(asked)) {
       return asked;
     }
     if (initialEvent.kind === "luck_ladder") return "luck_ladder";
@@ -619,6 +625,7 @@ export function EventManager({
     groupId,
     solo,
     individualRace,
+    wholeClan: raceIsWholeClan(event),
     siteHref,
   };
   const pickSetting = (entry: Pick<EventSettingDef, "id" | "tab" | "reveal" | "kind" | "action">) => {
@@ -644,7 +651,7 @@ export function EventManager({
     const def = id ? EVENT_SETTINGS.find((d) => d.id === id) : null;
     if (!def) return;
     if (def.tab && def.tab !== tab) {
-      if (!visibleManagerTabs({ kind: event.kind, groupId }).includes(def.tab)) return;
+      if (!visibleManagerTabs(searchContext).includes(def.tab)) return;
       setTab(def.tab);
     }
     void revealSetting(def);
@@ -843,8 +850,8 @@ export function EventManager({
   return (
     // The manager sets its own width (the pages no longer cap it): the Board
     // tab spreads out so the board and its task palette both have room,
-    // every other tab keeps the readable form column.
-    <div className={`space-y-10 ${tab === "board" ? "max-w-7xl" : "max-w-3xl"}`}>
+    // every other tab is as wide as the rest of the group pages.
+    <div className={`space-y-10 ${tab === "board" ? "max-w-7xl" : "max-w-6xl"}`}>
         <div className="space-y-3">
           <div className="flex items-center justify-between">
             <div>
@@ -877,9 +884,13 @@ export function EventManager({
                 )}
               </div>
               <span className="text-osrs-parchment-dark/60 text-sm">
-                {FORMATION_SHORT[event.formation_mode]
-                  ? t(FORMATION_SHORT[event.formation_mode]!)
-                  : event.formation_mode.replace(/_/g, " ")}
+                {individualRace
+                  ? raceTakesSignups(event)
+                    ? t("players sign up")
+                    : t("the whole clan")
+                  : FORMATION_SHORT[event.formation_mode]
+                    ? t(FORMATION_SHORT[event.formation_mode]!)
+                    : event.formation_mode.replace(/_/g, " ")}
                 {event.join_requires_code ? ` · ${t("join code set")}` : ""}
                 {" · "}
                 {t(SUBMISSION_POLICY_LABELS[event.submission_policy]).toLowerCase()}
@@ -939,10 +950,16 @@ export function EventManager({
             <span className="text-osrs-parchment-dark/70">
               {event.status === "draft" &&
                 (event.starts_at ? (
-                  rich(
-                    t,
-                    "Scheduled to start <time/> — it goes live on its own then, if it passes the checks. Sign-ups are already open: share the event link now.",
-                    { time: () => <LocalTime unix={event.starts_at!} /> },
+                  isCompetitionKind(event.kind) && !raceTakesSignups(event) ? (
+                    rich(t, "Scheduled to start <time/>. It goes live on its own then, if it passes the checks.", {
+                      time: () => <LocalTime unix={event.starts_at!} />,
+                    })
+                  ) : (
+                    rich(
+                      t,
+                      "Scheduled to start <time/> — it goes live on its own then, if it passes the checks. Sign-ups are already open: share the event link now.",
+                      { time: () => <LocalTime unix={event.starts_at!} /> },
+                    )
                   )
                 ) : (
                   t("Draft — not scheduled; activate it manually when it's ready")
@@ -1211,7 +1228,12 @@ export function EventManager({
           aria-label={t("Event settings sections")}
         >
           {/* Which tabs this event has: lib/event-settings-search.ts. */}
-          {MANAGER_TABS.filter((tabDef) => visibleManagerTabs({ kind: event.kind, groupId }).includes(tabDef.key)).map((tabDef) => (
+          {MANAGER_TABS.filter(
+            (tabDef) =>
+              visibleManagerTabs(searchContext).includes(tabDef.key) ||
+              // Opened from the Competition tab's link: show where you are.
+              (tabDef.key === "teams" && tab === "teams"),
+          ).map((tabDef) => (
             <button
               key={tabDef.key}
               type="button"
@@ -1296,6 +1318,18 @@ export function EventManager({
               </Button>
             )}
           </div>
+          {searchContext.wholeClan && (
+            <p className="text-osrs-parchment-dark/70 mb-4 text-sm">
+              {t("Every clan member is entered automatically.")}{" "}
+              <button
+                type="button"
+                onClick={() => selectTab("teams")}
+                className="text-osrs-gold-bright hover:underline"
+              >
+                {t("Add or remove a player by hand")}
+              </button>
+            </p>
+          )}
           <CompetitionSetup
             kind={event.kind}
             groupId={groupId}
@@ -1931,7 +1965,7 @@ export function EventManager({
                 onChange={(e) => setPopulateCount(e.target.value)}
                 inputMode="numeric"
                 placeholder={t("Max to add (optional)")}
-                className={`${field} w-40`}
+                className={`${field} max-w-40`}
                 aria-label={t("Maximum members to add")}
               />
               <button
@@ -2104,7 +2138,9 @@ export function EventManager({
           hasSchedule={event.schedule != null}
           onDirtyChange={setDiscordDirty}
           eventKind={event.kind}
-        reveal={event}
+          reveal={event}
+          teamRace={isTeamRace(event.competition)}
+          signups={raceTakesSignups(event)}
         />
       </section>
 
@@ -2383,7 +2419,7 @@ function TeamRoster({
               }
               maxLength={8}
               placeholder={team.chat_tag ?? ""}
-              className={`${field} w-24 font-mono`}
+              className={`${field} max-w-24 font-mono`}
             />
             <span
               className="border-osrs-bronze/30 bg-osrs-brown-dark/40 rounded border px-2 py-1 font-mono"

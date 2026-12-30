@@ -50,6 +50,9 @@ export interface EventSearchContext {
   solo: boolean;
   /** A competition raced by individuals, not teams. */
   individualRace: boolean;
+  /** An individual race every clan member is entered in: nothing to sign up
+   * for and no teams, so no Participants tab. */
+  wholeClan?: boolean;
   /** The event-site settings page, when this group may use it. */
   siteHref: string | null;
 }
@@ -57,7 +60,9 @@ export interface EventSearchContext {
 /** The tabs the manager shows for this event. Loot Sweep has no designable
  * board; competition kinds have no Tasks/Board but a Competition tab, which
  * every other kind hides; clan points need a clan to pay (no global events). */
-export function visibleManagerTabs(ctx: Pick<EventSearchContext, "kind" | "groupId">): ManagerTab[] {
+export function visibleManagerTabs(
+  ctx: Pick<EventSearchContext, "kind" | "groupId" | "wholeClan">,
+): ManagerTab[] {
   const competition = isCompetitionKind(ctx.kind);
   return MANAGER_TABS.map((t) => t.key).filter(
     (key) =>
@@ -67,6 +72,7 @@ export function visibleManagerTabs(ctx: Pick<EventSearchContext, "kind" | "group
       !(key === "board" && ctx.kind === "loot_sweep") &&
       // No lightning rounds: the ladder ranks real loot values, least GP included.
       !(key === "lightning" && ctx.kind === "luck_ladder") &&
+      !(key === "teams" && ctx.wholeClan) &&
       !(key === "points" && (ctx.groupId == null || ctx.kind === "luck_ladder")) &&
       (competition ? !["tasks", "board"].includes(key) : key !== "competition"),
   );
@@ -114,7 +120,7 @@ const isDraft = (c: EventSearchContext) => c.status === "draft";
 // only renders once a server is picked; the jump then lands on the server field.
 const D_CHANNELS = msg("Server & channels");
 const D_TEAMS = msg("Team channels & roles");
-const D_SCHEDULED = msg("Scheduled event");
+const D_SCHEDULED = msg("Discord event");
 const D_PINGS = msg("Announcements & pings");
 const D_VERBOSITY = msg("Message verbosity");
 const D_LIVE = msg("Live leaderboard");
@@ -150,29 +156,30 @@ export const EVENT_SETTINGS: readonly EventSettingDef[] = [
   { id: "general-basics", title: msg("Basics"), tab: "general", kind: "section", words: "name description" },
   { id: "event-name", title: msg("Event name"), tab: "general", section: msg("Basics"), kind: "setting", words: "rename title" },
   { id: "event-description", title: msg("Description (optional)"), tab: "general", section: msg("Basics"), kind: "setting", words: "about blurb text" },
+  { id: "event-banner", title: msg("Banner (optional)"), tab: "general", section: msg("Basics"), kind: "setting", words: "picture image cover header art discord event" },
   { id: "general-schedule", title: msg("Schedule"), tab: "general", kind: "section", words: "dates time when duration" },
   { id: "event-starts", title: msg("Starts"), tab: "general", section: msg("Schedule"), kind: "setting", words: "start date time begin launch" },
   { id: "event-ends", title: msg("Ends"), tab: "general", section: msg("Schedule"), kind: "setting", words: "end date time finish close deadline" },
-  { id: "event-recurring", title: msg("Recurring scoring windows"), tab: "general", section: msg("Schedule"), kind: "setting", words: "repeat weekly weekends windows schedule recurring" },
+  { id: "event-recurring", title: msg("Recurring scoring windows"), tab: "general", section: msg("Schedule"), kind: "setting", words: "repeat weekly weekends windows schedule recurring", when: (c) => !isCompetitionKind(c.kind) },
   { id: "general-signups", title: msg("Teams and sign-ups"), tab: "general", kind: "section", words: "signup signups join registration" },
-  { id: "team-formation", title: msg("Team formation"), tab: "general", section: msg("Teams and sign-ups"), kind: "setting", words: "self join admin assign solo draft captains how teams are made" },
-  { id: "join-code", title: msg("Join code"), tab: "general", section: msg("Teams and sign-ups"), kind: "setting", words: "password code secret invite sign up" },
+  { id: "team-formation", title: msg("Team formation"), tab: "general", section: msg("Teams and sign-ups"), kind: "setting", words: "self join admin assign solo draft captains how teams are made", when: (c) => !c.individualRace },
+  { id: "join-code", title: msg("Join code"), tab: "general", section: msg("Teams and sign-ups"), kind: "setting", words: "password code secret invite sign up", when: (c) => !c.individualRace },
   { id: "late-signups", title: msg("Keep sign-ups open after the event starts"), tab: "general", section: msg("Teams and sign-ups"), kind: "setting", words: "late latecomers join mid-event signups close" },
-  { id: "team-chat-tags", title: msg("Show team tags in clan chat"), tab: "general", section: msg("Teams and sign-ups"), kind: "setting", words: "runelite plugin colour color tag name chat" },
-  { id: "team-leaders", title: msg("Teams have a leader"), tab: "general", section: msg("Team leadership"), kind: "setting", words: "captain leader leadership executive" },
-  { id: "co-leaders", title: msg("Allow a co-leader"), tab: "general", section: msg("Team leadership"), kind: "setting", words: "captain vice deputy co-captain" },
-  { id: "leader-selection", title: msg("How leaders are chosen"), tab: "general", section: msg("Team leadership"), kind: "setting", words: "election vote assign captain" },
+  { id: "team-chat-tags", title: msg("Show team tags in clan chat"), tab: "general", section: msg("Teams and sign-ups"), kind: "setting", words: "runelite plugin colour color tag name chat", when: (c) => !c.individualRace },
+  { id: "team-leaders", title: msg("Teams have a leader"), tab: "general", section: msg("Team leadership"), kind: "setting", words: "captain leader leadership executive", when: (c) => !c.individualRace },
+  { id: "co-leaders", title: msg("Allow a co-leader"), tab: "general", section: msg("Team leadership"), kind: "setting", words: "captain vice deputy co-captain", when: (c) => !c.individualRace },
+  { id: "leader-selection", title: msg("How leaders are chosen"), tab: "general", section: msg("Team leadership"), kind: "setting", words: "election vote assign captain", when: (c) => !c.individualRace },
   { id: "general-submissions", title: msg("Submissions and review"), tab: "general", kind: "section", words: "proof screenshots approval" },
   { id: "submission-policy", title: msg("Submission policy"), tab: "general", section: msg("Submissions and review"), kind: "setting", words: "manual submissions screenshots proof plugin automatic" },
   { id: "require-confirmation", title: msg("Require manual confirmation for every completion"), tab: "general", section: msg("Submissions and review"), kind: "setting", words: "review approve verify confirm manual check" },
-  { id: "live-edits", title: msg("Allow live edits after the event starts"), tab: "general", section: msg("Submissions and review"), kind: "setting", words: "edit board while running change locked" },
+  { id: "live-edits", title: msg("Allow live edits after the event starts"), tab: "general", section: msg("Submissions and review"), kind: "setting", words: "edit board while running change locked", when: (c) => !isCompetitionKind(c.kind) },
   { id: "partial-points", title: msg("Give partial points for unfinished list tasks"), tab: "general", section: msg("Scoring"), kind: "setting", words: "partial credit scoring unfinished", when: (c) => c.kind === "standard" || c.kind === "bingo" },
   { id: "partial-points-display", title: msg("Show partial points separately while the event runs"), tab: "general", section: msg("Scoring"), kind: "setting", words: "partial standings display", when: (c) => c.kind === "standard" || c.kind === "bingo" },
   { id: "general-privacy", title: msg("Privacy and visibility"), tab: "general", kind: "section", words: "private hidden visibility secret" },
   { id: "hide-until-start", title: msg("Hide event until it starts"), tab: "general", section: msg("Privacy and visibility"), kind: "setting", words: "reveal hidden secret surprise invisible", when: isDraft },
   { id: "private-event", title: msg("Keep this event private"), tab: "general", section: msg("Privacy and visibility"), kind: "setting", words: "private hidden public list search unlisted members only" },
-  { id: "hide-tasks", title: msg("Hide the board and tasks from participants"), tab: "general", section: msg("Privacy and visibility"), kind: "setting", words: "blind hidden board tasks secret reveal" },
-  { id: "ehe-private", title: msg("Keep EHE private to event managers"), tab: "general", section: msg("Privacy and visibility"), kind: "setting", words: "effort ehe hours private" },
+  { id: "hide-tasks", title: msg("Hide the board and tasks from participants"), tab: "general", section: msg("Privacy and visibility"), kind: "setting", words: "blind hidden board tasks secret reveal", when: (c) => !isCompetitionKind(c.kind) },
+  { id: "ehe-private", title: msg("Keep EHE private to event managers"), tab: "general", section: msg("Privacy and visibility"), kind: "setting", words: "effort ehe hours private", when: (c) => !isCompetitionKind(c.kind) },
 
   // ---- Competition (SOTW/BOTW) -------------------------------------------
   { id: "competition-metric", title: msg("Which skill or boss?"), tab: "competition", kind: "setting", words: "metric skill boss sotw botw pick choose" },
@@ -218,7 +225,9 @@ export const EVENT_SETTINGS: readonly EventSettingDef[] = [
   { id: "prize-contributors", title: msg("Show contributors publicly"), tab: "prizes", section: msg("Configuration"), kind: "setting", words: "donors public names" },
   { id: "prize-leaders-tick", title: msg("Let team leaders tick their own team"), tab: "prizes", section: msg("Configuration"), kind: "setting", words: "captains mark paid buy-in" },
   { id: "prize-only-participants", title: msg("Only pay members who took part"), tab: "prizes", section: msg("Configuration"), kind: "setting", words: "participation inactive payout eligible" },
+  { id: "prize-count-in-bank", title: msg("Count buy-ins in the clan bank"), tab: "prizes", section: msg("Configuration"), kind: "setting", words: "coffer balance ledger gp held buyin" },
   { id: "prize-buyins", title: msg("Buy-ins"), tab: "prizes", kind: "section", words: "buy in entry fee paid gp" },
+  { id: "prize-bank", title: msg("Add GP from the clan bank"), tab: "prizes", kind: "action", words: "fund allocate transfer bank coffer move gp", when: (c) => c.groupId != null && c.status !== "past" },
   { id: "prize-donations", title: msg("Donations"), tab: "prizes", kind: "section", words: "donate donor sponsor gp" },
 
   // ---- Clan points --------------------------------------------------------
@@ -232,12 +241,12 @@ export const EVENT_SETTINGS: readonly EventSettingDef[] = [
   { id: "discord-channels", title: D_CHANNELS, tab: "discord", reveal: "discord-channels", kind: "section", words: "server guild channel webhook where posts go" },
   { id: "discord-server", title: msg("Server"), tab: "discord", section: D_CHANNELS, reveal: "discord-channels", kind: "setting", words: "guild discord server id" },
   { id: "discord-channel-kinds", title: msg("Announcements, completions, leaderboard and admin channels"), tab: "discord", section: D_CHANNELS, reveal: "discord-channels", kind: "setting", words: "channel webhook announcements completions leaderboard admin review post" },
-  { id: "discord-team-channels", title: D_TEAMS, tab: "discord", reveal: "discord-team-channels", kind: "section", words: "team roles channels private provision create" },
-  { id: "discord-team-roles", title: msg("Create team roles"), tab: "discord", section: D_TEAMS, reveal: "discord-team-channels", kind: "setting", words: "role mention ping team" },
-  { id: "discord-team-text", title: msg("Create team channels"), tab: "discord", section: D_TEAMS, reveal: "discord-team-channels", kind: "setting", words: "private channel category forum threads team" },
-  { id: "discord-team-voice", title: msg("Create team voice channels"), tab: "discord", section: D_TEAMS, reveal: "discord-team-channels", kind: "setting", words: "voice vc team" },
-  { id: "discord-team-cleanup", title: msg("After the event ends"), tab: "discord", section: D_TEAMS, reveal: "discord-team-channels", kind: "setting", words: "delete cleanup keep remove channels roles 48 hours" },
-  { id: "discord-captain-notifications", title: msg("Team captains can configure notifications"), tab: "discord", section: D_TEAMS, reveal: "discord-team-channels", kind: "setting", words: "leaders captains notifications team channel" },
+  { id: "discord-team-channels", title: D_TEAMS, tab: "discord", reveal: "discord-team-channels", kind: "section", words: "team roles channels private provision create", when: (c) => !c.individualRace },
+  { id: "discord-team-roles", title: msg("Create team roles"), tab: "discord", section: D_TEAMS, reveal: "discord-team-channels", kind: "setting", words: "role mention ping team", when: (c) => !c.individualRace },
+  { id: "discord-team-text", title: msg("Create team channels"), tab: "discord", section: D_TEAMS, reveal: "discord-team-channels", kind: "setting", words: "private channel category forum threads team", when: (c) => !c.individualRace },
+  { id: "discord-team-voice", title: msg("Create team voice channels"), tab: "discord", section: D_TEAMS, reveal: "discord-team-channels", kind: "setting", words: "voice vc team", when: (c) => !c.individualRace },
+  { id: "discord-team-cleanup", title: msg("After the event ends"), tab: "discord", section: D_TEAMS, reveal: "discord-team-channels", kind: "setting", words: "delete cleanup keep remove channels roles 48 hours", when: (c) => !c.individualRace },
+  { id: "discord-captain-notifications", title: msg("Team captains can configure notifications"), tab: "discord", section: D_TEAMS, reveal: "discord-team-channels", kind: "setting", words: "leaders captains notifications team channel", when: (c) => !c.individualRace },
   { id: "discord-scheduled", title: msg("Discord scheduled event"), tab: "discord", section: D_SCHEDULED, reveal: "discord-scheduled", kind: "setting", words: "scheduled event calendar interested native" },
   { id: "discord-pings", title: msg("Role pings"), tab: "discord", section: D_PINGS, reveal: "discord-pings", kind: "setting", words: "ping mention role notify everyone here announcements" },
   { id: "discord-verbosity", title: D_VERBOSITY, tab: "discord", reveal: "discord-verbosity", kind: "section", words: "notifications messages spam quiet which posts toggle" },
@@ -247,16 +256,16 @@ export const EVENT_SETTINGS: readonly EventSettingDef[] = [
   { id: "msg-ending-soon", title: msg("Ending soon reminder"), tab: "discord", section: D_VERBOSITY, reveal: "discord-verbosity", kind: "setting", words: "reminder heads up countdown last chance" },
   { id: "msg-lightning", title: msg("Lightning rounds"), tab: "discord", section: D_VERBOSITY, reveal: "discord-verbosity", kind: "setting", words: "timed bonus surprise announcement toggle" },
   { id: "msg-bonus", title: msg("Bonus awards"), tab: "discord", section: D_VERBOSITY, reveal: "discord-verbosity", kind: "setting", words: "bonus pets milestones", when: (c) => isCompetitionKind(c.kind) },
-  { id: "msg-completions", title: msg("Task completions"), tab: "discord", section: D_VERBOSITY, reveal: "discord-verbosity", kind: "setting", words: "completion posts tile marked done" },
-  { id: "msg-item-details", title: msg("Item & contribution details"), tab: "discord", section: D_VERBOSITY, reveal: "discord-verbosity", kind: "setting", words: "item contributors detail" },
-  { id: "msg-progress", title: msg("Task progress updates"), tab: "discord", section: D_VERBOSITY, reveal: "discord-verbosity", kind: "setting", words: "progress updates frequency how often" },
+  { id: "msg-completions", title: msg("Task completions"), tab: "discord", section: D_VERBOSITY, reveal: "discord-verbosity", kind: "setting", words: "completion posts tile marked done", when: (c) => !isCompetitionKind(c.kind) },
+  { id: "msg-item-details", title: msg("Item & contribution details"), tab: "discord", section: D_VERBOSITY, reveal: "discord-verbosity", kind: "setting", words: "item contributors detail", when: (c) => !isCompetitionKind(c.kind) },
+  { id: "msg-progress", title: msg("Task progress updates"), tab: "discord", section: D_VERBOSITY, reveal: "discord-verbosity", kind: "setting", words: "progress updates frequency how often", when: (c) => !isCompetitionKind(c.kind) },
   { id: "msg-lines", title: msg("Line bonuses"), tab: "discord", section: D_VERBOSITY, reveal: "discord-verbosity", kind: "setting", words: "bingo line row column", when: (c) => c.kind === "bingo" },
   { id: "msg-blackout", title: msg("Blackout"), tab: "discord", section: D_VERBOSITY, reveal: "discord-verbosity", kind: "setting", words: "bingo full board", when: (c) => c.kind === "bingo" },
   { id: "msg-board", title: msg("Board-game posts (rolls, prompts, items)"), tab: "discord", section: D_VERBOSITY, reveal: "discord-verbosity", kind: "setting", words: "dice rolls roll prompts items attacks board game", when: (c) => c.kind === "board_game" },
   { id: "msg-conquest", title: msg("Map posts (tiles, regions, battles, news)"), tab: "discord", section: D_VERBOSITY, reveal: "discord-verbosity", kind: "setting", words: "conquest tiles taken regions dice battles map updates news attack alerts", when: (c) => c.kind === "conquest" },
   { id: "msg-lead-change", title: msg("Lead changes"), tab: "discord", section: D_VERBOSITY, reveal: "discord-verbosity", kind: "setting", words: "first place leader overtaken" },
   { id: "msg-pending", title: msg("Pending review alerts"), tab: "discord", section: D_VERBOSITY, reveal: "discord-verbosity", kind: "setting", words: "review admin queue alert" },
-  { id: "msg-activation-failed", title: msg("Activation failure alerts"), tab: "discord", section: D_VERBOSITY, reveal: "discord-verbosity", kind: "setting", words: "error failed start" },
+  { id: "msg-activation-failed", title: msg("Activation failure alerts"), tab: "discord", section: D_VERBOSITY, reveal: "discord-verbosity", kind: "setting", words: "error failed start", when: (c) => !isCompetitionKind(c.kind) },
   { id: "discord-live-board", title: msg("Post a live standings board"), tab: "discord", section: D_LIVE, reveal: "discord-live", kind: "setting", words: "leaderboard standings scoreboard live board image lootboard picture" },
   { id: "discord-layouts", title: msg("Message layouts"), tab: "discord", reveal: "discord-layouts", kind: "section", words: "embed layout design template components look message format" },
 

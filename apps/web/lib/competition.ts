@@ -36,6 +36,51 @@ export function isTeamRace(
   return block?.format === "teams";
 }
 
+/** Whether players sign themselves up for this race (so it has a sign-up
+ * post), rather than being entered or placed on a team by an admin. */
+export function raceTakesSignups(event: {
+  formation_mode?: string | null;
+  competition?: { format?: CompetitionFormat | null; participation?: string | null } | null;
+}): boolean {
+  return isTeamRace(event.competition)
+    ? event.formation_mode !== "admin_assign"
+    : event.competition?.participation === "signup";
+}
+
+/** For the banner field: undefined on other events, else whether the boss or
+ * skill is known yet. */
+export function raceBanner(event: {
+  kind: EventKind | string;
+  competition?: { metric?: { npcs?: string[] | null; skill?: string | null } | null } | null;
+}): { ready: boolean } | undefined {
+  if (!isCompetitionKind(event.kind)) return undefined;
+  const metric = event.competition?.metric;
+  return { ready: Boolean(metric?.skill || metric?.npcs?.length) };
+}
+
+/** Players compete for themselves: a free-for-all, or a race without teams. */
+export function playersCompete(event: {
+  kind: EventKind | string;
+  formation_mode?: string | null;
+  competition?: { format?: CompetitionFormat | null } | null;
+}): boolean {
+  return (
+    event.formation_mode === "solo" || (isCompetitionKind(event.kind) && !isTeamRace(event.competition))
+  );
+}
+
+/** An individual race that enters every clan member by itself. */
+export function raceIsWholeClan(event: {
+  kind: EventKind | string;
+  competition?: { format?: CompetitionFormat | null; participation?: string | null } | null;
+}): boolean {
+  return (
+    isCompetitionKind(event.kind) &&
+    !isTeamRace(event.competition) &&
+    event.competition?.participation === "whole_clan"
+  );
+}
+
 export const COMPETITION_FORMAT_LABELS: Record<CompetitionFormat, string> = {
   individual: msg("Every player for themselves"),
   teams: msg("Teams"),
@@ -141,6 +186,26 @@ export function teamScoreText(
 
 /** `91_800` → "1:31.8" — OSRS kill-time style (tick precision keeps at most
  * one decimal; whole seconds drop it). Mirrors the backend format_time_ms. */
+/** Bosses recorded under a name players don't use for them. Mirrors
+ * services/competition.py boss_name and routes/npc_source_aliases.py. */
+const BOSS_NAMES: Record<string, string> = { "lunar chest": "Moons of Peril" };
+
+export function bossDisplayName(name: string): string {
+  const known = BOSS_NAMES[name.trim().toLowerCase()];
+  if (known) return known;
+  // A saved race holds its bosses in lower case.
+  if (name !== name.toLowerCase()) return name;
+  return name.replace(/(^|[\s(-])([a-z]+)/g, (all, gap: string, word: string) =>
+    gap && (word === "of" || word === "the") ? all : gap + word[0]!.toUpperCase() + word.slice(1),
+  );
+}
+
+/** The name a picked boss is stored under. */
+export function bossRecordName(name: string): string {
+  const key = name.trim().toLowerCase();
+  return key === "moons of peril" ? "Lunar Chest" : name;
+}
+
 export function formatTimeMs(ms: number): string {
   const v = Math.max(Math.floor(ms || 0), 0);
   const totalSeconds = Math.floor(v / 1000);
@@ -186,6 +251,8 @@ export function bonusRuleIcon(type: string): string {
 }
 
 type BonusRuleSentenceInput = {
+  id?: number;
+  custom_label?: string | null;
   type: CompetitionBonusRule["type"];
   points: number;
   max_awards?: number | null;
@@ -205,6 +272,12 @@ type BonusRuleSentenceInput = {
   scaling?: CompetitionBonusRule["scaling"] | null;
   bonus_pct?: number | null;
   max_kc?: number | null;
+  drops?: { mode: string; set_bonus?: number } | null;
+  points_range?: number[] | null;
+  item_points?: { name: string; points: number }[] | null;
+  /** The wizard's own copy of the criteria: the read-only projection above is
+   * derived from it while a rule is still unsaved. */
+  task?: { type?: string; target?: string | null; target_value?: number | null; config?: string | null } | null;
 };
 
 /** "clanmate" / "teammate": who a `party` rule counts, from the race's
@@ -222,7 +295,8 @@ export function killMultiplier(bonusPct: number | null | undefined): string {
 /** What a `task` rule asks for, without its points or cap — "all 3 listed
  * drops", "500 pts of listed loot". Mirrors the backend's task_rule_label so
  * Discord and the web say the same thing. */
-function taskRuleGoal(rule: BonusRuleSentenceInput, t: Translator): string {
+function taskRuleGoal(input: BonusRuleSentenceInput, t: Translator): string {
+  const rule = withTaskProjection(input);
   const need = Math.max(rule.need ?? 1, 1);
   const n = need.toLocaleString("en-US");
   switch (rule.task_kind) {
@@ -255,6 +329,79 @@ function taskRuleGoal(rule: BonusRuleSentenceInput, t: Translator): string {
   }
 }
 
+/** Fill the server's display projection in from the criteria themselves, for a
+ * rule the wizard hasn't saved yet. A saved rule already carries it. */
+function withTaskProjection(rule: BonusRuleSentenceInput): BonusRuleSentenceInput {
+  if (rule.task_kind || !rule.task?.type) return rule;
+  let config: { kind?: string } = {};
+  try {
+    config = (JSON.parse(rule.task.config ?? "{}") as { kind?: string }) ?? {};
+  } catch {
+    // An unreadable config still gets the plain wording.
+  }
+  const kinds: Record<string, string> = {
+    all_of: "distinct",
+    any_of_distinct: "distinct",
+    groups: "groups",
+    any_path: "any_path",
+    point_collection: "points",
+  };
+  return {
+    ...rule,
+    task_kind: rule.task.type as CompetitionBonusRule["task_kind"],
+    progress_kind: (kinds[config.kind ?? ""] ?? "count") as CompetitionBonusRule["progress_kind"],
+    // A kill-time goal's number is the time, not a count.
+    need: rule.task.type === "pb_target" ? 1 : (rule.task.target_value ?? 1),
+  };
+}
+
+/** The items a per-item drop rule pays for, from either shape. */
+export function pricedItems(rule: BonusRuleSentenceInput): { name: string; points: number }[] {
+  if (rule.item_points?.length) return rule.item_points;
+  try {
+    const cfg = JSON.parse(rule.task?.config ?? "{}") as {
+      items?: { item_name?: string; points?: number }[];
+    };
+    return (cfg.items ?? []).flatMap((i) =>
+      i?.item_name ? [{ name: i.item_name, points: Math.max(Math.round(i.points ?? 1), 1) }] : [],
+    );
+  } catch {
+    return [];
+  }
+}
+
+/** "+20 pts for every Jar of swamp, no limit per player". */
+function dropRuleSentence(rule: BonusRuleSentenceInput, t: Translator): string {
+  const items = pricedItems(rule);
+  const prices = rule.points_range?.length ? rule.points_range : items.map((i) => i.points);
+  const lo = Math.min(...(prices.length ? prices : [1]));
+  const hi = Math.max(...(prices.length ? prices : [1]));
+  const f = (v: number) => v.toLocaleString("en-US");
+  const pts = lo === hi ? t("+{n} pts", { n: f(lo) }) : t("+{lo} to {hi} pts", { lo: f(lo), hi: f(hi) });
+  const only = items.length === 1 && (rule.item_count ?? 1) <= 1 ? items[0]!.name : null;
+  // A saved rule sends the organiser's wording apart from the derived `label`;
+  // a rule still in the wizard only ever has their own.
+  const name = (rule.id != null ? rule.custom_label : rule.label)?.trim();
+  const every = rule.drops?.mode !== "distinct";
+  const head = every
+    ? only
+      ? t("{pts} for every {item}", { pts, item: only })
+      : t("{pts} for every listed drop", { pts })
+    : only
+      ? t("{pts} for a player's first {item}", { pts, item: only })
+      : t("{pts} for each different listed drop", { pts });
+  const set = rule.drops?.set_bonus
+    ? t(", plus {n} for the full set", { n: f(rule.drops.set_bonus) })
+    : "";
+  const cap = rule.unlimited
+    ? every
+      ? t(", no limit per player")
+      : ""
+    : t(", up to {n} drops per player", { n: rule.max_awards ?? 1 });
+  const where = rule.scope_line ? ` (${rule.scope_line})` : "";
+  return `${name ? `${name}: ` : ""}${head}${where}${set}${cap}`;
+}
+
 /** "a Vorki" / "a pet", or "a new ..." when the rule switched duplicates of an
  * owned pet off (`duplicate_pets: false`). */
 function petGoal(rule: BonusRuleSentenceInput, t: Translator): string {
@@ -273,6 +420,7 @@ export function bonusRuleSentence(
   opts: { mates?: CompetitionPartyMates | null } = {},
   t: Translator = EN,
 ): string {
+  if (rule.drops) return dropRuleSentence(rule, t);
   const pts = t("+{n} pts", { n: rule.points.toLocaleString("en-US") });
   const cap = rule.unlimited
     ? t(", no limit per player")
@@ -296,7 +444,7 @@ export function bonusRuleSentence(
     const time = formatTimeMs(rule.threshold_ms ?? 0);
     return (
       (rule.npc
-        ? t("{pts} for a {npc} kill under {time}", { pts, npc: rule.npc, time })
+        ? t("{pts} for a {npc} kill under {time}", { pts, npc: bossDisplayName(rule.npc), time })
         : t("{pts} for a kill under {time}", { pts, time })) + cap
     );
   }
@@ -444,6 +592,8 @@ const BONUS_RULE_READONLY_KEYS: readonly string[] = [
   "items_preview",
   "item_count",
   "tiers",
+  "points_range",
+  "item_points",
 ];
 
 type BonusRuleInputShape = NonNullable<EventCompetitionInput["bonus_rules"]>[number];

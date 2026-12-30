@@ -1,5 +1,7 @@
 import { apiGet, apiSend, withFallback } from "./_client";
 import {
+  BossBonusesSchema,
+  type BossBonuses,
   EventMetaEntrySchema,
   AiTaskQuotaSchema,
   type AiTaskQuota,
@@ -435,6 +437,15 @@ export const eventTasksApi = {
 
   /** Items on one NPC's drop table — the task form's "import a boss's drops"
    * helper (wiki table → boss-family fallback → observed tracked drops). */
+  /** Kill times, solo-only and suggested bonuses for a race's bosses. */
+  async bossBonuses(npcs: string[]): Promise<BossBonuses> {
+    return BossBonusesSchema.parse(
+      await apiGet(`/events/meta/boss-bonuses?npcs=${encodeURIComponent(npcs.join("|"))}`, {
+        authed: true,
+      }),
+    );
+  },
+
   async eventNpcDropItems(npcId: number): Promise<EventMetaEntry[]> {
     return withFallback(
       async () =>

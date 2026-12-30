@@ -1,6 +1,8 @@
-import { apiGet, apiSend, withFallback } from "./_client";
+import { apiGet, apiSend, apiSendForm, withFallback } from "./_client";
 import { type EventDiscordGuildList, type EventDiscordChannelList } from "./types";
 import {
+  BannerTemplateSchema,
+  type BannerTemplate,
   EventChannelConfigSchema,
   EventTeamDiscordConfigSchema,
   type EventTeamDiscordConfig,
@@ -8,6 +10,8 @@ import {
   TeamNotificationsSchema,
   type TeamNotifications,
   type EventTaskProgressMode,
+  type DiscordEmojiList,
+  DiscordEmojiListSchema,
   type GroupDiscordRoles,
   GroupDiscordRolesSchema,
   type EventChannelConfig,
@@ -50,6 +54,7 @@ export const eventDiscordApi = {
         guild_name: null,
         channels: input.channels,
         discord_event_policy: input.discord_event_policy ?? "on_activate",
+        discord_event_lead: input.discord_event_lead ?? 10,
         pings: input.pings ?? {},
         // Mirror the backend PUT contract: absent = leave unchanged (defaults).
         messages: input.messages ?? mockEventDiscord(eventId).messages,
@@ -94,6 +99,63 @@ export const eventDiscordApi = {
         ),
       () => ({ roles: [], stale: false }),
     );
+  },
+
+
+  /** The custom emojis of the server an event posts to (else the clan's own
+   * server), from the same bot cache. */
+  async eventDiscordEmojis(
+    groupId: number | null,
+    eventId: number | null,
+  ): Promise<DiscordEmojiList> {
+    const query = new URLSearchParams();
+    if (groupId != null) query.set("group_id", String(groupId));
+    if (eventId != null) query.set("event_id", String(eventId));
+    return withFallback(
+      async () =>
+        DiscordEmojiListSchema.parse(
+          await apiGet(`/events/discord/emojis?${query}`, { authed: true }),
+        ),
+      () => ({ emojis: [], stale: false }),
+    );
+  },
+
+
+  async uploadEventBanner(eventId: number, form: FormData): Promise<{ banner_url: string | null }> {
+    return (await apiSendForm("POST", `/events/${eventId}/banner`, form)) as {
+      banner_url: string | null;
+    };
+  },
+
+
+  /** Draw a race's banner and set it. `variant` names the look, for the next
+   * request's `last`; null for the clan's own picture. */
+  async drawRaceBanner(
+    eventId: number,
+    input: { style: "plain" | "template"; last: string | null },
+  ): Promise<{ banner_url: string | null; variant: string | null }> {
+    return (await apiSend("POST", `/events/${eventId}/banner/draw`, input)) as {
+      banner_url: string | null;
+      variant: string | null;
+    };
+  },
+
+  async bannerTemplate(eventId: number): Promise<BannerTemplate | null> {
+    const res = (await apiGet(`/events/${eventId}/banner/template`, { authed: true })) as { template: unknown };
+    return BannerTemplateSchema.nullable().parse(res.template ?? null);
+  },
+
+  async saveBannerTemplate(eventId: number, form: FormData): Promise<BannerTemplate | null> {
+    const res = (await apiSendForm("PUT", `/events/${eventId}/banner/template`, form)) as { template: unknown };
+    return BannerTemplateSchema.nullable().parse(res.template ?? null);
+  },
+
+  async removeBannerTemplate(eventId: number): Promise<void> {
+    await apiSend("DELETE", `/events/${eventId}/banner/template`, {});
+  },
+
+  async removeEventBanner(eventId: number): Promise<{ banner_url: string | null }> {
+    return (await apiSend("DELETE", `/events/${eventId}/banner`, {})) as { banner_url: string | null };
   },
 
 

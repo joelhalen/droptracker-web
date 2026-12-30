@@ -9,15 +9,15 @@
  * Advisory like the rest of the pot: nothing here moves GP. The "Copy list"
  * button hands the admin a plain-text list to work through in-game.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useState, useTransition } from "react";
 import type {
   EventPayouts,
   EventPayoutWinner,
   Money,
 } from "@droptracker/api-types";
-import { Badge, Card, EmptyState } from "@/components/ui";
+import { Badge, Button, Card, EmptyState } from "@/components/ui";
 import { GpAmount } from "@/components/gp-amount";
-import { fetchEventPayouts } from "@/app/(site)/(admin)/groups/[id]/events/actions";
+import { fetchEventPayouts, setEventPrizesPaid } from "@/app/(site)/(admin)/groups/[id]/events/actions";
 import { useT } from "@/lib/i18n/areas/events";
 import { msg, rich, type Translator } from "@/lib/i18n";
 
@@ -172,7 +172,77 @@ export function PrizePayouts({
     };
   }, [groupId, eventId, refreshKey, t]);
 
-  return <PayoutsView data={data} error={error} expectBuyins={expectBuyins} />;
+  return (
+    <PayoutsView
+      data={data}
+      error={error}
+      expectBuyins={expectBuyins}
+      onPaid={async (paid) => {
+        const res = await setEventPrizesPaid(groupId, eventId, paid);
+        if (!res.ok) return res.message;
+        setData(res.payouts);
+        return null;
+      }}
+    />
+  );
+}
+
+/** The clan bank's side of the payouts: the pot counts there until this says
+ * the winners have their GP. */
+function BankPrizes({
+  data,
+  bank,
+  onPaid,
+}: {
+  data: EventPayouts;
+  bank: NonNullable<EventPayouts["bank"]>;
+  onPaid: (paid: boolean) => Promise<string | null>;
+}) {
+  const t = useT();
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+  const run = (paid: boolean) =>
+    startTransition(async () => {
+      setError(null);
+      try {
+        setError(await onPaid(paid));
+      } catch {
+        setError(t("That didn't save. Please try again."));
+      }
+    });
+
+  return (
+    <div className="border-osrs-bronze/20 mt-4 space-y-2 border-t pt-3 text-sm">
+      {bank.recorded ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="text-osrs-green">
+            {t("Prizes recorded as paid: {amount} left the clan bank.", {
+              amount: exact(bank.paid_out),
+            })}
+          </span>
+          <Button type="button" variant="ghost" size="xs" disabled={pending} onClick={() => run(false)}>
+            {t("Undo")}
+          </Button>
+        </div>
+      ) : data.final ? (
+        data.winners.length > 0 && (
+          <>
+            <Button type="button" disabled={pending} onClick={() => run(true)}>
+              {pending ? t("Saving...") : t("Record prizes as paid")}
+            </Button>
+            <p className="text-osrs-parchment-dark/60 text-xs">
+              {t("Do this once the winners have their GP. It takes the prizes out of the clan bank.")}
+            </p>
+          </>
+        )
+      ) : (
+        <p className="text-osrs-parchment-dark/60 text-xs">
+          {t("This pot counts in your clan bank. When the event ends, record the prizes as paid here.")}
+        </p>
+      )}
+      {error && <p className="text-osrs-red text-xs">{error}</p>}
+    </div>
+  );
 }
 
 /** The card itself, data in hand. Split from the fetching wrapper so it
@@ -181,10 +251,13 @@ export function PayoutsView({
   data,
   error = null,
   expectBuyins,
+  onPaid,
 }: {
   data: EventPayouts | null;
   error?: string | null;
   expectBuyins: boolean;
+  /** Record the prizes as paid (or undo it); resolves to what went wrong. */
+  onPaid?: (paid: boolean) => Promise<string | null>;
 }) {
   const t = useT();
   const [copied, setCopied] = useState(false);
@@ -289,6 +362,7 @@ export function PayoutsView({
               {copied && <span className="text-osrs-green text-xs">{t("Copied.")}</span>}
             </div>
           )}
+          {data.bank?.counts && onPaid && <BankPrizes data={data} bank={data.bank} onPaid={onPaid} />}
         </>
       )}
     </Card>

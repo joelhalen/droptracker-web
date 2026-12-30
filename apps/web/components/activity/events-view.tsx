@@ -14,6 +14,7 @@
  */
 import { useEffect, useState } from "react";
 import type { EventRecruitingItem, EventSummary } from "@droptracker/api-types";
+import { EmojiText } from "@/components/emoji-text";
 import { Card } from "@/components/ui";
 import { EventRecruitingBanner } from "@/components/event-recruiting-banner";
 import { DraftStartNote, EventWindow } from "@/components/local-time";
@@ -47,7 +48,7 @@ function EventRow({ event, phase }: { event: EventSummary; phase: "upcoming" | "
       </span>
       {event.description && (
         <span className="text-osrs-parchment-dark/60 mt-0.5 line-clamp-2 block text-[12px]">
-          {event.description}
+          <EmojiText>{event.description}</EmojiText>
         </span>
       )}
       <span className="text-osrs-parchment-dark/50 mt-1 block text-[11px]">

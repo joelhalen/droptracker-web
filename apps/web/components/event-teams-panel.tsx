@@ -43,10 +43,13 @@ const INLINE_MAX = 6;
 const FULL_PAGE = 25;
 
 /** One-line description of who's advertised to take the pot. */
-function distributionHint(pot: EventPrizePotSummary, t: Translator): string {
+function distributionHint(pot: EventPrizePotSummary, players: boolean, t: Translator): string {
   if (pot.distribution === "top_n" && pot.top_n > 1)
-    return t("Top {count} teams split it", { count: pot.top_n });
-  if (pot.distribution === "custom_split") return t("Split among the top teams");
+    return players
+      ? t("Top {count} players split it", { count: pot.top_n })
+      : t("Top {count} teams split it", { count: pot.top_n });
+  if (pot.distribution === "custom_split")
+    return players ? t("Split among the top players") : t("Split among the top teams");
   return t("Winner takes all");
 }
 
@@ -453,7 +456,7 @@ export function EventTeamsPanel({
       <StatTile
         label={t("Prize Pot")}
         value={<GpAmount money={prizePot.total} suffix=" GP" />}
-        hint={distributionHint(prizePot, t)}
+        hint={distributionHint(prizePot, solo, t)}
         className="mb-3"
       />
     ) : null;
