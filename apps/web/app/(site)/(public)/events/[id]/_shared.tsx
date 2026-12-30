@@ -10,6 +10,7 @@ import type { Route } from "next";
 import { notFound } from "next/navigation";
 import { api, ApiError, apiErrorCode } from "@/lib/api";
 import type { EventDetail, EventSummary } from "@droptracker/api-types";
+import { EmojiText } from "@/components/emoji-text";
 import { AccessDenied } from "@/components/access-denied";
 import { EventWindow, ScoringWindowBadge } from "@/components/local-time";
 import { TabNav } from "@/components/tab-nav";
@@ -138,6 +139,13 @@ export async function EventPageHeader({
           ← {t("Group")}
         </Link>
       )}
+      {event.banner_url && (
+        <img
+          src={event.banner_url}
+          alt=""
+          className="border-osrs-bronze/30 mt-2 mb-3 aspect-[5/2] w-full max-w-3xl rounded border object-cover"
+        />
+      )}
       <div className="mt-1 flex flex-wrap items-center gap-3">
         <h1 className="text-osrs-gold text-3xl font-bold">{event.name}</h1>
         <span className={`text-sm capitalize ${STATUS_STYLES[event.status] ?? ""}`}>
@@ -232,16 +240,24 @@ const DESCRIPTION_LINES = 6;
 function EventDescription({ text, t }: { text: string; t: Translator }) {
   const lines = text.trim().split(/\r?\n/);
   const cls = "text-osrs-parchment-dark/80 mt-3 max-w-2xl break-words whitespace-pre-line";
-  if (lines.length <= DESCRIPTION_LINES + 2) return <p className={cls}>{lines.join("\n")}</p>;
+  if (lines.length <= DESCRIPTION_LINES + 2) return (
+      <p className={cls}>
+        <EmojiText>{lines.join("\n")}</EmojiText>
+      </p>
+    );
   return (
     <div>
-      <p className={cls}>{lines.slice(0, DESCRIPTION_LINES).join("\n")}</p>
+      <p className={cls}>
+        <EmojiText>{lines.slice(0, DESCRIPTION_LINES).join("\n")}</EmojiText>
+      </p>
       <details className="group">
         <summary className="text-osrs-gold/80 hover:text-osrs-gold-bright mt-1 cursor-pointer list-none text-sm select-none [&::-webkit-details-marker]:hidden">
           <span className="group-open:hidden">{t("Read the full description")}</span>
           <span className="hidden group-open:inline">{t("Show less")}</span>
         </summary>
-        <p className={`${cls} mt-0`}>{lines.slice(DESCRIPTION_LINES).join("\n")}</p>
+        <p className={`${cls} mt-0`}>
+          <EmojiText>{lines.slice(DESCRIPTION_LINES).join("\n")}</EmojiText>
+        </p>
       </details>
     </div>
   );

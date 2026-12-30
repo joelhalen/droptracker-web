@@ -106,7 +106,14 @@ export function CompetitionBonusRulesCard({
                 {bonusRuleSentence(r, { mates: competition.party?.mates }, t)}
                 {/* What "the listed drops" actually are. A player shouldn't
                     have to guess what they're racing for. */}
-                {r.items_preview?.length ? (
+                {r.drops && r.item_points?.length ? (
+                  <span className="text-osrs-parchment-dark/55 block">
+                    {r.item_points.map((i) => `${i.name} ${i.points.toLocaleString("en-US")}`).join(", ")}
+                    {r.item_count && r.item_count > r.item_points.length
+                      ? ` ${t("(+{count} more)", { count: r.item_count - r.item_points.length })}`
+                      : ""}
+                  </span>
+                ) : r.items_preview?.length ? (
                   <span className="text-osrs-parchment-dark/55 block">
                     {r.items_preview.join(", ")}
                     {r.item_count && r.item_count > r.items_preview.length

@@ -130,7 +130,7 @@ function EventHero({
       )}
       {theme.show_description && event.description && (
         <div className={`max-w-3xl ${block.align === "center" ? "mx-auto" : block.align === "right" ? "ml-auto" : ""}`}>
-          <Markdown>{event.description}</Markdown>
+          <Markdown mentions={{}}>{event.description}</Markdown>
         </div>
       )}
     </div>
@@ -466,7 +466,7 @@ function Rules({
     (p): p is string => !!p && !!p.trim(),
   );
   if (parts.length === 0) return null;
-  return <Markdown tone={light ? "ink" : "default"}>{parts.join("\n\n")}</Markdown>;
+  return <Markdown tone={light ? "ink" : "default"} mentions={{}}>{parts.join("\n\n")}</Markdown>;
 }
 
 function SignUp({ block, ctx }: { block: Extract<PageBlock, { type: "event_signup" }>; ctx: EventPageContext }) {

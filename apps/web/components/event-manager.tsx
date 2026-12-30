@@ -18,6 +18,7 @@ import {
   competitionBlockToInput,
   isCompetitionKind,
   isTeamRace,
+  raceTakesSignups,
   teamScoreText,
 } from "@/lib/competition";
 import { LightningRoundsManager } from "@/components/lightning-rounds-manager";
@@ -877,9 +878,13 @@ export function EventManager({
                 )}
               </div>
               <span className="text-osrs-parchment-dark/60 text-sm">
-                {FORMATION_SHORT[event.formation_mode]
-                  ? t(FORMATION_SHORT[event.formation_mode]!)
-                  : event.formation_mode.replace(/_/g, " ")}
+                {individualRace
+                  ? raceTakesSignups(event)
+                    ? t("players sign up")
+                    : t("the whole clan")
+                  : FORMATION_SHORT[event.formation_mode]
+                    ? t(FORMATION_SHORT[event.formation_mode]!)
+                    : event.formation_mode.replace(/_/g, " ")}
                 {event.join_requires_code ? ` · ${t("join code set")}` : ""}
                 {" · "}
                 {t(SUBMISSION_POLICY_LABELS[event.submission_policy]).toLowerCase()}
@@ -939,10 +944,16 @@ export function EventManager({
             <span className="text-osrs-parchment-dark/70">
               {event.status === "draft" &&
                 (event.starts_at ? (
-                  rich(
-                    t,
-                    "Scheduled to start <time/> — it goes live on its own then, if it passes the checks. Sign-ups are already open: share the event link now.",
-                    { time: () => <LocalTime unix={event.starts_at!} /> },
+                  isCompetitionKind(event.kind) && !raceTakesSignups(event) ? (
+                    rich(t, "Scheduled to start <time/>. It goes live on its own then, if it passes the checks.", {
+                      time: () => <LocalTime unix={event.starts_at!} />,
+                    })
+                  ) : (
+                    rich(
+                      t,
+                      "Scheduled to start <time/> — it goes live on its own then, if it passes the checks. Sign-ups are already open: share the event link now.",
+                      { time: () => <LocalTime unix={event.starts_at!} /> },
+                    )
                   )
                 ) : (
                   t("Draft — not scheduled; activate it manually when it's ready")
@@ -2104,7 +2115,9 @@ export function EventManager({
           hasSchedule={event.schedule != null}
           onDirtyChange={setDiscordDirty}
           eventKind={event.kind}
-        reveal={event}
+          reveal={event}
+          teamRace={isTeamRace(event.competition)}
+          signups={raceTakesSignups(event)}
         />
       </section>
 

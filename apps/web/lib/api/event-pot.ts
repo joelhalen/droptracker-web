@@ -37,12 +37,25 @@ export const eventPotApi = {
           show_contributors: true,
           allow_leader_mark: false,
           payout_active_only: false,
+          count_in_bank: false,
         },
         per_team: [],
         contributors: [],
         can_manage: false,
+        can_count_in_bank: false,
       }),
     );
+  },
+
+
+  /** Take the winnings out of the clan bank, or undo that. */
+  async recordEventPrizes(eventId: number): Promise<void> {
+    await apiSend("POST", `/events/${eventId}/payouts/record`, {});
+  },
+
+
+  async undoEventPrizes(eventId: number): Promise<void> {
+    await apiSend("DELETE", `/events/${eventId}/payouts/record`, {});
   },
 
 
@@ -175,6 +188,7 @@ export const eventPotApi = {
         show_contributors?: boolean;
         allow_leader_mark?: boolean;
         payout_active_only?: boolean;
+        count_in_bank?: boolean;
       };
     },
   ): Promise<EventDetail> {

@@ -35,6 +35,7 @@ export const BANK_ENTRY_KINDS = [
   "event_transfer",
   "adjustment",
   "holder_transfer",
+  "event_buyin",
 ] as const;
 export type BankEntryKind = (typeof BANK_ENTRY_KINDS)[number];
 
@@ -71,6 +72,7 @@ export const BANK_KIND_LABELS: Record<BankEntryKind, string> = {
   event_transfer: msg("Event transfer"),
   adjustment: msg("Adjustment"),
   holder_transfer: msg("Internal transfer"),
+  event_buyin: msg("Event buy-in"),
 };
 
 export const GroupBankEntrySchema = z.object({
@@ -94,6 +96,9 @@ export const GroupBankEntrySchema = z.object({
   event_name: z.string().nullable().default(null),
   /** A transfer to an event run outside DropTracker (no prize-pot row). */
   outside_event: z.boolean().default(false),
+  /** Follows an event's prize pot (a buy-in or a recorded prize): changed on
+   * the event, not here. */
+  event_managed: z.boolean().default(false),
   /** Whose keeping this moved GP into or out of: who holds a withdrawal, who
    * returned a deposit, who paid a payout or funded an event, who passed GP on
    * in an internal transfer (`rsn` is who received it). */
@@ -148,6 +153,8 @@ export const GroupBankSummarySchema = z.object({
   withdrawn_total: BankMoneySchema.optional(),
   payout_total: BankMoneySchema.optional(),
   transferred_total: BankMoneySchema.optional(),
+  /** Buy-ins held for events; in the balance, not in `donated_total`. */
+  buyin_total: BankMoneySchema.optional(),
   /** `bank_coffer_withdrawals_neutral`: synced coffer withdrawals are GP
    * moved out of the coffer, not spent. They stay in the ledger but leave the
    * balance and the totals above, and are summed here instead. */

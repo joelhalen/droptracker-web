@@ -51,6 +51,8 @@ import {
   fetchLootRushConfig,
   saveLootRushConfig,
   createGroupEvent,
+  uploadEventBanner,
+  getEventDiscord,
   deleteEventTeam,
   fetchEventKinds,
   listEventParticipants,
@@ -62,6 +64,12 @@ import {
   updateGroupEvent,
 } from "@/app/(site)/(admin)/groups/[id]/events/actions";
 import { fetchDiscordRoles } from "@/app/(site)/(admin)/groups/[id]/announcements/actions";
+import {
+  EventBannerField,
+  EventDescriptionField,
+  SavedEventBanner,
+} from "@/components/event-description-field";
+import { bannerForm, type PreparedBanner } from "@/lib/event-banner";
 import {
   DEFAULT_LOOT_RUSH_DRAFT,
   LootRushRulesForm,
@@ -92,6 +100,7 @@ import {
   competitionBlockToInput,
   isCompetitionKind,
   isTeamRace,
+  raceTakesSignups,
   metricSummary,
   TEAM_SCORING_LABELS,
 } from "@/lib/competition";
@@ -232,6 +241,13 @@ const STEPS: { key: StepKey; label: string; blurb: string; docs?: string }[] = [
   },
 ];
 
+/** Step intros for a race: it runs once, has no board and posts far less. */
+const RACE_BLURBS = {
+  schedule: msg("When the race starts and ends. You can leave the dates empty for now; a draft with a start time goes live on its own."),
+  rules: msg("Which submissions count, and whether there is a prize pot."),
+  discord: msg("Which channels the race posts in, and what it posts. New races start with sensible choices, so you can skip this."),
+};
+
 /** Readiness blocker target → wizard step that fixes it. */
 const BLOCKER_STEP: Record<string, StepKey> = {
   dates: "schedule",
@@ -257,7 +273,11 @@ function stepsForKind(kind: EventKind, teamRace = false): typeof STEPS {
   return STEPS.flatMap((s) => {
     if (s.key === "tasks") return [];
     if (s.key === "teams") return teamRace ? [s] : [];
-    if (s.key === "rules") return [COMPETITION_STEP, s];
+    if (s.key === "rules") {
+      return [COMPETITION_STEP, teamRace ? s : { ...s, label: msg("Rules & prizes"), blurb: RACE_BLURBS.rules }];
+    }
+    if (s.key === "schedule") return [{ ...s, blurb: RACE_BLURBS.schedule }];
+    if (s.key === "discord") return [{ ...s, blurb: RACE_BLURBS.discord }];
     return [s];
   });
 }
@@ -300,6 +320,8 @@ export function EventSetupWizard({
   // Step 1–3 fields (seeded from the draft when resuming).
   const [name, setName] = useState(initialEvent?.name ?? "");
   const [description, setDescription] = useState(initialEvent?.description ?? "");
+  // Picked before the draft exists; uploaded as soon as it does.
+  const [newBanner, setNewBanner] = useState<PreparedBanner | null>(null);
   const [kind, setKind] = useState<EventKind>(initialEvent?.kind ?? "standard");
   const [mode, setMode] = useState<(typeof EVENT_MODES)[number]>(initialEvent?.mode ?? "standard");
   // Skill/Boss of the Week events are clan-locked: picking one resets the
@@ -339,8 +361,15 @@ export function EventSetupWizard({
     initialEvent?.schedule?.rule ? { tz: "UTC", rule: initialEvent.schedule.rule } : null,
   );
   const [hideUntilStart, setHideUntilStart] = useState(initialEvent?.hide_until_start ?? false);
+  const [isPrivate, setIsPrivate] = useState(initialEvent?.visibility === "private");
   const [discordPolicy, setDiscordPolicy] = useState<EventDiscordPolicy>("on_activate");
   const [pingRoleIds, setPingRoleIds] = useState<string[]>([]);
+  // What a saved draft has stored for the two above; null until it is read
+  // (a new draft buffers them locally and sends them when it is created).
+  const [savedDiscord, setSavedDiscord] = useState<{
+    policy: EventDiscordPolicy;
+    pings: string[];
+  } | null>(null);
   const [formationMode, setFormationMode] = useState<EventDetail["formation_mode"]>(
     initialEvent?.formation_mode ?? "admin_assign",
   );
@@ -366,11 +395,14 @@ export function EventSetupWizard({
   // Prize pot (web52a): optional, configured on the "Joining & rules" step and
   // refined later in the manager's Prize Pot tab.
   const [potEnabled, setPotEnabled] = useState(initialEvent?.prize_pot?.enabled ?? false);
-  const [potDefaultBuyin, setPotDefaultBuyin] = useState(0);
+  const [potDefaultBuyin, setPotDefaultBuyin] = useState(
+    initialEvent?.prize_pot?.default_buyin ?? 0,
+  );
   const [potDistribution, setPotDistribution] = useState<EventPrizeDistribution>(
     initialEvent?.prize_pot?.distribution ?? "first_only",
   );
   const [potAdvertise, setPotAdvertise] = useState(initialEvent?.prize_pot?.advertise ?? false);
+  const [potInBank, setPotInBank] = useState(initialEvent?.prize_pot?.count_in_bank ?? false);
 
   // Clan points (web114a): the essentials of the manager's Clan Points tab —
   // on/off, 1st–3rd place and EHE participation. Loaded when the rules step
@@ -552,9 +584,48 @@ export function EventSetupWizard({
   const leavingDiscordStepIsSafe = () =>
     step.key !== "discord" || confirmDiscard(discordDirty, t(DISCORD_STEP_LEAVE_MESSAGE));
 
+  // Read on every visit: the Discord step can change the same two settings.
+  useEffect(() => {
+    if (step.key !== "schedule" || draftId == null) return;
+    let cancelled = false;
+    setSavedDiscord(null);
+    getEventDiscord(groupId, draftId, null)
+      .then((config) => {
+        if (cancelled) return;
+        const policy = config.discord_event_policy ?? "on_activate";
+        const pings = config.pings?.event_created ?? [];
+        setDiscordPolicy(policy);
+        setPingRoleIds(pings);
+        setSavedDiscord({ policy, pings });
+      })
+      .catch(() => {
+        // The box stays hidden; the Discord step has the same settings.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [step.key, draftId, groupId]);
+
+  // A hidden event has nothing to show before its start.
+  const effectivePolicy: EventDiscordPolicy =
+    hideUntilStart && discordPolicy === "immediate" ? "on_activate" : discordPolicy;
+  const discordScheduleEdits = savedDiscord
+    ? {
+        ...(effectivePolicy !== savedDiscord.policy
+          ? { discord_event_policy: effectivePolicy }
+          : {}),
+        ...([...pingRoleIds].sort().join() !== [...savedDiscord.pings].sort().join()
+          ? { pings: { event_created: pingRoleIds } }
+          : {}),
+      }
+    : {};
+
   const unsavedSetup = detail && (
     (step.key === "rules" && formationMode !== detail.formation_mode) ||
-    (step.key === "schedule" && hideUntilStart !== detail.hide_until_start)
+    (step.key === "schedule" &&
+      (hideUntilStart !== detail.hide_until_start ||
+        isPrivate !== (detail.visibility === "private") ||
+        Object.keys(discordScheduleEdits).length > 0))
   );
 
   const gotoStep = (idx: number) => {
@@ -645,12 +716,25 @@ export function EventSetupWizard({
                 ...(roster && typeof roster !== "string" ? roster : {}),
                 kind,
                 hide_until_start: hideUntilStart,
-                discord_event_policy: hideUntilStart ? "on_activate" : discordPolicy,
+                visibility: isPrivate ? "private" : "public",
+                discord_event_policy: effectivePolicy,
                 ...(scheduleInput ? { schedule: scheduleInput } : {}),
                 ...(pingRoleIds.length ? { pings: { event_created: pingRoleIds } } : {}),
               });
               eventId = res.id;
               createdEventIdRef.current = res.id;
+            }
+            if (newBanner) {
+              // The draft itself is saved, so a failed picture only costs the
+              // picture: say so on the step it can be picked again.
+              try {
+                await uploadEventBanner(groupId, eventId, bannerForm(newBanner));
+                setNewBanner(null);
+              } catch {
+                window.alert(
+                  t("Your event was saved, but the banner wasn't. You can add it again under Basics."),
+                );
+              }
             }
             const full = await reloadGroupEvent(groupId, eventId);
             setDetail(full);
@@ -664,6 +748,10 @@ export function EventSetupWizard({
               starts_at: toUnix(startsAt),
               ends_at: toUnix(endsAt),
               ...(hideUntilStart !== detail.hide_until_start ? { hide_until_start: hideUntilStart } : {}),
+              ...(isPrivate !== (detail.visibility === "private")
+                ? { visibility: isPrivate ? ("private" as const) : ("public" as const) }
+                : {}),
+              ...discordScheduleEdits,
               schedule: scheduleInput,
             });
             const { event: updated } = unwrapActionResult(res);
@@ -713,6 +801,9 @@ export function EventSetupWizard({
               default_buyin: potDefaultBuyin,
               distribution: potDistribution,
               advertise: potAdvertise,
+              ...(potInBank !== (detail.prize_pot?.count_in_bank ?? false)
+                ? { count_in_bank: potInBank }
+                : {}),
             },
           });
           if (!potRes.ok && potEnabled) {
@@ -966,18 +1057,27 @@ export function EventSetupWizard({
               className={field}
             />
           </label>
-          <label className="block text-sm">
-            <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
-              {t("Description (optional)")}
-            </span>
-            <textarea
-              value={description ?? ""}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder={t("Shown on the public event page.")}
-              rows={2}
-              className={field}
+          <EventDescriptionField
+            groupId={groupId}
+            eventId={draftId}
+            value={description ?? ""}
+            onChange={setDescription}
+            className={field}
+          />
+          {detail ? (
+            <SavedEventBanner
+              groupId={groupId}
+              eventId={detail.id}
+              url={detail.banner_url ?? null}
+              onSaved={(banner_url) => setDetail({ ...detail, banner_url })}
             />
-          </label>
+          ) : (
+            <EventBannerField
+              url={newBanner?.preview ?? null}
+              onPick={setNewBanner}
+              onRemove={() => setNewBanner(null)}
+            />
+          )}
           {kinds && kinds.length > 0 && (
             <div className="text-sm">
               <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
@@ -1210,32 +1310,64 @@ export function EventSetupWizard({
               </span>
             </label>
           )}
-          {!detail && !hideUntilStart && (
+          <label className="flex items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={isPrivate}
+              onChange={(e) => setIsPrivate(e.target.checked)}
+              className="mt-0.5"
+            />
+            <span>
+              {t("Keep this event private")}
+              <span className="text-osrs-parchment-dark/70 block text-xs">
+                {mode === "clan_vs_clan"
+                  ? t("Hidden from the public events list and search. Only members of the participating clans and event admins can see it.")
+                  : t("Hidden from the public events list and search. Only members of the group and event admins can see it.")}
+              </span>
+            </span>
+          </label>
+          {(!detail || (detail.status === "draft" && savedDiscord)) && (
             <fieldset className="border-osrs-bronze/20 space-y-2 rounded border p-3">
               <legend className="text-osrs-gold px-1 text-sm font-semibold">
-                {t("Discord announcement")}
+                {t("Discord event")}
               </legend>
               <p className="text-osrs-parchment-dark/60 text-xs">
-                {groupId != null
-                  ? t(
-                      "A matching Discord scheduled event is created on the event's server (your clan's linked server by default). When should it appear?",
-                    )
-                  : t(
-                      "A matching Discord scheduled event is created on the event's server. When should it appear?",
-                    )}
+                {t("The bot can add this to your server's own event list. When should it appear?")}
               </p>
               <label className="flex items-start gap-2 text-sm">
                 <input
                   type="radio"
                   name="wizard-discord-policy"
-                  checked={discordPolicy === "on_activate"}
+                  checked={effectivePolicy === "on_activate"}
                   onChange={() => setDiscordPolicy("on_activate")}
                   className="mt-0.5"
                 />
                 <span>
                   {t("When the event goes live")}
                   <span className="text-osrs-parchment-dark/50 block text-xs">
-                    {t("Nothing is posted to Discord while this is still a draft (recommended).")}
+                    {hideUntilStart
+                      ? t("Nothing shows on Discord before the start, because this event is hidden until then.")
+                      : t("Nothing is posted to Discord while this is still a draft (recommended).")}
+                  </span>
+                </span>
+              </label>
+              <label
+                className={`flex items-start gap-2 text-sm ${hideUntilStart ? "opacity-50" : ""}`}
+              >
+                <input
+                  type="radio"
+                  name="wizard-discord-policy"
+                  disabled={hideUntilStart}
+                  checked={effectivePolicy === "immediate"}
+                  onChange={() => setDiscordPolicy("immediate")}
+                  className="mt-0.5"
+                />
+                <span>
+                  {t("Right away")}
+                  <span className="text-osrs-parchment-dark/50 block text-xs">
+                    {hideUntilStart
+                      ? t("Not available for an event that is hidden until it starts.")
+                      : t("Creates the Discord event immediately, even while you're still drafting.")}
                   </span>
                 </span>
               </label>
@@ -1243,18 +1375,18 @@ export function EventSetupWizard({
                 <input
                   type="radio"
                   name="wizard-discord-policy"
-                  checked={discordPolicy === "immediate"}
-                  onChange={() => setDiscordPolicy("immediate")}
+                  checked={effectivePolicy === "none"}
+                  onChange={() => setDiscordPolicy("none")}
                   className="mt-0.5"
                 />
                 <span>
-                  {t("Right away")}
+                  {t("Don't create a Discord event")}
                   <span className="text-osrs-parchment-dark/50 block text-xs">
-                    {t("Creates the Discord event immediately, even while you're still drafting.")}
+                    {t("The bot still posts in your channels, as set on the Discord step.")}
                   </span>
                 </span>
               </label>
-              {groupId != null && (
+              {groupId != null && effectivePolicy !== "none" && (
                 <div className="pt-1">
                   <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
                     {t("Ping these roles when the Discord event is created")}
@@ -1471,28 +1603,33 @@ export function EventSetupWizard({
             <span>
               {t("Every completion needs admin review")}
               <span className="text-osrs-parchment-dark/50 block text-xs">
-                {t(
-                  "Completions queue in Review instead of counting instantly. You can also set this per task — leave it off unless you want to check everything by hand.",
-                )}
+                {isCompetitionKind(kind)
+                  ? t("Kills, XP and bonuses wait in Review until an admin confirms them. Leave this off unless you want to check everything by hand.")
+                  : t(
+                      "Completions queue in Review instead of counting instantly. You can also set this per task — leave it off unless you want to check everything by hand.",
+                    )}
               </span>
             </span>
           </label>
-          <label className="flex items-start gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={allowLiveEdits}
-              onChange={(e) => setAllowLiveEdits(e.target.checked)}
-              className="mt-0.5"
-            />
-            <span>
-              {t("Allow live edits after the event starts")}
-              <span className="text-osrs-parchment-dark/50 block text-xs">
-                {t(
-                  "Keeps the bingo board editable while the event runs. Tasks and teams are always adjustable mid-event — scoring changes ask whether to re-score existing progress. Every change is audited. You can flip this any time in event settings.",
-                )}
+          {/* Bingo-board edits: a race has no board. */}
+          {!isCompetitionKind(detail.kind) && (
+            <label className="flex items-start gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={allowLiveEdits}
+                onChange={(e) => setAllowLiveEdits(e.target.checked)}
+                className="mt-0.5"
+              />
+              <span>
+                {t("Allow live edits after the event starts")}
+                <span className="text-osrs-parchment-dark/50 block text-xs">
+                  {t(
+                    "Keeps the bingo board editable while the event runs. Tasks and teams are always adjustable mid-event — scoring changes ask whether to re-score existing progress. Every change is audited. You can flip this any time in event settings.",
+                  )}
+                </span>
               </span>
-            </span>
-          </label>
+            </label>
+          )}
 
           {/* Prize pot (web52a): optional GP buy-in / donation tracking. Fine
               details (the roster tick, donations, custom split) live in the
@@ -1566,6 +1703,24 @@ export function EventSetupWizard({
                     </span>
                   </span>
                 </label>
+                {groupId != null && detail.mode === "standard" && !detail.staff_hosted && (
+                  <label className="flex items-start gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={potInBank}
+                      onChange={(e) => setPotInBank(e.target.checked)}
+                      className="mt-0.5"
+                    />
+                    <span>
+                      {t("Count buy-ins in the clan bank")}
+                      <span className="text-osrs-parchment-dark/50 block text-xs">
+                        {t(
+                          "Paid buy-ins and donations add to the bank's balance until you record the prizes as paid. A coffer deposit the bank already has isn't added twice.",
+                        )}
+                      </span>
+                    </span>
+                  </label>
+                )}
               </div>
             )}
           </div>
@@ -1781,7 +1936,9 @@ export function EventSetupWizard({
           hasSchedule={detail.schedule != null}
           onDirtyChange={setDiscordDirty}
           eventKind={detail.kind}
-        reveal={detail}
+          reveal={detail}
+          teamRace={isTeamRace(detail.competition)}
+          signups={raceTakesSignups(detail)}
         />
       )}
 

@@ -1,4 +1,4 @@
-import { apiGet, apiSend, withFallback } from "./_client";
+import { apiGet, apiSend, apiSendForm, withFallback } from "./_client";
 import { type EventDiscordGuildList, type EventDiscordChannelList } from "./types";
 import {
   EventChannelConfigSchema,
@@ -8,6 +8,8 @@ import {
   TeamNotificationsSchema,
   type TeamNotifications,
   type EventTaskProgressMode,
+  type DiscordEmojiList,
+  DiscordEmojiListSchema,
   type GroupDiscordRoles,
   GroupDiscordRolesSchema,
   type EventChannelConfig,
@@ -94,6 +96,37 @@ export const eventDiscordApi = {
         ),
       () => ({ roles: [], stale: false }),
     );
+  },
+
+
+  /** The custom emojis of the server an event posts to (else the clan's own
+   * server), from the same bot cache. */
+  async eventDiscordEmojis(
+    groupId: number | null,
+    eventId: number | null,
+  ): Promise<DiscordEmojiList> {
+    const query = new URLSearchParams();
+    if (groupId != null) query.set("group_id", String(groupId));
+    if (eventId != null) query.set("event_id", String(eventId));
+    return withFallback(
+      async () =>
+        DiscordEmojiListSchema.parse(
+          await apiGet(`/events/discord/emojis?${query}`, { authed: true }),
+        ),
+      () => ({ emojis: [], stale: false }),
+    );
+  },
+
+
+  async uploadEventBanner(eventId: number, form: FormData): Promise<{ banner_url: string | null }> {
+    return (await apiSendForm("POST", `/events/${eventId}/banner`, form)) as {
+      banner_url: string | null;
+    };
+  },
+
+
+  async removeEventBanner(eventId: number): Promise<{ banner_url: string | null }> {
+    return (await apiSend("DELETE", `/events/${eventId}/banner`, {})) as { banner_url: string | null };
   },
 
 

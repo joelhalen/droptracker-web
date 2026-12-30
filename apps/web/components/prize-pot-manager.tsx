@@ -29,6 +29,7 @@ type PrizeConfigPatch = {
   show_contributors?: boolean;
   allow_leader_mark?: boolean;
   payout_active_only?: boolean;
+  count_in_bank?: boolean;
 };
 import { Card, EmptyState, Badge, Checkbox } from "@/components/ui";
 import { GpInput } from "@/components/gp-input";
@@ -612,6 +613,18 @@ export function PrizePotManager({
                   disabled={busy.has("config")}
                   onChange={(v) => saveConfig({ payout_active_only: v })}
                 />
+                {(pot.can_count_in_bank || config.count_in_bank) && (
+                  <ToggleRow
+                    setting="prize-count-in-bank"
+                    label={t("Count buy-ins in the clan bank")}
+                    hint={t(
+                      "Paid buy-ins and donations add to the bank's balance until you record the prizes as paid. A coffer deposit the bank already has isn't added twice.",
+                    )}
+                    checked={config.count_in_bank}
+                    disabled={busy.has("config")}
+                    onChange={(v) => saveConfig({ count_in_bank: v })}
+                  />
+                )}
               </div>
             </div>
           </Card>
@@ -807,6 +820,7 @@ export function PrizePotManager({
                 config.top_n,
                 config.splits.join(","),
                 config.payout_active_only,
+                config.count_in_bank,
               ].join(":")}
             />
           )}

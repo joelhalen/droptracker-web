@@ -179,3 +179,17 @@ test("Save as template is offered for every kind, and the manager always shows i
   const before = manager.slice(0, manager.indexOf('data-setting="save-template"'));
   assert.doesNotMatch(before.slice(before.lastIndexOf("*/}")), /&&/);
 });
+
+test("a race's settings search leaves out what its General tab hides", () => {
+  const solo = new Set(ids(buildEventSettingsIndex(1, ctx({ kind: "botw", individualRace: true }))));
+  const teams = new Set(ids(buildEventSettingsIndex(1, ctx({ kind: "sotw" }))));
+  const bingo = new Set(ids(buildEventSettingsIndex(1, ctx())));
+  for (const id of ["hide-tasks", "ehe-private", "live-edits", "event-recurring"]) {
+    assert.ok(!solo.has(id) && !teams.has(id), id);
+    assert.ok(bingo.has(id), id);
+  }
+  for (const id of ["team-formation", "join-code", "team-leaders", "team-chat-tags"]) {
+    assert.ok(!solo.has(id) && teams.has(id) && bingo.has(id), id);
+  }
+  for (const id of ["private-event", "hide-until-start", "event-banner"]) assert.ok(solo.has(id), id);
+});

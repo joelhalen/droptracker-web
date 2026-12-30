@@ -51,7 +51,14 @@ import { Alert } from "@/components/ui";
 import { msg, rich } from "@/lib/i18n";
 import { useT } from "@/lib/i18n/areas/events";
 import { CollapsibleSection } from "@/components/collapsible-section";
-import { EventLayoutOverrides } from "@/components/event-layout-editor";
+import {
+  EventLayoutOverrides,
+  saveLayoutEdits,
+  type LayoutEdits,
+} from "@/components/event-layout-editor";
+import { RaceMessages, raceLayoutTypes } from "@/components/event-discord-race";
+import { ToggleRow } from "@/components/toggle-row";
+import { isCompetitionKind } from "@/lib/competition";
 import { ChannelListDelayHint, DiscordChannelPicker } from "@/components/discord-channel-picker";
 import { DiscordRolePicker } from "@/components/discord-role-picker";
 import {
@@ -123,6 +130,26 @@ const KIND_META: Record<EventChannelKind, { label: string; hint: string }> = {
   },
 };
 
+/** The channels of a Skill/Boss of the Week: no tasks, so no completions. */
+const RACE_KIND_META: Partial<Record<EventChannelKind, { label: string; hint: string }>> = {
+  announcements: {
+    label: msg("Announcements"),
+    hint: msg("The start and the results. Also used when a channel below is empty."),
+  },
+  leaderboard: {
+    label: msg("Leaderboard"),
+    hint: msg("The live standings and new leaders."),
+  },
+  admin: {
+    label: msg("Admin"),
+    hint: msg("Alerts for your staff."),
+  },
+  completions: {
+    label: msg("Bonus awards"),
+    hint: msg("A post for every bonus. Empty: Announcements."),
+  },
+};
+
 /** Header chip marking a collapsed section that's holding unsaved edits. */
 function UnsavedBadge() {
   const t = useT();
@@ -130,53 +157,6 @@ function UnsavedBadge() {
     <span className="border-osrs-gold/50 bg-osrs-gold/10 text-osrs-gold-bright rounded border px-1.5 py-px text-[10px] font-semibold tracking-wide uppercase">
       {t("unsaved")}
     </span>
-  );
-}
-
-/** One verbosity toggle row — same switch styling as the group-config editor. */
-function ToggleRow({
-  label,
-  hint,
-  checked,
-  onChange,
-  disabled = false,
-  setting,
-}: {
-  /** Settings-search anchor (lib/event-settings-search.ts). */
-  setting?: string;
-  label: string;
-  hint?: string;
-  checked: boolean;
-  onChange: (v: boolean) => void;
-  disabled?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      data-setting={setting}
-      aria-checked={checked}
-      disabled={disabled}
-      onClick={() => onChange(!checked)}
-      className="border-osrs-bronze/15 hover:border-osrs-gold/40 bg-osrs-surface-2/50 flex w-full items-start justify-between gap-3 rounded-lg border p-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-osrs-bronze/15"
-    >
-      <span className="min-w-0">
-        <span className="block text-sm font-medium">{label}</span>
-        {hint && <span className="text-osrs-parchment-dark/60 mt-0.5 block text-xs">{hint}</span>}
-      </span>
-      <span
-        aria-hidden="true"
-        className={`relative mt-0.5 inline-flex h-6 w-11 shrink-0 rounded-full transition-colors ${
-          checked ? "bg-osrs-gold" : "bg-osrs-stone/50"
-        }`}
-      >
-        <span
-          className={`absolute top-0.5 left-0.5 size-5 transform rounded-full bg-white shadow transition-transform ${
-            checked ? "translate-x-5" : "translate-x-0"
-          }`}
-        />
-      </span>
-    </button>
   );
 }
 
@@ -247,6 +227,8 @@ export function EventDiscordSettings({
   lockedScope,
   eventKind,
   reveal,
+  teamRace = false,
+  signups = false,
 }: {
   groupId: number | null;
   eventId: number;
@@ -257,6 +239,10 @@ export function EventDiscordSettings({
   /** The event's format — kind-specific message toggles (Conquest) only show
    * for their own kind. */
   eventKind?: string;
+  /** SOTW/BOTW only: squads race each other, so team channels make sense. */
+  teamRace?: boolean;
+  /** SOTW/BOTW only: players sign up, so the sign-up post is in use. */
+  signups?: boolean;
   /** web119a: edit only this clan's own scope (a staff-hosted event's clan
    * panel — the shared config belongs to staff and isn't readable here). */
   lockedScope?: number;
@@ -269,6 +255,9 @@ export function EventDiscordSettings({
   onDirtyChange?: (dirty: boolean) => void;
 }) {
   const t = useT();
+  const race = isCompetitionKind(eventKind);
+  const kindMeta = (kind: EventChannelKind) =>
+    (race ? RACE_KIND_META[kind] : undefined) ?? KIND_META[kind];
   const heldUntilStart =
     !!reveal?.hide_until_start &&
     reveal.status === "draft" &&
@@ -328,6 +317,12 @@ export function EventDiscordSettings({
   >(null);
   const [copyFrom, setCopyFrom] = useState("");
   const [copyNote, setCopyNote] = useState<string | null>(null);
+
+  // Edited message layouts, kept here so the one save button covers them.
+  const [layoutEdits, setLayoutEdits] = useState<LayoutEdits>({});
+  // Bumped after a save, so the editor reloads what is stored now.
+  const [layoutsVersion, setLayoutsVersion] = useState(0);
+  const layoutsDirty = Object.keys(layoutEdits).length > 0;
 
   const loadChannels = useCallback(
     async (gid: string) => {
@@ -540,7 +535,7 @@ export function EventDiscordSettings({
   const sectionDirty = (section: DirtySection) => changed.includes(section);
   // Team channels & roles already diff themselves for the merge-style PUT.
   const teamDirty = teamDiscordDiff() !== null;
-  const dirty = teamDirty || changed.length > 0;
+  const dirty = teamDirty || layoutsDirty || changed.length > 0;
 
   // Warn on page unload / in-app link clicks; hand the flag to the manager
   // and wizard so they can guard their own tab and step switches.
@@ -561,6 +556,7 @@ export function EventDiscordSettings({
     if (scope === null) setPerGroup(serverConfig.per_group_discord ?? false);
     setTeamDiscord(teamDiscordBase);
     setTeamDiscordError(null);
+    setLayoutEdits({});
     setError(null);
     setSaved(false);
   };
@@ -576,6 +572,7 @@ export function EventDiscordSettings({
       try {
         const config = await getEventDiscord(groupId, eventId, next);
         setScope(next);
+        setLayoutEdits({});
         applyConfig(config);
         if (next === null) setPerGroup(config.per_group_discord ?? false);
       } catch (err) {
@@ -688,8 +685,7 @@ export function EventDiscordSettings({
       | "event_conquest_news"
       | "event_lightning"
       | "event_starting_soon"
-      | "event_ending_soon"
-      | "event_competition_bonus",
+      | "event_ending_soon",
     fallback: boolean,
   ) =>
     (messages?.toggles as Partial<Record<EventMessageToggleKey, boolean>> | undefined)?.[key] ??
@@ -776,6 +772,23 @@ export function EventDiscordSettings({
             );
             setError(
               t("The channel config saved, but the team channels & roles section didn't — see the note there."),
+            );
+            return;
+          }
+        }
+        if (layoutsDirty) {
+          const { failed, error: layoutError } = await saveLayoutEdits(
+            groupId,
+            eventId,
+            layoutEdits,
+          );
+          setLayoutEdits(failed);
+          setLayoutsVersion((v) => v + 1);
+          if (layoutError) {
+            setError(
+              t("The settings saved, but a message layout didn't: {message}", {
+                message: layoutError,
+              }),
             );
             return;
           }
@@ -913,7 +926,11 @@ export function EventDiscordSettings({
       <CollapsibleSection
         revealKey="discord-channels"
         title={t("Server & channels")}
-        hint={t("Post this event's happenings to a Discord server you manage — including a dedicated event server you've added the bot to. Kinds without a channel fall back to Announcements; with nothing set, nothing is posted.")}
+        hint={
+          race
+            ? t("Where this event posts. With no channel set, nothing is posted.")
+            : t("Post this event's happenings to a Discord server you manage — including a dedicated event server you've added the bot to. Kinds without a channel fall back to Announcements; with nothing set, nothing is posted.")
+        }
         defaultOpen
         badge={sectionDirty("channels") ? <UnsavedBadge /> : undefined}
       >
@@ -982,19 +999,24 @@ export function EventDiscordSettings({
 
           {hasGuild && (
             <div data-setting="discord-channel-kinds" className="grid gap-3 sm:grid-cols-2">
-              {EVENT_CHANNEL_KINDS.map((kind) => (
+              {EVENT_CHANNEL_KINDS.filter(
+                (kind) =>
+                  !race ||
+                  kind !== "completions" ||
+                  messages?.toggles.event_competition_bonus === true,
+              ).map((kind) => (
                 <label key={kind} className="block text-sm">
                   <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
-                    {t(KIND_META[kind].label)}
+                    {t(kindMeta(kind).label)}
                   </span>
                   <DiscordChannelPicker
                     channels={channelList}
                     value={channels[kind] ?? ""}
                     onChange={(v) => setKind(kind, v)}
-                    placeholder={t("{kind} channel id", { kind: t(KIND_META[kind].label) })}
+                    placeholder={t("{kind} channel id", { kind: t(kindMeta(kind).label) })}
                   />
                   <span className="text-osrs-parchment-dark/50 mt-1 block text-xs">
-                    {t(KIND_META[kind].hint)}
+                    {t(kindMeta(kind).hint)}
                   </span>
                 </label>
               ))}
@@ -1009,6 +1031,7 @@ export function EventDiscordSettings({
         </div>
       </CollapsibleSection>
 
+      {(!race || teamRace) && (
       <CollapsibleSection
         revealKey="discord-team-channels"
         title={t("Team channels & roles")}
@@ -1209,6 +1232,7 @@ export function EventDiscordSettings({
           <p className="text-osrs-parchment-dark/60 text-sm">{t("Loading team channel config…")}</p>
         )}
       </CollapsibleSection>
+      )}
 
       {hasGuild && scope === null && (
         <CollapsibleSection
@@ -1257,7 +1281,27 @@ export function EventDiscordSettings({
                 <span>
                   {t("Create right away")}
                   <span className="text-osrs-parchment-dark/50 block text-xs">
-                    {t("The scheduled event appears as soon as this is saved, even for a draft.")}
+                    {heldUntilStart
+                      ? t("This event is hidden until it starts, so this waits for the start too.")
+                      : t("The scheduled event appears as soon as this is saved, even for a draft.")}
+                  </span>
+                </span>
+              </label>
+              <label className="flex items-start gap-2 text-sm">
+                <input
+                  type="radio"
+                  name="event-discord-policy"
+                  checked={policy === "none"}
+                  onChange={() => {
+                    setPolicy("none");
+                    setSaved(false);
+                  }}
+                  className="mt-0.5"
+                />
+                <span>
+                  {t("Don't create a Discord event")}
+                  <span className="text-osrs-parchment-dark/50 block text-xs">
+                    {t("The start, standings and results still post to your channels. If one exists already, it is removed.")}
                   </span>
                 </span>
               </label>
@@ -1300,6 +1344,7 @@ export function EventDiscordSettings({
               </>
             )}
 
+            {policy !== "none" && (
             <div>
               <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
                 {t(PING_META.event_created.label)}
@@ -1313,6 +1358,7 @@ export function EventDiscordSettings({
                 onToggle={(id) => togglePingRole("event_created", id)}
               />
             </div>
+            )}
           </div>
         </CollapsibleSection>
       )}
@@ -1349,7 +1395,28 @@ export function EventDiscordSettings({
         </CollapsibleSection>
       )}
 
-      {messages && (
+      {messages && race && (
+        <CollapsibleSection
+          revealKey="discord-verbosity"
+          title={t("Messages")}
+          defaultOpen
+          badge={
+            sectionDirty("verbosity") || sectionDirty("leaderboard") ? <UnsavedBadge /> : undefined
+          }
+        >
+          <RaceMessages
+            groupId={groupId}
+            eventId={eventId}
+            messages={messages}
+            channels={channels}
+            teamRace={teamRace}
+            onToggle={setToggle}
+            onLeaderboard={patchLeaderboard}
+          />
+        </CollapsibleSection>
+      )}
+
+      {messages && !race && (
         <CollapsibleSection
           revealKey="discord-verbosity"
           title={t("Message verbosity")}
@@ -1393,19 +1460,6 @@ export function EventDiscordSettings({
                 onChange={(v) => setToggle("event_lightning", v)}
               />
             </div>
-
-            {(eventKind === "botw" || eventKind === "sotw") && (
-              <div className="space-y-2">
-                <ToggleGroupLabel>{t("Competition")}</ToggleGroupLabel>
-                <ToggleRow
-                  setting="msg-bonus"
-                  label={t("Bonus awards")}
-                  hint={t("A post whenever a player earns bonus points (a pet, a fast kill, a milestone). Also sends the in-game message to the player who earned it.")}
-                  checked={boardToggle("event_competition_bonus", true)}
-                  onChange={(v) => setToggle("event_competition_bonus", v)}
-                />
-              </div>
-            )}
 
             <div className="space-y-2">
               <ToggleGroupLabel>{t("Progress")}</ToggleGroupLabel>
@@ -1557,7 +1611,7 @@ export function EventDiscordSettings({
         </CollapsibleSection>
       )}
 
-      {messages && (
+      {messages && !race && (
         <CollapsibleSection
           revealKey="discord-live"
           title={t("Live leaderboard")}
@@ -1621,9 +1675,20 @@ export function EventDiscordSettings({
         <CollapsibleSection
           revealKey="discord-layouts"
           title={t("Message layouts")}
-          hint={t("Customize how this event's Discord messages look — overrides your group's default layouts for this event only. Saved instantly, separate from the config below.")}
+          hint={t("Change how this event's messages look. Only this event is affected, and changes save with the button at the bottom.")}
+          badge={layoutsDirty ? <UnsavedBadge /> : undefined}
         >
-          <EventLayoutOverrides groupId={groupId} eventId={eventId} />
+          <EventLayoutOverrides
+            key={layoutsVersion}
+            groupId={groupId}
+            eventId={eventId}
+            types={race && messages ? raceLayoutTypes(messages, signups) : undefined}
+            edits={layoutEdits}
+            onEditsChange={(next) => {
+              setSaved(false);
+              setLayoutEdits(next);
+            }}
+          />
         </CollapsibleSection>
       )}
 

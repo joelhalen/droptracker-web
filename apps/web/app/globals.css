@@ -380,8 +380,15 @@ body {
   color: var(--dt-parchment, var(--dt-text));
   font-weight: 500;
 }
-/* Emoji and timestamps aren't "pills" — keep them inline and subdued. */
-.dt-mention-emoji,
+.dt-emoji.dt-emoji {
+  display: inline-block;
+  width: 1.35em;
+  height: 1.35em;
+  margin: 0;
+  object-fit: contain;
+  vertical-align: -0.3em;
+}
+/* Timestamps aren't "pills" — keep them inline and subdued. */
 .dt-mention-time {
   background: transparent;
   padding: 0;
@@ -400,7 +407,6 @@ body {
   background: rgba(62, 43, 31, 0.12);
   color: #4a3526;
 }
-.scroll-backdrop .dt-mention-emoji,
 .scroll-backdrop .dt-mention-time {
   background: transparent;
   color: var(--scroll-ink-muted);

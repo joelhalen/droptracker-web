@@ -775,6 +775,30 @@ export async function saveBoardShopConfig(
   return config;
 }
 
+/** The event's banner: the browser has already cropped it (lib/event-banner). */
+export async function uploadEventBanner(groupId: EventGroupId, eventId: number, form: FormData) {
+  await assertCanManageEvent(groupId);
+  const res = await api.uploadEventBanner(eventId, form);
+  revalidatePath(eventAdminPath(groupId, eventId));
+  revalidatePath(`/events/${eventId}`);
+  return res;
+}
+
+export async function removeEventBanner(groupId: EventGroupId, eventId: number) {
+  await assertCanManageEvent(groupId);
+  const res = await api.removeEventBanner(eventId);
+  revalidatePath(eventAdminPath(groupId, eventId));
+  revalidatePath(`/events/${eventId}`);
+  return res;
+}
+
+/** Custom emojis for the description's picker. Never throws: without them the
+ * picker still offers the standard ones. */
+export async function listEventEmojis(groupId: EventGroupId, eventId: number | null) {
+  await assertCanManageEvent(groupId);
+  return api.eventDiscordEmojis(groupId, eventId).catch(() => ({ emojis: [], stale: false }));
+}
+
 /** Upload a custom board background image. */
 export async function uploadEventBoardBackground(
   groupId: EventGroupId,
@@ -1705,6 +1729,24 @@ export async function fetchEventPayouts(
   return api.eventPayouts(eventId);
 }
 
+/** Record the prizes as paid out of the clan bank (or undo it), and return the
+ * fresh checklist. A refusal comes back as text: a thrown one is masked. */
+export async function setEventPrizesPaid(
+  groupId: EventGroupId,
+  eventId: number,
+  paid: boolean,
+): Promise<{ ok: true; payouts: EventPayouts } | { ok: false; message: string }> {
+  await assertCanManageEvent(groupId);
+  try {
+    if (paid) await api.recordEventPrizes(eventId);
+    else await api.undoEventPrizes(eventId);
+    return { ok: true, payouts: await api.eventPayouts(eventId) };
+  } catch (err) {
+    if (err instanceof ApiError) return { ok: false, message: err.message };
+    throw err;
+  }
+}
+
 /** Record a buy-in or donation. */
 export async function recordEventBuyin(
   groupId: EventGroupId,
@@ -1822,6 +1864,7 @@ export async function updateEventPotConfig(
       show_contributors?: boolean;
       allow_leader_mark?: boolean;
       payout_active_only?: boolean;
+      count_in_bank?: boolean;
     };
   },
 ): Promise<

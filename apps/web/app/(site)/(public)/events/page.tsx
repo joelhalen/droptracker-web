@@ -10,6 +10,7 @@ import { resolveIdOrRedirect } from "@/lib/entity-ref";
 import { orNotFound } from "@/lib/fetch";
 import { groupFilterParam } from "@/lib/group-events";
 import { pickYourEvents, sortEventsChronologically } from "@/lib/events";
+import { EmojiText } from "@/components/emoji-text";
 import { EventRecruitingBanner } from "@/components/event-recruiting-banner";
 import { DraftStartNote, EventWindow } from "@/components/local-time";
 import { EventsTimeline } from "@/components/events-timeline";
@@ -260,7 +261,7 @@ function EventSection({
                 </div>
                 {e.description && (
                   <p className="text-osrs-parchment-dark/70 mt-1 line-clamp-2 text-sm">
-                    {e.description}
+                    <EmojiText>{e.description}</EmojiText>
                   </p>
                 )}
                 {(e.starts_at != null || e.ends_at != null) && (

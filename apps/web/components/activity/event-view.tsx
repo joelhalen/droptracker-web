@@ -14,6 +14,8 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { BoardDetail, EventDetail, LootSweepBoard, Me } from "@droptracker/api-types";
+import { EmbedImg } from "@/components/entity-link";
+import { EmojiText } from "@/components/emoji-text";
 import { BingoBoard } from "@/components/bingo-board";
 import { publicEventTasks } from "@/lib/board-tasks";
 import { EventBoardView, type BoardActions } from "@/components/event-board-view";
@@ -473,8 +475,17 @@ export function EventView({
             )}
           </p>
         )}
+        {event.banner_url && (
+          <EmbedImg
+            src={event.banner_url}
+            alt=""
+            className="aspect-[5/2] w-full rounded object-cover"
+          />
+        )}
         {event.description && (
-          <p className="text-osrs-parchment-dark/80 text-sm">{event.description}</p>
+          <p className="text-osrs-parchment-dark/80 text-sm whitespace-pre-line">
+            <EmojiText>{event.description}</EmojiText>
+          </p>
         )}
         {event.status === "draft" && (
           <p className="border-osrs-gold/30 bg-osrs-gold/10 text-osrs-parchment-dark/90 rounded border px-2.5 py-1.5 text-xs">

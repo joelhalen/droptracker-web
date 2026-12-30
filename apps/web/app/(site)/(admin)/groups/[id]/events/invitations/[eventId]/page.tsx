@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { api } from "@/lib/api";
 import { getUser, canManageEvents } from "@/lib/auth";
+import { EmojiText } from "@/components/emoji-text";
 import { ChatThreadPanel } from "@/components/chat/chat-thread";
 import { InvitationResponsePanel } from "@/components/event-invitation-response";
 import { EventWindow } from "@/components/local-time";
@@ -143,7 +144,7 @@ export default async function ClanChallengePage({
             </dl>
             {event.description && (
               <p className="text-osrs-parchment-dark/70 mt-3 text-sm whitespace-pre-wrap">
-                {event.description}
+                <EmojiText>{event.description}</EmojiText>
               </p>
             )}
             <Link

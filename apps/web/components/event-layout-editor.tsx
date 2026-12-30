@@ -81,6 +81,33 @@ type BlockDraft = {
 };
 type Draft = { accent: string; blocks: BlockDraft[] };
 
+/** Unsaved layouts of one event, by message type. The event Discord form owns
+ * these, so its one save button covers them and closing the section or picking
+ * another message keeps them. */
+export type LayoutEdits = Record<string, Draft>;
+
+/** Save every edited layout of an event. Returns the ones that failed, with
+ * why; the caller keeps those as unsaved. */
+export async function saveLayoutEdits(
+  groupId: number | null,
+  eventId: number,
+  edits: LayoutEdits,
+): Promise<{ failed: LayoutEdits; error: string | null }> {
+  const failed: LayoutEdits = {};
+  let error: string | null = null;
+  for (const [type, draft] of Object.entries(edits)) {
+    try {
+      const res = await saveEventLayoutAction(groupId, eventId, type, toInput(draft));
+      if (res.ok) continue;
+      error ??= res.error;
+    } catch (err) {
+      error ??= getErrorMessage(err);
+    }
+    failed[type] = draft;
+  }
+  return { failed, error };
+}
+
 function blockDraft(block: EventLayoutBlock): BlockDraft {
   return {
     type: block.type,
@@ -461,10 +488,15 @@ export function EventLayoutEditor({
   scope,
   entries: initialEntries,
   meta,
+  edits,
+  onEditsChange,
 }: {
   scope: LayoutScope;
   entries: LayoutEntry[];
   meta: EventLayoutMeta;
+  /** With `onEditsChange`: the host keeps the unsaved layouts and saves them. */
+  edits?: LayoutEdits;
+  onEditsChange?: (next: LayoutEdits) => void;
 }) {
   const t = useT();
   const orderedTypes = useMemo(
@@ -485,11 +517,19 @@ export function EventLayoutEditor({
     () => new Map(initialEntries.map((e) => [e.message_type, e])),
   );
   const [selected, setSelected] = useState<string>(orderedTypes[0]?.key ?? "event_started");
-  const [draft, setDraft] = useState<Draft>(() => {
+  const hosted = onEditsChange != null;
+  const [localDraft, setDraft] = useState<Draft>(() => {
     const e = initialEntries.find((x) => x.message_type === (orderedTypes[0]?.key ?? ""));
     return draftFrom(e?.saved ?? e?.base ?? null);
   });
-  const [dirty, setDirty] = useState(false);
+  const [localDirty, setDirty] = useState(false);
+  const draft = (hosted && edits?.[selected]) || localDraft;
+  const dirty = hosted ? Boolean(edits?.[selected]) : localDirty;
+  const dropEdit = (key: string) => {
+    if (!edits?.[key]) return;
+    const { [key]: _gone, ...rest } = edits;
+    onEditsChange?.(rest);
+  };
   const [useSamples, setUseSamples] = useState(true);
   const [message, setMessage] = useState<{ tone: "success" | "error"; text: string } | null>(null);
   const [pending, startTransition] = useTransition();
@@ -529,7 +569,7 @@ export function EventLayoutEditor({
   const typeLabel = typeMeta?.label.toLowerCase() ?? selected;
 
   const selectType = (key: string) => {
-    if (dirty && !window.confirm(t("Discard unsaved changes to this layout?"))) return;
+    if (!hosted && dirty && !window.confirm(t("Discard unsaved changes to this layout?"))) return;
     setSelected(key);
     const e = entries.get(key);
     setDraft(draftFrom(e?.saved ?? e?.base ?? null));
@@ -538,6 +578,11 @@ export function EventLayoutEditor({
   };
 
   const update = (mutate: (d: Draft) => Draft) => {
+    if (onEditsChange) {
+      onEditsChange({ ...edits, [selected]: mutate(draft) });
+      setMessage(null);
+      return;
+    }
     setDraft(mutate);
     setDirty(true);
   };
@@ -635,6 +680,7 @@ export function EventLayoutEditor({
           return next;
         });
         setDraft(draftFrom(entry?.base ?? null));
+        dropEdit(selected);
         setDirty(false);
         setMessage({ tone: "success", text: t(revertedTo) });
       } catch (err) {
@@ -678,6 +724,9 @@ export function EventLayoutEditor({
                 {type.label}
                 {entries.get(type.key)?.saved ? (
                   <span className="text-osrs-gold-bright ml-1">•</span>
+                ) : null}
+                {hosted && edits?.[type.key] ? (
+                  <span className="ml-1 text-xs opacity-80">{t("unsaved")}</span>
                 ) : null}
               </button>
             ))}
@@ -768,17 +817,28 @@ export function EventLayoutEditor({
           </div>
 
           <div className="border-osrs-bronze/25 flex items-center gap-3 border-t pt-4">
-            <Button variant="secondary" onClick={save} disabled={pending || !dirty}>
-              {pending
-                ? t("Saving…")
-                : t(
-                    {
-                      group: msg("Save layout"),
-                      event: msg("Save override"),
-                      defaults: msg("Save default"),
-                    }[scope.kind],
-                  )}
-            </Button>
+            {!hosted && (
+              <Button variant="secondary" onClick={save} disabled={pending || !dirty}>
+                {pending
+                  ? t("Saving…")
+                  : t(
+                      {
+                        group: msg("Save layout"),
+                        event: msg("Save override"),
+                        defaults: msg("Save default"),
+                      }[scope.kind],
+                    )}
+              </Button>
+            )}
+            {hosted && dirty && (
+              <button
+                type="button"
+                onClick={() => dropEdit(selected)}
+                className="border-osrs-bronze/40 hover:bg-osrs-bronze/30 rounded border px-4 py-2 text-sm"
+              >
+                {t("Undo changes")}
+              </button>
+            )}
             {hasSaved && (
               <button
                 type="button"
@@ -789,7 +849,13 @@ export function EventLayoutEditor({
                 {t(revertLabel)}
               </button>
             )}
-            {dirty && <span className="text-osrs-parchment-dark/60 text-xs">{t("Unsaved changes")}</span>}
+            {dirty && (
+              <span className="text-osrs-parchment-dark/60 text-xs">
+                {hosted
+                  ? t("Saved with the button at the bottom of the page.")
+                  : t("Unsaved changes")}
+              </span>
+            )}
           </div>
         </Card>
 
@@ -849,9 +915,16 @@ export function EventLayoutEditor({
 export function EventLayoutOverrides({
   groupId,
   eventId,
+  types,
+  edits,
+  onEditsChange,
 }: {
   groupId: number | null;
   eventId: number;
+  /** Only offer these message types (a race uses a handful of them). */
+  types?: string[];
+  edits: LayoutEdits;
+  onEditsChange: (next: LayoutEdits) => void;
 }) {
   const t = useT();
   const [state, setState] = useState<
@@ -892,11 +965,18 @@ export function EventLayoutOverrides({
   if (state.phase === "loading")
     return <p className="text-osrs-parchment-dark/60 text-sm">{t("Loading layouts…")}</p>;
   if (state.phase === "error") return <Alert variant="error">{state.error}</Alert>;
+  const entries = types
+    ? state.entries.filter((e) => types.includes(e.message_type))
+    : state.entries;
   return (
     <EventLayoutEditor
+      // A message switched on or off above changes which layouts are offered.
+      key={types?.join()}
       scope={{ kind: "event", groupId, eventId }}
-      entries={state.entries}
+      entries={entries}
       meta={state.meta}
+      edits={edits}
+      onEditsChange={onEditsChange}
     />
   );
 }

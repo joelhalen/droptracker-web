@@ -39,6 +39,7 @@ import {
   TEAM_SCORING_LABELS,
   WOM_LINK_PROBLEM_COPY,
 } from "@/lib/competition";
+import { DropBonusForm } from "@/components/drop-bonus-form";
 import { EventTaskForm } from "@/components/event-task-form";
 import {
   createWomCompetitionForEvent,
@@ -67,7 +68,7 @@ type EmbeddedTask = NonNullable<BonusRuleInput["task"]>;
  * "from anywhere". A pet and a level are the two things genuinely scopable to
  * one skill — the backend enforces the same list and 422s the rest.
  *
- * Pets are left out of both lists on purpose: the "+ Pet bonus" rule already
+ * Pets are left out of both lists on purpose: the "+ Pet" rule already
  * covers them (the race's own pets, No limit, Duplicates count), and a second
  * pet button only made admins guess which one to use. The backend still
  * accepts a pet_collection bonus, so older configs keep working.
@@ -90,33 +91,38 @@ const TASK_BONUS_PRESETS: {
 }[] = [
   {
     type: "item_collection",
-    label: msg("+ Drop bonus"),
-    help: msg("One drop, a full set, an either-or, or a weighted pool — scoped to the raced boss."),
+    label: msg("+ Drop"),
+    help: msg("Points for drops from the raced boss: every drop, different items, a full set and more."),
     bosses: true,
     skills: false,
   },
   {
     type: "loot_value",
-    label: msg("+ Loot value bonus"),
+    label: msg("+ Loot value"),
     help: msg("GP of loot from the raced boss."),
     bosses: true,
     skills: false,
   },
   {
     type: "ca_target",
-    label: msg("+ Combat achievement bonus"),
+    label: msg("+ Combat achievement"),
     help: msg("Combat achievements at the raced boss, optionally by tier."),
     bosses: true,
     skills: false,
   },
   {
     type: "skill_target",
-    label: msg("+ Level bonus"),
+    label: msg("+ Level"),
     help: msg("Reach a level in the raced skill."),
     bosses: false,
     skills: true,
   },
 ];
+
+/** Drop bonuses have a form of their own, which also owns their points, limit
+ * and name. */
+const isDropRule = (rule: BonusRuleInput) =>
+  rule.type === "task" && rule.task?.type === "item_collection";
 
 /** What a new task-style bonus pays until the admin changes it. */
 const DEFAULT_TASK_BONUS_POINTS = 25;
@@ -500,8 +506,14 @@ export function CompetitionSetup({
         ],
       });
     } else {
-      setRule(idx, { ...rules[idx]!, points, task, ...(label ? { label } : {}) });
+      setRule(idx, { ...rules[idx]!, points, task, label });
     }
+    setEditing(null);
+  };
+
+  const commitDropRule = (idx: number, rule: BonusRuleInput) => {
+    if (idx < 0) patch({ bonus_rules: [...rules, rule] });
+    else setRule(idx, rule);
     setEditing(null);
   };
 
@@ -1046,7 +1058,7 @@ export function CompetitionSetup({
       <fieldset data-setting="competition-bonus" className="space-y-2" disabled={disabled}>
         <legend className="text-osrs-gold text-sm font-semibold">{t("Bonus points")}</legend>
         <p className="text-osrs-parchment-dark/50 text-xs">
-          {t("The DropTracker extras WiseOldMan can't do — awarded live from plugin submissions, with the proof attached.")}
+          {t("Extra points on top of the race, awarded as they happen from the DropTracker plugin.")}
         </p>
         {rules.length > 0 && (
           <ul className="space-y-2">
@@ -1068,7 +1080,7 @@ export function CompetitionSetup({
                           onClick={() => setEditing(editing === i ? null : i)}
                           className="text-osrs-gold-bright text-xs hover:underline"
                         >
-                          {editing === i ? t("Close") : t("Edit criteria")}
+                          {editing === i ? t("Close") : t("Edit")}
                         </button>
                       )}
                       <button
@@ -1177,7 +1189,8 @@ export function CompetitionSetup({
                       })}
                     </label>
                   )}
-                  {!((r.type === "party" || r.type === "learner") && r.scaling === "multiply") && (
+                  {!((r.type === "party" || r.type === "learner") && r.scaling === "multiply") &&
+                    !isDropRule(r) && (
                   <label className="flex items-center gap-1.5">
                     {t("Points")}
                     <input
@@ -1194,6 +1207,8 @@ export function CompetitionSetup({
                     />
                   </label>
                   )}
+                  {!isDropRule(r) && (
+                  <>
                   <label className="flex items-center gap-1.5">
                     {t("Max per player")}
                     <input
@@ -1229,6 +1244,8 @@ export function CompetitionSetup({
                     />
                     {t("No limit")}
                   </label>
+                  </>
+                  )}
                   {r.type === "pet" && (
                     <label
                       className="flex cursor-pointer items-center gap-1.5"
@@ -1296,7 +1313,7 @@ export function CompetitionSetup({
                       })()}
                     </label>
                   )}
-                  {r.type === "task" && (
+                  {r.type === "task" && !isDropRule(r) && (
                     <label className="flex items-center gap-1.5">
                       {t("Name it")}
                       <input
@@ -1314,21 +1331,27 @@ export function CompetitionSetup({
                 </div>
                 {r.type === "task" && editing === i && !disabled && (
                   <div className="border-osrs-bronze/30 mt-2 border-t pt-2">
-                    <p className="text-osrs-parchment-dark/50 mb-2 text-xs">
-                      {isBoss
-                        ? t("Anything the task builder can express. The race's boss is added to the source restriction when you save, so these only count there.")
-                        : t("Scoped to the raced skill when you save.")}
-                    </p>
+                    {isDropRule(r) ? (
+                      <DropBonusForm
+                        groupId={groupId}
+                        npcs={npcs}
+                        rule={r}
+                        onSubmit={(rule) => commitDropRule(i, rule)}
+                        onCancel={() => setEditing(null)}
+                      />
+                    ) : (
                     <EventTaskForm
+                      bonusKind
                       groupId={groupId}
                       eventId={event?.id ?? 0}
-                      initial={taskFromRule(r, r.label ?? "Bonus")}
+                      initial={taskFromRule(r, r.label ?? "")}
                       onDraftSubmit={(input) => commitTaskRule(i, input)}
                       onCancel={() => setEditing(null)}
                       omitTypes={omitTaskTypes}
                       hideDifficulty
-                      submitLabel={t("Update criteria")}
+                      submitLabel={t("Update bonus")}
                     />
+                    )}
                   </div>
                 )}
               </li>
@@ -1338,16 +1361,20 @@ export function CompetitionSetup({
         {editing === -1 && !disabled && (
           <div className="border-osrs-bronze/30 bg-osrs-brown-dark/40 space-y-2 rounded border p-2.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-osrs-gold text-sm font-semibold">{t("New bonus")}</span>
-              <button
-                type="button"
-                onClick={() => setEditing(null)}
-                className="text-osrs-parchment-dark/60 hover:text-osrs-red text-xs"
-              >
-                {t("Cancel")}
-              </button>
+              <span className="text-osrs-gold text-sm font-semibold">
+                {draftType === "item_collection" ? t("New drop bonus") : t("New bonus")}
+              </span>
             </div>
+            {draftType === "item_collection" ? (
+              <DropBonusForm
+                groupId={groupId}
+                npcs={npcs}
+                onSubmit={(rule) => commitDropRule(-1, rule)}
+                onCancel={() => setEditing(null)}
+              />
+            ) : (
             <EventTaskForm
+              bonusKind
               key={draftType}
               groupId={groupId}
               eventId={event?.id ?? 0}
@@ -1371,6 +1398,7 @@ export function CompetitionSetup({
               hideDifficulty
               submitLabel={t("Add bonus")}
             />
+            )}
           </div>
         )}
         {!disabled && (
@@ -1393,7 +1421,7 @@ export function CompetitionSetup({
                 }
                 className="border-osrs-bronze/50 text-osrs-parchment hover:border-osrs-gold rounded border px-3 py-1.5 text-xs"
               >
-                {t("+ Pet bonus")}
+                {t("+ Pet")}
               </button>
             )}
             {isBoss && npcs.length > 0 && rules.length < ruleCap && (
@@ -1415,7 +1443,7 @@ export function CompetitionSetup({
                 }
                 className="border-osrs-bronze/50 text-osrs-parchment hover:border-osrs-gold rounded border px-3 py-1.5 text-xs"
               >
-                {t("+ Fast-kill bonus")}
+                {t("+ Personal best")}
               </button>
             )}
             {rules.length < ruleCap && (
@@ -1441,7 +1469,7 @@ export function CompetitionSetup({
                 }
                 className="border-osrs-bronze/50 text-osrs-parchment hover:border-osrs-gold rounded border px-3 py-1.5 text-xs"
               >
-                {t("+ Milestone bonus")}
+                {t("+ Milestone")}
               </button>
             )}
             {isBoss && !hasPartyRule && rules.length < ruleCap && (
@@ -1458,7 +1486,7 @@ export function CompetitionSetup({
                 title={t("Points for every clanmate in a kill: the bigger the clan group, the more it pays.")}
                 className="border-osrs-bronze/50 text-osrs-parchment hover:border-osrs-gold rounded border px-3 py-1.5 text-xs"
               >
-                {t("+ Clanmate bonus")}
+                {t("+ Clanmate")}
               </button>
             )}
             {isBoss && !hasLearnerRule && rules.length < ruleCap && (
@@ -1483,7 +1511,7 @@ export function CompetitionSetup({
                 title={t("Extra points for everyone in a kill with a learner: someone with few kills at the boss.")}
                 className="border-osrs-bronze/50 text-osrs-parchment hover:border-osrs-gold rounded border px-3 py-1.5 text-xs"
               >
-                {t("+ Learner bonus")}
+                {t("+ Learner")}
               </button>
             )}
             {TASK_BONUS_PRESETS.filter((p) => (isBoss ? p.bosses : p.skills)).map((preset) => (
