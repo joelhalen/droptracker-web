@@ -1653,217 +1653,147 @@ li[data-live] > .f5-item .f5-item-caption {
 }
 
 /* --- the Discord bot card (bot-card.tsx) ------------------------------------
-   Discord's profile card for our bot, in the site's materials. On a wide screen
-   it hangs in the empty space left of the month's total, partly outside the
-   content column; below that width there is no room beside the total, so it
-   sits under it. Only the APP badge and the presence dot keep Discord's own
-   colours, because those are what make it read as a bot card. */
+   A small take on Discord's profile card for our bot: its banner, the avatar
+   overlapping it, name, APP badge and add button. It fills the gap between the
+   content column's left edge and the month's total, so it lines up with the
+   logo above and the live pill below. Narrower than that, it sits under the
+   total. The badge and presence dot keep Discord's own colours. */
 
 .f5-topline {
   position: relative;
 }
 
-.f5-bot {
-  container-type: inline-size;
-  width: min(28rem, 100% - 2rem);
-  margin: 1.1rem auto 0;
+.f5-app {
+  width: 15.5rem;
+  margin: 0.9rem auto 0;
 }
 
-@media (min-width: 1280px) {
-  /* Tall enough for the card; the hero below would paint over any overhang. */
-  .f5-topline:has(.f5-bot) {
-    display: flex;
-    align-items: center;
-    min-height: 9.25rem;
-  }
-
-  .f5-bot {
+@media (min-width: 1200px) {
+  .f5-app {
     position: absolute;
     top: 50%;
-    transform: translateY(-50%);
-    /* The total is at most ~18rem either side of centre. */
-    right: calc(50% + 21.5rem);
-    width: min(28rem, 50vw - 22.5rem);
+    left: max(1rem, 50vw - 35rem);
     margin: 0;
+    transform: translateY(-50%);
   }
 }
 
-.f5-bot-card {
+.f5-app-card {
+  position: relative;
+  display: block;
   overflow: hidden;
   border: 1px solid var(--hp-line);
   border-radius: 10px;
   background: var(--dt-surface-1);
   text-align: left;
+  transition:
+    border-color 200ms ease,
+    box-shadow 200ms ease;
 }
 
-.f5-bot-banner {
-  display: flex;
-  align-items: flex-end;
-  justify-content: flex-end;
-  gap: 0.35rem;
-  height: 2.6rem;
-  padding-right: 0.9rem;
-  overflow: hidden;
-  background:
-    radial-gradient(60% 150% at 78% 100%, color-mix(in srgb, var(--dt-gold) 42%, transparent), transparent 72%),
-    linear-gradient(90deg, #1d140b, #3b2613 60%, #4a2f14);
+.f5-app-card:hover {
+  border-color: color-mix(in srgb, var(--dt-gold) 70%, transparent);
+  box-shadow: 0 6px 22px -8px color-mix(in srgb, var(--dt-gold) 45%, transparent);
 }
 
-.f5-bot-banner img {
-  width: 36px;
-  height: 32px;
-  object-fit: contain;
-  image-rendering: pixelated;
+.f5-app-banner {
+  display: block;
+  height: 2.35rem;
+  background: url("/home/bot-banner.webp") 60% 60% / cover;
+  transition: background-position 900ms ease;
 }
 
-.f5-bot-id {
+.f5-app-card:hover .f5-app-banner {
+  background-position: 60% 90%;
+}
+
+.f5-app-id {
   display: flex;
   align-items: center;
-  gap: 0.65rem;
-  padding: 0.4rem 0.75rem 0.45rem;
+  gap: 0.55rem;
+  padding: 0.3rem 0.6rem 0.3rem 0.65rem;
 }
 
-.f5-bot-avatar {
+.f5-app-avatar {
   position: relative;
   flex: none;
-  width: 56px;
-  height: 56px;
-  margin-block: -1.75rem -0.1rem;
+  align-self: flex-end;
+  width: 46px;
+  height: 46px;
+  margin-top: -1.5rem;
 }
 
-.f5-bot-avatar img {
+.f5-app-avatar img {
   width: 100%;
   height: 100%;
   border-radius: 50%;
-  box-shadow: 0 0 0 4px var(--dt-surface-1);
+  box-shadow: 0 0 0 3px var(--dt-surface-1);
 }
 
-.f5-bot-avatar i {
+.f5-app-avatar i {
   position: absolute;
-  right: 0;
-  bottom: 0;
-  width: 14px;
-  height: 14px;
+  right: -1px;
+  bottom: -1px;
+  width: 12px;
+  height: 12px;
   border-radius: 50%;
   background: #80848e;
   box-shadow: 0 0 0 3px var(--dt-surface-1);
 }
 
-.f5-bot-avatar i[data-online="true"] {
+.f5-app-avatar i[data-online="true"] {
   background: #23a55a;
 }
 
-.f5-bot-names {
-  flex: 1;
-  min-width: 0;
-}
-
-.f5-bot-name {
+.f5-app-name {
   display: flex;
+  flex: 1;
   align-items: center;
-  gap: 0.4rem;
-  font-size: 0.98rem;
-  line-height: 1.25;
+  gap: 0.35rem;
+  min-width: 0;
+  font-size: 0.86rem;
+  line-height: 1.2;
   white-space: nowrap;
 }
 
-.f5-bot-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.1rem;
-  padding: 0 0.3rem 0 0.15rem;
-  border-radius: 4px;
+.f5-app-badge {
+  padding: 0 0.25rem;
+  border-radius: 3px;
   background: #5865f2;
   color: #fff;
-  font-size: 0.62rem;
+  font-size: 0.56rem;
   font-weight: 700;
-  line-height: 1rem;
+  line-height: 0.9rem;
 }
 
-.f5-bot-badge svg {
-  width: 0.7rem;
-  height: 0.7rem;
+/* The whole card is the click target; the button is where it says so. */
+.f5-app-add {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 6px;
+  background: var(--dt-gold);
+  color: var(--dt-surface-0);
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1;
 }
 
-.f5-bot-tag {
-  overflow: hidden;
+.f5-app-stats {
+  display: flex;
+  gap: 0.9rem;
+  padding: 0 0.65rem 0.4rem;
   color: var(--hp-ink-dim);
   font-size: 0.74rem;
   line-height: 1.3;
-  text-overflow: ellipsis;
-}
-
-.f5-bot-add {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.3rem 0.7rem;
-  border: 1px solid var(--hp-line);
-  border-radius: 6px;
-  background: var(--dt-surface-2);
-  font-size: 0.8rem;
-  font-weight: 600;
   white-space: nowrap;
-  transition:
-    border-color 160ms ease,
-    color 160ms ease;
 }
 
-.f5-bot-add:hover {
-  border-color: var(--dt-gold);
-  color: var(--dt-gold-bright);
-}
-
-.f5-bot-stats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 1.1rem;
-  padding: 0.3rem 0.75rem 0.4rem;
-  border-top: 1px solid var(--hp-line-soft);
-  color: var(--hp-ink-dim);
-  font-size: 0.8rem;
-  line-height: 1.35;
-}
-
-.f5-bot-stats b {
+.f5-app-stats b {
   color: var(--dt-gold-bright);
   font-family: var(--font-osrs);
-  font-size: 1.05rem;
+  font-size: 1rem;
   font-weight: 400;
-}
-
-/* Laptops and phones: tighter, then the button keeps its plus but not its words. */
-@container (max-width: 23rem) {
-  .f5-bot-id {
-    gap: 0.5rem;
-  }
-
-  .f5-bot-avatar {
-    width: 48px;
-    height: 48px;
-  }
-
-  .f5-bot-badge {
-    padding-inline: 0.3rem;
-  }
-
-  .f5-bot-badge svg {
-    display: none;
-  }
-
-  .f5-bot-add {
-    padding-inline: 0.6rem;
-  }
-
-  .f5-bot-stats {
-    column-gap: 0.7rem;
-    font-size: 0.74rem;
-  }
-}
-
-@container (max-width: 21.9rem) {
-  .f5-bot-add-label {
-    display: none;
-  }
 }
