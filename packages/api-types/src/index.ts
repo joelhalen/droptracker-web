@@ -6859,6 +6859,8 @@ export const EventInputSchema = z.object({
   bonus_blackout_points: z.number().int().nonnegative().optional(),
   /** When the Discord scheduled event is created (default: on_activate). */
   discord_event_policy: z.enum(EVENT_DISCORD_POLICIES).optional(),
+  /** "on_activate": minutes before the start it is created (5 to 1440). */
+  discord_event_lead: z.number().int().min(5).max(1440).nullable().optional(),
   /** Role ids to ping per slot (max 10 each). */
   pings: z.record(z.enum(EVENT_PING_KEYS), z.array(z.string().regex(/^\d+$/)).max(10)).optional(),
   /** Team-leadership knobs (web48a); partial objects merge server-side. */
@@ -7146,6 +7148,8 @@ export const EventChannelConfigSchema = z.object({
   channels: z.record(z.enum(EVENT_CHANNEL_KINDS), z.string()).default({}),
   scheduled_event: EventScheduledEventStateSchema.nullable().optional(),
   discord_event_policy: z.enum(EVENT_DISCORD_POLICIES).default("on_activate"),
+  /** "on_activate": minutes before the start it is created. */
+  discord_event_lead: z.number().int().default(10),
   pings: z.record(z.enum(EVENT_PING_KEYS), z.array(z.string())).default({}),
   messages: EventMessageConfigSchema,
   /** web48a: whether each clan runs its own Discord config, and which scope
@@ -7180,6 +7184,7 @@ export const EventChannelConfigInputSchema = z.object({
   channels: z.record(z.enum(EVENT_CHANNEL_KINDS), z.string().regex(/^\d+$/)).default({}),
   /** Absent keys leave the stored value unchanged (backend contract). */
   discord_event_policy: z.enum(EVENT_DISCORD_POLICIES).optional(),
+  discord_event_lead: z.number().int().min(5).max(1440).nullable().optional(),
   pings: z.record(z.enum(EVENT_PING_KEYS), z.array(z.string().regex(/^\d+$/)).max(10)).optional(),
   messages: EventMessageConfigSchema.optional(),
   /** web48a: write a clan's own scope instead of the shared one. Event-level

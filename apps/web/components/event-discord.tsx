@@ -56,6 +56,7 @@ import {
   saveLayoutEdits,
   type LayoutEdits,
 } from "@/components/event-layout-editor";
+import { DEFAULT_DISCORD_LEAD, DiscordEventLead } from "@/components/discord-event-lead";
 import { RaceMessages, raceLayoutTypes } from "@/components/event-discord-race";
 import { ToggleRow } from "@/components/toggle-row";
 import { isCompetitionKind } from "@/lib/competition";
@@ -281,6 +282,7 @@ export function EventDiscordSettings({
   const [scheduledEvent, setScheduledEvent] = useState<EventScheduledEventState | null>(null);
   // When the scheduled event goes live + which roles each post mentions.
   const [policy, setPolicy] = useState<EventDiscordPolicy>("on_activate");
+  const [lead, setLead] = useState(DEFAULT_DISCORD_LEAD);
   const [pings, setPings] = useState<Partial<Record<EventPingKey, string[]>>>({});
   const [roleList, setRoleList] = useState<DiscordRole[] | null>(null);
   // Message verbosity + live leaderboard (always fully merged with defaults
@@ -360,6 +362,7 @@ export function EventDiscordSettings({
       setSavedGuildId(config.guild_id ?? "");
       setScheduledEvent(config.scheduled_event ?? null);
       setPolicy(config.discord_event_policy ?? "on_activate");
+      setLead(config.discord_event_lead ?? DEFAULT_DISCORD_LEAD);
       setPings(config.pings ?? {});
       setMessages(config.messages);
       if (config.guild_id) void loadChannels(config.guild_id);
@@ -529,7 +532,7 @@ export function EventDiscordSettings({
   // that keeps it honest: no dependency array to fall out of date as new
   // fields land in this form.
   const changed = dirtySections(
-    sectionFingerprints({ guildId, channels, policy, pings, perGroup, messages }, scope),
+    sectionFingerprints({ guildId, channels, policy, lead, pings, perGroup, messages }, scope),
     serverConfig ? sectionFingerprints(configToDraft(serverConfig), scope) : null,
   );
   const sectionDirty = (section: DirtySection) => changed.includes(section);
@@ -601,6 +604,7 @@ export function EventDiscordSettings({
         setGuildName(config.guild_name ?? null);
         setChannels(config.channels ?? {});
         setPolicy(config.discord_event_policy ?? "on_activate");
+      setLead(config.discord_event_lead ?? DEFAULT_DISCORD_LEAD);
         setPings(config.pings ?? {});
         setMessages(config.messages);
         void loadChannels(gid);
@@ -730,6 +734,7 @@ export function EventDiscordSettings({
           ...(scope === null
             ? {
                 discord_event_policy: policy,
+                discord_event_lead: lead,
                 pings: guildId.trim() ? cleanedPings : {},
                 ...(meta?.isHostAdmin ? { per_group_discord: perGroup } : {}),
               }
@@ -1243,7 +1248,7 @@ export function EventDiscordSettings({
               ? t("Off. The bot doesn't add this event to your server's event list.")
               : policy === "immediate"
                 ? t("The bot adds this event to your server's event list right away. You can turn this off here.")
-                : t("The bot adds this event to your server's event list when it goes live. You can turn this off here.")
+                : t("The bot adds this event to your server's event list shortly before it starts. You can turn this off here.")
           }
           badge={sectionDirty("scheduled") ? <UnsavedBadge /> : undefined}
         >
@@ -1267,12 +1272,23 @@ export function EventDiscordSettings({
                   className="mt-0.5"
                 />
                 <span>
-                  {t("Create when the event goes live")}
+                  {t("Shortly before it starts")}
                   <span className="text-osrs-parchment-dark/50 block text-xs">
-                    {t("Drafts stay invisible on Discord (recommended).")}
+                    {heldUntilStart
+                      ? t("This event is hidden until it starts, so this waits for the start too.")
+                      : t("Shows the real start time. Without a start date, it appears when you launch the event.")}
                   </span>
                 </span>
               </label>
+              {policy === "on_activate" && !heldUntilStart && (
+                <DiscordEventLead
+                  minutes={lead}
+                  onChange={(n) => {
+                    setLead(n);
+                    setSaved(false);
+                  }}
+                />
+              )}
               <label className="flex items-start gap-2 text-sm">
                 <input
                   type="radio"
@@ -1312,15 +1328,6 @@ export function EventDiscordSettings({
                 </span>
               </label>
             </fieldset>
-
-            {!scheduledEvent &&
-              savedGuildId &&
-              guildId.trim() === savedGuildId &&
-              policy === "on_activate" && (
-                <p className="text-osrs-parchment-dark/50 text-xs">
-                  {t("The Discord scheduled event will be created when this event goes live.")}
-                </p>
-              )}
 
             {scheduledEvent && guildId.trim() === savedGuildId && savedGuildId && (
               <>

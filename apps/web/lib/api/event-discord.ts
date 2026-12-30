@@ -52,6 +52,7 @@ export const eventDiscordApi = {
         guild_name: null,
         channels: input.channels,
         discord_event_policy: input.discord_event_policy ?? "on_activate",
+        discord_event_lead: input.discord_event_lead ?? 10,
         pings: input.pings ?? {},
         // Mirror the backend PUT contract: absent = leave unchanged (defaults).
         messages: input.messages ?? mockEventDiscord(eventId).messages,

@@ -131,6 +131,7 @@ import { HelpTip } from "@/components/help-tip";
 import { LocalTime, TimezoneNote } from "@/components/local-time";
 import { PlayerAddInput } from "@/components/player-add-input";
 import { GpInput } from "@/components/gp-input";
+import { DEFAULT_DISCORD_LEAD, DiscordEventLead } from "@/components/discord-event-lead";
 import { QuantityInput } from "@/components/quantity-input";
 
 const field =
@@ -363,11 +364,13 @@ export function EventSetupWizard({
   const [hideUntilStart, setHideUntilStart] = useState(initialEvent?.hide_until_start ?? false);
   const [isPrivate, setIsPrivate] = useState(initialEvent?.visibility === "private");
   const [discordPolicy, setDiscordPolicy] = useState<EventDiscordPolicy>("on_activate");
+  const [discordLead, setDiscordLead] = useState(DEFAULT_DISCORD_LEAD);
   const [pingRoleIds, setPingRoleIds] = useState<string[]>([]);
   // What a saved draft has stored for the two above; null until it is read
   // (a new draft buffers them locally and sends them when it is created).
   const [savedDiscord, setSavedDiscord] = useState<{
     policy: EventDiscordPolicy;
+    lead: number;
     pings: string[];
   } | null>(null);
   const [formationMode, setFormationMode] = useState<EventDetail["formation_mode"]>(
@@ -594,9 +597,11 @@ export function EventSetupWizard({
         if (cancelled) return;
         const policy = config.discord_event_policy ?? "on_activate";
         const pings = config.pings?.event_created ?? [];
+        const lead = config.discord_event_lead ?? DEFAULT_DISCORD_LEAD;
         setDiscordPolicy(policy);
+        setDiscordLead(lead);
         setPingRoleIds(pings);
-        setSavedDiscord({ policy, pings });
+        setSavedDiscord({ policy, lead, pings });
       })
       .catch(() => {
         // The box stays hidden; the Discord step has the same settings.
@@ -614,6 +619,7 @@ export function EventSetupWizard({
         ...(effectivePolicy !== savedDiscord.policy
           ? { discord_event_policy: effectivePolicy }
           : {}),
+        ...(discordLead !== savedDiscord.lead ? { discord_event_lead: discordLead } : {}),
         ...([...pingRoleIds].sort().join() !== [...savedDiscord.pings].sort().join()
           ? { pings: { event_created: pingRoleIds } }
           : {}),
@@ -718,6 +724,7 @@ export function EventSetupWizard({
                 hide_until_start: hideUntilStart,
                 visibility: isPrivate ? "private" : "public",
                 discord_event_policy: effectivePolicy,
+                discord_event_lead: discordLead,
                 ...(scheduleInput ? { schedule: scheduleInput } : {}),
                 ...(pingRoleIds.length ? { pings: { event_created: pingRoleIds } } : {}),
               });
@@ -1343,14 +1350,17 @@ export function EventSetupWizard({
                   className="mt-0.5"
                 />
                 <span>
-                  {t("When the event goes live")}
+                  {t("Shortly before it starts")}
                   <span className="text-osrs-parchment-dark/50 block text-xs">
                     {hideUntilStart
                       ? t("Nothing shows on Discord before the start, because this event is hidden until then.")
-                      : t("Nothing is posted to Discord while this is still a draft (recommended).")}
+                      : t("Shows the real start time. Without a start date, it appears when you launch the event.")}
                   </span>
                 </span>
               </label>
+              {effectivePolicy === "on_activate" && !hideUntilStart && (
+                <DiscordEventLead minutes={discordLead} onChange={setDiscordLead} />
+              )}
               <label
                 className={`flex items-start gap-2 text-sm ${hideUntilStart ? "opacity-50" : ""}`}
               >
