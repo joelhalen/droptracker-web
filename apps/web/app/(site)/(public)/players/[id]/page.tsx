@@ -68,7 +68,7 @@ export default async function PlayerPage({ params }: { params: Params }) {
   ]);
   const { player } = ctx;
 
-  // JSON-LD for richer search results (FRONTEND_PLAN.md §15 SEO).
+  // JSON-LD for richer search results 
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "ProfilePage",

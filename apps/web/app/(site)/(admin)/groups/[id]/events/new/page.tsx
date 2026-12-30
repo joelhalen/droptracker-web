@@ -56,7 +56,7 @@ export default async function NewEventPage({
       isSuperadmin={user?.is_superadmin}
       canUpgrade={user != null && canAdminGroup(user, groupId)}
     >
-      <div className="max-w-3xl space-y-4">
+      <div className="max-w-6xl space-y-4">
         <h2 className="heading-rule text-osrs-gold pb-1 text-lg font-semibold">
           {initialEvent ? t("Set up: {name}", { name: initialEvent.name }) : t("New event")}
         </h2>
