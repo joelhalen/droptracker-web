@@ -197,5 +197,12 @@
   "Worth": "Waarde",
   "Your Discord hears about it": "Je Discord hoort ervan",
   "Your next drop could be on this page.": "Je volgende drop kan op deze pagina staan.",
-  "Your threshold, your rules": "Jouw drempel, jouw regels"
+  "Your threshold, your rules": "Jouw drempel, jouw regels",
+  "Add App": "Toevoegen",
+  "Add the bot to your Discord server": "Voeg de bot toe aan je Discord-server",
+  "Online": "Online",
+  "server|servers": "server|servers",
+  "The DropTracker Discord bot": "De Discord-bot van DropTracker",
+  "uptime, past day|uptime, past {count} days": "uptime in één dag|uptime in {count} dagen",
+  "uptime, past hour|uptime, past {count} hours": "uptime in één uur|uptime in {count} uur"
 }

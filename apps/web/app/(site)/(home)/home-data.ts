@@ -637,3 +637,35 @@ export function liveEvents(
     .sort((a, b) => (a.ends_at ?? Infinity) - (b.ends_at ?? Infinity))
     .slice(0, max);
 }
+
+/* -------------------------------------------------------------------------- */
+/* Discord bot card                                                           */
+/* -------------------------------------------------------------------------- */
+
+export type BotCardData = {
+  online: boolean;
+  guilds: number | null;
+  /** `span` is the window really covered, never a claimed 30 days. */
+  uptime: { percent: string; span: number; unit: "days" | "hours" } | null;
+};
+
+/** The bot card's figures, or null when the backend has none to give. */
+export function toBotCard(summary: StatusSummary | null): BotCardData | null {
+  const bot = summary?.bot;
+  if (!bot) return null;
+  const hours = Math.floor(bot.uptime_window_minutes / 60);
+  const inDays = hours >= 48;
+  return {
+    online: bot.online,
+    guilds: bot.guilds,
+    uptime:
+      bot.uptime_pct === null || hours < 1
+        ? null
+        : {
+            // At most two decimals; the backend already rounded down.
+            percent: `${bot.uptime_pct}%`,
+            span: inDays ? Math.floor(hours / 24) : hours,
+            unit: inDays ? "days" : "hours",
+          },
+  };
+}

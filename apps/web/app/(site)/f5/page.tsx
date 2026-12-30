@@ -38,6 +38,7 @@ import { Armoury, type ArmouryItem } from "./armoury";
 import { BossStage, type StageBoss } from "./boss-stage";
 import { ARMOURY, ASSET_BASE, BOSSES, findItem, type BossInfo } from "./content";
 import { rankBosses, shortGp, sumForms, type MonthFigures } from "./lineup";
+import { BotCard } from "./bot-card";
 import { Champions, type Champion } from "./champions";
 
 /**
@@ -378,6 +379,7 @@ export default async function F5Page() {
             <HeroOdometer month={month} />
           </Suspense>
         </div>
+        <BotCard status={status} />
       </div>
 
       {/* --- Hero: a boss on stage, and the pitch ------------------------------ */}
