@@ -1173,6 +1173,13 @@ export async function searchEventNpcs(groupId: EventGroupId, q: string) {
   return api.searchEventNpcs(q.trim());
 }
 
+/** What fits a race on these bosses. null when it can't be read: the form then
+ * offers every bonus, as before. */
+export async function fetchBossBonuses(groupId: EventGroupId, npcs: string[]) {
+  await assertCanUseEventMeta(groupId);
+  return api.bossBonuses(npcs).catch(() => null);
+}
+
 /** Items on one NPC's drop table — the task form's boss-import helper. */
 export async function fetchNpcDropItems(groupId: EventGroupId, npcId: number) {
   await assertCanUseEventMeta(groupId);

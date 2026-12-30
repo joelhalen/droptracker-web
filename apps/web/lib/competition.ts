@@ -164,6 +164,26 @@ export function teamScoreText(
 
 /** `91_800` → "1:31.8" — OSRS kill-time style (tick precision keeps at most
  * one decimal; whole seconds drop it). Mirrors the backend format_time_ms. */
+/** Bosses recorded under a name players don't use for them. Mirrors
+ * services/competition.py boss_name and routes/npc_source_aliases.py. */
+const BOSS_NAMES: Record<string, string> = { "lunar chest": "Moons of Peril" };
+
+export function bossDisplayName(name: string): string {
+  const known = BOSS_NAMES[name.trim().toLowerCase()];
+  if (known) return known;
+  // A saved race holds its bosses in lower case.
+  if (name !== name.toLowerCase()) return name;
+  return name.replace(/(^|[\s(-])([a-z]+)/g, (all, gap: string, word: string) =>
+    gap && (word === "of" || word === "the") ? all : gap + word[0]!.toUpperCase() + word.slice(1),
+  );
+}
+
+/** The name a picked boss is stored under. */
+export function bossRecordName(name: string): string {
+  const key = name.trim().toLowerCase();
+  return key === "moons of peril" ? "Lunar Chest" : name;
+}
+
 export function formatTimeMs(ms: number): string {
   const v = Math.max(Math.floor(ms || 0), 0);
   const totalSeconds = Math.floor(v / 1000);
@@ -402,7 +422,7 @@ export function bonusRuleSentence(
     const time = formatTimeMs(rule.threshold_ms ?? 0);
     return (
       (rule.npc
-        ? t("{pts} for a {npc} kill under {time}", { pts, npc: rule.npc, time })
+        ? t("{pts} for a {npc} kill under {time}", { pts, npc: bossDisplayName(rule.npc), time })
         : t("{pts} for a kill under {time}", { pts, time })) + cap
     );
   }

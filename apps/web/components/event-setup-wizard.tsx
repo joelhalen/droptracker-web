@@ -30,6 +30,7 @@ import {
   type DiscordRole,
   type EventCompetitionInput,
   type EventDetail,
+  type EventPrizePot,
   type EventDiscordPolicy,
   type EventKind,
   type EventKindMeta,
@@ -60,6 +61,8 @@ import {
   removeEventTask,
   removeEventTeamMember,
   searchParticipantPlayers,
+  fetchEventPot,
+  recordEventBuyin,
   updateEventPotConfig,
   updateGroupEvent,
 } from "@/app/(site)/(admin)/groups/[id]/events/actions";
@@ -130,7 +133,10 @@ import {
 import { HelpTip } from "@/components/help-tip";
 import { LocalTime, TimezoneNote } from "@/components/local-time";
 import { PlayerAddInput } from "@/components/player-add-input";
+import { transferBankToEvent } from "@/app/(site)/(admin)/groups/[id]/bank/actions";
 import { GpInput } from "@/components/gp-input";
+import { addWeek } from "@/lib/local-datetime";
+import { AddWeekButton } from "@/components/add-week-button";
 import { DEFAULT_DISCORD_LEAD, DiscordEventLead } from "@/components/discord-event-lead";
 import { QuantityInput } from "@/components/quantity-input";
 
@@ -241,6 +247,9 @@ const STEPS: { key: StepKey; label: string; blurb: string; docs?: string }[] = [
     docs: "/docs/events-create#launch",
   },
 ];
+
+/** Who the pot shows as having put in the starting prize. */
+const CLAN_PRIZE_DONOR = "Clan prize";
 
 /** Step intros for a race: it runs once, has no board and posts far less. */
 const RACE_BLURBS = {
@@ -405,6 +414,11 @@ export function EventSetupWizard({
     initialEvent?.prize_pot?.distribution ?? "first_only",
   );
   const [potAdvertise, setPotAdvertise] = useState(initialEvent?.prize_pot?.advertise ?? false);
+  // GP put in the pot from guided setup: added on Continue, then the box empties
+  // so going back and forth can't add it twice.
+  const [potPrize, setPotPrize] = useState(0);
+  const [potFromBank, setPotFromBank] = useState(false);
+  const [potNow, setPotNow] = useState<EventPrizePot | null>(null);
   const [potInBank, setPotInBank] = useState(initialEvent?.prize_pot?.count_in_bank ?? false);
 
   // Clan points (web114a): the essentials of the manager's Clan Points tab —
@@ -581,6 +595,17 @@ export function EventSetupWizard({
       cancelled = true;
     };
   }, [step.key, draftId, groupId, cpLoaded]);
+
+  useEffect(() => {
+    if (step.key !== "rules" || draftId == null) return;
+    let cancelled = false;
+    fetchEventPot(groupId, draftId)
+      .then((pot) => !cancelled && setPotNow(pot))
+      .catch(() => !cancelled && setPotNow(null));
+    return () => {
+      cancelled = true;
+    };
+  }, [step.key, draftId, groupId]);
 
   /** The Discord step saves through its own button — everything else here
    * commits on Continue, so this is the one step that can lose work. */
@@ -824,6 +849,22 @@ export function EventSetupWizard({
             return;
           }
           setDetail(potRes.ok ? potRes.event : savedRules.event);
+          if (potRes.ok && potEnabled && potPrize > 0) {
+            const added =
+              potFromBank && potNow?.bank && groupId != null
+                ? await transferBankToEvent(groupId, { event_id: detail.id, amount: potPrize })
+                : await recordEventBuyin(groupId, detail.id, {
+                    rsn: CLAN_PRIZE_DONOR,
+                    kind: "donation",
+                    amount: potPrize,
+                    status: "paid",
+                  });
+            if (!added.ok) {
+              setError(t("The prize couldn't be added: {message}", { message: added.message }));
+              return;
+            }
+            setPotPrize(0);
+          }
           // Clan points (web114a) — only written when switched on, or when
           // switching an existing payout off (no empty rows for every draft).
           if (groupId != null && kind !== "luck_ladder" && cpLoaded && (cpEnabled || cpWasEnabled)) {
@@ -1255,7 +1296,12 @@ export function EventSetupWizard({
               <input
                 type="datetime-local"
                 value={startsAt}
-                onChange={(e) => setStartsAt(e.target.value)}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  // A race runs for a week unless told otherwise.
+                  if (isCompetitionKind(kind) && next && !endsAt) setEndsAt(addWeek(next));
+                  setStartsAt(next);
+                }}
                 className={field}
               />
             </label>
@@ -1276,6 +1322,7 @@ export function EventSetupWizard({
                 onChange={(e) => setEndsAt(e.target.value)}
                 className={field}
               />
+              <AddWeekButton startsAt={startsAt} endsAt={endsAt} onChange={setEndsAt} />
             </label>
           </div>
           <TimezoneNote className="text-osrs-parchment-dark/60 block text-xs" />
@@ -1697,6 +1744,44 @@ export function EventSetupWizard({
                     ))}
                   </select>
                 </label>
+                <div className="text-sm">
+                  <label className="block">
+                    <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
+                      {potNow && potNow.total.value > 0 ? t("Add to the prize (GP)") : t("Starting prize (GP)")}
+                    </span>
+                    <GpInput
+                      value={potPrize}
+                      min={0}
+                      emptyAs={0}
+                      onChange={setPotPrize}
+                      placeholder="50m"
+                      className={`${field} w-48`}
+                    />
+                  </label>
+                  <p className="text-osrs-parchment-dark/50 mt-1 text-xs">
+                    {potNow && potNow.total.value > 0
+                      ? t("In the pot now: {amount}. This is added when you continue.", {
+                          amount: potNow.total.value_formatted,
+                        })
+                      : t("What the clan puts in, on top of any buy-ins. Added when you continue.")}
+                  </p>
+                  {potPrize > 0 && potNow?.bank && groupId != null && (
+                    <label className="mt-1.5 flex items-start gap-2">
+                      <input
+                        type="checkbox"
+                        checked={potFromBank}
+                        onChange={(e) => setPotFromBank(e.target.checked)}
+                        className="mt-0.5"
+                      />
+                      <span>
+                        {t("Take it from the clan bank")}
+                        <span className="text-osrs-parchment-dark/50 block text-xs">
+                          {t("The bank holds {amount}.", { amount: potNow.bank.balance.value_formatted })}
+                        </span>
+                      </span>
+                    </label>
+                  )}
+                </div>
                 <label className="flex items-start gap-2 text-sm">
                   <input
                     type="checkbox"

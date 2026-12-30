@@ -21,6 +21,7 @@ import {
   SUBMISSION_POLICY_LABELS,
   soloAllowed,
 } from "@/lib/events";
+import { AddWeekButton } from "@/components/add-week-button";
 import { isCompetitionKind, isTeamRace, raceTakesSignups } from "@/lib/competition";
 import { getErrorMessage, unwrapActionResult } from "@/lib/errors";
 import { materializeSchedule } from "@/lib/event-schedule";
@@ -312,6 +313,11 @@ export function EventGeneralSetup({
               value={draft.endsAt}
               onChange={(e) => set("endsAt", e.target.value)}
               className={field}
+            />
+            <AddWeekButton
+              startsAt={draft.startsAt}
+              endsAt={draft.endsAt}
+              onChange={(v) => set("endsAt", v)}
             />
           </label>
         </div>

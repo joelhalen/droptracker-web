@@ -11,6 +11,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import Image from "next/image";
 import type {
+  BossBonuses,
   CompetitionEventKind,
   EventCompetitionInput,
   EventDetail,
@@ -28,6 +29,8 @@ import {
 import {
   allRaids,
   bonusRuleIcon,
+  bossDisplayName,
+  bossRecordName,
   bonusRuleSentence,
   COMPETITION_FORMAT_HELP,
   COMPETITION_FORMAT_LABELS,
@@ -43,6 +46,7 @@ import { DropBonusForm } from "@/components/drop-bonus-form";
 import { EventTaskForm } from "@/components/event-task-form";
 import {
   createWomCompetitionForEvent,
+  fetchBossBonuses,
   fetchWomReadiness,
   linkWomCompetition,
   previewWomCompetition,
@@ -52,6 +56,7 @@ import {
 } from "@/app/(site)/(admin)/groups/[id]/events/actions";
 import type { WomPartialBosses } from "@/app/(site)/(admin)/groups/[id]/events/actions";
 import { metricIcon } from "@/lib/activity/img";
+import { defaultTime, hasSuggestions, timeOptions, withSuggestions } from "@/lib/boss-bonuses";
 import { msg, rich } from "@/lib/i18n";
 import { useT } from "@/lib/i18n/areas/events";
 
@@ -346,7 +351,8 @@ export function CompetitionSetup({
   const npcs = value.npcs ?? [];
   // A boss WOM doesn't track, added while the race mirrors a WOM competition.
   const [pluginOnlyNotice, setPluginOnlyNotice] = useState<string | null>(null);
-  const addNpc = (name: string, womMetric?: string | null) => {
+  const addNpc = (picked: string, womMetric?: string | null) => {
+    const name = bossRecordName(picked);
     if (npcs.includes(name) || npcs.length >= 10) return;
     patch({ npcs: [...npcs, name] });
     setNpcQuery("");
@@ -463,6 +469,24 @@ export function CompetitionSetup({
       }
       onEventUpdated(res.event);
     });
+
+  // ---- What fits the picked bosses ----------------------------------------
+  const [facts, setFacts] = useState<BossBonuses | null>(null);
+  const npcKey = npcs.join("|");
+  useEffect(() => {
+    setFacts(null);
+    if (!isBoss || !npcKey) return;
+    let cancelled = false;
+    fetchBossBonuses(groupId, npcKey.split("|"))
+      .then((f) => !cancelled && setFacts(f))
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [isBoss, npcKey, groupId]);
+  // Unknown (still loading, or unreadable) hides nothing.
+  const timedNpcs = facts ? npcs.filter((n) => facts.timed.includes(n)) : npcs;
+  const soloOnly = facts?.solo_only ?? false;
 
   // ---- Bonus rules --------------------------------------------------------
   const rules = value.bonus_rules ?? [];
@@ -609,12 +633,12 @@ export function CompetitionSetup({
                     key={n}
                     className="border-osrs-gold/60 bg-osrs-brown-dark/60 text-osrs-parchment flex items-center gap-1.5 rounded border px-2 py-1 text-xs"
                   >
-                    {n}
+                    {bossDisplayName(n)}
                     {!disabled && !metricLocked && (
                       <button
                         type="button"
                         onClick={() => removeNpc(n)}
-                        aria-label={t("Remove {name}", { name: n })}
+                        aria-label={t("Remove {name}", { name: bossDisplayName(n) })}
                         className="text-osrs-parchment-dark/60 hover:text-osrs-red"
                       >
                         ×
@@ -951,7 +975,7 @@ export function CompetitionSetup({
       </fieldset>
 
       {/* ---- Group content ------------------------------------------------ */}
-      {isBoss && (
+      {isBoss && (!soloOnly || partyGated) && (
         <fieldset data-setting="competition-group-content" className="space-y-2" disabled={disabled}>
           <legend className="text-osrs-gold text-sm font-semibold">{t("Group content")}</legend>
           <label className="flex items-start gap-2 text-sm">
@@ -1268,12 +1292,42 @@ export function CompetitionSetup({
                           {t("Boss")}
                           <select
                             value={r.npc ?? npcs[0]}
-                            onChange={(e) => setRule(i, { ...r, npc: e.target.value })}
+                            onChange={(e) =>
+                              setRule(i, {
+                                ...r,
+                                npc: e.target.value,
+                                threshold_ms: defaultTime(facts, e.target.value),
+                              })
+                            }
                             className={`${field} w-40`}
                           >
-                            {npcs.map((n) => (
+                            {(timedNpcs.includes(r.npc ?? "") ? timedNpcs : npcs).map((n) => (
                               <option key={n} value={n}>
-                                {n}
+                                {bossDisplayName(n)}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      )}
+                      {timeOptions(facts, r.npc ?? npcs[0], t).length > 0 && (
+                        <label className="flex items-center gap-1.5">
+                          {t("Time")}
+                          <select
+                            value={
+                              timeOptions(facts, r.npc ?? npcs[0], t).some((o) => o.ms === r.threshold_ms)
+                                ? r.threshold_ms
+                                : ""
+                            }
+                            onChange={(e) =>
+                              e.target.value && setRule(i, { ...r, threshold_ms: Number(e.target.value) })
+                            }
+                            title={t("The times the game's Combat Achievements ask for.")}
+                            className={`${field} w-48`}
+                          >
+                            <option value="">{t("Your own time")}</option>
+                            {timeOptions(facts, r.npc ?? npcs[0], t).map((o) => (
+                              <option key={o.ms} value={o.ms}>
+                                {o.label}
                               </option>
                             ))}
                           </select>
@@ -1401,6 +1455,21 @@ export function CompetitionSetup({
             )}
           </div>
         )}
+        {isBoss && !disabled && rules.length === 0 && editing === null && facts && hasSuggestions(facts) && (
+          <div className="border-osrs-gold/40 bg-osrs-gold/5 flex flex-wrap items-center justify-between gap-3 rounded border p-3">
+            <p className="text-osrs-parchment-dark/80 min-w-0 flex-1 text-xs">
+              {t("Start with the boss's uniques, pet and a kill time, with points set by how rare each drop is. You can change or remove any of it.")}
+              {rankingMode !== "points" && ` ${t("This also ranks the race by combined points.")}`}
+            </p>
+            <button
+              type="button"
+              onClick={() => patch(withSuggestions(value, facts, t))}
+              className="border-osrs-gold text-osrs-gold-bright hover:bg-osrs-gold/10 rounded border px-3 py-1.5 text-sm"
+            >
+              {t("Use suggested bonuses")}
+            </button>
+          </div>
+        )}
         {!disabled && (
           <div className="flex flex-wrap gap-2">
             {!hasPetRule && (
@@ -1424,7 +1493,7 @@ export function CompetitionSetup({
                 {t("+ Pet")}
               </button>
             )}
-            {isBoss && npcs.length > 0 && rules.length < ruleCap && (
+            {isBoss && timedNpcs.length > 0 && rules.length < ruleCap && (
               <button
                 type="button"
                 onClick={() =>
@@ -1435,8 +1504,8 @@ export function CompetitionSetup({
                         type: "time_under",
                         points: 5,
                         max_awards: 3,
-                        npc: npcs[0],
-                        threshold_ms: 60_000,
+                        npc: timedNpcs[0],
+                        threshold_ms: defaultTime(facts, timedNpcs[0]!),
                       },
                     ],
                   })
@@ -1472,7 +1541,7 @@ export function CompetitionSetup({
                 {t("+ Milestone")}
               </button>
             )}
-            {isBoss && !hasPartyRule && rules.length < ruleCap && (
+            {isBoss && !soloOnly && !hasPartyRule && rules.length < ruleCap && (
               <button
                 type="button"
                 onClick={() =>
@@ -1489,7 +1558,7 @@ export function CompetitionSetup({
                 {t("+ Clanmate")}
               </button>
             )}
-            {isBoss && !hasLearnerRule && rules.length < ruleCap && (
+            {isBoss && !soloOnly && !hasLearnerRule && rules.length < ruleCap && (
               <button
                 type="button"
                 onClick={() =>

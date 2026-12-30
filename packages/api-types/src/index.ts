@@ -6859,8 +6859,8 @@ export const EventInputSchema = z.object({
   bonus_blackout_points: z.number().int().nonnegative().optional(),
   /** When the Discord scheduled event is created (default: on_activate). */
   discord_event_policy: z.enum(EVENT_DISCORD_POLICIES).optional(),
-  /** "on_activate": minutes before the start it is created (5 to 1440). */
-  discord_event_lead: z.number().int().min(5).max(1440).nullable().optional(),
+  /** "on_activate": minutes before the start it is created (5 minutes to 7 days). */
+  discord_event_lead: z.number().int().min(5).max(10080).nullable().optional(),
   /** Role ids to ping per slot (max 10 each). */
   pings: z.record(z.enum(EVENT_PING_KEYS), z.array(z.string().regex(/^\d+$/)).max(10)).optional(),
   /** Team-leadership knobs (web48a); partial objects merge server-side. */
@@ -7184,7 +7184,7 @@ export const EventChannelConfigInputSchema = z.object({
   channels: z.record(z.enum(EVENT_CHANNEL_KINDS), z.string().regex(/^\d+$/)).default({}),
   /** Absent keys leave the stored value unchanged (backend contract). */
   discord_event_policy: z.enum(EVENT_DISCORD_POLICIES).optional(),
-  discord_event_lead: z.number().int().min(5).max(1440).nullable().optional(),
+  discord_event_lead: z.number().int().min(5).max(10080).nullable().optional(),
   pings: z.record(z.enum(EVENT_PING_KEYS), z.array(z.string().regex(/^\d+$/)).max(10)).optional(),
   messages: EventMessageConfigSchema.optional(),
   /** web48a: write a clan's own scope instead of the shared one. Event-level
@@ -7509,6 +7509,29 @@ export const EventMetaEntrySchema = z.object({
   rate: z.string().nullable().optional(),
 });
 export type EventMetaEntry = z.infer<typeof EventMetaEntrySchema>;
+
+/** GET /events/meta/boss-bonuses: what fits a Boss of the Week on these bosses. */
+export const BossBonusesSchema = z.object({
+  /** Bosses DropTracker receives kill times for (a time bonus can pay). */
+  timed: z.array(z.string()).default([]),
+  /** Combat Achievement times, slowest first. `team` = "Trio", "5-scale"… */
+  times: z
+    .array(
+      z.object({
+        npc: z.string(),
+        tier: z.string(),
+        team: z.string().nullable(),
+        ms: z.number().int().positive(),
+      }),
+    )
+    .default([]),
+  /** Every boss can only be fought alone (clanmate bonuses can't pay). */
+  solo_only: z.boolean().default(false),
+  /** Suggested bonus points per unique and pet. */
+  items: z.array(z.object({ name: z.string(), points: z.number().int() })).default([]),
+  pets: z.array(z.object({ name: z.string(), points: z.number().int() })).default([]),
+});
+export type BossBonuses = z.infer<typeof BossBonusesSchema>;
 
 /** GET /events/meta/ai-quota — the caller's remaining AI task generations for
  * a group today. `limit` is the tier's `ai_task_gen_daily` entitlement (0 =
