@@ -1744,21 +1744,54 @@ li[data-live] > .f5-item .f5-item-caption {
   animation: hp-ping 1.8s ease-out infinite;
 }
 
-.f5-live-add {
+/* Two buttons in the height of the avatar, so they never make the strip taller. */
+.f5-live-links {
+  display: flex;
   flex: none;
-  padding: 0.3rem 0.55rem;
-  border: 1px solid color-mix(in srgb, var(--dt-gold) 55%, transparent);
-  border-radius: 6px;
-  color: var(--dt-gold);
-  font-size: 0.72rem;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-block: -0.2rem;
+}
+
+.f5-live-links a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  height: 1.3rem;
+  padding-inline: 0.45rem;
+  border: 1px solid var(--hp-line);
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--dt-surface-2) 80%, transparent);
+  color: var(--dt-text);
+  font-size: 0.67rem;
   font-weight: 600;
+  line-height: 1;
   white-space: nowrap;
   transition:
     background 160ms ease,
+    border-color 160ms ease,
     color 160ms ease;
 }
 
-.f5-live-add:hover {
+.f5-live-links svg {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+
+.f5-live-links a:hover {
+  border-color: #5865f2;
+  background: #5865f2;
+  color: #fff;
+}
+
+.f5-live-links .f5-live-add {
+  border-color: color-mix(in srgb, var(--dt-gold) 55%, transparent);
+  color: var(--dt-gold);
+}
+
+.f5-live-links .f5-live-add:hover {
+  border-color: var(--dt-gold);
   background: var(--dt-gold);
   color: var(--dt-surface-0);
 }
@@ -1771,10 +1804,24 @@ li[data-live] > .f5-item .f5-item-caption {
     justify-content: start;
     column-gap: 1.25rem;
   }
+
+  /* The strip is taller here, so there is room for thumbs. */
+  .f5-live-links {
+    gap: 0.4rem;
+    margin-block: 0;
+  }
+
+  .f5-live-links a {
+    height: 1.9rem;
+  }
 }
 
-@media (max-width: 359px) {
-  .f5-live-add span {
+@media (max-width: 379px) {
+  .f5-live-links a {
+    width: 1.9rem;
+  }
+
+  .f5-live-links span {
     display: none;
   }
 }

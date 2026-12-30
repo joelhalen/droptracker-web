@@ -1,5 +1,6 @@
 import type { StatusSummary } from "@/lib/known-issues";
 import { getT } from "@/lib/i18n/server";
+import { DiscordIcon } from "@/components/icons";
 import { DropRate } from "../(home)/hero";
 import { ONLINE_WINDOW_LABEL, formatCount, toBotCard, toPlatformPulse } from "../(home)/home-data";
 
@@ -22,7 +23,11 @@ export async function LivePanel({ status }: { status: StatusSummary | null }) {
       {bot && (
         <span className="f5-live-bot" title={`${t("The DropTracker Discord bot")}: ${presence}`}>
           <img src="/icon.png" alt="" width={40} height={40} />
-          <i data-online={bot.online} role="img" aria-label={`${t("The DropTracker Discord bot")}: ${presence}`} />
+          <i
+            data-online={bot.online}
+            role="img"
+            aria-label={`${t("The DropTracker Discord bot")}: ${presence}`}
+          />
         </span>
       )}
       <dl className="f5-live-stats">
@@ -35,7 +40,7 @@ export async function LivePanel({ status }: { status: StatusSummary | null }) {
         )}
         {bot && bot.guilds !== null && (
           <div>
-            <dt>{t.plural(bot.guilds, "Discord server", "Discord servers")}</dt>
+            <dt>{t.plural(bot.guilds, "server", "servers")}</dt>
             <dd>{formatCount(bot.guilds)}</dd>
           </div>
         )}
@@ -50,11 +55,21 @@ export async function LivePanel({ status }: { status: StatusSummary | null }) {
           </div>
         )}
       </dl>
-      {bot && (
-        <a className="f5-live-add" href="/invite" aria-label={t("Add the bot to your Discord server")}>
-          + <span>{t("Add bot")}</span>
+      <span className="f5-live-links">
+        {bot && (
+          <a
+            className="f5-live-add"
+            href="/invite"
+            aria-label={t("Add the bot to your Discord server")}
+          >
+            <b aria-hidden>+</b> <span>{t("Add bot")}</span>
+          </a>
+        )}
+        <a href="/discord" aria-label={t("Join our Discord server")}>
+          <DiscordIcon className="" />
+          <span>{t("Join Discord")}</span>
         </a>
-      )}
+      </span>
     </div>
   );
 }
