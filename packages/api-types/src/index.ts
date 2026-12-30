@@ -736,19 +736,24 @@ export type LootTrackerNpc = z.infer<typeof LootTrackerNpcSchema>;
 
 export const PlayerLootTrackerSchema = z.object({
   player_id: z.number().int(),
-  /** YYYYMM month shown; in all-time mode, the newest month covered. */
+  /** YYYYMM month shown; for all-time or a date range, the newest month covered. */
   partition: z.number().int(),
   /** First YYYYMM with tracked drops (month-picker lower bound). */
   earliest_partition: z.number().int(),
   /** True when the payload spans the whole account instead of one month. */
   all_time: z.boolean().optional(),
+  /** First and last UTC day covered (YYYY-MM-DD, inclusive); custom ranges only. */
+  start: z.string().optional(),
+  end: z.string().optional(),
   npcs: z.array(LootTrackerNpcSchema),
 });
 export type PlayerLootTracker = z.infer<typeof PlayerLootTrackerSchema>;
 
-/** What the loot tracker can show: one YYYYMM month, or the whole account. */
+/** A custom run of UTC days, both ends included (YYYY-MM-DD). */
+export type LootRange = { start: string; end: string };
+/** What the loot tracker can show: one YYYYMM month, the whole account, or a range. */
 export const LOOT_ALL_TIME = "all";
-export type LootPeriod = number | typeof LOOT_ALL_TIME;
+export type LootPeriod = number | typeof LOOT_ALL_TIME | LootRange;
 
 // --- Personal-best leaderboards (/personal-bests/*) -----------------------
 /** One ranked time on a (boss, team size) board. */

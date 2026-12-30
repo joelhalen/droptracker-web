@@ -5,11 +5,12 @@
  * kill count + total GP in the header and a grid of stacked item icons below,
  * exactly like the in-game plugin panel (ported from the old XenForo
  * `player_drops` template). Server renders the current month; switching months
- * — and the all-time view, which spans the life of the account — fetches
- * through the BFF (`/api/players/[id]/loot`).
+ * — the all-time view, which spans the life of the account, or a custom range
+ * picked on the calendar behind the month label — fetches through the BFF
+ * (`/api/players/[id]/loot`).
  */
 
-import { useMemo, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { entityPath } from "@/lib/slug";
 import {
@@ -24,6 +25,8 @@ import { Button, Card, EmptyState, Input, ToggleChip } from "@/components/ui";
 import { formatGp, formatRelativeTime } from "@/lib/format";
 import { intlLocale, msg, type Translator } from "@/lib/i18n";
 import { useT } from "@/lib/i18n/areas/players";
+import { LootCalendar } from "@/components/loot-calendar";
+import { lootPeriodQuery, lootToday, partitionOf, shiftPartition } from "@/lib/loot-period";
 
 const IMG_BASE = "https://www.droptracker.io/img";
 const INITIAL_BOXES = 12;
@@ -121,27 +124,26 @@ export function arrangeLoot(
   return out.sort(by[sort]);
 }
 
-function currentPartition(): number {
-  const now = new Date();
-  return now.getFullYear() * 100 + now.getMonth() + 1;
-}
-
-function shiftPartition(partition: number, delta: 1 | -1): number {
-  let year = Math.floor(partition / 100);
-  let month = (partition % 100) + delta;
-  if (month > 12) [year, month] = [year + 1, 1];
-  if (month < 1) [year, month] = [year - 1, 12];
-  return year * 100 + month;
-}
-
 function partitionLabel(partition: number, t: Translator): string {
   const date = new Date(Math.floor(partition / 100), (partition % 100) - 1, 1);
   return date.toLocaleDateString(t.locale === "nl" ? intlLocale(t.locale) : "en-GB", { month: "long", year: "numeric" });
 }
 
+function dayLabel(day: string, t: Translator): string {
+  return new Date(`${day}T00:00:00Z`).toLocaleDateString(t.locale === "nl" ? intlLocale(t.locale) : "en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
 /** What the header reads for whichever period is on screen. */
 function periodLabel(data: PlayerLootTracker, t: Translator): string {
-  return data.all_time ? t("All time") : partitionLabel(data.partition, t);
+  if (data.all_time) return t("All time");
+  if (!data.start || !data.end) return partitionLabel(data.partition, t);
+  const from = dayLabel(data.start, t);
+  return data.start === data.end ? from : `${from} – ${dayLabel(data.end, t)}`;
 }
 
 /** Rich item tooltip: share of the NPC's period, avg per drop, first/last seen —
@@ -285,19 +287,31 @@ export function LootTracker({
   const [sort, setSort] = useState<LootSort>("value");
   const [filter, setFilter] = useState<LootFilter>("all");
   // Periods already fetched this visit — switching back is instant.
-  const cache = useRef(new Map<LootPeriod, PlayerLootTracker>([[initial.partition, initial]]));
+  const cache = useRef(new Map<string, PlayerLootTracker>([[lootPeriodQuery(initial.partition), initial]]));
   // The month to come back to when leaving the all-time view.
   const lastMonth = useRef(initial.partition);
 
+  const [calendarOpen, setCalendarOpen] = useState(false);
+  const calendarId = useId();
+  const calendarButton = useRef<HTMLButtonElement>(null);
+
   const allTime = data.all_time === true;
-  const atNewest = data.partition >= currentPartition();
+  const range = data.start && data.end ? { start: data.start, end: data.end } : null;
+  const atNewest = data.partition >= partitionOf(lootToday());
   const atOldest = data.partition <= data.earliest_partition;
 
+  function closeCalendar() {
+    setCalendarOpen(false);
+    calendarButton.current?.focus();
+  }
+
   async function load(target: LootPeriod) {
+    const key = lootPeriodQuery(target);
+    setCalendarOpen(false);
     setShowAll(false);
     setError(null);
-    if (target !== LOOT_ALL_TIME) lastMonth.current = target;
-    const cached = cache.current.get(target);
+    if (typeof target === "number") lastMonth.current = target;
+    const cached = cache.current.get(key);
     if (cached) {
       setData(cached);
       return;
@@ -305,7 +319,7 @@ export function LootTracker({
     setLoading(true);
     setLoadingAllTime(target === LOOT_ALL_TIME);
     try {
-      const res = await fetch(`/api/players/${playerId}/loot?partition=${target}`);
+      const res = await fetch(`/api/players/${playerId}/loot?${key}`);
       if (!res.ok) {
         // The backend caps each read server-side and 503s rather than hanging
         // when an account has too much history to summarise at once.
@@ -314,11 +328,13 @@ export function LootTracker({
             ? t("That’s too much loot to total up right now — browse it a month at a time.")
             : target === LOOT_ALL_TIME
               ? t("Couldn’t load all-time loot — try again.")
-              : t("Couldn’t load that month — try again."),
+              : typeof target === "number"
+                ? t("Couldn’t load that month — try again.")
+                : t("Couldn’t load those dates — try again."),
         );
       }
       const payload = (await res.json()) as PlayerLootTracker;
-      cache.current.set(target, payload);
+      cache.current.set(key, payload);
       setData(payload);
     } catch (err) {
       setError(err instanceof Error ? err.message : t("Couldn’t load that — try again."));
@@ -355,9 +371,18 @@ export function LootTracker({
           >
             ‹
           </button>
-          <span className="border-osrs-bronze/40 min-w-32 border-x px-3 py-1 text-center text-sm font-medium">
-            {periodLabel(data, t)}
-          </span>
+          <button
+            ref={calendarButton}
+            type="button"
+            onClick={() => setCalendarOpen((open) => !open)}
+            disabled={loading}
+            aria-expanded={calendarOpen}
+            aria-controls={calendarId}
+            title={t("Choose dates")}
+            className="border-osrs-bronze/40 hover:bg-osrs-bronze/30 min-w-32 border-x px-3 py-1 text-center text-sm font-medium"
+          >
+            {periodLabel(data, t)} <span aria-hidden>▾</span>
+          </button>
           <button
             type="button"
             onClick={() => load(shiftPartition(data.partition, 1))}
@@ -395,6 +420,19 @@ export function LootTracker({
         )}
         {error && <span className="text-sm text-red-400">{error}</span>}
       </div>
+
+      {calendarOpen && (
+        <LootCalendar
+          id={calendarId}
+          month={data.partition}
+          earliest={data.earliest_partition}
+          range={range}
+          busy={loading}
+          onPickMonth={load}
+          onPickRange={load}
+          onClose={closeCalendar}
+        />
+      )}
 
       {data.npcs.length > 0 && (
         <div className="mb-3 flex flex-wrap items-center gap-2">
@@ -440,7 +478,7 @@ export function LootTracker({
 
       {data.npcs.length === 0 ? (
         <EmptyState
-          title={allTime ? t("No tracked loot yet") : t("No tracked loot in {month}", { month: partitionLabel(data.partition, t) })}
+          title={allTime ? t("No tracked loot yet") : t("No tracked loot in {month}", { month: periodLabel(data, t) })}
           hint={t("Drops submitted with the DropTracker plugin will appear here.")}
         />
       ) : arranged.length === 0 ? (

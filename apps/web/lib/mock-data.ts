@@ -3,6 +3,7 @@
  * exists (FRONTEND_PLAN.md Phase 0/1). Gated behind `USE_MOCK_API`; the client
  * falls back to these only when the real API is unreachable.
  */
+import { isLootRange, partitionOf } from "./loot-period";
 import type {
   GroupFeatures,
   PersonalBestLoadout,
@@ -272,10 +273,11 @@ export function mockPlayerProfile(id: number): PlayerProfile {
   };
 }
 
-export function mockPlayerLoot(id: number, partition?: LootPeriod): PlayerLootTracker {
+export function mockPlayerLoot(id: number, period?: LootPeriod): PlayerLootTracker {
   const now = new Date();
   const current = now.getFullYear() * 100 + now.getMonth() + 1;
-  const allTime = partition === LOOT_ALL_TIME;
+  const range = isLootRange(period) ? period : null;
+  const allTime = period === LOOT_ALL_TIME;
   const ts = Math.floor(Date.now() / 1000);
   const daysAgo = (d: number) => ts - d * 86400;
   // All-time stacks the same NPCs up over the account's whole history, so the
@@ -284,9 +286,10 @@ export function mockPlayerLoot(id: number, partition?: LootPeriod): PlayerLootTr
   const oldest = allTime ? daysAgo(540) : undefined;
   return {
     player_id: id,
-    partition: typeof partition === "number" ? partition : current,
+    partition: typeof period === "number" ? period : range ? partitionOf(range.end) : current,
     earliest_partition: 202601,
     all_time: allTime,
+    ...range,
     npcs: [
       {
         npc_id: 8061,

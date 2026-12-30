@@ -523,5 +523,14 @@
   "Remove the character you sent from the plugin? Your profile will show your latest outfit again.": "Het personage verwijderen dat je vanuit de plugin hebt gestuurd? Je profiel toont dan weer je laatste outfit.",
   "Removing…": "Verwijderen…",
   "Cancel": "Annuleren",
-  "Could not remove it. Try again.": "Verwijderen is mislukt. Probeer het opnieuw."
+  "Could not remove it. Try again.": "Verwijderen is mislukt. Probeer het opnieuw.",
+  "Choose dates": "Kies datums",
+  "Show the whole month": "Toon de hele maand",
+  "Last 7 days": "Laatste 7 dagen",
+  "Last 30 days": "Laatste 30 dagen",
+  "Pick a start day": "Kies een begindag",
+  "Now pick an end day": "Kies nu een einddag",
+  "Days run on UTC time": "Dagen lopen op UTC-tijd",
+  "Apply": "Toepassen",
+  "Couldn’t load those dates — try again.": "Kon die datums niet laden — probeer het opnieuw."
 }

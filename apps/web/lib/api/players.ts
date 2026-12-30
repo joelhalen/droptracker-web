@@ -19,6 +19,7 @@ import {
   type PlayerProfile,
   type PlayerWomGains,
 } from "@droptracker/api-types";
+import { isLootRange, lootPeriodQuery } from "../loot-period";
 import {
   mockPersonalBestLoadout,
   mockPlayerLoot,
@@ -58,17 +59,16 @@ export const playersApi = {
 
 
   /** RuneLite-style loot tracker: drops grouped by NPC, for one month or —
-   * with `partition: "all"` — the player's whole account. All-time is a much
-   * heavier read on the backend, so it gets a longer ISR window. */
-  async playerLoot(id: number, partition?: LootPeriod): Promise<PlayerLootTracker> {
-    const allTime = partition === "all";
-    const qs = partition ? `?partition=${partition}` : "";
+   * with `"all"` — the player's whole account, or a custom run of days.
+   * All-time is a much heavier read on the backend, so it gets a longer ISR
+   * window; ranges skip that cache, since there is no end of them to store. */
+  async playerLoot(id: number, period?: LootPeriod): Promise<PlayerLootTracker> {
+    const qs = period ? `?${lootPeriodQuery(period)}` : "";
+    const opts = isLootRange(period) ? {} : { revalidate: period === "all" ? 300 : 60 };
     return withFallback(
       async () =>
-        PlayerLootTrackerSchema.parse(
-          await apiGet(`/players/${id}/loot${qs}`, { revalidate: allTime ? 300 : 60 }),
-        ),
-      () => mockPlayerLoot(id, partition),
+        PlayerLootTrackerSchema.parse(await apiGet(`/players/${id}/loot${qs}`, opts)),
+      () => mockPlayerLoot(id, period),
     );
   },
 
