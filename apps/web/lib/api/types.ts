@@ -140,6 +140,28 @@ export interface AdminAuditLog {
   meta: { page: number; limit: number; total: number };
 }
 
+/** GET /groups/{id}/audit (full group admins). `actor` null = the bot itself. */
+export const GroupAuditEntrySchema = z.object({
+  id: z.number(),
+  created_at: z.number().nullable(),
+  category: z.string().nullable(),
+  action: z.string(),
+  actor: z.object({ user_id: z.number(), username: z.string().nullable() }).nullable(),
+  /** Config key, when the row is a changed setting. */
+  setting: z.string().nullable(),
+  /** Who or what it was done to, for every other row. */
+  subject: z.string().nullable(),
+  before: z.string().nullable(),
+  after: z.string().nullable(),
+});
+export const GroupAuditSchema = z.object({
+  entries: z.array(GroupAuditEntrySchema),
+  actors: z.array(z.object({ user_id: z.number(), username: z.string().nullable() })),
+  meta: z.object({ page: z.number(), limit: z.number(), total: z.number() }),
+});
+export type GroupAuditEntry = z.infer<typeof GroupAuditEntrySchema>;
+export type GroupAudit = z.infer<typeof GroupAuditSchema>;
+
 /** GET /admin/users/{id}/overview */
 export interface AdminUserOverview {
   user: {
