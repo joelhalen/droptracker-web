@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { GroupBankEntrySchema } from "@droptracker/api-types";
-import { raceTakesSignups } from "../lib/competition";
+import { playersCompete, raceBanner, raceTakesSignups } from "../lib/competition";
 
 test("only races that players join take sign-ups", () => {
   const solo = (participation: string) => ({ competition: { format: "individual" as const, participation } });
@@ -23,4 +23,19 @@ test("a buy-in row in the clan bank parses and says the event manages it", () =>
   });
   assert.equal(entry.kind, "event_buyin");
   assert.equal(entry.event_managed, true);
+});
+
+test("players win the pot themselves without teams", () => {
+  assert.equal(playersCompete({ kind: "botw", competition: { format: "individual" } }), true);
+  assert.equal(playersCompete({ kind: "botw", competition: { format: "teams" } }), false);
+  assert.equal(playersCompete({ kind: "bingo", formation_mode: "solo" }), true);
+  assert.equal(playersCompete({ kind: "bingo", formation_mode: "self_join" }), false);
+});
+
+test("ready-made banners are for races, once the boss or skill is known", () => {
+  assert.equal(raceBanner({ kind: "bingo" }), undefined);
+  assert.deepEqual(raceBanner({ kind: "botw", competition: null }), { ready: false });
+  assert.deepEqual(raceBanner({ kind: "botw", competition: { metric: { npcs: [] } } }), { ready: false });
+  assert.deepEqual(raceBanner({ kind: "botw", competition: { metric: { npcs: ["zulrah"] } } }), { ready: true });
+  assert.deepEqual(raceBanner({ kind: "sotw", competition: { metric: { skill: "fishing" } } }), { ready: true });
 });

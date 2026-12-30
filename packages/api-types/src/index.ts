@@ -7510,6 +7510,14 @@ export const EventMetaEntrySchema = z.object({
 });
 export type EventMetaEntry = z.infer<typeof EventMetaEntrySchema>;
 
+/** A clan's own banner that race bosses are put on (/events/{id}/banner/template). */
+export const BannerTemplateSchema = z.object({
+  url: z.string(),
+  side: z.enum(["left", "right", "center"]),
+  show_name: z.boolean(),
+});
+export type BannerTemplate = z.infer<typeof BannerTemplateSchema>;
+
 /** GET /events/meta/boss-bonuses: what fits a Boss of the Week on these bosses. */
 export const BossBonusesSchema = z.object({
   /** Bosses DropTracker receives kill times for (a time bonus can pay). */

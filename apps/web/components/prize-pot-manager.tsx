@@ -37,6 +37,7 @@ import { QuantityInput } from "@/components/quantity-input";
 import { ProofAttach, type ProofUpload } from "@/components/proof-attach";
 import { GpAmount } from "@/components/gp-amount";
 import { PrizePayouts } from "@/components/prize-payouts";
+import { playersCompete } from "@/lib/competition";
 import { useT } from "@/lib/i18n/areas/events";
 import { msg, rich } from "@/lib/i18n";
 import {
@@ -212,6 +213,8 @@ export function PrizePotManager({
   // no team (self-join / auto-assign place immediately). Its roster is what
   // the pre-draft checklist ticks against.
   const isPool = event.formation_mode === "signup_pool";
+  // Players win the pot themselves: a free-for-all, or a race without teams.
+  const players = playersCompete(event);
   const [pot, setPot] = useState<EventPrizePot | null>(null);
   const [pool, setPool] = useState<EventSignup[] | null>(null);
   const [loading, setLoading] = useState(true);
@@ -551,17 +554,17 @@ export function PrizePotManager({
                           : "border-osrs-bronze/30 hover:border-osrs-gold/40"
                       }`}
                     >
-                      {t(d.label)}
+                      {d.key === "top_n" && players ? t("Top players") : t(d.label)}
                     </button>
                   ))}
                 </div>
                 {config.distribution === "top_n" && (
                   <label className="mt-2 flex items-center gap-2 text-xs">
-                    <span className="text-osrs-parchment-dark/70">{t("Number of winning teams")}</span>
+                    <span className="text-osrs-parchment-dark/70">{players ? t("Number of winners") : t("Number of winning teams")}</span>
                     <QuantityInput
                       value={config.top_n}
                       min={1}
-                      max={Math.max(1, teams.length)}
+                      max={players ? 100 : Math.max(1, teams.length)}
                       commitOn="blur"
                       onChange={(v) => saveConfig({ top_n: v })}
                       className="w-20"
@@ -596,24 +599,29 @@ export function PrizePotManager({
                   disabled={busy.has("config")}
                   onChange={(v) => saveConfig({ show_contributors: v })}
                 />
-                <ToggleRow
-                  setting="prize-leaders-tick"
-                  label={t("Let team leaders tick their own team")}
-                  hint={t("Team leaders may mark their own team's buy-ins paid.")}
-                  checked={config.allow_leader_mark}
-                  disabled={busy.has("config")}
-                  onChange={(v) => saveConfig({ allow_leader_mark: v })}
-                />
-                <ToggleRow
-                  setting="prize-only-participants"
-                  label={t("Only pay members who took part")}
-                  hint={t(
-                    "Split a winning team's share across members with progress or tracked kills, not the whole roster.",
-                  )}
-                  checked={config.payout_active_only}
-                  disabled={busy.has("config")}
-                  onChange={(v) => saveConfig({ payout_active_only: v })}
-                />
+                {/* Both are about sharing within a team. */}
+                {!players && (
+                  <>
+                    <ToggleRow
+                      setting="prize-leaders-tick"
+                      label={t("Let team leaders tick their own team")}
+                      hint={t("Team leaders may mark their own team's buy-ins paid.")}
+                      checked={config.allow_leader_mark}
+                      disabled={busy.has("config")}
+                      onChange={(v) => saveConfig({ allow_leader_mark: v })}
+                    />
+                    <ToggleRow
+                      setting="prize-only-participants"
+                      label={t("Only pay members who took part")}
+                      hint={t(
+                        "Split a winning team's share across members with progress or tracked kills, not the whole roster.",
+                      )}
+                      checked={config.payout_active_only}
+                      disabled={busy.has("config")}
+                      onChange={(v) => saveConfig({ payout_active_only: v })}
+                    />
+                  </>
+                )}
                 {(pot.can_count_in_bank || config.count_in_bank) && (
                   <ToggleRow
                     setting="prize-count-in-bank"
@@ -657,7 +665,7 @@ export function PrizePotManager({
                   <div>
                     <div className="mb-1 flex items-center justify-between gap-2">
                       <span className="text-osrs-parchment-dark/70 text-xs font-medium uppercase">
-                        {t("Not yet drafted")}
+                        {players ? t("Paid early") : t("Not yet drafted")}
                       </span>
                       <SeedButton
                         busy={busy.has("seed:pool")}
@@ -675,7 +683,9 @@ export function PrizePotManager({
                       />
                     </div>
                     <p className="text-osrs-parchment-dark/50 mb-1 text-xs">
-                      {t("Recorded now, carried onto their team when the draft happens.")}
+                      {players
+                        ? t("Recorded before the start.")
+                        : t("Recorded now, carried onto their team when the draft happens.")}
                       {pot.unassigned && pot.unassigned.paid_count > 0 && (
                         <>
                           {" "}

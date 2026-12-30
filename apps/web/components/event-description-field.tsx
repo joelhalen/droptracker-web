@@ -13,6 +13,7 @@ import {
   uploadEventBanner,
 } from "@/app/(site)/(admin)/groups/[id]/events/actions";
 import { EmojiText } from "@/components/emoji-text";
+import { RaceBannerTools } from "@/components/race-banner";
 import { Button } from "@/components/ui";
 import { emojiUrl, splitEmoji } from "@/lib/emoji-text";
 import { getErrorMessage } from "@/lib/errors";
@@ -292,14 +293,18 @@ export function SavedEventBanner({
   url,
   onSaved,
   setting,
+  race,
 }: {
   groupId: number | null;
   eventId: number;
   url: string | null;
   onSaved: (url: string | null) => void;
   setting?: string;
+  /** A Skill/Boss of the Week: also offer ready-made banners. */
+  race?: { ready: boolean };
 }) {
   return (
+    <div className="space-y-2">
     <EventBannerField
       setting={setting}
       url={url}
@@ -312,5 +317,9 @@ export function SavedEventBanner({
         onSaved(res.banner_url);
       }}
     />
+    {race && (
+      <RaceBannerTools groupId={groupId} eventId={eventId} ready={race.ready} onSaved={onSaved} />
+    )}
+    </div>
   );
 }

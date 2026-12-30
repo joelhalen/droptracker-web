@@ -47,6 +47,28 @@ export function raceTakesSignups(event: {
     : event.competition?.participation === "signup";
 }
 
+/** For the banner field: undefined on other events, else whether the boss or
+ * skill is known yet. */
+export function raceBanner(event: {
+  kind: EventKind | string;
+  competition?: { metric?: { npcs?: string[] | null; skill?: string | null } | null } | null;
+}): { ready: boolean } | undefined {
+  if (!isCompetitionKind(event.kind)) return undefined;
+  const metric = event.competition?.metric;
+  return { ready: Boolean(metric?.skill || metric?.npcs?.length) };
+}
+
+/** Players compete for themselves: a free-for-all, or a race without teams. */
+export function playersCompete(event: {
+  kind: EventKind | string;
+  formation_mode?: string | null;
+  competition?: { format?: CompetitionFormat | null } | null;
+}): boolean {
+  return (
+    event.formation_mode === "solo" || (isCompetitionKind(event.kind) && !isTeamRace(event.competition))
+  );
+}
+
 /** An individual race that enters every clan member by itself. */
 export function raceIsWholeClan(event: {
   kind: EventKind | string;

@@ -792,6 +792,50 @@ export async function removeEventBanner(groupId: EventGroupId, eventId: number) 
   return res;
 }
 
+/** A ready-made banner for a race. Refusals come back as a message to show. */
+export async function drawRaceBanner(
+  groupId: EventGroupId,
+  eventId: number,
+  input: { style: "plain" | "template"; last: string | null },
+) {
+  await assertCanManageEvent(groupId);
+  try {
+    const res = await api.drawRaceBanner(eventId, input);
+    revalidatePath(eventAdminPath(groupId, eventId));
+    revalidatePath(`/events/${eventId}`);
+    return { ok: true as const, ...res };
+  } catch (err) {
+    if (err instanceof ApiError) return { ok: false as const, message: err.message };
+    throw err;
+  }
+}
+
+export async function fetchBannerTemplate(groupId: EventGroupId, eventId: number) {
+  await assertCanManageEvent(groupId);
+  return api.bannerTemplate(eventId).catch(() => null);
+}
+
+export async function saveBannerTemplate(groupId: EventGroupId, eventId: number, form: FormData) {
+  await assertCanManageEvent(groupId);
+  try {
+    return { ok: true as const, template: await api.saveBannerTemplate(eventId, form) };
+  } catch (err) {
+    if (err instanceof ApiError) return { ok: false as const, message: err.message };
+    throw err;
+  }
+}
+
+export async function removeBannerTemplate(groupId: EventGroupId, eventId: number) {
+  await assertCanManageEvent(groupId);
+  try {
+    await api.removeBannerTemplate(eventId);
+    return { ok: true as const };
+  } catch (err) {
+    if (err instanceof ApiError) return { ok: false as const, message: err.message };
+    throw err;
+  }
+}
+
 /** Custom emojis for the description's picker. Never throws: without them the
  * picker still offers the standard ones. */
 export async function listEventEmojis(groupId: EventGroupId, eventId: number | null) {

@@ -22,7 +22,7 @@ import {
   soloAllowed,
 } from "@/lib/events";
 import { AddWeekButton } from "@/components/add-week-button";
-import { isCompetitionKind, isTeamRace, raceTakesSignups } from "@/lib/competition";
+import { isCompetitionKind, isTeamRace, raceBanner, raceTakesSignups } from "@/lib/competition";
 import { getErrorMessage, unwrapActionResult } from "@/lib/errors";
 import { materializeSchedule } from "@/lib/event-schedule";
 import { useUnsavedChanges } from "@/lib/use-unsaved-changes";
@@ -288,6 +288,7 @@ export function EventGeneralSetup({
           eventId={event.id}
           url={event.banner_url ?? null}
           onSaved={(banner_url) => onSaved({ ...event, banner_url })}
+          race={raceBanner(event)}
         />
       </Section>
 

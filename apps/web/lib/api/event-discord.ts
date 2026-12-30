@@ -1,6 +1,8 @@
 import { apiGet, apiSend, apiSendForm, withFallback } from "./_client";
 import { type EventDiscordGuildList, type EventDiscordChannelList } from "./types";
 import {
+  BannerTemplateSchema,
+  type BannerTemplate,
   EventChannelConfigSchema,
   EventTeamDiscordConfigSchema,
   type EventTeamDiscordConfig,
@@ -125,6 +127,32 @@ export const eventDiscordApi = {
     };
   },
 
+
+  /** Draw a race's banner and set it. `variant` names the look, for the next
+   * request's `last`; null for the clan's own picture. */
+  async drawRaceBanner(
+    eventId: number,
+    input: { style: "plain" | "template"; last: string | null },
+  ): Promise<{ banner_url: string | null; variant: string | null }> {
+    return (await apiSend("POST", `/events/${eventId}/banner/draw`, input)) as {
+      banner_url: string | null;
+      variant: string | null;
+    };
+  },
+
+  async bannerTemplate(eventId: number): Promise<BannerTemplate | null> {
+    const res = (await apiGet(`/events/${eventId}/banner/template`, { authed: true })) as { template: unknown };
+    return BannerTemplateSchema.nullable().parse(res.template ?? null);
+  },
+
+  async saveBannerTemplate(eventId: number, form: FormData): Promise<BannerTemplate | null> {
+    const res = (await apiSendForm("PUT", `/events/${eventId}/banner/template`, form)) as { template: unknown };
+    return BannerTemplateSchema.nullable().parse(res.template ?? null);
+  },
+
+  async removeBannerTemplate(eventId: number): Promise<void> {
+    await apiSend("DELETE", `/events/${eventId}/banner/template`, {});
+  },
 
   async removeEventBanner(eventId: number): Promise<{ banner_url: string | null }> {
     return (await apiSend("DELETE", `/events/${eventId}/banner`, {})) as { banner_url: string | null };

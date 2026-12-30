@@ -103,6 +103,8 @@ import {
   competitionBlockToInput,
   isCompetitionKind,
   isTeamRace,
+  playersCompete,
+  raceBanner,
   raceTakesSignups,
   metricSummary,
   TEAM_SCORING_LABELS,
@@ -1118,6 +1120,7 @@ export function EventSetupWizard({
               eventId={detail.id}
               url={detail.banner_url ?? null}
               onSaved={(banner_url) => setDetail({ ...detail, banner_url })}
+              race={raceBanner(detail)}
             />
           ) : (
             <EventBannerField
@@ -1738,7 +1741,9 @@ export function EventSetupWizard({
                         {d === "first_only"
                           ? t("Winner takes all")
                           : d === "top_n"
-                            ? t("Top teams split it (set count later)")
+                            ? playersCompete(detail)
+                              ? t("Top players split it (set count later)")
+                              : t("Top teams split it (set count later)")
                             : t("Custom split (configure later)")}
                       </option>
                     ))}
@@ -2040,6 +2045,15 @@ export function EventSetupWizard({
       {/* ---- Step 7: Review & launch ------------------------------------- */}
       {step.key === "review" && detail && (
         <div className="max-w-2xl space-y-4">
+          {raceBanner(detail)?.ready && (
+            <SavedEventBanner
+              groupId={groupId}
+              eventId={detail.id}
+              url={detail.banner_url ?? null}
+              onSaved={(banner_url) => setDetail({ ...detail, banner_url })}
+              race={{ ready: true }}
+            />
+          )}
           <dl className="border-osrs-bronze/20 divide-osrs-bronze/10 divide-y rounded border text-sm">
             {(
               [
