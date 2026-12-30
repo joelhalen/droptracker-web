@@ -9541,6 +9541,12 @@ export const ClanLogItemSchema = z.object({
   shared: z.boolean().optional(),
   source: z.enum(["drop", "clog", "pet"]).optional(),
   proof: z.string().nullable().optional(),
+  /**
+   * Obtained, but only known from what members own (their pets and synced
+   * collection logs), so there is no `at` or `source`. `count` is then the
+   * number of owners, and `by` is set only when there is exactly one.
+   */
+  undated: z.boolean().optional(),
 });
 export type ClanLogItem = z.infer<typeof ClanLogItemSchema>;
 

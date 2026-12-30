@@ -22,7 +22,7 @@
   "+{count} more event with pending items|+{count} more events with pending items": "+{count} ander event met items in behandeling|+{count} andere events met items in behandeling",
   "⚔️ Boss of the Week": "⚔️ Boss of the Week",
   "⚔️ Skill of the Week": "⚔️ Skill of the Week",
-  "A slot counts as obtained when a tracked drop, collection-log unlock or pet submission named it. Anything obtained before the clan started tracking is shown as not seen.": "Een slot telt als behaald zodra een bijgehouden drop, collection-log-unlock of pet-inzending hem noemde. Alles wat vóór het bijhouden door de clan is behaald, staat als niet gezien.",
+  "A slot counts as obtained when a tracked drop, collection-log unlock or pet submission named it. The all-time board also counts what members already own, from their pets and synced collection logs.": "Een slot telt als behaald zodra een bijgehouden drop, collection-log-unlock of pet-inzending hem noemde. Het bord voor alle tijden telt ook mee wat leden al bezitten, op basis van hun pets en gesynchroniseerde collection logs.",
   "A task completion needs an admin's confirmation before it counts.": "Een voltooide taak moet door een beheerder worden goedgekeurd voordat hij meetelt.",
   "a valuable drop": "een waardevolle drop",
   "Accounts": "Accounts",

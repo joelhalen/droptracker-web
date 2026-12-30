@@ -146,7 +146,7 @@ export function GroupClanLogTab({ groupId }: { groupId: number }) {
           <ClanLogBoard board={data.board} />
           <p className="text-osrs-parchment-dark/50 mt-3 text-center text-[11px]">
             {t(
-              "A slot counts as obtained when a tracked drop, collection-log unlock or pet submission named it. Anything obtained before the clan started tracking is shown as not seen.",
+              "A slot counts as obtained when a tracked drop, collection-log unlock or pet submission named it. The all-time board also counts what members already own, from their pets and synced collection logs.",
             )}
           </p>
         </>
