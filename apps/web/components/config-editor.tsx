@@ -53,6 +53,7 @@ import { BoardStylePicker } from "@/components/board-style-picker";
 import { DeathMessageListEditor } from "@/components/death-message-list-editor";
 import { messageKindForKey } from "@/lib/message-kinds";
 import { PetListField } from "@/components/pet-list-field";
+import { ClanLogSectionPicker } from "@/components/clan-log-section-picker";
 import { SettingsBlock, SettingsSectionShell, SettingsSubheading } from "@/components/settings-section";
 import type { DiscordChannel, LootboardStyle } from "@/lib/api";
 import { useT } from "@/lib/i18n/areas/groups";
@@ -1111,7 +1112,12 @@ function InputField({
   // A role picker is a row of buttons, and a <label> would forward every
   // click on it to the first one.
   const Wrapper =
-    field.type === "multiselect" || field.type === "role" || field.type === "petlist" ? "div" : "label";
+    field.type === "multiselect" ||
+    field.type === "role" ||
+    field.type === "petlist" ||
+    field.type === "sectionlist"
+      ? "div"
+      : "label";
   return (
     <Wrapper className={`block ${disabled ? "opacity-60" : ""}`}>
       <span className="block text-sm font-medium">
@@ -1208,6 +1214,13 @@ function InputField({
         />
       ) : field.type === "petlist" ? (
         <PetListField
+          groupId={groupId}
+          value={String(value ?? "")}
+          onChange={(v) => onChange(v)}
+          disabled={disabled}
+        />
+      ) : field.type === "sectionlist" ? (
+        <ClanLogSectionPicker
           groupId={groupId}
           value={String(value ?? "")}
           onChange={(v) => onChange(v)}

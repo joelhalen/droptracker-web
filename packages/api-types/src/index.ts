@@ -9560,6 +9560,20 @@ export const ClanLogSectionSchema = z.object({
 });
 export type ClanLogSection = z.infer<typeof ClanLogSectionSchema>;
 
+/** GET /clan-log/sections: every section a clan can have on its board. */
+export const ClanLogSectionOptionSchema = z.object({
+  slug: z.string(),
+  label: z.string(),
+  category: z.string(),
+  total: z.number().int(),
+  /** Off until a clan turns it on. */
+  optional: z.boolean(),
+});
+export type ClanLogSectionOption = z.infer<typeof ClanLogSectionOptionSchema>;
+export const ClanLogSectionOptionsSchema = z.object({
+  sections: z.array(ClanLogSectionOptionSchema),
+});
+
 export const ClanLogSchema = z.object({
   schema_version: z.number().int(),
   catalog_version: z.string().optional(),

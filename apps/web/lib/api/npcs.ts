@@ -20,6 +20,8 @@ import {
   type ClanLog,
   ClanLogSchema,
   ClanLogPeriodsSchema,
+  type ClanLogSectionOption,
+  ClanLogSectionOptionsSchema,
 } from "@droptracker/api-types";
 import {
   mockResolve,
@@ -108,6 +110,22 @@ export const npcsApi = {
         ),
       () => null,
     ).catch(() => null);
+  },
+
+
+  /** Every section a Clan Log can show, for the settings picker. */
+  async clanLogSections(): Promise<ClanLogSectionOption[]> {
+    return withFallback(
+      async () =>
+        ClanLogSectionOptionsSchema.parse(await apiGet("/clan-log/sections", { revalidate: 300 }))
+          .sections,
+      () => [
+        { slug: "raids_chambers_of_xeric", label: "Chambers of Xeric", category: "raids", total: 15, optional: false },
+        { slug: "clues_elite", label: "Elite", category: "clues", total: 59, optional: false },
+        { slug: "clues_easy", label: "Easy", category: "clues", total: 131, optional: true },
+        { slug: "minigames_castle_wars", label: "Castle Wars", category: "minigames", total: 39, optional: true },
+      ],
+    );
   },
 
 

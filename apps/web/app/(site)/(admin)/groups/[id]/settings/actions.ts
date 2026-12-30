@@ -342,6 +342,16 @@ export async function fetchGroupPetCatalog(groupId: number) {
   return api.eventPetCategories();
 }
 
+/** Server Action: every Clan Log section, for the "sectionlist" picker. */
+export async function fetchClanLogSections(groupId: number) {
+  const user = await getUser();
+  if (!user || !hasGroupPermission(user, groupId, "settings.edit")) {
+    const t = await getT();
+    throw new Error(t("Forbidden: you do not administer this group."));
+  }
+  return api.clanLogSections();
+}
+
 /** Server Action: make this clan the one whose accounts set Discord nicknames
  * on its server (a server shared by two clans). */
 export async function setGuildTrackerNamesClan(groupId: number) {

@@ -403,6 +403,7 @@ export const WIDE_TYPES: ReadonlySet<ConfigField["type"]> = new Set([
   "multiselect",
   "messagelist",
   "petlist",
+  "sectionlist",
 ]);
 
 /**

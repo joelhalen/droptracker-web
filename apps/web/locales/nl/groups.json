@@ -3101,5 +3101,16 @@
   "Edited a website page": "Websitepagina bewerkt",
   "Deleted a website page": "Websitepagina verwijderd",
   "Published a website page": "Websitepagina gepubliceerd",
-  "Unpublished a website page": "Websitepagina offline gehaald"
+  "Unpublished a website page": "Websitepagina offline gehaald",
+  "Clan Log sections": "Clan Log-onderdelen",
+  "Choose which collection log pages count towards your Clan Log. Bosses, raids and rare clue rewards are on by default; easier clues, minigames, skilling and other pages can be added.": "Kies welke collection log-pagina's meetellen voor je Clan Log. Bosses, raids en zeldzame clue-beloningen staan standaard aan; makkelijkere clues, minigames, skilling en andere pagina's kun je toevoegen.",
+  "Minigames": "Minigames",
+  "Skilling and other": "Skilling en overig",
+  "The section list didn't load. Refresh the page to try again.": "De lijst met onderdelen is niet geladen. Vernieuw de pagina om het opnieuw te proberen.",
+  "{sections} of {total} sections on, {slots} slots": "{sections} van {total} onderdelen aan, {slots} slots",
+  "Back to the default sections": "Terug naar de standaardonderdelen",
+  "{on} of {total} on": "{on} van {total} aan",
+  "Turn all on": "Alles aan",
+  "Turn all off": "Alles uit",
+  "Sections you add can take up to an hour to fill in with your clan's past drops.": "Het kan tot een uur duren voordat toegevoegde onderdelen zijn gevuld met de eerdere drops van je clan."
 }
