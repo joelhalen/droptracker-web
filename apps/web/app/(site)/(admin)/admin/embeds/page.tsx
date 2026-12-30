@@ -87,8 +87,8 @@ export default async function AdminDefaultEmbedsPage({
       <p className={`text-osrs-parchment-dark/70 text-sm ${componentsTab ? "mb-6" : "mb-3"}`}>
         {componentsTab ? (
           <>
-            The blocks a group starts from when it switches a notification type to components on its
-            own Message style tab. Starting layouts are never sent themselves, and changing one
+            The blocks a group starts from when it switches a notification type to components on its own
+            Embeds page. Starting layouts are never sent themselves, and changing one
             leaves every layout a group has already saved as it is.
           </>
         ) : eventsTab ? (

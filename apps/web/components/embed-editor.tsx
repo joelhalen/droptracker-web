@@ -13,8 +13,13 @@
  *    "Custom" is then the stored default and "default" the embed built in
  *    code behind it — which only quest, death, diary, slayer and the two PvP
  *    types have, so only those can be reverted.
+ *
+ * A group normally sees it inside notification-editor.tsx (`embedded`), which
+ * owns the type picker and the choice between this editor and the components
+ * one. Edits are kept per type, so looking at another type, or at the other
+ * format, never drops them.
  */
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import {
   EMBED_CONTENT_MAX,
   EMBED_CONTENT_TYPES,
@@ -52,6 +57,8 @@ import {
   type PreviewLineMarkup,
 } from "@/lib/embeds";
 import { getErrorMessage } from "@/lib/errors";
+import { useUnsavedChanges } from "@/lib/use-unsaved-changes";
+import { DeliveryStatus } from "@/components/message-style";
 import { DEATH_EMBED_PLACEHOLDERS } from "@/lib/death-placeholders";
 import { defaultReach, type DefaultUsage } from "@/lib/notification-defaults";
 import { resolveFooter } from "@/lib/notification-footers";
@@ -350,7 +357,7 @@ const TYPE_HELP: Record<EmbedType, string> = {
 /* Draft state                                                          */
 /* ------------------------------------------------------------------ */
 type DraftField = { name: string; value: string; inline: boolean };
-type Draft = {
+export type EmbedDraft = {
   title: string;
   url: string;
   description: string;
@@ -365,7 +372,9 @@ type Draft = {
   contentDefault: boolean;
 };
 
-const EMPTY_DRAFT: Draft = {
+type Draft = EmbedDraft;
+
+export const EMPTY_DRAFT: Draft = {
   title: "",
   url: "",
   description: "",
@@ -625,7 +634,7 @@ export function PreviewText({
  * (suggestion #292), so a leader sees the real thing without waiting for a
  * pet or a log slot. Unsaved edits are not what gets sent, so they block it.
  */
-function SendTestButton({
+export function SendTestButton({
   groupId,
   embedType,
   dirty,
@@ -682,7 +691,7 @@ export function HiddenOnError({ src, className }: { src: string; className?: str
   return <img src={src} alt="" className={className} onError={() => setFailed(true)} />;
 }
 
-function DiscordPreview({
+export function DiscordPreview({
   draft,
   docs,
   useSamples,
@@ -809,12 +818,31 @@ function ScreenshotPlaceholder() {
 /* ------------------------------------------------------------------ */
 /* Editor                                                               */
 /* ------------------------------------------------------------------ */
+/** How the notification editor drives this one: it picks the type and knows
+ * which format members get. */
+export type EmbeddedEmbedEditor = {
+  type: EmbedType;
+  /** Members receive this embed (not a components layout) for `type`. */
+  live: boolean;
+  /** Sending the embed needs a design of the group's own, even an unedited
+   * one (a duplicate pet would otherwise follow the Pets layout). */
+  needsOwnDesign: boolean;
+  /** What members receive instead, when `live` is false. */
+  liveNote: string;
+  /** Stop sending the components layout for `type`. Resolves to an error text. */
+  switchToEmbed: (type: EmbedType) => Promise<string | null>;
+  onDirtyChange: (types: string[]) => void;
+  onCustomChange: (type: EmbedType, hasCustom: boolean) => void;
+  onPlainTextChange: (choice: PlainTextChoice) => void;
+};
+
 export function EmbedEditor({
   scope,
   initial,
   footers,
   plainText: initialPlainText = null,
   liveLayoutTypes = [],
+  embedded,
 }: {
   scope: EmbedEditorScope;
   initial: GroupEmbedsResponse;
@@ -824,6 +852,7 @@ export function EmbedEditor({
   plainText?: PlainTextChoice | null;
   /** Types with a live Message style (components) layout, which is sent instead. */
   liveLayoutTypes?: readonly string[];
+  embedded?: EmbeddedEmbedEditor;
 }) {
   const t = useT();
   const staff = scope.kind === "defaults";
@@ -835,7 +864,8 @@ export function EmbedEditor({
     return map;
   }, [initial]);
 
-  const [selected, setSelected] = useState<EmbedType>("drop");
+  const [ownSelected, setOwnSelected] = useState<EmbedType>("drop");
+  const selected = embedded?.type ?? ownSelected;
   const [customByType, setCustomByType] = useState<Partial<Record<EmbedType, GroupEmbed | null>>>(
     () => Object.fromEntries(initial.embeds.map((e) => [e.embed_type, e.custom])),
   );
@@ -845,13 +875,17 @@ export function EmbedEditor({
     const e = byType.get(type);
     return isPlain(type) ? (e?.plain_default_content ?? e?.default_content) : e?.default_content;
   };
-  const [draft, setDraft] = useState<Draft>(() => {
-    const e = byType.get("drop");
-    return draftFrom(e?.custom, e?.default, defaultContentFor("drop"));
-  });
-  const [dirty, setDirty] = useState(false);
+  // Unsaved edits, per type. A type without an entry shows what is stored.
+  const [drafts, setDrafts] = useState<Partial<Record<EmbedType, Draft>>>({});
   const [useSamples, setUseSamples] = useState(true);
-  const [message, setMessage] = useState<{ tone: "success" | "error"; text: string } | null>(null);
+  const [notice, setNotice] = useState<{
+    type: EmbedType;
+    tone: "success" | "error";
+    text: string;
+  } | null>(null);
+  const message = notice?.type === selected ? notice : null;
+  const setMessage = (m: { tone: "success" | "error"; text: string }) =>
+    setNotice({ type: selected, ...m });
   const [pending, startTransition] = useTransition();
 
   const entry = byType.get(selected);
@@ -862,6 +896,41 @@ export function EmbedEditor({
   const docs = PLACEHOLDERS[selected];
   const hasContent = EMBED_CONTENT_TYPES.includes(selected);
   const defaultContent = defaultContentFor(selected) ?? "";
+  const baseDraft = (): Draft =>
+    // customByType holds every type (null once reset), so it alone says
+    // whether a template is still stored; `entry.custom` is the page-load copy.
+    draftFrom(
+      selected in customByType ? customByType[selected] : entry?.custom,
+      entry?.default,
+      defaultContent,
+    );
+  const edited = drafts[selected];
+  const dirty = edited !== undefined;
+  // Text left on the default follows it, also when text-only changes which
+  // default applies.
+  const draft: Draft = edited
+    ? edited.contentDefault
+      ? { ...edited, content: defaultContent }
+      : edited
+    : baseDraft();
+  /** Drop the saved edits, unless more was typed while they were being saved. */
+  const clearDraft = (type: EmbedType, saved: Draft | undefined) =>
+    setDrafts((all) => {
+      if (all[type] !== saved) return all;
+      const next = { ...all };
+      delete next[type];
+      return next;
+    });
+  const dirtyKey = Object.keys(drafts).join(",");
+  const onDirtyChange = embedded?.onDirtyChange;
+  useEffect(() => {
+    onDirtyChange?.(dirtyKey ? dirtyKey.split(",") : []);
+  }, [dirtyKey, onDirtyChange]);
+  useUnsavedChanges(!embedded && dirtyKey !== "");
+  const storeCustom = (type: EmbedType, saved: GroupEmbed | null) => {
+    setCustomByType((m) => ({ ...m, [type]: saved }));
+    embedded?.onCustomChange(type, saved !== null);
+  };
   const plainSelected = isPlain(selected);
   const previewFooter = staff
     ? (footers?.default_footer ?? resolveFooter(null, selected))
@@ -886,31 +955,35 @@ export function EmbedEditor({
   }
 
   const selectType = (type: EmbedType) => {
-    if (dirty && !window.confirm(t("Discard unsaved changes to this embed?"))) return;
-    setSelected(type);
-    const e = byType.get(type);
-    // customByType holds every type (null once reset), so it alone says
-    // whether a template is still stored — `e.custom` is the page-load copy.
-    const stored = type in customByType ? customByType[type] : e?.custom;
-    setDraft(draftFrom(stored, e?.default, defaultContentFor(type)));
-    setDirty(false);
-    setMessage(null);
+    setOwnSelected(type);
+    setNotice(null);
   };
 
-  const update = (patch: Partial<Draft>) => {
-    setDraft((d) => ({ ...d, ...patch }));
-    setDirty(true);
-  };
+  const edit = (mutate: (d: Draft) => Draft) =>
+    setDrafts((all) => ({ ...all, [selected]: mutate(all[selected] ?? draft) }));
 
-  const updateField = (i: number, patch: Partial<DraftField>) => {
-    setDraft((d) => ({
+  const update = (patch: Partial<Draft>) => edit((d) => ({ ...d, ...patch }));
+
+  const updateField = (i: number, patch: Partial<DraftField>) =>
+    edit((d) => ({
       ...d,
       fields: d.fields.map((f, j) => (j === i ? { ...f, ...patch } : f)),
     }));
-    setDirty(true);
-  };
 
-  const save = () => {
+  /** `send` also makes the embed what members receive; edits are saved first,
+   * so what goes out is what is on screen. */
+  const save = (send = false) => {
+    if (send && !dirty && !embedded?.needsOwnDesign) {
+      startTransition(async () => {
+        const error = await embedded?.switchToEmbed(selected);
+        setMessage(
+          error
+            ? { tone: "error", text: error }
+            : { tone: "success", text: t("Members now receive the embed. Your components layout is kept.") },
+        );
+      });
+      return;
+    }
     // toInput drops half-filled fields, so only complete ones count here.
     const saysSomething =
       draft.title.trim() ||
@@ -949,14 +1022,26 @@ export function EmbedEditor({
           setMessage({ tone: "error", text: res.error });
           return;
         }
-        setCustomByType((m) => ({ ...m, [selected]: res.data }));
-        setDraft(draftFrom(res.data, entry?.default, defaultContentFor(selected)));
-        setDirty(false);
+        storeCustom(selected, res.data);
+        clearDraft(selected, edited);
+        if (send) {
+          const error = await embedded?.switchToEmbed(selected);
+          setMessage(
+            error
+              ? { tone: "error", text: error }
+              : { tone: "success", text: t("Members now receive the embed. Your components layout is kept.") },
+          );
+          return;
+        }
+        // Saving a duplicate-pet embed is itself what makes it the one sent.
+        const live = !embedded || embedded.live || embedded.needsOwnDesign;
         setMessage({
           tone: "success",
           text: staff
             ? "Default saved — groups without their own template get it from the next notification."
-            : t("Embed saved — new notifications will use it."),
+            : live
+              ? t("Embed saved — new notifications will use it.")
+              : t("Embed saved. Members still receive the components layout."),
         });
       } catch (err) {
         setMessage({ tone: "error", text: getErrorMessage(err) });
@@ -979,9 +1064,8 @@ export function EmbedEditor({
           setMessage({ tone: "error", text: res.error });
           return;
         }
-        setCustomByType((m) => ({ ...m, [selected]: null }));
-        setDraft(draftFrom(null, entry?.default, defaultContentFor(selected)));
-        setDirty(false);
+        storeCustom(selected, null);
+        clearDraft(selected, edited);
         setMessage({
           tone: "success",
           text: staff
@@ -1006,7 +1090,6 @@ export function EmbedEditor({
 
   const setTextOnly = (on: boolean) => {
     if (scope.kind !== "group") return;
-    if (dirty && !window.confirm(t("Discard unsaved changes to this embed?"))) return;
     startTransition(async () => {
       try {
         const res = await setEmbedTypeTextOnlyAction(scope.groupId, selected, on);
@@ -1016,17 +1099,12 @@ export function EmbedEditor({
         }
         const next: PlainTextChoice = { all: plainText?.all ?? false, options: res.data };
         setPlainText(next);
-        // The default message text differs between the two modes.
-        const e = byType.get(selected);
-        const stored = selected in customByType ? customByType[selected] : e?.custom;
-        const nextDefault = isPlainTextEmbedType(selected, next)
-          ? (e?.plain_default_content ?? e?.default_content)
-          : e?.default_content;
-        setDraft(draftFrom(stored, e?.default, nextDefault));
-        setDirty(false);
+        embedded?.onPlainTextChange(next);
         setMessage({
           tone: "success",
-          text: on
+          text: embedded && !embedded.live
+            ? t("Saved. Members still receive the components layout.")
+            : on
             ? t("Text only: new notifications are sent as the message text and the screenshot, with no embed.")
             : t("Embed on: new notifications are sent with the embed again."),
         });
@@ -1036,7 +1114,7 @@ export function EmbedEditor({
     });
   };
 
-  if (scope.kind === "group" && plainText?.all) {
+  if (!embedded && scope.kind === "group" && plainText?.all) {
     return (
       <PlainTextMessages
         groupId={scope.groupId}
@@ -1050,6 +1128,7 @@ export function EmbedEditor({
   return (
     <div className="space-y-4">
       {/* Type selector */}
+      {!embedded && (
       <div className="flex flex-wrap gap-1">
         {EMBED_TYPES.map((type) => (
           <button
@@ -1064,15 +1143,45 @@ export function EmbedEditor({
           >
             {t(EMBED_TYPE_LABELS[type])}
             {customByType[type] ? <span className="text-osrs-gold-bright ml-1">•</span> : null}
+            {drafts[type] ? (
+              <span className="text-osrs-parchment-dark/60 ml-1 text-[10px] uppercase">{t("unsaved")}</span>
+            ) : null}
             {isPlain(type) ? (
               <span className="text-osrs-parchment-dark/60 ml-1 text-[10px] uppercase">{t("text only")}</span>
             ) : null}
           </button>
         ))}
       </div>
+      )}
+
+      {embedded && (
+        <DeliveryStatus
+          live={embedded.live}
+          liveText={
+            plainSelected
+              ? t("Members receive this as text only: the message text and the screenshot.")
+              : t("Members receive this embed. When you save, new notifications use your changes.")
+          }
+          otherText={embedded.liveNote}
+          prepareText={t(
+            "You can edit and save the embed here first. Members won't see it until you send it.",
+          )}
+          sendLabel={
+            dirty
+              ? plainSelected
+                ? t("Save and send as text only")
+                : t("Save and send as embed")
+              : plainSelected
+                ? t("Send as text only")
+                : t("Send as embed")
+          }
+          disabled={pending}
+          onSend={() => save(true)}
+        />
+      )}
 
       <p className="text-osrs-parchment-dark/60 text-xs">
-        {t(TYPE_HELP[selected])} {status}
+        {t(TYPE_HELP[selected])} {!embedded || hasCustom ? status : t("This is the default embed; saving makes it your own.")}
       </p>
       {staff && (
         <p className="text-osrs-parchment-dark/50 text-xs">
@@ -1089,24 +1198,36 @@ export function EmbedEditor({
             <input
               type="checkbox"
               checked={plainSelected}
-              disabled={pending}
+              disabled={pending || Boolean(plainText?.all)}
               onChange={(e) => setTextOnly(e.target.checked)}
               className="accent-osrs-gold"
             />
             {t("Text only, no embed")}
           </label>
           <p className="text-osrs-parchment-dark/60 text-xs">
-            {plainSelected
+            {plainText?.all
+              ? rich(
+                  t,
+                  "Every type is text only for your group. Change that under <a>Notification style</a>.",
+                  {
+                    a: (c) => (
+                      <a href={`/groups/${scope.groupId}/settings`} className="text-osrs-gold hover:underline">
+                        {c}
+                      </a>
+                    ),
+                  },
+                )
+              : plainSelected
               ? t("Sent as just the message text and the player's screenshot. The embed below isn't used while this is on.")
               : t("Send this type as just the message text and the player's screenshot, without the embed.")}
-            {sharesSwitchWith.length > 0
+            {!plainText?.all && sharesSwitchWith.length > 0
               ? " " +
                 t("Also switches {types}.", {
                   types: sharesSwitchWith.map((type) => t(EMBED_TYPE_LABELS[type])).join(", "),
                 })
               : null}
           </p>
-          {plainSelected && liveLayoutTypes.includes(selected) && (
+          {!embedded && plainSelected && liveLayoutTypes.includes(selected) && (
             <p className="text-osrs-parchment-dark/80 text-xs">
               {rich(
                 t,
@@ -1395,7 +1516,7 @@ export function EmbedEditor({
           </fieldset>
 
           <div className="border-osrs-bronze/25 flex items-center gap-3 border-t pt-4">
-            <Button variant="secondary" type="button" onClick={save} disabled={pending || !dirty}>
+            <Button variant="secondary" type="button" onClick={() => save()} disabled={pending || !dirty}>
               {pending
                 ? t("Saving…")
                 : staff
@@ -1450,7 +1571,7 @@ export function EmbedEditor({
                 })}
               </p>
             )}
-            {scope.kind === "group" && TESTABLE_EMBED_TYPES.includes(selected) && (
+            {scope.kind === "group" && TESTABLE_EMBED_TYPES.includes(selected) && (!embedded || embedded.live) && (
               <SendTestButton key={selected} groupId={scope.groupId} embedType={selected} dirty={dirty} />
             )}
           </Card>

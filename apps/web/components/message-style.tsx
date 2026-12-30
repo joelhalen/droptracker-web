@@ -6,16 +6,20 @@
  * Group leaders are not Discord developers: "embed" and "components" mean
  * nothing to most of them, and the choice is invisible until members see the
  * result. So the explainer shows the same notification drawn both ways rather
- * than describing them, and the per-type control is a labelled choice between
- * two named styles instead of a "go live" button whose effect you have to
- * already understand.
+ * than describing them.
+ *
+ * The per-type control keeps two questions apart. `FormatTabs` picks the
+ * format being edited, and with it the editor on screen; `DeliveryStatus` says
+ * which one members receive and holds the button that changes it. So either
+ * format can be prepared while members still get the other.
  *
  * The illustration is static and deliberately not driven by the group's own
  * layout: it answers "what are these two things", which has to be answerable
  * before you have authored anything.
  */
 import { useState } from "react";
-import { Card } from "@/components/ui";
+import { Button, Card } from "@/components/ui";
+import type { MessageFormat } from "@/lib/message-format";
 import { msg } from "@/lib/i18n";
 import { useT } from "@/lib/i18n/areas/groups";
 
@@ -125,9 +129,10 @@ function ComponentsExample() {
 }
 
 const EMBED_POINTS = [
-  msg("The bordered card your notifications use today."),
+  msg("The classic bordered card: a title, a description and fields in columns."),
   msg("One small picture in the corner, screenshot underneath."),
   msg("Nothing to build — edit the template and you're done."),
+  msg("Discord doesn't allow dividers, link buttons or image galleries in an embed."),
 ];
 
 const COMPONENT_POINTS = [
@@ -140,13 +145,12 @@ const COMPONENT_POINTS = [
 ];
 
 /**
- * The "what am I even choosing between" panel. Collapsed by default after the
- * first look would be nice, but a leader lands here once every few months, so
- * it opens expanded and can be folded away.
+ * The "what am I even choosing between" panel. Folded away: the format tabs
+ * under it say the short version, and the editor is what people came for.
  */
 export function MessageStyleExplainer() {
   const t = useT();
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(false);
 
   return (
     <Card padding="p-5" className="space-y-3">
@@ -176,9 +180,6 @@ export function MessageStyleExplainer() {
           <div className="space-y-2">
             <div className="flex items-center gap-2">
               <span className="text-osrs-parchment text-sm font-semibold">{t("Embed")}</span>
-              <span className="border-osrs-bronze/40 text-osrs-parchment-dark/70 rounded border px-1.5 py-0.5 text-[10px]">
-                {t("What you have now")}
-              </span>
             </div>
             <EmbedExample />
             <ul className="text-osrs-parchment-dark/70 space-y-1 text-xs">
@@ -221,19 +222,23 @@ export function MessageStyleExplainer() {
 }
 
 /* ------------------------------------------------------------------ */
-/* Per-type chooser                                                     */
+/* Per-type format                                                      */
 /* ------------------------------------------------------------------ */
 
-function StyleOption({
+function FormatTab({
   title,
   summary,
-  selected,
+  editing,
+  live,
+  unsaved,
   disabled,
   onSelect,
 }: {
   title: string;
   summary: string;
-  selected: boolean;
+  editing: boolean;
+  live: boolean;
+  unsaved: boolean;
   disabled?: boolean;
   onSelect: () => void;
 }) {
@@ -241,28 +246,27 @@ function StyleOption({
   return (
     <button
       type="button"
-      onClick={selected ? undefined : onSelect}
-      disabled={disabled || selected}
-      aria-pressed={selected}
-      className={`rounded border p-3 text-left transition-colors ${
-        selected
-          ? "border-osrs-gold bg-osrs-gold/10 cursor-default"
+      role="tab"
+      aria-selected={editing}
+      onClick={onSelect}
+      disabled={disabled}
+      className={`rounded-lg border p-3 text-left transition-colors ${
+        editing
+          ? "border-osrs-gold bg-osrs-gold/10"
           : "border-osrs-bronze/35 hover:border-osrs-bronze hover:bg-osrs-bronze/15 disabled:cursor-not-allowed disabled:opacity-50"
       }`}
     >
-      <span className="flex items-center gap-2">
-        <span
-          aria-hidden
-          className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border text-[10px] ${
-            selected ? "border-osrs-gold bg-osrs-gold text-osrs-brown-dark" : "border-osrs-bronze/50"
-          }`}
-        >
-          {selected ? "✓" : ""}
-        </span>
-        <span className="text-osrs-parchment text-sm font-medium">{title}</span>
-        {selected && (
-          <span className="text-osrs-gold-bright ml-auto text-[10px] tracking-wide uppercase">
-            {t("In use")}
+      <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span className="text-osrs-parchment text-base font-semibold">{title}</span>
+        {editing && (
+          <span className="text-osrs-gold-bright text-[11px] font-medium">{t("Editing")}</span>
+        )}
+        {unsaved && (
+          <span className="text-osrs-parchment-dark/70 text-[11px]">{t("Unsaved changes")}</span>
+        )}
+        {live && (
+          <span className="border-osrs-green/50 bg-osrs-green/10 text-osrs-green ml-auto rounded border px-1.5 py-0.5 text-[11px] font-medium">
+            {t("Members get this")}
           </span>
         )}
       </span>
@@ -271,54 +275,96 @@ function StyleOption({
   );
 }
 
-/**
- * The per-notification-type switch. `onChoose` performs the write (it is the
- * same PUT that saves the layout, with `active` flipped), so this component
- * stays presentational and the editor keeps owning persistence.
- */
-export function MessageStyleChooser({
+/** Picks which format of one notification type is on screen. Changes nothing
+ * for members. */
+export function FormatTabs({
   typeLabel,
-  isComponents,
-  disabled = false,
-  canUseComponents,
-  onChoose,
+  editing,
+  live,
+  unsaved,
+  componentsAvailable,
+  onEdit,
 }: {
   typeLabel: string;
-  isComponents: boolean;
-  disabled?: boolean;
-  /** False when the layout has no blocks yet — nothing to switch to. */
-  canUseComponents: boolean;
-  onChoose: (components: boolean) => void;
+  editing: MessageFormat;
+  live: MessageFormat;
+  unsaved: Record<MessageFormat, boolean>;
+  /** False for the lootboard, which Discord only gets as an embed. */
+  componentsAvailable: boolean;
+  onEdit: (format: MessageFormat) => void;
 }) {
   const t = useT();
   return (
-    <div className="border-osrs-bronze/25 space-y-2 border-t pt-4">
-      <div className="text-osrs-parchment text-sm font-medium">
-        {t("How {type} notifications are sent", { type: typeLabel.toLowerCase() })}
+    <div
+      role="tablist"
+      aria-label={t("Message format for {type}", { type: typeLabel })}
+      className="grid gap-2 sm:grid-cols-2"
+    >
+      <FormatTab
+        title={t("Embed")}
+        summary={t("Title, description, fields and one large image.")}
+        editing={editing === "embed"}
+        live={live === "embed"}
+        unsaved={unsaved.embed}
+        onSelect={() => onEdit("embed")}
+      />
+      <FormatTab
+        title={t("Components")}
+        summary={
+          componentsAvailable
+            ? t("Blocks you arrange yourself: text, dividers, images and link buttons.")
+            : t("Not available for this message. It is always sent as an embed.")
+        }
+        editing={editing === "components"}
+        live={live === "components"}
+        unsaved={unsaved.components}
+        disabled={!componentsAvailable}
+        onSelect={() => onEdit("components")}
+      />
+    </div>
+  );
+}
+
+/**
+ * What members receive, seen from the format being edited, with the button
+ * that makes this format the one that is sent.
+ */
+export function DeliveryStatus({
+  live,
+  liveText,
+  otherText,
+  prepareText,
+  sendLabel,
+  disabled = false,
+  onSend,
+}: {
+  live: boolean;
+  liveText: string;
+  /** What members receive instead. */
+  otherText: string;
+  prepareText?: string;
+  sendLabel: string;
+  disabled?: boolean;
+  onSend: () => void;
+}) {
+  return (
+    <div
+      role="status"
+      className={`flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3 ${
+        live ? "border-osrs-green/40 bg-osrs-green/5" : "border-osrs-gold/50 bg-osrs-gold/5"
+      }`}
+    >
+      <div className="min-w-0 flex-1 basis-64">
+        <p className="text-osrs-parchment text-sm font-medium">{live ? liveText : otherText}</p>
+        {!live && prepareText && (
+          <p className="text-osrs-parchment-dark/70 mt-0.5 text-xs">{prepareText}</p>
+        )}
       </div>
-      <div className="grid gap-2 sm:grid-cols-2">
-        <StyleOption
-          title={t("Embed")}
-          summary={t("The bordered card, using your embed template.")}
-          selected={!isComponents}
-          disabled={disabled}
-          onSelect={() => onChoose(false)}
-        />
-        <StyleOption
-          title={t("Components")}
-          summary={t("The blocks you build below.")}
-          selected={isComponents}
-          disabled={disabled || !canUseComponents}
-          onSelect={() => onChoose(true)}
-        />
-      </div>
-      <p className="text-osrs-parchment-dark/50 text-xs">
-        {isComponents
-          ? t("Members are seeing the blocks below. Saving edits updates what they get straight away.")
-          : t(
-              "Members are seeing the embed. Edit and preview the blocks below as long as you like — nothing changes for them until you switch.",
-            )}
-      </p>
+      {!live && (
+        <Button type="button" onClick={onSend} disabled={disabled}>
+          {sendLabel}
+        </Button>
+      )}
     </div>
   );
 }

@@ -10,7 +10,12 @@
  * states: on the embed (no layout), authored but not live, and live. Only the
  * third changes what members receive, and it is deliberately a separate switch
  * from saving — an author can build and preview for as long as they like
- * without anyone seeing it.
+ * without anyone seeing it. A group sees this editor inside
+ * notification-editor.tsx (`embedded`), which owns the type picker, the stored
+ * layouts and the choice between this and the embed editor.
+ *
+ * Edits are kept per type, so looking at another type or at the embed never
+ * drops them.
  *
  * Staff reuse it over the site-wide starting layouts (scope `defaults`,
  * /admin/embeds): what a group's blocks start as before it has saved any. Those
@@ -22,7 +27,7 @@
  * to the embed. Without that, the preview promises screenshots and character
  * models that most notifications do not carry.
  */
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import type {
   NotificationLayout,
   NotificationLayoutBlock,
@@ -31,6 +36,7 @@ import type {
   NotificationLayoutMeta,
   NotificationLayoutTypeMeta,
 } from "@droptracker/api-types";
+import { TESTABLE_EMBED_TYPES } from "@droptracker/api-types";
 import {
   resetGroupNotificationLayoutAction,
   saveGroupNotificationLayoutAction,
@@ -44,7 +50,10 @@ import { DiscordMessageFrame, HiddenOnError, PreviewLines } from "@/components/c
 import { renderNotificationPreview, sampleMap } from "@/lib/components-v2";
 import { startingPointReach, type StartingPointUsage } from "@/lib/notification-defaults";
 import { Alert, Card, fieldInputClass } from "@/components/ui";
-import { MessageStyleChooser } from "@/components/message-style";
+import { DeliveryStatus } from "@/components/message-style";
+import { SendTestButton } from "@/components/embed-editor";
+import { isEmbedType } from "@/lib/message-format";
+import { useUnsavedChanges } from "@/lib/use-unsaved-changes";
 import { msg, rich } from "@/lib/i18n";
 import { useT } from "@/lib/i18n/areas/groups";
 
@@ -472,14 +481,27 @@ function BlockForm({
 /* ------------------------------------------------------------------ */
 /* Editor                                                               */
 /* ------------------------------------------------------------------ */
+/** How the notification editor drives this one: it picks the type, holds the
+ * stored layouts and knows which format members get. */
+export type EmbeddedLayoutEditor = {
+  type: string;
+  entries: Map<string, NotificationLayoutEntry>;
+  onEntryChange: (type: string, patch: Partial<NotificationLayoutEntry>) => void;
+  /** What members receive instead, while this layout is not live. */
+  liveNote: string;
+  onDirtyChange: (types: string[]) => void;
+};
+
 export function NotificationLayoutEditor({
   scope,
   entries: initialEntries,
   meta,
+  embedded,
 }: {
   scope: NotificationLayoutScope;
   entries: NotificationLayoutEntry[];
   meta: NotificationLayoutMeta;
+  embedded?: EmbeddedLayoutEditor;
 }) {
   const t = useT();
   const staff = scope.kind === "defaults";
@@ -497,38 +519,68 @@ export function NotificationLayoutEditor({
     return out;
   }, [orderedTypes]);
 
-  const [entries, setEntries] = useState<Map<string, NotificationLayoutEntry>>(
+  const [ownEntries, setOwnEntries] = useState<Map<string, NotificationLayoutEntry>>(
     () => new Map(initialEntries.map((e) => [e.notification_type, e])),
   );
-  const [selected, setSelected] = useState<string>(orderedTypes[0]?.key ?? "pb");
-  const [draft, setDraft] = useState<Draft>(() => {
-    const e = initialEntries.find((x) => x.notification_type === (orderedTypes[0]?.key ?? ""));
-    return draftFrom(e?.custom ?? e?.default ?? null);
-  });
-  const [dirty, setDirty] = useState(false);
+  const entries = embedded?.entries ?? ownEntries;
+  const patchEntry = (type: string, patch: Partial<NotificationLayoutEntry>) => {
+    if (embedded) {
+      embedded.onEntryChange(type, patch);
+      return;
+    }
+    setOwnEntries((m) => {
+      const cur = m.get(type);
+      return cur ? new Map(m).set(type, { ...cur, ...patch }) : m;
+    });
+  };
+  const [ownSelected, setOwnSelected] = useState<string>(orderedTypes[0]?.key ?? "pb");
+  const selected = embedded?.type ?? ownSelected;
+  // Unsaved edits, per type. A type without an entry shows what is stored.
+  const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [mode, setMode] = useState<PreviewMode>("sample");
-  const [message, setMessage] = useState<{ tone: "success" | "error"; text: string } | null>(null);
+  const [notice, setNotice] = useState<{
+    type: string;
+    tone: "success" | "error";
+    text: string;
+  } | null>(null);
+  const message = notice?.type === selected ? notice : null;
+  const setMessage = (m: { tone: "success" | "error"; text: string }) =>
+    setNotice({ type: selected, ...m });
   const [pending, startTransition] = useTransition();
 
   const entry = entries.get(selected);
+  const edited = drafts[selected];
+  const dirty = edited !== undefined;
+  const draft = useMemo(
+    () => edited ?? draftFrom(entry?.custom ?? entry?.default ?? null),
+    [edited, entry],
+  );
+  /** Drop the saved edits, unless more was typed while they were being saved. */
+  const clearDraft = (type: string, saved: Draft | undefined) =>
+    setDrafts((all) => {
+      if (all[type] !== saved) return all;
+      const next = { ...all };
+      delete next[type];
+      return next;
+    });
+  const dirtyKey = Object.keys(drafts).join(",");
+  const onDirtyChange = embedded?.onDirtyChange;
+  useEffect(() => {
+    onDirtyChange?.(dirtyKey ? dirtyKey.split(",") : []);
+  }, [dirtyKey, onDirtyChange]);
+  useUnsavedChanges(!embedded && dirtyKey !== "");
   const hasSaved = Boolean(entry?.custom);
   const isLive = Boolean(entry?.active);
   const typeMeta = orderedTypes.find((type) => type.key === selected);
   const maxBlocks = meta.limits.max_blocks ?? 30;
 
   const selectType = (key: string) => {
-    if (dirty && !window.confirm(t("Discard unsaved changes to this layout?"))) return;
-    setSelected(key);
-    const e = entries.get(key);
-    setDraft(draftFrom(e?.custom ?? e?.default ?? null));
-    setDirty(false);
-    setMessage(null);
+    setOwnSelected(key);
+    setNotice(null);
   };
 
-  const update = (mutate: (d: Draft) => Draft) => {
-    setDraft(mutate);
-    setDirty(true);
-  };
+  const update = (mutate: (d: Draft) => Draft) =>
+    setDrafts((all) => ({ ...all, [selected]: mutate(all[selected] ?? draft) }));
 
   const updateBlock = (i: number, patch: Partial<BlockDraft>) =>
     update((d) => ({ ...d, blocks: d.blocks.map((b, j) => (j === i ? { ...b, ...patch } : b)) }));
@@ -568,14 +620,8 @@ export function NotificationLayoutEditor({
           setMessage({ tone: "error", text: res.error });
           return;
         }
-        setEntries((m) => {
-          const next = new Map(m);
-          const cur = next.get(selected);
-          if (cur) next.set(selected, { ...cur, custom: res.data.layout, active: res.data.active });
-          return next;
-        });
-        setDraft(draftFrom(res.data.layout));
-        setDirty(false);
+        patchEntry(selected, { custom: res.data.layout, active: res.data.active });
+        clearDraft(selected, edited);
         setMessage({ tone: "success", text: successText });
       } catch (err) {
         setMessage({ tone: "error", text: getErrorMessage(err) });
@@ -597,16 +643,14 @@ export function NotificationLayoutEditor({
     if (
       !window.confirm(
         t(
-          "Send every {type} notification as components from now on? Every member of your group will see the blocks below instead of the embed. You can switch back at any time.",
+          "Send every {type} notification as components from now on? Members will see this layout instead of the embed. You can switch back at any time.",
           { type: typeMeta?.label.toLowerCase() ?? selected },
         ),
       )
     )
       return;
-    persist(true, t("Switched over — this type now sends as components."));
+    persist(true, t("Members now receive this layout. Your embed is kept."));
   };
-
-  const goDraft = () => persist(false, t("Switched back to the embed. Your layout is kept."));
 
   const revert = () => {
     const prompt = staff
@@ -623,14 +667,8 @@ export function NotificationLayoutEditor({
           setMessage({ tone: "error", text: res.error });
           return;
         }
-        setEntries((m) => {
-          const next = new Map(m);
-          const cur = next.get(selected);
-          if (cur) next.set(selected, { ...cur, custom: null, active: false });
-          return next;
-        });
-        setDraft(draftFrom(entry?.default ?? null));
-        setDirty(false);
+        patchEntry(selected, { custom: null, active: false });
+        clearDraft(selected, edited);
         setMessage({
           tone: "success",
           text: staff
@@ -652,6 +690,7 @@ export function NotificationLayoutEditor({
   return (
     <div className="space-y-4">
       {/* Type selector, grouped */}
+      {!embedded && (
       <div className="space-y-2">
         {groups.map(({ group, types }) => (
           <div key={group} className="flex flex-wrap items-center gap-1">
@@ -672,22 +711,14 @@ export function NotificationLayoutEditor({
                   }`}
                 >
                   {type.label}
-                  {staff ? (
-                    e?.custom ? (
-                      <span className="text-osrs-gold-bright ml-1" title="Starting layout edited">
-                        •
-                      </span>
-                    ) : null
-                  ) : e?.active ? (
-                    <span className="text-osrs-green ml-1" title={t("Sending as components")}>
-                      ●
+                  {e?.custom ? (
+                    <span className="text-osrs-gold-bright ml-1" title="Starting layout edited">
+                      •
                     </span>
-                  ) : e?.custom ? (
-                    <span
-                      className="text-osrs-gold-bright ml-1"
-                      title={t("Sending the embed — an unused layout is saved here")}
-                    >
-                      ○
+                  ) : null}
+                  {drafts[type.key] ? (
+                    <span className="text-osrs-parchment-dark/60 ml-1 text-[10px] uppercase">
+                      unsaved
                     </span>
                   ) : null}
                 </button>
@@ -696,6 +727,23 @@ export function NotificationLayoutEditor({
           </div>
         ))}
       </div>
+      )}
+
+      {embedded && (
+        <DeliveryStatus
+          live={isLive}
+          liveText={t(
+            "Members receive this layout. When you save, new notifications use your changes.",
+          )}
+          otherText={embedded.liveNote}
+          prepareText={t(
+            "You can build and save the layout here first. Members won't see it until you send it.",
+          )}
+          sendLabel={dirty ? t("Save and send as components") : t("Send as components")}
+          disabled={pending || draft.blocks.length === 0}
+          onSend={goLive}
+        />
+      )}
 
       {scope.kind === "defaults" ? (
         <>
@@ -711,23 +759,11 @@ export function NotificationLayoutEditor({
           </p>
         </>
       ) : (
-        <>
-          <p className="text-osrs-parchment-dark/60 text-xs">
-            {typeMeta?.description}{" "}
-            {isLive
-              ? t("Currently sent as components.")
-              : hasSaved
-                ? t("Currently sent as an embed; the layout saved here is not in use.")
-                : t(
-                    "Currently sent as an embed. The blocks below start as a copy of that embed, so you can switch over and adjust from there.",
-                  )}
-          </p>
-          <p className="text-osrs-parchment-dark/50 text-xs">
-            {t(
-              "A green ● marks a type sent as components; a gold ○ marks one with a saved layout that is not in use.",
-            )}
-          </p>
-        </>
+        <p className="text-osrs-parchment-dark/60 text-xs">
+          {typeMeta?.description}{" "}
+          {!hasSaved &&
+            t("The blocks start as a copy of the default embed, so you can adjust from there.")}
+        </p>
       )}
 
       {message && <Alert variant={message.tone}>{message.text}</Alert>}
@@ -802,16 +838,6 @@ export function NotificationLayoutEditor({
             </div>
           </div>
 
-          {!staff && (
-            <MessageStyleChooser
-              typeLabel={typeMeta?.label ?? selected}
-              isComponents={isLive}
-              disabled={pending}
-              canUseComponents={draft.blocks.length > 0}
-              onChoose={(components) => (components ? goLive() : goDraft())}
-            />
-          )}
-
           <div className="border-osrs-bronze/25 space-y-3 border-t pt-4">
             <div className="flex flex-wrap items-center gap-3">
               <button
@@ -820,7 +846,7 @@ export function NotificationLayoutEditor({
                 disabled={pending || !dirty}
                 className="bg-osrs-bronze text-osrs-parchment hover:bg-osrs-gold hover:text-osrs-brown-dark rounded px-4 py-2 text-sm font-medium disabled:opacity-50"
               >
-                {pending ? t("Saving…") : staff ? "Save starting layout" : t("Save")}
+                {pending ? t("Saving…") : staff ? "Save starting layout" : t("Save layout")}
               </button>
               {hasSaved && (
                 <button
@@ -861,6 +887,17 @@ export function NotificationLayoutEditor({
             </div>
             <NotificationPreview draft={draft} typeMeta={typeMeta} mode={mode} />
             <p className="text-osrs-parchment-dark/50 mt-2 text-xs">{modeHint && t(modeHint)}</p>
+            {scope.kind === "group" &&
+              isLive &&
+              isEmbedType(selected) &&
+              TESTABLE_EMBED_TYPES.includes(selected) && (
+                <SendTestButton
+                  key={selected}
+                  groupId={scope.groupId}
+                  embedType={selected}
+                  dirty={dirty}
+                />
+              )}
           </Card>
 
           <Card padding="p-5">

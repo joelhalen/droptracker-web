@@ -8,7 +8,7 @@ import { FeatureGate } from "@/components/feature-gate";
 import { EmbedEditor } from "@/components/embed-editor";
 import { FooterEditor } from "@/components/footer-editor";
 import { EventLayoutEditor } from "@/components/event-layout-editor";
-import { NotificationLayoutEditor } from "@/components/notification-layout-editor";
+import { NotificationEditor } from "@/components/notification-editor";
 import { MessageStyleExplainer } from "@/components/message-style";
 import { rich } from "@/lib/i18n";
 import { getT } from "@/lib/i18n/server";
@@ -40,29 +40,40 @@ export default async function GroupEmbedsPage({
   const eventsTab = tab === "events";
   const componentsTab = tab === "components";
   const footerTab = tab === "footer";
-  const embedsTab = !eventsTab && !componentsTab && !footerTab;
+  // One editor covers embeds and components (NotificationEditor), so an old
+  // ?tab=components link lands on it too. The parameter only still matters for
+  // a group that sends everything as plain text; see `messageListTab`.
+  const notificationsTab = !eventsTab && !footerTab;
 
   const [subscription, tiers, user] = await Promise.all([
     api.groupSubscription(groupId).catch(() => null),
     api.subscriptionTiers().catch(() => []),
     getUser(),
   ]);
-  // The components layouts are fetched on every tab: the response reports the
-  // entitlement gate, which is what decides whether the tab is offered at all.
   const [embeds, eventLayouts, layoutMeta, notificationLayouts, notificationMeta, footers, config] =
     await Promise.all([
-      embedsTab ? api.groupEmbeds(groupId).catch(() => null) : null,
+      notificationsTab ? api.groupEmbeds(groupId).catch(() => null) : null,
       eventsTab ? api.groupEventLayouts(groupId).catch(() => null) : null,
       eventsTab ? api.eventLayoutMeta().catch(() => null) : null,
-      api.groupNotificationLayouts(groupId).catch(() => null),
-      componentsTab ? api.notificationLayoutMeta().catch(() => null) : null,
-      embedsTab || footerTab ? api.notificationFooters(groupId).catch(() => null) : null,
+      notificationsTab ? api.groupNotificationLayouts(groupId).catch(() => null) : null,
+      notificationsTab ? api.notificationLayoutMeta().catch(() => null) : null,
+      notificationsTab || footerTab ? api.notificationFooters(groupId).catch(() => null) : null,
       // Plain-text choices (Notification style): which types send no embed.
-      embedsTab ? api.groupConfig(groupId).catch(() => null) : null,
+      api.groupConfig(groupId).catch(() => null),
     ]);
   const plainText = plainTextChoice(config);
 
-  const componentsEnabled = Boolean(notificationLayouts?.enabled);
+  // With every type on plain text the embeds go unused, so those groups get
+  // one page listing each type's text, and the per-type editor beside it.
+  const messageListTab = notificationsTab && plainText.all && !componentsTab;
+  const formatEditor =
+    notificationsTab &&
+    !messageListTab &&
+    embeds &&
+    notificationLayouts?.enabled &&
+    notificationMeta
+      ? { embeds, layouts: notificationLayouts.layouts, meta: notificationMeta }
+      : null;
 
   const tabClass = (active: boolean) =>
     `rounded px-3 py-1.5 text-sm font-medium transition-colors ${
@@ -74,20 +85,20 @@ export default async function GroupEmbedsPage({
   return (
     <div>
       <div className="border-osrs-bronze/30 mb-4 inline-flex gap-1 rounded-lg border p-1">
-        <Link href={`/groups/${groupId}/embeds`} className={tabClass(embedsTab)}>
-          {t("Embed templates")}
+        <Link href={`/groups/${groupId}/embeds`} className={tabClass(notificationsTab && (!plainText.all || messageListTab))}>
+          {plainText.all ? t("Message text") : t("Notifications")}
         </Link>
-        <Link href={`/groups/${groupId}/embeds?tab=events`} className={tabClass(eventsTab)}>
-          {t("Event messages")}
-        </Link>
-        {componentsEnabled && (
+        {plainText.all && (
           <Link
             href={`/groups/${groupId}/embeds?tab=components`}
-            className={tabClass(componentsTab)}
+            className={tabClass(notificationsTab && !messageListTab)}
           >
             {t("Message style")}
           </Link>
         )}
+        <Link href={`/groups/${groupId}/embeds?tab=events`} className={tabClass(eventsTab)}>
+          {t("Event messages")}
+        </Link>
         <Link href={`/groups/${groupId}/embeds?tab=footer`} className={tabClass(footerTab)}>
           {t("Footer")}
         </Link>
@@ -98,10 +109,10 @@ export default async function GroupEmbedsPage({
           t(
             "Choose the footer under the bot's notification embeds: keep the DropTracker footer, remove it, or write your own. Set it once for everything, or differently for each type of notification.",
           )
-        ) : componentsTab ? (
+        ) : formatEditor ? (
           rich(
             t,
-            "Choose how each notification is sent: as the classic embed, or built out of Discord components you arrange yourself. Every layout here starts as a copy of your embed, so switching a type over changes how it's laid out, not what it says — and the same placeholders like <code/> work in both.",
+            "Design the messages the bot posts for your group's notifications. Each type is sent either as an embed or as components; pick a type, then the format you want to edit. Placeholders like <code/> are filled in when each notification is sent.",
             { code: () => <code className="text-osrs-gold-bright">{"{player_name}"}</code> },
           )
         ) : eventsTab ? (
@@ -111,7 +122,7 @@ export default async function GroupEmbedsPage({
             { code: () => <code className="text-osrs-gold-bright">{"{team_name}"}</code> },
           )
         ) : (
-          plainText.all ? (
+          messageListTab ? (
           rich(
             t,
             "Your notifications are sent as plain text, so there are no embeds to design. Write the message each notification is sent with here; placeholders like <code/> are filled in when each one is sent.",
@@ -150,21 +161,18 @@ export default async function GroupEmbedsPage({
         groupId={groupId}
         isSuperadmin={user?.is_superadmin}
       >
-        {componentsTab ? (
-          notificationLayouts && notificationMeta && componentsEnabled ? (
-            <div className="space-y-4">
-              <MessageStyleExplainer />
-              <NotificationLayoutEditor
-                scope={{ kind: "group", groupId }}
-                entries={notificationLayouts.layouts}
-                meta={notificationMeta}
-              />
-            </div>
-          ) : (
-            <p className="text-osrs-parchment-dark/70 text-sm">
-              {t("Component layouts are unavailable right now — try again shortly.")}
-            </p>
-          )
+        {formatEditor ? (
+          <div className="space-y-4">
+            <MessageStyleExplainer />
+            <NotificationEditor
+              groupId={groupId}
+              embeds={formatEditor.embeds}
+              footers={footers}
+              plainText={plainText}
+              layouts={formatEditor.layouts}
+              meta={formatEditor.meta}
+            />
+          </div>
         ) : eventsTab ? (
           eventLayouts && layoutMeta ? (
             <EventLayoutEditor
