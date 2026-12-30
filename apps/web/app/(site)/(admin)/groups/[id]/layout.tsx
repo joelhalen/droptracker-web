@@ -141,6 +141,7 @@ export default async function GroupAdminLayout({
         },
         { href: `/groups/${groupId}/subscription`, label: t("Subscription") },
         { href: `/groups/${groupId}/diagnostics`, label: t("Diagnostics") },
+        { href: `/groups/${groupId}/audit`, label: t("Audit log") },
         { href: `/groups/${groupId}/api`, label: t("API access") },
       ];
   const permittedPaths = new Set(
@@ -164,7 +165,7 @@ export default async function GroupAdminLayout({
         area(t("Members"), ["members", "applications", "roles", "submissions", "authorized"]),
         area(t("Activities"), ["events", "points/manage", "hall-of-fame", "announcements", "bank"]),
         area(t("Branding"), ["page-builder", "website", "bot"]),
-        area(t("Plan & tools"), ["subscription", "diagnostics", "api"]),
+        area(t("Plan & tools"), ["subscription", "diagnostics", "audit", "api"]),
       ].filter((a) => a.tabs.length > 0)
     : undefined;
   // A tab added above but not placed in an area must not become unreachable.

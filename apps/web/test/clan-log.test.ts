@@ -1,13 +1,17 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { ClanLogSection } from "@droptracker/api-types";
+import type { ClanLogSection, ClanLogSectionOption } from "@droptracker/api-types";
+import { GroupConfigPatchSchema } from "@droptracker/api-types";
 import {
   boardSummary,
   categoryLabel,
   completionTone,
   formatClanLogPeriod,
+  formatSectionChoices,
   groupByCategory,
+  groupSectionOptions,
   missingItems,
+  shownSections,
 } from "../lib/clan-log";
 
 function section(
@@ -121,4 +125,30 @@ test("boardSummary derives the missing count and never goes negative", () => {
     }),
     { total: 326, obtained: 286, pct: 87.7, missing: 40 },
   );
+});
+
+const OPTIONS: ClanLogSectionOption[] = [
+  { slug: "minigames_castle_wars", label: "Castle Wars", category: "minigames", total: 39, optional: true },
+  { slug: "raids_cox", label: "Chambers of Xeric", category: "raids", total: 15, optional: false },
+  { slug: "clues_easy", label: "Easy", category: "clues", total: 131, optional: true },
+  { slug: "clues_elite", label: "Elite", category: "clues", total: 59, optional: false },
+];
+
+test("with nothing chosen only the default sections show, and that stores as empty", () => {
+  const shown = shownSections(OPTIONS, "");
+  assert.deepEqual([...shown].sort(), ["clues_elite", "raids_cox"]);
+  assert.equal(formatSectionChoices(OPTIONS, shown), "");
+});
+
+test("section choices round-trip as differences from the default", () => {
+  const raw = "+clues_easy,-raids_cox";
+  const shown = shownSections(OPTIONS, raw);
+  assert.deepEqual([...shown].sort(), ["clues_easy", "clues_elite"]);
+  assert.equal(formatSectionChoices(OPTIONS, shown), raw);
+  assert.ok(GroupConfigPatchSchema.safeParse({ clan_log_sections: raw }).success);
+  assert.ok(!GroupConfigPatchSchema.safeParse({ clan_log_sections: "clues_easy" }).success);
+});
+
+test("the section picker groups follow the board's category order", () => {
+  assert.deepEqual(groupSectionOptions(OPTIONS).map((g) => g.key), ["raids", "clues", "minigames"]);
 });

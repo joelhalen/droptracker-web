@@ -71,10 +71,23 @@ export const StatusServicesSchema = z.object({
 });
 export type StatusServices = z.infer<typeof StatusServicesSchema>;
 
+/** The core Discord bot's own record of itself (backend services/bot_presence.py). */
+export const BotPresenceSchema = z.object({
+  online: z.boolean(),
+  /** Servers the bot is in; null until it has listed them. */
+  guilds: z.number().int().nullable(),
+  /** Null until an hour has been recorded. */
+  uptime_pct: z.number().min(0).max(100).nullable(),
+  /** Minutes `uptime_pct` covers: 30 days, or less while history builds up. */
+  uptime_window_minutes: z.number().int(),
+});
+
 /** `GET /api/v1/status` — services snapshot + open issues. */
 export const StatusSummarySchema = z.object({
   services: StatusServicesSchema,
   categories: KnownIssueCategorySchema.array(),
+  /** Decoration for the homepage, so a bad or missing value never costs the rest. */
+  bot: BotPresenceSchema.nullable().optional().catch(null),
 });
 export type StatusSummary = z.infer<typeof StatusSummarySchema>;
 

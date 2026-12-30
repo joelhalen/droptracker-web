@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { EventSummary, LeaderboardPage } from "@droptracker/api-types";
 import { EventSummarySchema } from "@droptracker/api-types";
-import { EMPTY_STATUS_SUMMARY, type StatusSummary } from "../lib/known-issues";
+import { EMPTY_STATUS_SUMMARY, StatusSummarySchema, type StatusSummary } from "../lib/known-issues";
 import {
   NOTABLE_GP,
   applyDelta,
@@ -20,6 +20,7 @@ import {
   odometerCells,
   rainWeight,
   toBoard,
+  toBotCard,
   toFeedItem,
   toNotableDrop,
   toPlatformPulse,
@@ -424,4 +425,36 @@ test("monthName is the UTC tracking month", () => {
   // leaderboards roll over on UTC.
   assert.equal(monthName(new Date("2026-09-01T03:30:00Z")), "September");
   assert.equal(monthName(new Date("2026-08-31T23:59:59Z")), "August");
+});
+
+/* -------------------------------------------------------------------------- */
+/* Discord bot card                                                           */
+/* -------------------------------------------------------------------------- */
+
+const BOT = { online: true, guilds: 474, uptime_pct: 99.92, uptime_window_minutes: 30 * 1440 };
+
+test("toBotCard labels the window that was really recorded", () => {
+  const uptime = (minutes: number, pct: number | null = 99.92) =>
+    toBotCard({ ...STATUS, bot: { ...BOT, uptime_pct: pct, uptime_window_minutes: minutes } })?.uptime;
+  assert.deepEqual(uptime(30 * 1440), { percent: "99.92%", span: 30, unit: "days" });
+  assert.deepEqual(uptime(13 * 1440 + 1439, 100), { percent: "100%", span: 13, unit: "days" });
+  assert.deepEqual(uptime(47 * 60 + 59), { percent: "99.92%", span: 47, unit: "hours" });
+  assert.equal(uptime(20, null), null);
+});
+
+test("toBotCard draws nothing without data, and keeps unknown figures unknown", () => {
+  assert.equal(toBotCard(null), null);
+  assert.equal(toBotCard(EMPTY_STATUS_SUMMARY), null);
+  assert.equal(toBotCard(STATUS), null);
+  assert.equal(toBotCard({ ...STATUS, bot: null }), null);
+  const card = toBotCard({ ...STATUS, bot: { ...BOT, online: false, guilds: null } });
+  assert.equal(card?.online, false);
+  assert.equal(card?.guilds, null);
+});
+
+test("a malformed bot block costs only the bot card, not the status summary", () => {
+  const parsed = StatusSummarySchema.parse({ ...STATUS, bot: { online: "yes" } });
+  assert.equal(parsed.bot, null);
+  assert.equal(parsed.services.players_5m, 239);
+  assert.equal(StatusSummarySchema.parse(STATUS).bot, undefined);
 });

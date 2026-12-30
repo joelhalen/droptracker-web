@@ -47,6 +47,7 @@ export type ConfigFieldType =
   | "select"
   | "multiselect" // comma-separated `options` values, in option order ("" = none chosen)
   | "messagelist" // JSON array of message templates ("" = unset), edited via a list widget
+  | "sectionlist" // "+slug"/"-slug" Clan Log section choices ("" = the default sections), from GET /clan-log/sections
   | "petlist"; // JSON array of canonical pet names ("" = none), picked from the events pet catalog
 
 export interface ConfigField {
@@ -312,7 +313,7 @@ export const GROUP_CONFIG_FIELDS: ConfigField[] = [
   { key: "show_estimated_kc", label: "Show kill counts that may be inaccurate", category: "style", type: "boolean", help: "The game only announces a kill count for bosses. For other monsters we can show the count from the member's RuneLite Loot Tracker instead, marked with ~ (like ~6,262). It misses kills made on mobile or another computer, so it may be too low. Off: those posts leave the kill count out, unless the member has opened their Slayer log since logging in. Members need plugin version 6.1.35 or newer.", default: false },
   { key: "notifications_plain_text", label: "Send every notification as plain text", category: "style", type: "boolean", help: "Post a message line and the screenshot, without the embed. Covers drops, collection logs, personal bests and every other member notification. Your message text is used when you set one.", default: false, advanced: true },
   // Backend db/clip_videos.py.
-  { key: "post_clip_videos", label: "Add video clips to notifications", category: "style", type: "boolean", help: "When a member records a clip with the DropTracker plugin, a short video of the moment is added to the post about a minute later. The video shows nearby players and their names, but no chat. Members choose in the plugin whether they record.", default: false, minPlugin: "6.1.50" },
+  { key: "post_clip_videos", label: "Add video clips to notifications", category: "style", type: "boolean", help: "When a member records a clip with the DropTracker plugin, a short video of the moment is added to the post about a minute later. The video shows nearby players and their names, but no chat. Members choose in the plugin whether they record.", default: true, minPlugin: "6.1.50" },
   // Backend utils/clip_card.py.
   {
     key: "clip_video_layout",
@@ -658,6 +659,8 @@ export const GROUP_CONFIG_FIELDS: ConfigField[] = [
       { value: "month", label: "This month" },
     ],
   },
+  // Which sections the board has. Stored as differences from the default.
+  { key: "clan_log_sections", label: "Clan Log sections", category: "clan_log", type: "sectionlist", help: "Choose which collection log pages count towards your Clan Log. Bosses, raids and rare clue rewards are on by default; easier clues, minigames, skilling and other pages can be added.", default: "" },
   { key: "clan_log_message_id", label: "Clan Log message id", category: "clan_log", type: "string", help: "Message the bot edits when updating the board. Managed automatically.", default: null, managed: true },
 
   // --- Clan bank ------------------------------------------------------------
@@ -923,6 +926,10 @@ export function formatPetList(names: Iterable<string>): string {
   return unique.length ? JSON.stringify(unique) : "";
 }
 
+/** A stored `sectionlist` value: "" or comma-separated "+slug" / "-slug". */
+const SECTION_LIST_RE = /^$|^[+-][a-z0-9_]{1,64}(,[+-][a-z0-9_]{1,64})*$/;
+const SECTION_LIST_MAX_LENGTH = 8000;
+
 /** Per-field Zod validator derived from the registry. */
 function fieldSchema(f: ConfigField): z.ZodTypeAny {
   switch (f.type) {
@@ -957,6 +964,11 @@ function fieldSchema(f: ConfigField): z.ZodTypeAny {
       if (f.maxLength != null) return z.string().trim().max(f.maxLength);
       return z.string();
     }
+    case "sectionlist":
+      return z
+        .string()
+        .max(SECTION_LIST_MAX_LENGTH)
+        .regex(SECTION_LIST_RE, "Must be a list of sections.");
     case "petlist":
       return z
         .string()

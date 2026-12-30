@@ -105,7 +105,7 @@ export default async function GroupClanLogPage({
 
       <p className="text-osrs-parchment-dark/50 mt-4 text-center text-xs">
         {t(
-          "A slot counts as obtained when a tracked drop, collection-log unlock or pet submission named it. Anything obtained before the clan started tracking is shown as not seen.",
+          "A slot counts as obtained when a tracked drop, collection-log unlock or pet submission named it. The all-time board also counts what members already own, from their pets and synced collection logs.",
         )}
       </p>
     </div>

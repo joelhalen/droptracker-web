@@ -22,7 +22,7 @@ export async function generateMetadata(): Promise<Metadata> {
 const POLICY_SECTIONS = [
   msg(`# Privacy Policy
 
-**Effective date: 28 December 2026**`),
+**Effective date: 30 December 2026**`),
   msg(`## Who we are
 
 DropTracker is a loot- and achievement-tracking service for Old School
@@ -119,9 +119,9 @@ players near you. What you type is never recorded, and neither is anything
 players say, in the chat box, in private messages or above their heads. Only
 the game's own messages stay in the chat box.
 
-If your clan's admins turned on video clips for their notifications, a video of
-a clip that belongs to such a post is made and added to it in your clan's own
-Discord server. That video does show the names of nearby players. We delete our
+If a clip belongs to a notification in your clan's own Discord server, a video of
+it is made and added to that post, unless your clan's admins turned video clips
+off. That video does show the names of nearby players. We delete our
 copy once it is posted; the one in Discord stays under that server's control.
 
 A clip belongs to your DropTracker account. Only you can watch it, on your

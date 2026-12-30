@@ -15,9 +15,10 @@
  *    honest so that skipping doesn't make the page jump.
  *
  * The missing state is deliberately worded "not seen by DropTracker" rather
- * than "never obtained" — a slot someone got before the clan was tracked is
+ * than "never obtained" — a slot no drop, pet or synced collection log shows is
  * indistinguishable from one nobody ever got, and the board should not claim
- * otherwise.
+ * otherwise. Slots known only from what members own (`undated`) say so instead
+ * of naming a first.
  */
 import { useCallback, useMemo, useRef, useState } from "react";
 import type { ClanLog, ClanLogItem } from "@droptracker/api-types";
@@ -200,7 +201,27 @@ export function ClanLogBoard({ board }: { board: ClanLog }) {
               </div>
             </div>
             <div className="border-osrs-bronze/25 mt-2 border-t pt-2 text-xs">
-              {hover.item.obtained ? (
+              {hover.item.obtained && hover.item.undated ? (
+                <>
+                  <div className="text-osrs-parchment/90">
+                    {hover.item.by
+                      ? rich(
+                          t,
+                          "Owned by <b>{name}</b>",
+                          { b: (c) => <span className="text-osrs-gold-bright font-medium">{c}</span> },
+                          { name: hover.item.by },
+                        )
+                      : t.plural(
+                          hover.item.count ?? 1,
+                          "Owned by {count} member",
+                          "Owned by {count} members",
+                        )}
+                  </div>
+                  <div className="text-osrs-parchment-dark/70 mt-0.5">
+                    {t("Date unknown: from a pet list or synced collection log")}
+                  </div>
+                </>
+              ) : hover.item.obtained ? (
                 <>
                   <div className="text-osrs-parchment/90">
                     {hover.item.shared
@@ -234,9 +255,9 @@ export function ClanLogBoard({ board }: { board: ClanLog }) {
                 </>
               ) : (
                 <div className="text-osrs-parchment-dark/70">
-                  {hover.item.attributable
+                  {hover.item.attributable || board.period !== "all"
                     ? t("Not seen by DropTracker")
-                    : t("Not seen — pets are only tracked from the moment a member gets one")}
+                    : t("Not seen in any member's pets or synced collection log")}
                 </div>
               )}
             </div>

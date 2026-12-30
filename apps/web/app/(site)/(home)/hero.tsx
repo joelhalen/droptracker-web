@@ -78,11 +78,11 @@ export function HeroRain({ reel }: { reel: NotableDrop[] }) {
 /** Seconds of history behind the drops-per-second reading. */
 const RATE_WINDOW = 10;
 
-export function LivePill() {
+/** The stream's state and its average drops per second, null until it is known. */
+function useDropRate() {
   const count = useRef(0);
   const buckets = useRef<number[]>([]);
   const [rate, setRate] = useState<number | null>(null);
-  const t = useT();
 
   const { state } = useEventStream(["global"], (event) => {
     if (event.type === "leaderboard_delta") count.current += 1;
@@ -101,6 +101,12 @@ export function LivePill() {
     return () => clearInterval(timer);
   }, []);
 
+  return { state, rate };
+}
+
+export function LivePill() {
+  const { state, rate } = useDropRate();
+  const t = useT();
   const live = state === "open";
   return (
     <span className="hp-live" data-state={state}>
@@ -112,6 +118,22 @@ export function LivePill() {
         </span>
       )}
     </span>
+  );
+}
+
+/** The same reading as one figure of a stat list (f5/live-panel.tsx). */
+export function DropRate() {
+  const { state, rate } = useDropRate();
+  const t = useT();
+  const live = state === "open";
+  return (
+    <div>
+      <dt>{live ? t("drops / sec") : state === "connecting" ? t("Connecting") : t("Offline")}</dt>
+      <dd>
+        <i className="f5-live-dot" data-state={state} aria-hidden />
+        {live && rate !== null ? rate.toFixed(1) : "–"}
+      </dd>
+    </div>
   );
 }
 

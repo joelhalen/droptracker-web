@@ -19,6 +19,7 @@ import { eventDiscordApi } from "./event-discord";
 import { eventPotApi } from "./event-pot";
 import { groupBankApi } from "./group-bank";
 import { pvpApi } from "./pvp";
+import { groupAuditApi } from "./group-audit";
 import { groupStatsApi } from "./group-stats";
 import { groupRolesApi } from "./group-roles";
 import { eventPointsApi } from "./event-points";
@@ -79,6 +80,7 @@ export const api = {
   ...eventPotApi,
   ...groupBankApi,
   ...pvpApi,
+  ...groupAuditApi,
   ...groupStatsApi,
   ...groupRolesApi,
   ...eventPointsApi,

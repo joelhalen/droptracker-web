@@ -1,4 +1,4 @@
-import type { ClanLog, ClanLogItem, ClanLogSection } from "@droptracker/api-types";
+import type { ClanLog, ClanLogItem, ClanLogSection, ClanLogSectionOption } from "@droptracker/api-types";
 import { intlLocale, msg, type Translator } from "@/lib/i18n";
 
 // i18n-area: groups
@@ -21,7 +21,14 @@ const CATEGORY_ORDER = [
   "skilling_bosses",
   "clues",
   "misc",
+  "minigames",
+  "activities",
 ];
+
+function categoryRank(key: string): number {
+  const at = CATEGORY_ORDER.indexOf(key);
+  return at < 0 ? CATEGORY_ORDER.length : at;
+}
 
 const CATEGORY_LABELS: Record<string, string> = {
   raids: msg("Raids"),
@@ -34,6 +41,8 @@ const CATEGORY_LABELS: Record<string, string> = {
   skilling_bosses: msg("Skilling bosses"),
   clues: "Treasure Trails",
   misc: msg("Miscellaneous"),
+  minigames: msg("Minigames"),
+  activities: msg("Skilling and other"),
 };
 
 export function categoryLabel(category: string, t?: Translator): string {
@@ -73,11 +82,48 @@ export function groupByCategory(sections: ClanLogSection[]): ClanLogCategory[] {
         pct: total ? Math.round((1000 * obtained) / total) / 10 : 0,
       };
     })
-    .sort((a, b) => {
-      const ai = CATEGORY_ORDER.indexOf(a.key);
-      const bi = CATEGORY_ORDER.indexOf(b.key);
-      return (ai < 0 ? CATEGORY_ORDER.length : ai) - (bi < 0 ? CATEGORY_ORDER.length : bi);
-    });
+    .sort((a, b) => categoryRank(a.key) - categoryRank(b.key));
+}
+
+/* --- Section choices (the `clan_log_sections` setting) --------------------- */
+
+/** Slugs that show, given the stored differences from the default. */
+export function shownSections(options: ClanLogSectionOption[], raw: string): Set<string> {
+  const entries = new Set(raw.split(",").map((e) => e.trim()));
+  return new Set(
+    options
+      .filter((o) => (o.optional ? entries.has(`+${o.slug}`) : !entries.has(`-${o.slug}`)))
+      .map((o) => o.slug),
+  );
+}
+
+/**
+ * The stored form of a choice: "+slug" for an optional section that shows,
+ * "-slug" for a default one that doesn't, "" for the default board. Sorted by
+ * slug like the backend, so an unchanged choice reads as unchanged.
+ */
+export function formatSectionChoices(options: ClanLogSectionOption[], shown: ReadonlySet<string>): string {
+  return options
+    .filter((o) => shown.has(o.slug) === o.optional)
+    .map((o) => ({ slug: o.slug, sign: o.optional ? "+" : "-" }))
+    .sort((a, b) => (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0))
+    .map((e) => `${e.sign}${e.slug}`)
+    .join(",");
+}
+
+/** The picker's groups, in board order. */
+export function groupSectionOptions(
+  options: ClanLogSectionOption[],
+): { key: string; options: ClanLogSectionOption[] }[] {
+  const buckets = new Map<string, ClanLogSectionOption[]>();
+  for (const option of options) {
+    const list = buckets.get(option.category);
+    if (list) list.push(option);
+    else buckets.set(option.category, [option]);
+  }
+  return [...buckets.entries()]
+    .map(([key, list]) => ({ key, options: list }))
+    .sort((a, b) => categoryRank(a.key) - categoryRank(b.key));
 }
 
 /** "all" → "All time", "2026" → "2026", "2026-08" → "August 2026". */

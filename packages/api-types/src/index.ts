@@ -9633,6 +9633,12 @@ export const ClanLogItemSchema = z.object({
   shared: z.boolean().optional(),
   source: z.enum(["drop", "clog", "pet"]).optional(),
   proof: z.string().nullable().optional(),
+  /**
+   * Obtained, but only known from what members own (their pets and synced
+   * collection logs), so there is no `at` or `source`. `count` is then the
+   * number of owners, and `by` is set only when there is exactly one.
+   */
+  undated: z.boolean().optional(),
 });
 export type ClanLogItem = z.infer<typeof ClanLogItemSchema>;
 
@@ -9645,6 +9651,20 @@ export const ClanLogSectionSchema = z.object({
   items: z.array(ClanLogItemSchema),
 });
 export type ClanLogSection = z.infer<typeof ClanLogSectionSchema>;
+
+/** GET /clan-log/sections: every section a clan can have on its board. */
+export const ClanLogSectionOptionSchema = z.object({
+  slug: z.string(),
+  label: z.string(),
+  category: z.string(),
+  total: z.number().int(),
+  /** Off until a clan turns it on. */
+  optional: z.boolean(),
+});
+export type ClanLogSectionOption = z.infer<typeof ClanLogSectionOptionSchema>;
+export const ClanLogSectionOptionsSchema = z.object({
+  sections: z.array(ClanLogSectionOptionSchema),
+});
 
 export const ClanLogSchema = z.object({
   schema_version: z.number().int(),
