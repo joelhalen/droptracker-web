@@ -90,7 +90,7 @@ export function RaceMessages({
   });
 
   return (
-    <div className="space-y-2 sm:max-w-xl">
+    <div className="space-y-2">
       <ToggleRow
         setting="msg-started"
         label={t("Event started")}

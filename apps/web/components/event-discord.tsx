@@ -1044,7 +1044,7 @@ export function EventDiscordSettings({
         badge={teamDirty ? <UnsavedBadge /> : undefined}
       >
         {teamDiscord ? (
-          <div className="space-y-4 sm:max-w-xl">
+          <div className="space-y-4">
             {teamDiscordError && <Alert variant="error">{teamDiscordError}</Alert>}
             {!hasGuild && (
               <p className="text-osrs-gold-bright/80 text-xs">
@@ -1436,7 +1436,7 @@ export function EventDiscordSettings({
           hint={t("Choose which notifications this event posts. Applies to this event. Messages post to the channels configured above.")}
           badge={sectionDirty("verbosity") ? <UnsavedBadge /> : undefined}
         >
-          <div className="space-y-4 sm:max-w-xl">
+          <div className="space-y-4">
             <div className="space-y-2">
               <ToggleGroupLabel>{t("Lifecycle")}</ToggleGroupLabel>
               <ToggleRow
@@ -1631,7 +1631,7 @@ export function EventDiscordSettings({
           hint={t("A standings board posted to the Leaderboard channel when the event starts and edited in place as scores change.")}
           badge={sectionDirty("leaderboard") ? <UnsavedBadge /> : undefined}
         >
-          <div className="space-y-3 sm:max-w-xl">
+          <div className="space-y-3">
             <ToggleRow
               setting="discord-live-board"
               label={t("Post a live standings board")}

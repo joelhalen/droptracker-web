@@ -27,7 +27,7 @@ export default async function AdminEventDiscordPage({ params }: { params: Params
   }
 
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className="max-w-6xl space-y-6">
       <div>
         <Link
           href={`/admin/events/${event.id}` as Route}

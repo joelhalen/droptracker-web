@@ -1096,7 +1096,7 @@ export function EventSetupWizard({
 
       {/* ---- Step 1: Basics -------------------------------------------- */}
       {step.key === "basics" && (
-        <div className="max-w-2xl space-y-3">
+        <div className="space-y-3">
           <label className="block text-sm">
             <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">{t("Event name")}</span>
             <input
@@ -1212,7 +1212,7 @@ export function EventSetupWizard({
                         placeholder={t("None")}
                         value={rosterMin}
                         onChange={(e) => setRosterMin(e.target.value)}
-                        className={`${field} mt-1 block w-28`}
+                        className={`${field} mt-1 block max-w-28`}
                       />
                     </label>
                     <label className="text-osrs-parchment-dark/70 text-xs">
@@ -1222,7 +1222,7 @@ export function EventSetupWizard({
                         placeholder={t("None")}
                         value={rosterMax}
                         onChange={(e) => setRosterMax(e.target.value)}
-                        className={`${field} mt-1 block w-28`}
+                        className={`${field} mt-1 block max-w-28`}
                       />
                     </label>
                   </div>
@@ -1283,7 +1283,7 @@ export function EventSetupWizard({
 
       {/* ---- Step 2: Schedule ------------------------------------------ */}
       {step.key === "schedule" && (
-        <div className="max-w-2xl space-y-3">
+        <div className="space-y-3">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <label className="block text-sm">
               <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
@@ -1529,7 +1529,7 @@ export function EventSetupWizard({
 
       {/* ---- Step 3: Joining & rules ------------------------------------ */}
       {step.key === "rules" && detail && isCompetitionKind(detail.kind) && !teamRace && (
-        <div className="max-w-2xl space-y-1 pb-1 text-sm">
+        <div className="space-y-1 pb-1 text-sm">
           <p className="text-osrs-parchment">
             {competitionInput.participation === "signup"
               ? t("Players opt in from the event page or the Discord sign-up button.")
@@ -1541,7 +1541,7 @@ export function EventSetupWizard({
         </div>
       )}
       {step.key === "rules" && detail && (
-        <div className="max-w-2xl space-y-4">
+        <div className="space-y-4">
           {detail.staff_hosted && (
             <p className="text-osrs-parchment-dark/70 text-sm">
               {t(
@@ -1760,7 +1760,7 @@ export function EventSetupWizard({
                       emptyAs={0}
                       onChange={setPotPrize}
                       placeholder="50m"
-                      className={`${field} w-48`}
+                      className={`${field} max-w-[12rem]`}
                     />
                   </label>
                   <p className="text-osrs-parchment-dark/50 mt-1 text-xs">
@@ -2044,7 +2044,7 @@ export function EventSetupWizard({
 
       {/* ---- Step 7: Review & launch ------------------------------------- */}
       {step.key === "review" && detail && (
-        <div className="max-w-2xl space-y-4">
+        <div className="space-y-4">
           {raceBanner(detail)?.ready && (
             <SavedEventBanner
               groupId={groupId}

@@ -850,8 +850,8 @@ export function EventManager({
   return (
     // The manager sets its own width (the pages no longer cap it): the Board
     // tab spreads out so the board and its task palette both have room,
-    // every other tab keeps the readable form column.
-    <div className={`space-y-10 ${tab === "board" ? "max-w-7xl" : "max-w-3xl"}`}>
+    // every other tab is as wide as the rest of the group pages.
+    <div className={`space-y-10 ${tab === "board" ? "max-w-7xl" : "max-w-6xl"}`}>
         <div className="space-y-3">
           <div className="flex items-center justify-between">
             <div>
@@ -1965,7 +1965,7 @@ export function EventManager({
                 onChange={(e) => setPopulateCount(e.target.value)}
                 inputMode="numeric"
                 placeholder={t("Max to add (optional)")}
-                className={`${field} w-40`}
+                className={`${field} max-w-40`}
                 aria-label={t("Maximum members to add")}
               />
               <button
@@ -2419,7 +2419,7 @@ function TeamRoster({
               }
               maxLength={8}
               placeholder={team.chat_tag ?? ""}
-              className={`${field} w-24 font-mono`}
+              className={`${field} max-w-24 font-mono`}
             />
             <span
               className="border-osrs-bronze/30 bg-osrs-brown-dark/40 rounded border px-2 py-1 font-mono"

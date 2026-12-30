@@ -239,7 +239,7 @@ function LiveRuleLimits({
                           ),
                         }))
                       }
-                      className={`${field} w-16`}
+                      className={`${field} max-w-16`}
                     />
                   </label>
                   {draft > current && (
@@ -561,7 +561,7 @@ export function CompetitionSetup({
     });
 
   return (
-    <div className="max-w-2xl space-y-5">
+    <div className="space-y-5">
       {error && <p className="text-osrs-red text-sm">{error}</p>}
       {disabled && (
         <p className="border-osrs-bronze/30 bg-osrs-brown-dark/40 text-osrs-parchment-dark/70 rounded border p-2.5 text-xs">
@@ -961,7 +961,7 @@ export function CompetitionSetup({
                           },
                         })
                       }
-                      className={`${field} w-28`}
+                      className={`${field} max-w-28`}
                     />
                   ),
                 };
@@ -1026,7 +1026,7 @@ export function CompetitionSetup({
                             ),
                           })
                         }
-                        className={`${field} w-16`}
+                        className={`${field} max-w-16`}
                       />
                     ),
                   };
@@ -1068,7 +1068,7 @@ export function CompetitionSetup({
               <select
                 value={party.mates}
                 onChange={(e) => setParty({ mates: e.target.value as "clan" | "team" })}
-                className={`${field} w-48`}
+                className={`${field} max-w-48`}
               >
                 <option value="clan">{t("Anyone in the clan")}</option>
                 <option value="team">{t("Their own team")}</option>
@@ -1133,7 +1133,7 @@ export function CompetitionSetup({
                               : { bonus_pct: undefined }),
                           });
                         }}
-                        className={`${field} w-36`}
+                        className={`${field} max-w-36`}
                       >
                         <option value="add">{t("Flat points")}</option>
                         <option value="multiply">{t("A share of the kill")}</option>
@@ -1159,7 +1159,7 @@ export function CompetitionSetup({
                               ),
                             });
                           }}
-                          className={`${field} w-20`}
+                          className={`${field} max-w-20`}
                         />
                         ×
                       </label>
@@ -1182,7 +1182,7 @@ export function CompetitionSetup({
                                     ),
                                   })
                                 }
-                                className={`${field} w-20`}
+                                className={`${field} max-w-20`}
                               />
                             ),
                           };
@@ -1207,7 +1207,7 @@ export function CompetitionSetup({
                                 max_kc: Math.max(parseInt(e.target.value || "1", 10) || 1, 1),
                               })
                             }
-                            className={`${field} w-20`}
+                            className={`${field} max-w-20`}
                           />
                         ),
                       })}
@@ -1227,7 +1227,7 @@ export function CompetitionSetup({
                           points: Math.max(parseInt(e.target.value || "1", 10) || 1, 1),
                         })
                       }
-                      className={`${field} w-20`}
+                      className={`${field} max-w-20`}
                     />
                   </label>
                   )}
@@ -1250,7 +1250,7 @@ export function CompetitionSetup({
                           ),
                         })
                       }
-                      className={`${field} w-16 disabled:opacity-40`}
+                      className={`${field} max-w-16 disabled:opacity-40`}
                     />
                   </label>
                   {/* The number above is kept while this is on, so turning it
@@ -1299,7 +1299,7 @@ export function CompetitionSetup({
                                 threshold_ms: defaultTime(facts, e.target.value),
                               })
                             }
-                            className={`${field} w-40`}
+                            className={`${field} max-w-40`}
                           >
                             {(timedNpcs.includes(r.npc ?? "") ? timedNpcs : npcs).map((n) => (
                               <option key={n} value={n}>
@@ -1322,7 +1322,7 @@ export function CompetitionSetup({
                               e.target.value && setRule(i, { ...r, threshold_ms: Number(e.target.value) })
                             }
                             title={t("The times the game's Combat Achievements ask for.")}
-                            className={`${field} w-48`}
+                            className={`${field} max-w-48`}
                           >
                             <option value="">{t("Your own time")}</option>
                             {timeOptions(facts, r.npc ?? npcs[0], t).map((o) => (
@@ -1357,7 +1357,7 @@ export function CompetitionSetup({
                                   step: Math.max(parseInt(e.target.value || "1", 10) || 1, 1),
                                 })
                               }
-                              className={`${field} w-28`}
+                              className={`${field} max-w-28`}
                             />
                           ),
                         };
@@ -1732,7 +1732,7 @@ function TimeInput({ ms, onChange }: { ms: number; onChange: (ms: number) => voi
         else setText(formatTimeMs(ms));
       }}
       placeholder="1:00"
-      className={`${field} w-20`}
+      className={`${field} max-w-20`}
     />
   );
 }

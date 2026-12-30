@@ -30,7 +30,7 @@ export default async function NewGlobalEventPage({
   }
 
   return (
-    <div className="max-w-3xl space-y-4">
+    <div className="max-w-6xl space-y-4">
       <h2 className="heading-rule text-osrs-gold pb-1 text-lg font-semibold">
         {initialEvent ? `Set up: ${initialEvent.name}` : "New global event"}
       </h2>

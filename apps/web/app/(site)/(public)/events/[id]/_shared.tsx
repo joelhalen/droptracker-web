@@ -239,7 +239,7 @@ const DESCRIPTION_LINES = 6;
  * a screen down. Native <details>, so it stays a server component. */
 function EventDescription({ text, t }: { text: string; t: Translator }) {
   const lines = text.trim().split(/\r?\n/);
-  const cls = "text-osrs-parchment-dark/80 mt-3 max-w-2xl break-words whitespace-pre-line";
+  const cls = "text-osrs-parchment-dark/80 mt-3 break-words whitespace-pre-line";
   if (lines.length <= DESCRIPTION_LINES + 2) return (
       <p className={cls}>
         <EmojiText>{lines.join("\n")}</EmojiText>

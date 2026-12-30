@@ -243,7 +243,7 @@ export function DropBonusForm({
                     value={filter}
                     onChange={(e) => setFilter(e.target.value)}
                     placeholder={t("Filter drops…")}
-                    className={`${field} w-40 px-2 py-1 text-xs`}
+                    className={`${field} max-w-40 px-2 py-1 text-xs`}
                   />
                 )}
               </div>
@@ -330,7 +330,7 @@ export function DropBonusForm({
                               value={i.points ?? DEFAULT_ITEM_POINTS}
                               onChange={(points) => setItem(i.name, { points })}
                               aria-label={t("Points one {name} is worth", { name: i.name })}
-                              className={`${field} w-20 px-2 py-1`}
+                              className={`${field} max-w-20 px-2 py-1`}
                             />
                           </td>
                         )}
@@ -357,7 +357,7 @@ export function DropBonusForm({
                     value={bulkPoints}
                     onChange={setBulkPoints}
                     aria-label={t("Points for every item")}
-                    className={`${field} w-20 px-2 py-1`}
+                    className={`${field} max-w-20 px-2 py-1`}
                   />
                   <button
                     type="button"
@@ -478,7 +478,7 @@ export function DropBonusForm({
                 min={1}
                 value={d.need}
                 onChange={(need) => patch({ need })}
-                className={`${field} w-28`}
+                className={`${field} max-w-28`}
               />
             </label>
           )}
@@ -492,7 +492,7 @@ export function DropBonusForm({
                 max={1_000_000}
                 value={d.points}
                 onChange={(points) => patch({ points })}
-                className={`${field} w-28`}
+                className={`${field} max-w-28`}
               />
             </label>
           )}
@@ -519,7 +519,7 @@ export function DropBonusForm({
                 value={d.limit ?? 5}
                 disabled={d.limit == null}
                 onChange={(limit) => patch({ limit })}
-                className={`${field} w-28 disabled:opacity-40`}
+                className={`${field} max-w-28 disabled:opacity-40`}
               />
             </label>
             <label className="flex items-center gap-2 pb-2 text-sm">
