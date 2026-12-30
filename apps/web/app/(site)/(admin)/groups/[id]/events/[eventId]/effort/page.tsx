@@ -29,7 +29,7 @@ export default async function EventEffortPage({ params }: { params: Params }) {
   const report = await orAccessDenied(api.eventEffortReport(evId));
 
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className="max-w-6xl space-y-6">
       <div>
         <Link
           href={`/groups/${groupId}/events/${evId}` as Route}

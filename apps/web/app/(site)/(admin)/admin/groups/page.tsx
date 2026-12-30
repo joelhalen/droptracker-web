@@ -35,7 +35,7 @@ export default async function AdminGroupsPage({ searchParams }: { searchParams: 
   }
 
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className="max-w-6xl space-y-6">
       <p className="text-osrs-parchment-dark/70 text-sm">
         Look up a group to introspect its status and grant or revoke a free, time-boxed (comped)
         subscription.

@@ -39,7 +39,7 @@ export default async function EventDiscordPage({ params }: { params: Params }) {
   const isParticipant = event.mode === "clan_vs_clan" && event.group_id !== groupId;
 
   const body = (
-    <div className="max-w-3xl space-y-6">
+    <div className="max-w-6xl space-y-6">
       <div>
         <Link
           href={`/groups/${groupId}/events/${event.id}` as Route}
