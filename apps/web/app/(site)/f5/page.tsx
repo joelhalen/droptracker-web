@@ -14,11 +14,10 @@ import { resolvePeriod } from "@/lib/period";
 import { entityPath } from "@/lib/slug";
 import { intlLocale, msg, rich } from "@/lib/i18n";
 import { getT } from "@/lib/i18n/server";
-import { LivePill, Odometer, OdometerSkeleton } from "../(home)/hero";
+import { Odometer, OdometerSkeleton } from "../(home)/hero";
 import {
   EVENT_KIND_LABEL,
   GLOBAL_GROUP_ID,
-  ONLINE_WINDOW_LABEL,
   formatCount,
   formatCountdown,
   liveEvents,
@@ -33,12 +32,12 @@ import {
 import { Leaderboard, LiveFeed, ServerResync, SessionPulse } from "../(home)/live-board";
 import { DiscordPreview, LiveLootboard, type LootboardChoice } from "../(home)/showcase";
 import { ModelViews } from "./model-views";
+import { LivePanel } from "./live-panel";
 import { RevealOnScroll } from "./reveal";
 import { Armoury, type ArmouryItem } from "./armoury";
 import { BossStage, type StageBoss } from "./boss-stage";
 import { ARMOURY, ASSET_BASE, BOSSES, findItem, type BossInfo } from "./content";
 import { rankBosses, shortGp, sumForms, type MonthFigures } from "./lineup";
-import { BotCard } from "./bot-card";
 import { Champions, type Champion } from "./champions";
 
 /**
@@ -379,7 +378,6 @@ export default async function F5Page() {
             <HeroOdometer month={month} />
           </Suspense>
         </div>
-        <BotCard status={status} />
       </div>
 
       {/* --- Hero: a boss on stage, and the pitch ------------------------------ */}
@@ -388,19 +386,7 @@ export default async function F5Page() {
 
         <div className="hp-shell f5-hero-shell">
           <div className="f5-copy">
-            <div className="f5-copy-meta">
-              <LivePill />
-              {pulse && pulse.playersOnline !== null && (
-                <span className="f5-online">
-                  {rich(
-                    t,
-                    "<b>{count}</b> players online ({window})",
-                    { b: (c) => <b>{c}</b> },
-                    { count: formatCount(pulse.playersOnline), window: t(ONLINE_WINDOW_LABEL) },
-                  )}
-                </span>
-              )}
-            </div>
+            <LivePanel status={status} />
             <h1 id="f5-title">
               {rich(t, "Every drop,<br/><em>the moment it lands.</em>", {
                 br: () => <br />,

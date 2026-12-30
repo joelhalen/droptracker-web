@@ -595,21 +595,6 @@
   pointer-events: auto;
 }
 
-.f5-copy-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.6rem 1rem;
-  font-size: 0.78rem;
-  color: var(--hp-ink-dim);
-}
-
-.f5-online b {
-  font-family: var(--font-osrs);
-  font-weight: 400;
-  color: var(--dt-text);
-}
-
 .f5-copy h1 {
   margin: 1.1rem 0 0;
   font-family: var(--font-display);
@@ -1652,148 +1637,144 @@ li[data-live] > .f5-item .f5-item-caption {
   }
 }
 
-/* --- the Discord bot card (bot-card.tsx) ------------------------------------
-   A small take on Discord's profile card for our bot: its banner, the avatar
-   overlapping it, name, APP badge and add button. It fills the gap between the
-   content column's left edge and the month's total, so it lines up with the
-   logo above and the live pill below. Narrower than that, it sits under the
-   total. The badge and presence dot keep Discord's own colours. */
+/* --- the live panel (live-panel.tsx) ----------------------------------------
+   What is running right now, in one strip above the headline: the bot, then
+   drops per second, players online, the bot's servers and its uptime. As wide
+   as the search box below it. The bot's Discord banner shows faintly behind
+   its avatar. */
 
-.f5-topline {
+.f5-live {
   position: relative;
-}
-
-.f5-app {
-  width: 15.5rem;
-  margin: 0.9rem auto 0;
-}
-
-@media (min-width: 1200px) {
-  .f5-app {
-    position: absolute;
-    top: 50%;
-    left: max(1rem, 50vw - 35rem);
-    margin: 0;
-    transform: translateY(-50%);
-  }
-}
-
-.f5-app-card {
-  position: relative;
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  max-width: 30rem;
+  padding: 0.55rem 0.75rem;
   overflow: hidden;
   border: 1px solid var(--hp-line);
   border-radius: 10px;
-  background: var(--dt-surface-1);
-  text-align: left;
-  transition:
-    border-color 200ms ease,
-    box-shadow 200ms ease;
+  background: color-mix(in srgb, var(--dt-surface-1) 88%, transparent);
 }
 
-.f5-app-card:hover {
-  border-color: color-mix(in srgb, var(--dt-gold) 70%, transparent);
-  box-shadow: 0 6px 22px -8px color-mix(in srgb, var(--dt-gold) 45%, transparent);
+.f5-live[data-bot]::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 8.5rem;
+  background: url("/home/bot-banner.webp") 30% 60% / cover;
+  opacity: 0.5;
+  -webkit-mask-image: linear-gradient(90deg, #000, transparent);
+  mask-image: linear-gradient(90deg, #000, transparent);
 }
 
-.f5-app-banner {
-  display: block;
-  height: 2.35rem;
-  background: url("/home/bot-banner.webp") 60% 60% / cover;
-  transition: background-position 900ms ease;
+.f5-live > * {
+  position: relative;
 }
 
-.f5-app-card:hover .f5-app-banner {
-  background-position: 60% 90%;
-}
-
-.f5-app-id {
-  display: flex;
-  align-items: center;
-  gap: 0.55rem;
-  padding: 0.3rem 0.6rem 0.3rem 0.65rem;
-}
-
-.f5-app-avatar {
+.f5-live-bot {
   position: relative;
   flex: none;
-  align-self: flex-end;
-  width: 46px;
-  height: 46px;
-  margin-top: -1.5rem;
+  width: 40px;
+  height: 40px;
 }
 
-.f5-app-avatar img {
+.f5-live-bot img {
   width: 100%;
   height: 100%;
   border-radius: 50%;
-  box-shadow: 0 0 0 3px var(--dt-surface-1);
+  box-shadow: 0 0 0 2px var(--dt-surface-1);
 }
 
-.f5-app-avatar i {
+.f5-live-bot i {
   position: absolute;
-  right: -1px;
-  bottom: -1px;
+  right: -2px;
+  bottom: -2px;
   width: 12px;
   height: 12px;
+  border: 2px solid var(--dt-surface-1);
   border-radius: 50%;
   background: #80848e;
-  box-shadow: 0 0 0 3px var(--dt-surface-1);
 }
 
-.f5-app-avatar i[data-online="true"] {
+.f5-live-bot i[data-online="true"] {
   background: #23a55a;
 }
 
-.f5-app-name {
+.f5-live-stats {
   display: flex;
   flex: 1;
-  align-items: center;
-  gap: 0.35rem;
-  min-width: 0;
-  font-size: 0.86rem;
-  line-height: 1.2;
-  white-space: nowrap;
+  justify-content: space-between;
+  gap: 0.35rem 0.75rem;
+  margin: 0;
 }
 
-.f5-app-badge {
-  padding: 0 0.25rem;
-  border-radius: 3px;
-  background: #5865f2;
-  color: #fff;
-  font-size: 0.56rem;
-  font-weight: 700;
-  line-height: 0.9rem;
-}
-
-/* The whole card is the click target; the button is where it says so. */
-.f5-app-add {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 1.6rem;
-  height: 1.6rem;
-  border-radius: 6px;
-  background: var(--dt-gold);
-  color: var(--dt-surface-0);
-  font-size: 1.05rem;
-  font-weight: 700;
-  line-height: 1;
-}
-
-.f5-app-stats {
+.f5-live-stats > div {
   display: flex;
-  gap: 0.9rem;
-  padding: 0 0.65rem 0.4rem;
+  flex-direction: column-reverse;
+}
+
+.f5-live-stats dt {
   color: var(--hp-ink-dim);
-  font-size: 0.74rem;
+  font-size: 0.68rem;
   line-height: 1.3;
   white-space: nowrap;
 }
 
-.f5-app-stats b {
-  color: var(--dt-gold-bright);
+.f5-live-stats dd {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  color: var(--dt-text);
   font-family: var(--font-osrs);
-  font-size: 1rem;
-  font-weight: 400;
+  font-size: 1.15rem;
+  line-height: 1.2;
+}
+
+/* The tick that says the figure beside it is streaming. */
+.f5-live-dot {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: var(--dt-stone);
+}
+
+.f5-live-dot[data-state="open"] {
+  background: var(--dt-ember);
+  animation: hp-ping 1.8s ease-out infinite;
+}
+
+.f5-live-add {
+  flex: none;
+  padding: 0.3rem 0.55rem;
+  border: 1px solid color-mix(in srgb, var(--dt-gold) 55%, transparent);
+  border-radius: 6px;
+  color: var(--dt-gold);
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transition:
+    background 160ms ease,
+    color 160ms ease;
+}
+
+.f5-live-add:hover {
+  background: var(--dt-gold);
+  color: var(--dt-surface-0);
+}
+
+/* Phones: the figures stack two by two between the avatar and the button. */
+@media (max-width: 519px) {
+  .f5-live-stats {
+    display: grid;
+    grid-template-columns: auto auto;
+    justify-content: start;
+    column-gap: 1.25rem;
+  }
+}
+
+@media (max-width: 359px) {
+  .f5-live-add span {
+    display: none;
+  }
 }
