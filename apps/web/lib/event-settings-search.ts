@@ -50,6 +50,9 @@ export interface EventSearchContext {
   solo: boolean;
   /** A competition raced by individuals, not teams. */
   individualRace: boolean;
+  /** An individual race every clan member is entered in: nothing to sign up
+   * for and no teams, so no Participants tab. */
+  wholeClan?: boolean;
   /** The event-site settings page, when this group may use it. */
   siteHref: string | null;
 }
@@ -57,7 +60,9 @@ export interface EventSearchContext {
 /** The tabs the manager shows for this event. Loot Sweep has no designable
  * board; competition kinds have no Tasks/Board but a Competition tab, which
  * every other kind hides; clan points need a clan to pay (no global events). */
-export function visibleManagerTabs(ctx: Pick<EventSearchContext, "kind" | "groupId">): ManagerTab[] {
+export function visibleManagerTabs(
+  ctx: Pick<EventSearchContext, "kind" | "groupId" | "wholeClan">,
+): ManagerTab[] {
   const competition = isCompetitionKind(ctx.kind);
   return MANAGER_TABS.map((t) => t.key).filter(
     (key) =>
@@ -67,6 +72,7 @@ export function visibleManagerTabs(ctx: Pick<EventSearchContext, "kind" | "group
       !(key === "board" && ctx.kind === "loot_sweep") &&
       // No lightning rounds: the ladder ranks real loot values, least GP included.
       !(key === "lightning" && ctx.kind === "luck_ladder") &&
+      !(key === "teams" && ctx.wholeClan) &&
       !(key === "points" && (ctx.groupId == null || ctx.kind === "luck_ladder")) &&
       (competition ? !["tasks", "board"].includes(key) : key !== "competition"),
   );
@@ -114,7 +120,7 @@ const isDraft = (c: EventSearchContext) => c.status === "draft";
 // only renders once a server is picked; the jump then lands on the server field.
 const D_CHANNELS = msg("Server & channels");
 const D_TEAMS = msg("Team channels & roles");
-const D_SCHEDULED = msg("Scheduled event");
+const D_SCHEDULED = msg("Discord event");
 const D_PINGS = msg("Announcements & pings");
 const D_VERBOSITY = msg("Message verbosity");
 const D_LIVE = msg("Live leaderboard");
@@ -221,6 +227,7 @@ export const EVENT_SETTINGS: readonly EventSettingDef[] = [
   { id: "prize-only-participants", title: msg("Only pay members who took part"), tab: "prizes", section: msg("Configuration"), kind: "setting", words: "participation inactive payout eligible" },
   { id: "prize-count-in-bank", title: msg("Count buy-ins in the clan bank"), tab: "prizes", section: msg("Configuration"), kind: "setting", words: "coffer balance ledger gp held buyin" },
   { id: "prize-buyins", title: msg("Buy-ins"), tab: "prizes", kind: "section", words: "buy in entry fee paid gp" },
+  { id: "prize-bank", title: msg("Add GP from the clan bank"), tab: "prizes", kind: "action", words: "fund allocate transfer bank coffer move gp", when: (c) => c.groupId != null && c.status !== "past" },
   { id: "prize-donations", title: msg("Donations"), tab: "prizes", kind: "section", words: "donate donor sponsor gp" },
 
   // ---- Clan points --------------------------------------------------------

@@ -47,6 +47,18 @@ export function raceTakesSignups(event: {
     : event.competition?.participation === "signup";
 }
 
+/** An individual race that enters every clan member by itself. */
+export function raceIsWholeClan(event: {
+  kind: EventKind | string;
+  competition?: { format?: CompetitionFormat | null; participation?: string | null } | null;
+}): boolean {
+  return (
+    isCompetitionKind(event.kind) &&
+    !isTeamRace(event.competition) &&
+    event.competition?.participation === "whole_clan"
+  );
+}
+
 export const COMPETITION_FORMAT_LABELS: Record<CompetitionFormat, string> = {
   individual: msg("Every player for themselves"),
   teams: msg("Teams"),

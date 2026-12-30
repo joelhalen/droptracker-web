@@ -49,6 +49,7 @@ import {
   updateEventBuyin,
   updateEventPotConfig,
 } from "@/app/(site)/(admin)/groups/[id]/events/actions";
+import { transferBankToEvent } from "@/app/(site)/(admin)/groups/[id]/bank/actions";
 
 type GroupId = number | null;
 
@@ -730,6 +731,38 @@ export function PrizePotManager({
             )}
           </Card>
 
+          {/* The clan bank's "Fund an event", from this side. */}
+          {groupId != null && pot.bank && (
+            <Card>
+              <h4 data-setting="prize-bank" className="text-osrs-gold text-sm font-semibold">
+                {t("Add GP from the clan bank")}
+              </h4>
+              <p className="text-osrs-parchment-dark/60 mb-3 mt-1 text-xs">
+                {rich(
+                  t,
+                  "The bank holds <gp/>. What you move shows under Donations as Clan bank. Remove it there to give it back.",
+                  { gp: () => <GpAmount money={pot.bank!.balance} /> },
+                )}
+              </p>
+              <BankFund
+                balance={pot.bank.balance.value}
+                busy={busy.has("fund")}
+                onFund={(amount, note, paidBy) =>
+                  withBusy("fund", async () => {
+                    const res = await transferBankToEvent(groupId, {
+                      event_id: eventId,
+                      amount,
+                      note,
+                      holder_rsn: paidBy,
+                    });
+                    if (!res.ok) setError(res.message);
+                    await reload();
+                  })
+                }
+              />
+            </Card>
+          )}
+
           {/* Donations */}
           <Card>
             <h4 data-setting="prize-donations" className="text-osrs-gold mb-3 text-sm font-semibold">{t("Donations")}</h4>
@@ -908,6 +941,72 @@ function CustomSplitEditor({
 /** Free-text donor + amount (+ optional screenshot) → a paid donation
  * (external sponsors welcome). The image is uploaded as it's picked and held
  * as a pending key until the donation is actually recorded. */
+/** Move GP from the clan bank into this pot. */
+function BankFund({
+  balance,
+  busy,
+  onFund,
+}: {
+  balance: number;
+  busy: boolean;
+  onFund: (amount: number, note: string | null, paidBy: string | null) => void;
+}) {
+  const t = useT();
+  const [amount, setAmount] = useState(0);
+  const [paidBy, setPaidBy] = useState("");
+  const [note, setNote] = useState("");
+  const input =
+    "border-osrs-bronze/30 bg-osrs-surface-2/50 focus:border-osrs-gold/60 rounded border px-2 py-1.5 text-sm outline-none";
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-start gap-2">
+        <label className="block">
+          <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">{t("Amount (GP)")}</span>
+          <GpInput value={amount} min={0} emptyAs={0} onChange={setAmount} className={`${input} w-32`} />
+        </label>
+        <label className="block">
+          <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">{t("Paid by (optional)")}</span>
+          <input
+            type="text"
+            value={paidBy}
+            maxLength={24}
+            onChange={(e) => setPaidBy(e.target.value)}
+            placeholder="RSN"
+            title={t("The staff member who hands it over, if someone holds GP for the clan.")}
+            className={`${input} w-36`}
+          />
+        </label>
+        <label className="block">
+          <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">{t("Note (optional)")}</span>
+          <input
+            type="text"
+            value={note}
+            maxLength={255}
+            onChange={(e) => setNote(e.target.value)}
+            className={`${input} w-44`}
+          />
+        </label>
+        <button
+          type="button"
+          disabled={busy || amount <= 0}
+          onClick={() => {
+            onFund(amount, note.trim() || null, paidBy.trim() || null);
+            setAmount(0);
+            setNote("");
+            setPaidBy("");
+          }}
+          className="border-osrs-gold/50 text-osrs-gold-bright hover:bg-osrs-gold/10 mt-5 rounded border px-3 py-1.5 text-sm disabled:opacity-50"
+        >
+          {t("Move to prize pot")}
+        </button>
+      </div>
+      {amount > balance && (
+        <p className="text-osrs-ember text-xs">{t("More than the bank holds.")}</p>
+      )}
+    </div>
+  );
+}
+
 function DonationAdd({
   onAdd,
   busy,

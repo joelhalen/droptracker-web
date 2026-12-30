@@ -18,6 +18,7 @@ import {
   competitionBlockToInput,
   isCompetitionKind,
   isTeamRace,
+  raceIsWholeClan,
   raceTakesSignups,
   teamScoreText,
 } from "@/lib/competition";
@@ -329,7 +330,11 @@ export function EventManager({
   const searchParams = useSearchParams();
   const [tab, setTab] = useState<ManagerTab>(() => {
     const asked = searchParams.get("tab");
-    if (isManagerTab(asked) && visibleManagerTabs({ kind: initialEvent.kind, groupId }).includes(asked)) {
+    if (isManagerTab(asked) && visibleManagerTabs({
+        kind: initialEvent.kind,
+        groupId,
+        wholeClan: raceIsWholeClan(initialEvent),
+      }).includes(asked)) {
       return asked;
     }
     if (initialEvent.kind === "luck_ladder") return "luck_ladder";
@@ -620,6 +625,7 @@ export function EventManager({
     groupId,
     solo,
     individualRace,
+    wholeClan: raceIsWholeClan(event),
     siteHref,
   };
   const pickSetting = (entry: Pick<EventSettingDef, "id" | "tab" | "reveal" | "kind" | "action">) => {
@@ -645,7 +651,7 @@ export function EventManager({
     const def = id ? EVENT_SETTINGS.find((d) => d.id === id) : null;
     if (!def) return;
     if (def.tab && def.tab !== tab) {
-      if (!visibleManagerTabs({ kind: event.kind, groupId }).includes(def.tab)) return;
+      if (!visibleManagerTabs(searchContext).includes(def.tab)) return;
       setTab(def.tab);
     }
     void revealSetting(def);
@@ -1222,7 +1228,12 @@ export function EventManager({
           aria-label={t("Event settings sections")}
         >
           {/* Which tabs this event has: lib/event-settings-search.ts. */}
-          {MANAGER_TABS.filter((tabDef) => visibleManagerTabs({ kind: event.kind, groupId }).includes(tabDef.key)).map((tabDef) => (
+          {MANAGER_TABS.filter(
+            (tabDef) =>
+              visibleManagerTabs(searchContext).includes(tabDef.key) ||
+              // Opened from the Competition tab's link: show where you are.
+              (tabDef.key === "teams" && tab === "teams"),
+          ).map((tabDef) => (
             <button
               key={tabDef.key}
               type="button"
@@ -1307,6 +1318,18 @@ export function EventManager({
               </Button>
             )}
           </div>
+          {searchContext.wholeClan && (
+            <p className="text-osrs-parchment-dark/70 mb-4 text-sm">
+              {t("Every clan member is entered automatically.")}{" "}
+              <button
+                type="button"
+                onClick={() => selectTab("teams")}
+                className="text-osrs-gold-bright hover:underline"
+              >
+                {t("Add or remove a player by hand")}
+              </button>
+            </p>
+          )}
           <CompetitionSetup
             kind={event.kind}
             groupId={groupId}

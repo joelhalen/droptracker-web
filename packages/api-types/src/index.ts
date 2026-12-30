@@ -4481,6 +4481,9 @@ export const EventPrizePotSchema = z.object({
   can_manage: z.boolean().default(false),
   /** False for a pot several clans share, which no single bank can hold. */
   can_count_in_bank: z.boolean().default(false),
+  /** The clan bank this pot can be funded from. Null unless the viewer may
+   * move GP out of it and the event hasn't ended. */
+  bank: z.object({ balance: MoneySchema }).nullable().optional(),
 });
 export type EventPrizePot = z.infer<typeof EventPrizePotSchema>;
 

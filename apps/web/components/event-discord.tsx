@@ -1237,8 +1237,14 @@ export function EventDiscordSettings({
       {hasGuild && scope === null && (
         <CollapsibleSection
           revealKey="discord-scheduled"
-          title={t("Scheduled event")}
-          hint={t("The bot mirrors this event as a native Discord scheduled event on the server.")}
+          title={t("Discord event")}
+          hint={
+            policy === "none"
+              ? t("Off. The bot doesn't add this event to your server's event list.")
+              : policy === "immediate"
+                ? t("The bot adds this event to your server's event list right away. You can turn this off here.")
+                : t("The bot adds this event to your server's event list when it goes live. You can turn this off here.")
+          }
           badge={sectionDirty("scheduled") ? <UnsavedBadge /> : undefined}
         >
           <div className="space-y-4">

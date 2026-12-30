@@ -193,3 +193,12 @@ test("a race's settings search leaves out what its General tab hides", () => {
   }
   for (const id of ["private-event", "hide-until-start", "event-banner"]) assert.ok(solo.has(id), id);
 });
+
+test("a race that enters the whole clan has no Participants tab", () => {
+  const has = (over: Partial<EventSearchContext>) => visibleManagerTabs(ctx({ kind: "botw", ...over })).includes("teams");
+  assert.equal(has({ individualRace: true, wholeClan: true }), false);
+  assert.equal(has({ individualRace: true }), true); // players sign up
+  assert.equal(has({}), true); // teams
+  const found = ids(buildEventSettingsIndex(1, ctx({ kind: "botw", individualRace: true, wholeClan: true })));
+  assert.ok(!found.includes("participants-panel") && !found.includes("signups-panel"));
+});
