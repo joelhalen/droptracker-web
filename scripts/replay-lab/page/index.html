@@ -566,8 +566,8 @@ function overlay(exact) {
     $('stage').style.maxWidth = 'calc(var(--tall) * ' + w / h + ')';
     Object.assign(canvas.style, { left: port[0] / w * 100 + '%', top: port[1] / h * 100 + '%', width: port[2] / w * 100 + '%', height: port[3] / h * 100 + '%' });
   }
-  // A video gets one picture point per game pixel, whatever size the page shows it at.
-  const dpr = exact ? 1 : devicePixelRatio || 1, W = exact ? w : Math.round(over.clientWidth * dpr), H = exact ? h : Math.round(over.clientHeight * dpr);
+  // A video gets as many picture points per game pixel as exact says, whatever size the page shows it at.
+  const dpr = exact ? 1 : devicePixelRatio || 1, W = exact ? Math.round(w * exact) : Math.round(over.clientWidth * dpr), H = exact ? Math.round(h * exact) : Math.round(over.clientHeight * dpr);
   if (over.width !== W || over.height !== H) { over.width = W; over.height = H; }
   o.setTransform(1, 0, 0, 1, 0, 0);
   o.clearRect(0, 0, W, H);
@@ -736,7 +736,7 @@ function paintFrame(exact) {
 }
 
 // ---- saving the clip as a video ----
-const FPS = 30, LARGEST = 1920 * 1080;
+const RATE = 30, LARGEST = 1920 * 1080, USUAL = 350000;
 let exporting = null;
 /** Lets the page breathe between frames. Unlike a timer, this is not slowed down in a background tab. */
 const breathe = () => new Promise(done => { const c = new MessageChannel(); c.port1.onmessage = () => done(); c.port2.postMessage(0); });
@@ -773,11 +773,25 @@ async function firstSupported(Encoder, configs) {
 /** Draws every frame of the open clip as the player saw it and packs them into an MP4. */
 async function makeVideo(job) {
   const began = performance.now(), spent = { draw: 0, encode: 0, sound: 0 };
-  const [w0, h0] = draw(true), fit = Math.min(1, Math.sqrt(LARGEST / (w0 * h0)));
+  // Our own server asks for the best video a size limit allows ({ best, bytes }). A browser makes the usual one.
+  const want = window.VIDEO || {}, [w0, h0, port0] = draw(true), game = w0 * h0;
+  // What the limit leaves for each second, in bits.
+  const spare = want.bytes ? want.bytes * 8 * .9 / Math.max(1, (duration - start) / 1000) : Infinity;
+  let fit = Math.min(1, Math.sqrt(LARGEST / game));
+  // A small game window is shown at twice its size, with the 3D picture drawn that large.
+  if (want.best && game * 4 <= LARGEST * 1.1 && spare >= game * 4 * 1.2) fit = 2;
+  // With too few bits for its pixels a smaller picture looks better. Never under 720p.
+  else if (spare < game * fit * fit * .9) fit = Math.min(fit, Math.sqrt(Math.max(1280 * 720, spare / .9) / game));
   // H.264 wants even sizes.
-  const W = Math.max(2, Math.round(w0 * fit / 2) * 2), H = Math.max(2, Math.round(h0 * fit / 2) * 2);
+  const W = Math.max(2, Math.round(w0 * fit / 2) * 2), H = Math.max(2, Math.round(h0 * fit / 2) * 2), k = W / w0;
+  // Twice the frames need about half as many bits again to look as good.
+  const FPS = want.best && spare >= W * H * 2.9 ? 60 : RATE;
+  // The 3D picture is drawn at the size it will have in the video, so nothing is stretched.
+  const detail = pixels => { api.detail(pixels); canvas.width = api.width(); canvas.height = api.height(); image = g.createImageData(canvas.width, canvas.height); px = new Uint32Array(image.data.buffer); };
+  // A long clip gets a little less, or a machine making four at once would not finish in time.
+  const fine = api.detail ? Math.round(Math.min(port0[2] * port0[3] * k * k, 4.5e9 / Math.max(1, (duration - start) / 1000 * FPS))) : 0;
   const bitrate = Math.round(Math.min(12e6, Math.max(2e6, W * H * FPS * .12)));
-  const video = await firstSupported(globalThis.VideoEncoder, ['avc1.640028', 'avc1.4d0028', 'avc1.42001f', 'avc1.640033']
+  const video = await firstSupported(globalThis.VideoEncoder, ['avc1.640028', 'avc1.4d0028', 'avc1.42001f', 'avc1.64002a', 'avc1.640033']
     .map(codec => ({ codec, width: W, height: H, bitrate, framerate: FPS, latencyMode: 'quality', avc: { format: 'avc' } })));
   if (!video) throw new Error('This browser cannot make MP4 videos. Chrome and Edge can.');
   const { Muxer, ArrayBufferTarget } = await import(base + 'mp4');
@@ -796,17 +810,17 @@ async function makeVideo(job) {
   const encoder = new VideoEncoder({ output: (chunk, meta) => muxer.addVideoChunk(chunk, meta), error: e => { failed = e; } });
   encoder.configure(video);
   try {
+    if (fine > USUAL) detail(fine);
     const sheet = new OffscreenCanvas(W, H), s = sheet.getContext('2d', { alpha: false });
     const frames = Math.max(1, Math.round(seconds * FPS));
     for (let i = 0; i < frames; i++) {
       if (job.stop || failed) break;
       a = performance.now();
       time = start + i * 1000 / FPS;
-      const [w, h, port] = draw(true);
+      const [w, h, port] = draw(k);
       s.setTransform(W / w, 0, 0, H / h, 0, 0);
       s.fillStyle = '#000'; s.fillRect(0, 0, w, h);
-      // The 3D picture is stretched to the game's viewport, as on the page.
-      s.imageSmoothingEnabled = port[2] !== canvas.width || W !== w;
+      s.imageSmoothingEnabled = true; s.imageSmoothingQuality = 'high';
       s.drawImage(canvas, port[0], port[1], port[2], port[3]);
       s.drawImage(over, 0, 0, w, h);
       const b = performance.now();
@@ -844,6 +858,7 @@ async function makeVideo(job) {
       ms: { total: performance.now() - began, draw: spent.draw, encode: spent.encode, sound: spent.sound } };
   } finally {
     if (encoder.state !== 'closed') encoder.close();
+    if (fine > USUAL) detail(USUAL);
   }
 }
 
@@ -910,7 +925,7 @@ async function serverVideo() {
 }
 $('export').onclick = async () => {
   if (exporting) exporting.stop = true;
-  else if (single && !(await firstSupported(globalThis.VideoEncoder, ['avc1.640028', 'avc1.42001f'].map(codec => ({ codec, width: 1280, height: 720, bitrate: 4e6, framerate: FPS }))))) serverVideo();
+  else if (single && !(await firstSupported(globalThis.VideoEncoder, ['avc1.640028', 'avc1.42001f'].map(codec => ({ codec, width: 1280, height: 720, bitrate: 4e6, framerate: RATE }))))) serverVideo();
   else exportVideo();
 };
 /** One moment of the open clip as the player saw it, as a JPEG no wider or taller than asked: its preview picture. */
