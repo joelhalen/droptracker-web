@@ -23,12 +23,14 @@ import {
   AnnouncementInGamePreview,
 } from "@/components/announcement-preview";
 import { AnnouncementAudienceFields } from "@/components/announcement-audience";
+import { AnnouncementCardStyle } from "@/components/announcement-card-style";
 import {
   GLOBAL_GROUP_ID,
   cleanAudience,
   hasAudienceFilter,
   versionInputOk,
 } from "@/lib/announcement-audience";
+import { DEFAULT_CARD_COLOR, isHexColor, type CardIcon } from "@/lib/announcement-style";
 import { rich } from "@/lib/i18n";
 import { useT } from "@/lib/i18n/areas/groups";
 
@@ -100,6 +102,10 @@ export function AnnouncementComposer({
   const [audience, setAudience] = useState<AnnouncementAudience>({});
   const audienceOk =
     versionInputOk(audience.version_below) && versionInputOk(audience.version_at_least);
+  // The in-game card's look. Kept after publishing, like the embed options.
+  const [cardColor, setCardColor] = useState(DEFAULT_CARD_COLOR);
+  const [cardIcon, setCardIcon] = useState<CardIcon | null>(null);
+  const showsCard = groupId != null && form.send_in_game && (form.in_game_popup ?? true);
   // The "stop showing after" picker's local value (datetime-local has no zone).
   const [untilLocal, setUntilLocal] = useState("");
   const untilDate = untilLocal ? new Date(untilLocal) : null;
@@ -158,7 +164,8 @@ export function AnnouncementComposer({
     bodyOk &&
     badLinks.length === 0 &&
     !inGameTooLong &&
-    !(form.send_in_game && (untilInvalid || !audienceOk));
+    !(form.send_in_game && (untilInvalid || !audienceOk)) &&
+    !(showsCard && !isHexColor(cardColor));
 
   const pingNames = useMemo(() => {
     const names: string[] = [];
@@ -175,6 +182,9 @@ export function AnnouncementComposer({
     ...form,
     in_game_message: form.send_in_game ? inGameText : undefined,
     in_game_audience: form.send_in_game ? cleanAudience(audience) : undefined,
+    in_game_color:
+      showsCard && cardColor.toLowerCase() !== DEFAULT_CARD_COLOR ? cardColor : undefined,
+    in_game_icon_item_id: showsCard && cardIcon ? cardIcon.id : undefined,
     in_game_until:
       form.send_in_game && untilDate && !untilInvalid ? untilDate.toISOString() : null,
     cover_image_url: style.image.trim() || null,
@@ -358,6 +368,8 @@ export function AnnouncementComposer({
             title={form.title.trim()}
             message={inGameText}
             popup={form.in_game_popup ?? true}
+            color={cardColor}
+            icon={cardIcon}
           />
           <label className="flex cursor-pointer items-start gap-2 text-sm">
             <input
@@ -375,6 +387,16 @@ export function AnnouncementComposer({
               </span>
             </span>
           </label>
+          {showsCard && (
+            <AnnouncementCardStyle
+              groupId={groupId}
+              color={cardColor}
+              onColor={setCardColor}
+              icon={cardIcon}
+              onIcon={setCardIcon}
+              fieldClass={field}
+            />
+          )}
           <AnnouncementAudienceFields
             groupId={groupId}
             isGlobal={isGlobalGroup}

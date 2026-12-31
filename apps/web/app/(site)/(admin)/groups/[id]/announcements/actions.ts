@@ -12,6 +12,7 @@ import {
 import { api, ApiError } from "@/lib/api";
 import { getUser, hasGroupPermission } from "@/lib/auth";
 import { cleanAudience } from "@/lib/announcement-audience";
+import { MAX_ICON_ITEM_ID } from "@/lib/announcement-style";
 import { getT } from "@/lib/i18n/server";
 
 async function assertGroupAdmin(groupId: number) {
@@ -26,6 +27,13 @@ async function assertGroupAdmin(groupId: number) {
 export async function fetchDiscordRoles(groupId: number) {
   await assertGroupAdmin(groupId);
   return api.groupDiscordRoles(groupId);
+}
+
+/** Server Action: item search for the in-game card's icon. */
+export async function searchAnnouncementIcons(groupId: number, q: string) {
+  await assertGroupAdmin(groupId);
+  const items = await api.searchEventItems(q.trim());
+  return items.filter((i) => i.id > 0 && i.id < MAX_ICON_ITEM_ID);
 }
 
 /** Server Action: count who an in-game message with these filters reaches. */
