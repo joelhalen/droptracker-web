@@ -3142,8 +3142,13 @@ export function mockEventTeam(eventId: number, teamId: number): EventTeamDetail 
       effort:
         i % 3 === 2
           ? {
-              ehb_hours: 7.06,
+              ehb_hours: 11.35,
               ehb_estimated_hours: 0,
+              skill_hours: 4.29,
+              skills: [
+                { skill: "agility", xp: 437_600, hours: 4.29, full_hours: 4.29, frozen: false },
+                { skill: "slayer", xp: 88_000, hours: 0, full_hours: 0.83, frozen: false },
+              ],
               rates_known: true,
               kills: 240,
               bosses: [

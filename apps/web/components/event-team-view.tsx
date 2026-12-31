@@ -58,7 +58,7 @@ import { ItemDbIcon } from "@/components/item-db-icon";
 import { EmptyState } from "@/components/ui";
 import { HiddenBoardNotice } from "@/components/hidden-board-notice";
 import { EventMemberList } from "@/components/event-member-list";
-import { EheChip, EheValue } from "@/components/event-ehe";
+import { EffortSkillRows, EheChip, EheValue } from "@/components/event-ehe";
 import { TeamNotificationsButton } from "@/components/event-teams-panel";
 import { EventTeamContributionLog } from "@/components/event-team-contribution-log";
 import { TaskProgressBar, type ProgressCell } from "@/components/event-task-progress";
@@ -433,7 +433,8 @@ export function EventTeamView({
     const hasBreakdown =
       (m.tasks?.length ?? 0) > 0 ||
       (m.items?.length ?? 0) > 0 ||
-      (m.effort?.bosses?.length ?? 0) > 0;
+      (m.effort?.bosses?.length ?? 0) > 0 ||
+      (m.effort?.skills?.length ?? 0) > 0;
     // Per-row leadership controls (web48a) — the Web API is the real
     // gatekeeper; these mirror its rules so we only show buttons that
     // can succeed.
@@ -608,7 +609,7 @@ export function EventTeamView({
               </ul>
             )}
             {(m.items?.length ?? 0) > 0 && <ItemChips items={m.items} size={18} />}
-            {(m.effort?.bosses?.length ?? 0) > 0 && (
+            {((m.effort?.bosses?.length ?? 0) > 0 || (m.effort?.skills?.length ?? 0) > 0) && (
               <div className="border-osrs-bronze/15 space-y-1 border-t pt-2">
                 <div className="text-osrs-parchment-dark/40 text-[10px] uppercase">
                   EHE · {effortSummary(m.effort, t)}
@@ -651,6 +652,7 @@ export function EventTeamView({
                     </li>
                   ))}
                 </ul>
+                <EffortSkillRows skills={m.effort!.skills} />
               </div>
             )}
           </div>

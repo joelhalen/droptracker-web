@@ -397,7 +397,7 @@ export function EventClanPointsManager({
                 </p>
               ) : (
                 <p className="text-osrs-parchment-dark/50 text-xs">
-                  {t("Priced from each member's EHE: hours of kills at the bosses this event's tasks care about, whether or not anything dropped.")}
+                  {t("Priced from each member's EHE: hours of kills at the bosses and XP in the skills this event's tasks care about, whether or not anything dropped.")}
                 </p>
               )}
               <div className="grid gap-3 sm:grid-cols-2">

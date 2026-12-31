@@ -3,6 +3,7 @@ import type {
   EventDetail,
   EventEffort,
   EventEffortBoss,
+  EventEffortSkill,
   EventMember,
   EventMemberLastContribution,
   EventSummary,
@@ -1057,6 +1058,31 @@ export function formatEheHours(
  * reader who doesn't know what EHE is still learns what the player did.
  */
 export function effortSummary(effort: EventEffort | null | undefined, t: Translator = EN): string {
+  const xp = effortXp(effort);
+  if (!xp) return killSummary(effort, t);
+  const gained = t("{xp} XP", { xp: xp.toLocaleString() });
+  return (effort?.kills ?? 0) > 0 ? `${killSummary(effort, t)} · ${gained}` : gained;
+}
+
+/** XP gained toward the event's skill tasks, all skills together. */
+export function effortXp(effort: Pick<EventEffort, "skills"> | null | undefined): number {
+  return (effort?.skills ?? []).reduce((sum, s) => sum + s.xp, 0);
+}
+
+/** Whether a player has any tracked effort: kills, or XP for a skill task. */
+export function hasEffort(effort: EventEffort | null | undefined): boolean {
+  return (effort?.kills ?? 0) > 0 || effortXp(effort) > 0;
+}
+
+/** Why a skill counts for fewer hours than its XP is worth, or undefined. */
+export function effortSkillNote(skill: EventEffortSkill, t: Translator = EN): string | undefined {
+  if (skill.full_hours - skill.hours < 0.05) return undefined;
+  return t("This XP is worth {hours} on its own. Time already counted for kills or other skills is left out.", {
+    hours: formatEheHours(skill.full_hours, false, t),
+  });
+}
+
+function killSummary(effort: EventEffort | null | undefined, t: Translator): string {
   const kills = effort?.kills ?? 0;
   if (!kills) return t("No tracked kills yet");
   const bosses = effort?.boss_count ?? effort?.bosses.length ?? 0;

@@ -10,8 +10,10 @@ import type { EventEffort, EventEffortBoss } from "@droptracker/api-types";
 import {
   effortKillLabel,
   effortPairNote,
+  effortSkillNote,
   effortSummary,
   formatEheHours,
+  hasEffort,
   isClueEffort,
 } from "@/lib/events";
 import { eheRatesKnown } from "@/components/event-ehe";
@@ -161,4 +163,22 @@ test("the pair note explains where the missing hours went", () => {
   );
   assert.match(dumped ?? "", /No hours/);
   assert.match(dumped ?? "", /banked before the event/);
+});
+
+test("a player with only skill XP has effort, and it reads as XP", () => {
+  const agility = { skill: "agility", xp: 906_382, hours: 9.71, full_hours: 9.71, frozen: true };
+  const skiller = effort({ ehb_hours: 9.71, skills: [agility] });
+  assert.equal(hasEffort(skiller), true);
+  assert.equal(effortSummary(skiller), "906,382 XP");
+  assert.equal(
+    effortSummary(effort({ kills: 240, boss_count: 1, skills: [agility] })),
+    "240 kills · 906,382 XP",
+  );
+  assert.equal(hasEffort(effort()), false);
+  assert.equal(effortSkillNote(agility), undefined);
+});
+
+test("effortSkillNote explains XP that kills already cover", () => {
+  const slayer = { skill: "slayer", xp: 88_000, hours: 0, full_hours: 0.83, frozen: false };
+  assert.match(effortSkillNote(slayer) ?? "", /worth 50m on its own/);
 });

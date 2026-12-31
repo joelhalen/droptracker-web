@@ -15,11 +15,12 @@
  * explained on a phone.
  */
 import type { ReactNode } from "react";
-import type { EventEffort } from "@droptracker/api-types";
+import type { EventEffort, EventEffortSkill } from "@droptracker/api-types";
 import { HoverCard } from "@/components/hover-card";
-import { effortSummary, formatEheHours, isClueEffort } from "@/lib/events";
+import { effortSkillNote, effortSummary, formatEheHours, hasEffort, isClueEffort } from "@/lib/events";
 import { msg, rich } from "@/lib/i18n";
 import { useT } from "@/lib/i18n/areas/events";
+import { metricLabel } from "@/lib/osrs-metrics";
 
 export const EHE_FULL_NAME = msg("Efficient Hours towards Event");
 
@@ -41,6 +42,43 @@ export const EHE_UNAVAILABLE = msg("EHE unavailable");
  */
 export function eheRatesKnown(ratesKnown?: boolean | null): boolean {
   return ratesKnown !== false;
+}
+
+/** "Agility · 906,382 XP · 9.7h": the skill rows under a boss breakdown. */
+export function EffortSkillRows({ skills }: { skills: EventEffortSkill[] | null | undefined }) {
+  const t = useT();
+  if (!skills?.length) return null;
+  return (
+    <ul className="grid gap-1">
+      {skills.map((s) => (
+        <li
+          key={s.skill}
+          className="bg-osrs-surface-2/40 flex items-center gap-2 rounded px-2 py-1 text-sm"
+        >
+          <span className="text-osrs-parchment min-w-0 flex-1 truncate">
+            {metricLabel(s.skill)}
+            {s.frozen && (
+              <span
+                className="text-osrs-parchment-dark/40 ml-1.5 text-xs"
+                title={t("Every task for this skill is done, so it stopped counting")}
+              >
+                {t("done")}
+              </span>
+            )}
+          </span>
+          <span className="text-osrs-parchment-dark/60 shrink-0 text-xs tabular-nums">
+            {t("{xp} XP", { xp: s.xp.toLocaleString() })}
+          </span>
+          <span
+            className="text-osrs-parchment-dark/80 w-14 shrink-0 text-right text-xs tabular-nums"
+            title={effortSkillNote(s, t)}
+          >
+            {formatEheHours(s.hours, false, t)}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 /** The explanation body, shared by every EHE tooltip on the site. */
@@ -72,9 +110,12 @@ export function EheExplainer({
         </p>
       )}
       <p className="text-osrs-parchment/85">
-        {t("An estimate of the time this player spent working towards this event's tasks — counted from kills at the bosses those tasks care about, whether or not anything dropped.")}
+        {t("An estimate of the time this player spent working towards this event's tasks, counted from kills at the bosses and XP in the skills those tasks care about, whether or not anything dropped.")}
       </p>
-      {effort && (effort.kills ?? 0) > 0 && (
+      <p className="text-osrs-parchment-dark/70">
+        {t("XP counts on events started from 1 January 2027, at the efficient rate for the player's level. Combat XP only adds hours beyond those already counted for kills.")}
+      </p>
+      {effort && hasEffort(effort) && (
         <p className="text-osrs-parchment-dark/70">{effortSummary(effort, t)}.</p>
       )}
       {hasClues && (
@@ -127,7 +168,7 @@ export function EheChip({
   children?: ReactNode;
 }) {
   const t = useT();
-  if (!effort || (effort.kills ?? 0) <= 0) return null;
+  if (!effort || !hasEffort(effort)) return null;
   const estimated = (effort.ehb_estimated_hours ?? 0) > 0;
   if (!eheRatesKnown(effort.rates_known)) {
     // The kills are real and worth showing; the hours are not. Saying so beats
