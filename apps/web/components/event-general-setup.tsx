@@ -333,6 +333,13 @@ export function EventGeneralSetup({
             set("endsAt", next.endsAt);
           }}
         />
+        {event.competition?.source_mode === "linked" && (
+          <p className="text-osrs-parchment-dark/60 text-xs">
+            {t(
+              "This event mirrors a WiseOldMan competition — its dates follow the competition and sync automatically.",
+            )}
+          </p>
+        )}
         <TimezoneNote className="text-osrs-parchment-dark/60 block text-xs" />
         {/* Recurring windows (web82a): the same builder the setup wizard
             uses; elapsed windows on a live event are frozen server-side. */}

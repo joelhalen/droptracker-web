@@ -525,22 +525,24 @@ function CustomEditor({
             {t("Remove")}
           </button>
           {calendarFor === idx && (
-            <DateRangeCalendar
-              compact
-              startsAt={toLocalInput(w.start)}
-              endsAt={toLocalInput(w.end)}
-              onChange={(next) =>
-                // Only a side that moved is rewritten: the input drops seconds.
-                patch(idx, {
-                  start:
-                    next.startsAt === toLocalInput(w.start)
-                      ? w.start
-                      : (toUnix(next.startsAt) ?? w.start),
-                  end:
-                    next.endsAt === toLocalInput(w.end) ? w.end : (toUnix(next.endsAt) ?? w.end),
-                })
-              }
-            />
+            <div className="w-full">
+              <DateRangeCalendar
+                compact
+                startsAt={toLocalInput(w.start)}
+                endsAt={toLocalInput(w.end)}
+                onChange={(next) =>
+                  // Only a side that moved is rewritten: the input drops seconds.
+                  patch(idx, {
+                    start:
+                      next.startsAt === toLocalInput(w.start)
+                        ? w.start
+                        : (toUnix(next.startsAt) ?? w.start),
+                    end:
+                      next.endsAt === toLocalInput(w.end) ? w.end : (toUnix(next.endsAt) ?? w.end),
+                  })
+                }
+              />
+            </div>
           )}
         </div>
       ))}
