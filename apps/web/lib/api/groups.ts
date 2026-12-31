@@ -140,7 +140,7 @@ export const groupsApi = {
         channels: [
           { id: "111111111111111111", name: "drops", position: 0, type: "text" as const },
           { id: "222222222222222222", name: "lootboard", position: 1, type: "text" as const },
-          { id: "333333333333333333", name: "announcements", position: 2, type: "text" as const },
+          { id: "333333333333333333", name: "announcements", position: 2, type: "text" as const, announcement: true },
           { id: "666666666666666666", name: "achievements", position: 3, type: "forum" as const },
           {
             id: "777777777777777777",

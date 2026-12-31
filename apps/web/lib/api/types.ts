@@ -201,6 +201,9 @@ export interface DiscordChannel {
    * can post — a picker choosing a notification destination has to select for
    * messageable kinds itself. */
   type?: "text" | "forum" | "thread" | "category" | "voice";
+  /** An announcement channel. Typed "text" (it can be used the same way);
+   * this only changes its label in the picker (bug #324). */
+  announcement?: boolean;
   /** Threads only: id of the parent forum/text channel. */
   parent_id?: string;
 }

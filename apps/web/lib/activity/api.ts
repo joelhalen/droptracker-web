@@ -910,6 +910,7 @@ const SetupChannelsSchema = z.object({
       // note it degrades that row to "text", so a genuinely new type still
       // needs adding here to be filtered correctly.
       type: z.enum(["text", "thread", "forum", "category", "voice"]).catch("text").optional(),
+      announcement: z.boolean().optional(),
       parent_id: z.string().optional(),
     }),
   ),
