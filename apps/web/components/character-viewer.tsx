@@ -32,12 +32,15 @@ export function CharacterViewer({
   fingerprint,
   hasPet = false,
   maxWidth = 200,
+  paused = false,
 }: {
   playerId: number;
   fingerprint: string;
   hasPet?: boolean;
   /** Upper bound in px. Keeps the model from dominating a wide phone screen. */
   maxWidth?: number;
+  /** Hold the spin where it is. */
+  paused?: boolean;
 }) {
   // Turntable spin stops while animations are off (components/motion.tsx).
   const reduced = useReducedMotion();
@@ -49,6 +52,7 @@ export function CharacterViewer({
         responsive
         aspect={CHARACTER_ASPECT}
         spin={!reduced}
+        paused={paused}
       />
     </div>
   );

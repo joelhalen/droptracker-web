@@ -13,6 +13,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 
+import { ANGLED } from "@/lib/character-angle";
 import { frameCharacter } from "@/lib/character-framing";
 import { loadCharacterScene } from "@/lib/character-scene";
 import { useT } from "@/lib/i18n/areas/players";
@@ -34,6 +35,8 @@ export type CharacterModelProps = {
   aspect?: number;
   /** Slowly rotate. Off for the still, so the same outfit always renders identically. */
   spin?: boolean;
+  /** Hold the spin where it is, e.g. while something covers the model. */
+  paused?: boolean;
   /**
    * Sets `window.__modelReady` once a frame has actually been drawn. The
    * screenshot service polls that flag; without it the capture races the
@@ -62,6 +65,7 @@ export function CharacterModel({
   responsive = false,
   aspect = 260 / 390,
   spin = false,
+  paused = false,
   signalReady = false,
 }: CharacterModelProps) {
   const t = useT();
@@ -83,6 +87,14 @@ export function CharacterModel({
   const cameraRef = useRef<{ aspect: number; updateProjectionMatrix: () => void } | null>(null);
   /** Draws one frame. Needed because the loop stops itself when `spin` is off. */
   const redrawRef = useRef<(() => void) | null>(null);
+
+  // Refs for the same reason as the sizes: pausing must not reload the model.
+  const pausedRef = useRef(paused);
+  const resumeRef = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    pausedRef.current = paused;
+    if (!paused) resumeRef.current?.();
+  }, [paused]);
 
   /** Sizes the canvas from the base frame and the growth; a no-op if unchanged. */
   const fitCanvas = useRef(() => {
@@ -155,8 +167,7 @@ export function CharacterModel({
       const camera = new THREE.PerspectiveCamera(35, w0 / h0, 0.1, 5000);
       cameraRef.current = camera;
 
-      // Three-quarter view: straight on hides the weapon, side-on hides the face.
-      const turn = Math.PI * 0.18;
+      const turn = ANGLED.yaw;
 
       // One scale for every character, and a frame that grows for whatever
       // they hold: the camera stays where a lone player fills the base frame,
@@ -183,7 +194,9 @@ export function CharacterModel({
 
       let frame = 0;
       let announced = false;
+      let queued = 0;
       const render = () => {
+        queued = 0;
         if (disposed) return;
         if (spin) root.rotation.y += 0.005;
         renderer.render(scene, camera);
@@ -196,7 +209,10 @@ export function CharacterModel({
           page.__modelSize = [sizeRef.current.w, sizeRef.current.h];
           page.__modelReady = true;
         }
-        if (spin || frame <= 3) requestAnimationFrame(render);
+        if ((spin && !pausedRef.current) || frame <= 3) queued = requestAnimationFrame(render);
+      };
+      resumeRef.current = () => {
+        if (spin && !queued) render();
       };
       redrawRef.current = () => {
         if (!disposed) renderer.render(scene, camera);
@@ -205,6 +221,7 @@ export function CharacterModel({
 
       cleanup = () => {
         redrawRef.current = null;
+        resumeRef.current = null;
         rendererRef.current = null;
         cameraRef.current = null;
         renderer.dispose();
