@@ -4,16 +4,20 @@
 Asks the render queue for the next job. A video: plays its clip in headless
 Chromium with the viewer page (cdp.py, export.js) and sends the MP4 back. A
 clip to prepare: turns the plugin's recording into the file the viewer plays
-(baker/, Java) and sends that back.
+(baker/, Java) and sends that back. A preview picture: prepares the recording,
+opens it the same way, and sends one frame back as a JPEG (still.js).
 
 The queue, all under RENDER_URL and with the key as a Bearer token:
-  GET  /next?prepare=1   204, or 200 {"id", "from", "name", "moments", "max_bytes"},
-                         or {"kind": "prepare", "id", "group", "max_bytes"}
+  GET  /next?prepare=1&poster=1
+                     204, or 200 {"id", "from", "name", "moments", "max_bytes"},
+                         or {"kind": "prepare", "id", "group", "max_bytes"},
+                         or {"kind": "poster", "id", "at", "max_bytes"}
   GET  /{id}         the clip (.bundle.gz)
   POST /{id}         the MP4; 404 means the job is gone
   POST /{id}/failed  why it could not be made, as text
   GET, POST /prepare/{id}, POST /prepare/{id}/failed   the same for preparing;
                      ?from= is where the moment starts, ?retry=1 is "not its fault"
+  GET, POST /poster/{id}, POST /poster/{id}/failed     the recording, and its picture
 
 A clip may hold other players' names and chat. Nothing from inside a clip is
 ever printed, and its files are gone as soon as the video has been sent.
@@ -115,15 +119,33 @@ def render(job, folder, port):
         return f.read(), timing[-1] if timing else ""
 
 
+def poster(job, folder, port):
+    """One frame of the recording as a JPEG, without other players' names, or raises."""
+    bundle, start = prepare({"id": job["id"]}, folder, "/poster/")
+    clip, script, out = (os.path.join(folder, n) for n in ("clip.bundle.gz", "still.js", "out.jpg"))
+    with open(clip, "wb") as f:
+        f.write(bundle)
+    with open(os.path.join(HERE, "still.js")) as f, open(script, "w") as to:
+        to.write(f"window.AT={int(job.get('at') or 0)};window.MOST={int(job.get('max_bytes') or 300_000)};\n{f.read()}")
+    env = dict(os.environ, PORT=str(port), WAIT="2", MP4=out, FLAGS="--disable-dev-shm-usage",
+               META=json.dumps({"from": start, "moments": []}))
+    env.pop("RENDER_KEY")
+    subprocess.run([sys.executable, "cdp.py", "site", script, clip], cwd=HERE, env=env, capture_output=True, timeout=180)
+    if not os.path.isfile(out) or os.path.getsize(out) < 1000:
+        raise RuntimeError("the page made no picture")
+    with open(out, "rb") as f:
+        return f.read()
+
+
 class Machine(Exception):
     """This machine failed, not the recording: the queue may try it again."""
 
 
-def prepare(job, folder):
+def prepare(job, folder, queue="/prepare/"):
     """The recording as the file the viewer plays, and where its moment starts in ms."""
     source, out = os.path.join(folder, "clip.json.gz"), os.path.join(folder, "clip.bundle")
     with open(source, "wb") as f:
-        f.write(ask("/prepare/" + job["id"])[1])
+        f.write(ask(queue + job["id"])[1])
     env = {k: v for k, v in os.environ.items() if k != "RENDER_KEY"}
     with BAKING:
         try:
@@ -155,7 +177,7 @@ def work(n):
     quiet_since, turn = time.time(), 0
     while time.time() - quiet_since < IDLE:
         try:
-            status, body = ask("/next?prepare=1", timeout=30)
+            status, body = ask("/next?prepare=1&poster=1", timeout=30)
         except (urllib.error.URLError, OSError) as e:
             print(f"worker {n}: could not ask for work: {e}", flush=True)
             time.sleep(5)
@@ -168,8 +190,9 @@ def work(n):
             job["id"] = str(job["id"])
             if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", job["id"]) or ".." in job["id"]:
                 raise ValueError
-            preparing = job.get("kind") == "prepare"
-            path = ("/prepare/" if preparing else "/") + job["id"]
+            kind = job.get("kind", "video")
+            preparing = kind == "prepare"
+            path = {"video": "/", "prepare": "/prepare/", "poster": "/poster/"}[kind] + job["id"]
         except (ValueError, KeyError, TypeError):
             print(f"worker {n}: the queue's answer was not a job", flush=True)
             time.sleep(5)
@@ -180,12 +203,14 @@ def work(n):
                 if preparing:
                     made, start = prepare(job, folder)
                     note = "prepared"
+                elif kind == "poster":
+                    made, note = poster(job, folder, 9000 + n * 2000 + turn % 900), "picture"
                 else:
                     made, note = render(job, folder, 9000 + n * 2000 + turn % 900)
             if preparing:
                 ask(f"{path}?from={start}", data=made, timeout=300, kind="application/gzip")
             else:
-                ask(path, data=made, timeout=300)
+                ask(path, data=made, timeout=300, kind="image/jpeg" if kind == "poster" else "video/mp4")
             print(f"worker {n}: {job['id']} done in {time.time() - started:.0f}s, {len(made) / 1e6:.1f} MB, {note}", flush=True)
         except Exception as e:  # One bad clip must not stop the others.
             gone = isinstance(e, urllib.error.HTTPError) and e.code == 404
