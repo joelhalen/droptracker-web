@@ -123,16 +123,19 @@ export function AnnouncementInGamePreview({
   groupName,
   title,
   message,
+  popup = true,
 }: {
   groupName: string;
   title: string;
   message: string;
+  /** False: the chat line alone. */
+  popup?: boolean;
 }) {
   const t = useT();
   const text = `${groupName}: ${message || title || "…"}`;
   return (
     <div className="space-y-2">
-      <div
+      {popup && <div
         className="flex h-10 w-full max-w-[340px] items-stretch border border-black text-[12px] shadow-lg"
         style={{
           background: "linear-gradient(90deg, rgba(20,48,74,0.95), rgba(11,9,6,0.9))",
@@ -151,7 +154,7 @@ export function AnnouncementInGamePreview({
           </div>
           <div className="truncate font-bold text-[#efe6d2]">{title || t("Title")}</div>
         </div>
-      </div>
+      </div>}
       <div className="rounded bg-black/70 px-2 py-1.5 font-mono text-[12px] text-white">
         <span className="text-[#ef1020]">[</span>
         DropTracker

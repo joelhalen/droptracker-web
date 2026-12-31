@@ -20,10 +20,11 @@ export default async function GroupAnnouncementsPage({ params }: { params: Param
   if (!Number.isFinite(groupId)) notFound();
   const t = await getT();
 
-  const [existing, group, config] = await Promise.all([
+  const [existing, group, config, pluginRelease] = await Promise.all([
     api.announcements(`group:${groupId}`),
     api.group(groupId).catch(() => null),
     api.groupConfig(groupId).catch(() => null),
+    api.pluginRelease().catch(() => ({ version: null })),
   ]);
   // null = couldn't tell (config unreachable): leave Discord on and let the
   // backend's own check have the final say.
@@ -39,6 +40,7 @@ export default async function GroupAnnouncementsPage({ params }: { params: Param
           groupId={groupId}
           groupName={group?.name ?? null}
           discordChannelSet={discordChannelSet}
+          pluginVersion={pluginRelease.version}
         />
       </section>
 

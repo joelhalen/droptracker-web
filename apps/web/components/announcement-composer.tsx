@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, useTransition } from "react";
 import {
   ANNOUNCEMENT_IN_GAME_DAILY_LIMIT,
   ANNOUNCEMENT_IN_GAME_MAX_CHARS,
+  type AnnouncementAudience,
   type AnnouncementInput,
   type DiscordRole,
 } from "@droptracker/api-types";
@@ -21,6 +22,13 @@ import {
   AnnouncementDiscordPreview,
   AnnouncementInGamePreview,
 } from "@/components/announcement-preview";
+import { AnnouncementAudienceFields } from "@/components/announcement-audience";
+import {
+  GLOBAL_GROUP_ID,
+  cleanAudience,
+  hasAudienceFilter,
+  versionInputOk,
+} from "@/lib/announcement-audience";
 import { rich } from "@/lib/i18n";
 import { useT } from "@/lib/i18n/areas/groups";
 
@@ -54,14 +62,18 @@ export function AnnouncementComposer({
   groupId,
   groupName = null,
   discordChannelSet = null,
+  pluginVersion = null,
 }: {
   groupId?: number;
   groupName?: string | null;
   /** Group scope: whether an announcements channel is set. false locks the
    * Discord option off (the backend refuses it too); null = unknown. */
   discordChannelSet?: boolean | null;
+  /** The current plugin release, for the "outdated only" filter. */
+  pluginVersion?: string | null;
 }) {
   const t = useT();
+  const isGlobalGroup = groupId === GLOBAL_GROUP_ID;
   const noChannel = groupId != null && discordChannelSet === false;
   const [pending, startTransition] = useTransition();
   const [done, setDone] = useState<string | null>(null);
@@ -81,8 +93,13 @@ export function AnnouncementComposer({
     in_game_message: "",
     in_game_until: null,
     in_game_channel: "game",
+    // A pop-up from the global group would interrupt every player.
+    in_game_popup: !isGlobalGroup,
     embed_timestamp: false,
   });
+  const [audience, setAudience] = useState<AnnouncementAudience>({});
+  const audienceOk =
+    versionInputOk(audience.version_below) && versionInputOk(audience.version_at_least);
   // The "stop showing after" picker's local value (datetime-local has no zone).
   const [untilLocal, setUntilLocal] = useState("");
   const untilDate = untilLocal ? new Date(untilLocal) : null;
@@ -141,7 +158,7 @@ export function AnnouncementComposer({
     bodyOk &&
     badLinks.length === 0 &&
     !inGameTooLong &&
-    !(form.send_in_game && untilInvalid);
+    !(form.send_in_game && (untilInvalid || !audienceOk));
 
   const pingNames = useMemo(() => {
     const names: string[] = [];
@@ -157,6 +174,7 @@ export function AnnouncementComposer({
   const payload = (): AnnouncementInput => ({
     ...form,
     in_game_message: form.send_in_game ? inGameText : undefined,
+    in_game_audience: form.send_in_game ? cleanAudience(audience) : undefined,
     in_game_until:
       form.send_in_game && untilDate && !untilInvalid ? untilDate.toISOString() : null,
     cover_image_url: style.image.trim() || null,
@@ -186,7 +204,9 @@ export function AnnouncementComposer({
                     "Published, and sent in game to {count} members.",
                     { count: n.toLocaleString() },
                   )
-                : t("Published. The in-game message reached no one — no members, or all of them turned clan announcements off.");
+                : hasAudienceFilter(audience)
+                  ? t("Published. The in-game message reached no one: no member matches those filters.")
+                  : t("Published. The in-game message reached no one — no members, or all of them turned clan announcements off.");
           }
         } else {
           const result = await publishGlobalAnnouncement(payload());
@@ -206,7 +226,9 @@ export function AnnouncementComposer({
           send_in_game: false,
           in_game_message: "",
           in_game_until: null,
+          in_game_popup: !isGlobalGroup,
         }));
+        setAudience({});
         setUntilLocal("");
         setDone(message);
         setTimeout(() => setDone(null), 8000);
@@ -335,6 +357,31 @@ export function AnnouncementComposer({
             groupName={groupName ?? t("Your clan")}
             title={form.title.trim()}
             message={inGameText}
+            popup={form.in_game_popup ?? true}
+          />
+          <label className="flex cursor-pointer items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={form.in_game_popup ?? true}
+              onChange={(e) => set("in_game_popup", e.target.checked)}
+              className="mt-0.5 size-4 shrink-0"
+            />
+            <span>
+              {t("Show a pop-up card too")}
+              <span className="text-osrs-parchment-dark/60 block text-xs">
+                {t(
+                  "The card shows the clan name and the title over the game screen. Without it, only the chatbox message is sent.",
+                )}
+              </span>
+            </span>
+          </label>
+          <AnnouncementAudienceFields
+            groupId={groupId}
+            isGlobal={isGlobalGroup}
+            pluginVersion={pluginVersion}
+            value={audience}
+            onChange={setAudience}
+            fieldClass={field}
           />
           <label className="grid gap-1 text-xs sm:max-w-xs">
             <span className="text-osrs-parchment-dark/70">{t("Show it as")}</span>
@@ -371,7 +418,7 @@ export function AnnouncementComposer({
           </label>
           <p className="text-osrs-parchment-dark/60 text-xs leading-relaxed">
             {t(
-              "The pop-up shows your clan name and the title; the full message goes in the chatbox. Shown to every clan member running the DropTracker plugin (6.1.12 or newer, with API connections and event notifications on). Members who are offline get it when they next log in, within 24 hours (or until the time above). Plain text only, and it can't be recalled once sent. Members can turn clan announcements off in their notification settings. Up to {limit} a day per clan. The write-up above is optional when a post goes in game: the in-game line stands in for it.",
+              "Shown to clan members running the DropTracker plugin (6.1.12 or newer, with API connections and event notifications on). Members who are offline get it when they next log in, within 24 hours (or until the time above). Plain text only, and it can't be recalled once sent. Members can turn clan announcements off in their notification settings. Up to {limit} a day per clan. The write-up above is optional when a post goes in game: the in-game line stands in for it.",
               { limit: ANNOUNCEMENT_IN_GAME_DAILY_LIMIT },
             )}
           </p>

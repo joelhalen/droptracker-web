@@ -1533,6 +1533,29 @@ export const ManualPreflightSchema = z.object({
 });
 export type ManualPreflight = z.infer<typeof ManualPreflightSchema>;
 
+/** Who an in-game announcement goes to; a member must pass every filter set.
+ * Mirrors the backend's `services/announcement_audience.py`. */
+export const AnnouncementAudienceSchema = z.object({
+  /** Owners, or owners and admins ("leaders"). Global group: of any clan. */
+  leaders: z.enum(["owner", "leaders"]).nullable().optional(),
+  /** Last seen on a plugin older than / at least this version ("6.1.56"). */
+  version_below: z.string().max(16).nullable().optional(),
+  version_at_least: z.string().max(16).nullable().optional(),
+  discord: z.enum(["linked", "not_linked"]).nullable().optional(),
+  /** Global group only. */
+  clan: z.enum(["in_clan", "no_clan"]).nullable().optional(),
+});
+export type AnnouncementAudience = z.infer<typeof AnnouncementAudienceSchema>;
+
+export const AnnouncementAudiencePreviewSchema = z.object({
+  /** Inboxes the message would be queued in. */
+  recipients: z.number().int(),
+  members: z.number().int(),
+  /** Left out only because no plugin version is known for them. */
+  unknown_version: z.number().int(),
+});
+export type AnnouncementAudiencePreview = z.infer<typeof AnnouncementAudiencePreviewSchema>;
+
 /** Announcement create/update input (FRONTEND_PLAN.md §10). */
 export const AnnouncementInputSchema = z.object({
   scope_type: z.enum(["global", "group"]),
@@ -1551,7 +1574,7 @@ export const AnnouncementInputSchema = z.object({
   ping_user_ids: z.array(z.string()).default([]),
   ping_everyone: z.boolean().default(false),
   /** Group scope: also queue a one-line message in every member's plugin
-   * (chat line + pop-up). At most ANNOUNCEMENT_IN_GAME_DAILY_LIMIT a day. */
+   * (chat line, and a pop-up unless in_game_popup is off). At most ANNOUNCEMENT_IN_GAME_DAILY_LIMIT a day. */
   send_in_game: z.boolean().default(false),
   /** The in-game text; empty = the title. One line. */
   in_game_message: z.string().max(200).optional(),
@@ -1561,6 +1584,9 @@ export const AnnouncementInputSchema = z.object({
   /** How the plugin draws the line: a game message (default) or a clan
    * broadcast line. Pet icons as ":vorki:" work in both. */
   in_game_channel: z.enum(["game", "clan"]).optional(),
+  /** Also draw the pop-up card. Absent = yes for a clan, no for the global group. */
+  in_game_popup: z.boolean().optional(),
+  in_game_audience: AnnouncementAudienceSchema.optional(),
   /** Discord embed options (the embed builder's set). Applied when posted. */
   embed_color: z.string().regex(/^#[0-9a-fA-F]{6}$/).nullable().optional(),
   embed_url: z.string().url().nullable().optional(),

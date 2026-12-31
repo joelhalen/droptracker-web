@@ -1,9 +1,12 @@
 import { apiGet, apiSend, withFallback } from "./_client";
 import {
+  AnnouncementAudiencePreviewSchema,
   AnnouncementPageSchema,
   AnnouncementReviewQueueSchema,
   AnnouncementSchema,
   type Announcement,
+  type AnnouncementAudience,
+  type AnnouncementAudiencePreview,
   type AnnouncementReviewQueue,
   type AnnouncementInput,
   type AnnouncementPage,
@@ -48,6 +51,22 @@ export const announcementsApi = {
         };
       },
       () => ({ id: Math.floor(Math.random() * 100000), status: "published" }),
+    );
+  },
+
+  /** How many members an in-game message with these filters would go to. */
+  async announcementAudiencePreview(
+    groupId: number,
+    audience: AnnouncementAudience,
+  ): Promise<AnnouncementAudiencePreview> {
+    return withFallback(
+      async () =>
+        AnnouncementAudiencePreviewSchema.parse(
+          await apiSend("POST", `/groups/${groupId}/announcements/audience-preview`, {
+            in_game_audience: audience,
+          }),
+        ),
+      () => ({ recipients: 42, members: 120, unknown_version: audience.version_below ? 17 : 0 }),
     );
   },
 

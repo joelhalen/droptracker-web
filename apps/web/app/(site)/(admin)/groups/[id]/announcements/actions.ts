@@ -1,9 +1,17 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { AnnouncementInputSchema, type Announcement, type AnnouncementInput } from "@droptracker/api-types";
+import {
+  AnnouncementAudienceSchema,
+  AnnouncementInputSchema,
+  type Announcement,
+  type AnnouncementAudience,
+  type AnnouncementAudiencePreview,
+  type AnnouncementInput,
+} from "@droptracker/api-types";
 import { api, ApiError } from "@/lib/api";
 import { getUser, hasGroupPermission } from "@/lib/auth";
+import { cleanAudience } from "@/lib/announcement-audience";
 import { getT } from "@/lib/i18n/server";
 
 async function assertGroupAdmin(groupId: number) {
@@ -18,6 +26,21 @@ async function assertGroupAdmin(groupId: number) {
 export async function fetchDiscordRoles(groupId: number) {
   await assertGroupAdmin(groupId);
   return api.groupDiscordRoles(groupId);
+}
+
+/** Server Action: count who an in-game message with these filters reaches. */
+export async function previewAnnouncementAudience(
+  groupId: number,
+  audience: AnnouncementAudience,
+): Promise<{ ok: true; preview: AnnouncementAudiencePreview } | { ok: false; message: string }> {
+  await assertGroupAdmin(groupId);
+  try {
+    const clean = cleanAudience(AnnouncementAudienceSchema.parse(audience));
+    return { ok: true, preview: await api.announcementAudiencePreview(groupId, clean) };
+  } catch (err) {
+    if (err instanceof ApiError) return { ok: false, message: err.message };
+    throw err;
+  }
 }
 
 /**
