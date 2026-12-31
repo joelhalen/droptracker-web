@@ -28,10 +28,11 @@ import {
   effortKillLabel,
   effortPairNote,
   effortSummary,
+  hasEffort,
   formatEheHours,
   isClueEffort,
 } from "@/lib/events";
-import { EheChip, EheLabel, EheValue } from "@/components/event-ehe";
+import { EffortSkillRows, EheChip, EheLabel, EheValue } from "@/components/event-ehe";
 import { msg, type Translator } from "@/lib/i18n";
 import { useT } from "@/lib/i18n/areas/events";
 
@@ -260,7 +261,7 @@ function PlayerDetail({ detail }: { detail: EventPlayerDetail }) {
             />
           }
           hint={
-            (player.effort?.kills ?? 0) > 0 ? effortSummary(player.effort, t) : undefined
+            hasEffort(player.effort) ? effortSummary(player.effort, t) : undefined
           }
         />
       </div>
@@ -305,6 +306,15 @@ function PlayerDetail({ detail }: { detail: EventPlayerDetail }) {
               </li>
             ))}
           </ul>
+        </div>
+      )}
+
+      {(player.effort?.skills?.length ?? 0) > 0 && (
+        <div>
+          <div className="text-osrs-parchment-dark/70 mb-1.5 text-xs font-semibold tracking-wide uppercase">
+            {t("Effort by skill")}
+          </div>
+          <EffortSkillRows skills={player.effort!.skills} />
         </div>
       )}
 

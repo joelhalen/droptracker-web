@@ -52,7 +52,7 @@ export function EventEffortPanel({ report }: { report: EventEffortReport }) {
         <StatTile
           label={t("Active")}
           value={report.totals.active}
-          hint={t("have at least one relevant kill")}
+          hint={t("have tracked effort")}
         />
         <StatTile
           label={t("Quiet 2+ days")}
@@ -126,7 +126,7 @@ export function EventEffortPanel({ report }: { report: EventEffortReport }) {
 }
 
 function idleLabel(p: EventEffortReportRow, t: Translator): string {
-  if (p.never_active) return t("Never seen at a relevant boss");
+  if (p.never_active) return t("No tracked effort yet");
   const days = p.days_idle ?? 0;
   if (days < 1) return t("Active today");
   if (days < 2) return t("Active yesterday");

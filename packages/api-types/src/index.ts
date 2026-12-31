@@ -6301,12 +6301,30 @@ export const EventEffortBossSchema = z.object({
 });
 export type EventEffortBoss = z.infer<typeof EventEffortBossSchema>;
 
+/** XP one player gained toward an event's skill tasks (suggestion #321).
+ * `hours` is what counted toward EHE and `full_hours` what the XP is worth on
+ * its own: combat XP only counts beyond the time already counted for kills.
+ * `frozen` means every task on this skill is complete. */
+export const EventEffortSkillSchema = z.object({
+  skill: z.string(),
+  xp: z.number().int().default(0),
+  hours: z.number().default(0),
+  full_hours: z.number().default(0),
+  frozen: z.boolean().default(false),
+  last_at: z.number().int().nullable().optional(),
+});
+export type EventEffortSkill = z.infer<typeof EventEffortSkillSchema>;
+
 /** Bingo EHB: effort a player put into an event's relevant bosses, credited or
  * not. Absent (undefined) when they have no recorded effort — the surfaces
  * render that the same as zero. */
 export const EventEffortSchema = z.object({
-  /** Efficient hours bossed, scoped to bosses this event's tasks care about. */
+  /** Efficient hours spent on this event's tasks: kills at the bosses they
+   * care about, plus XP for its skill tasks (`skill_hours`). */
   ehb_hours: z.number().default(0),
+  /** The part of `ehb_hours` that came from XP. Absent on an older API. */
+  skill_hours: z.number().optional(),
+  skills: z.array(EventEffortSkillSchema).optional(),
   /** The portion of `ehb_hours` priced with DropTracker-derived rates rather
    * than WOM's published ones (a subset, not an addition) — >0 means the
    * figure should be labelled an estimate ("~12h"). */
@@ -6315,7 +6333,7 @@ export const EventEffortSchema = z.object({
   bosses: z.array(EventEffortBossSchema).default([]),
   /** Total distinct bosses, which can exceed the capped `bosses` preview. */
   boss_count: z.number().int().default(0),
-  /** Unix seconds of their most recent relevant kill (null = never). */
+  /** Unix seconds of their most recent relevant kill or XP (null = never). */
   last_at: z.number().int().nullable().optional(),
   /** How many of their bosses have frozen (their tasks are all done). */
   frozen: z.number().int().default(0),
