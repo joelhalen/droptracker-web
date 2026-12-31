@@ -3,7 +3,7 @@
 /**
  * Activity adapter for the shared GroupSetupWizard: bearer transport via the
  * /api/activity/group-setup/* BFF routes, launch guild auto-filled from the
- * SDK context (collapses the Server step to a confirmation), view-stack
+ * SDK context (collapses the server picker to a confirmation), view-stack
  * navigation, and outbound links through the Discord SDK's openExternal.
  *
  * The site twin is components/setup/group-setup-site.tsx — behavior changes
@@ -15,11 +15,11 @@ import {
   setupBotInvite,
   setupChannels,
   setupCreateGroup,
-  setupEnableFeature,
-  setupFeatures,
   setupGuildStatus,
   setupMemberGuide,
   setupSaveConfig,
+  setupTestPost,
+  setupTestPostStatus,
   setupWomLookup,
 } from "@/lib/activity/api";
 import { useActivityAuth } from "@/lib/activity/auth-context";
@@ -48,8 +48,8 @@ export function GroupSetupView({ guildName }: { guildName?: string | null }) {
             createGroup: (input) => setupCreateGroup(input, sessionToken),
             listChannels: (groupId) => setupChannels(groupId, sessionToken),
             saveConfig: (groupId, patch) => setupSaveConfig(groupId, patch, sessionToken),
-            listFeatures: (groupId) => setupFeatures(groupId, sessionToken),
-            enableFeature: (groupId, key, channelId) => setupEnableFeature(groupId, key, channelId, sessionToken),
+            sendTestPost: (groupId, channelId) => setupTestPost(groupId, channelId, sessionToken),
+            testPostStatus: (groupId, postId) => setupTestPostStatus(groupId, postId, sessionToken),
             postMemberGuide: (groupId, channelId) => setupMemberGuide(groupId, channelId, sessionToken),
           }
         : null,

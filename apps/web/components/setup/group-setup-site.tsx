@@ -12,25 +12,26 @@ import { useRouter } from "next/navigation";
 import {
   checkGuild,
   createGroup,
-  enableWizardFeature,
   fetchBotInvite,
   fetchManageableGuilds,
   fetchWizardChannels,
-  fetchWizardFeatures,
+  fetchWizardTestPost,
   lookupWom,
   postWizardMemberGuide,
   saveWizardConfig,
+  sendWizardTestPost,
 } from "@/app/(site)/(admin)/groups/new/actions";
 import { unwrapActionResult } from "@/lib/errors";
+import type { SetupStep } from "@/lib/group-setup-presets";
 import { GroupSetupWizard } from "./group-setup-wizard";
 import type { GroupSetupClient, SetupEnv } from "./ports";
 
 export function SiteGroupSetup({
   initialGroupId = null,
-  initialStep = 0,
+  initialStep = "connect",
 }: {
   initialGroupId?: number | null;
-  initialStep?: number;
+  initialStep?: SetupStep;
 }) {
   const router = useRouter();
 
@@ -49,8 +50,8 @@ export function SiteGroupSetup({
       saveConfig: async (groupId, patch) => {
         await data(saveWizardConfig(groupId, patch));
       },
-      listFeatures: (groupId) => data(fetchWizardFeatures(groupId)),
-      enableFeature: (groupId, key, channelId) => data(enableWizardFeature(groupId, key, channelId)),
+      sendTestPost: (groupId, channelId) => data(sendWizardTestPost(groupId, channelId)),
+      testPostStatus: (groupId, postId) => data(fetchWizardTestPost(groupId, postId)),
       postMemberGuide: async (groupId, channelId) => {
         await data(postWizardMemberGuide(groupId, channelId));
       },
@@ -71,7 +72,7 @@ export function SiteGroupSetup({
       persistStep: ({ groupId, step }) => {
         const params = new URLSearchParams();
         if (groupId != null) params.set("group", String(groupId));
-        params.set("step", String(step));
+        params.set("step", step);
         window.history.replaceState(null, "", `/groups/new?${params.toString()}`);
       },
     }),

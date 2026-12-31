@@ -13,6 +13,9 @@ import {
   GroupFeaturesSchema,
   type EnableFeatureResult,
   type GroupFeatures,
+  TestPostQueuedSchema,
+  TestPostSchema,
+  type TestPostStatus,
   GroupMembersPageSchema,
   GroupProfileSchema,
   BotInviteSchema,
@@ -686,6 +689,26 @@ export const groupsApi = {
           }),
         ),
       () => ({ ok: true, feature: { ...mockGroupFeatures(groupId).features.find((f) => f.key === key)!, status: "on" as const } }),
+    );
+  },
+
+  /** Queue a test post in one of the group's channels; resolves to its id. */
+  async sendTestPost(groupId: number, channelId: string): Promise<number> {
+    return withFallback(
+      async () =>
+        TestPostQueuedSchema.parse(
+          await apiSend("POST", `/groups/${groupId}/test-post`, { channel_id: channelId }),
+        ).id,
+      () => 1,
+    );
+  },
+
+  /** Whether a test post reached Discord. */
+  async testPostStatus(groupId: number, postId: number): Promise<TestPostStatus> {
+    return withFallback(
+      async () =>
+        TestPostSchema.parse(await apiGet(`/groups/${groupId}/test-post/${postId}`, { authed: true })).status,
+      () => "sent" as const,
     );
   },
 

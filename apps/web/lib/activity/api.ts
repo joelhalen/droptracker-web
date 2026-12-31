@@ -17,10 +17,9 @@ import {
   ClaimPreviewSchema,
   ClaimResultSchema,
   CreateGroupResultSchema,
-  EnableFeatureResultSchema,
-  GroupFeaturesSchema,
-  type EnableFeatureResult,
-  type GroupFeatures,
+  TestPostQueuedSchema,
+  TestPostSchema,
+  type TestPostStatus,
   GuildStatusSchema,
   MyGuildsSchema,
   WomGroupPreviewSchema,
@@ -110,6 +109,7 @@ import {
   type MyGuilds,
   type WomGroupPreview,
 } from "@droptracker/api-types";
+import type { ConfigPatch } from "@/lib/group-setup-presets";
 import type { EventMetaEntry, ManualPolicyNotice } from "@droptracker/api-types";
 import type { SubmitTransport } from "@/components/submit-form";
 import { z } from "zod";
@@ -926,32 +926,31 @@ export async function setupChannels(
   );
 }
 
-/** Save wizard config keys (channel ids). */
+/** Save wizard config keys (what to post, and where). */
 export async function setupSaveConfig(
   groupId: number,
-  patch: Record<string, string | null>,
+  patch: ConfigPatch,
   sessionToken: string,
 ): Promise<void> {
   await sendMethod("PATCH", `/api/activity/group-setup/config?groupId=${groupId}`, sessionToken, patch);
 }
 
-/** "Turn things on" step: the shared feature catalog for the group. */
-export async function setupFeatures(groupId: number, sessionToken: string): Promise<GroupFeatures> {
-  return GroupFeaturesSchema.parse(await get(`/api/activity/group-setup/features?groupId=${groupId}`, sessionToken));
+/** Queue a test post in a channel; resolves to its id. */
+export async function setupTestPost(groupId: number, channelId: string, sessionToken: string): Promise<number> {
+  return TestPostQueuedSchema.parse(
+    await send(`/api/activity/group-setup/test-post?groupId=${groupId}`, sessionToken, { channel_id: channelId }),
+  ).id;
 }
 
-/** Switch one feature on (channel features need a channel id). */
-export async function setupEnableFeature(
+/** Whether a test post reached Discord. */
+export async function setupTestPostStatus(
   groupId: number,
-  key: string,
-  channelId: string | null | undefined,
+  postId: number,
   sessionToken: string,
-): Promise<EnableFeatureResult> {
-  return EnableFeatureResultSchema.parse(
-    await send(`/api/activity/group-setup/features?groupId=${groupId}&key=${encodeURIComponent(key)}`, sessionToken, {
-      channel_id: channelId ?? null,
-    }),
-  );
+): Promise<TestPostStatus> {
+  return TestPostSchema.parse(
+    await get(`/api/activity/group-setup/test-post?groupId=${groupId}&id=${postId}`, sessionToken),
+  ).status;
 }
 
 /** Finish step: post the members' guide to a channel. */
