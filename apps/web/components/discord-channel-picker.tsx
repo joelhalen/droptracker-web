@@ -29,6 +29,7 @@ function channelLabel(c: DiscordChannel, byId: Map<string, DiscordChannel>): str
   // Voice channels aren't "#" in Discord's own UI, and these lists sit next to
   // text-channel pickers — the speaker keeps the two visibly distinct.
   if (c.type === "voice") return `🔊 ${c.name}`;
+  if (c.announcement) return `📢 ${c.name}`;
   return `#${c.name}`;
 }
 
