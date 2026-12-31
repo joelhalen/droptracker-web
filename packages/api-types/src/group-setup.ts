@@ -34,8 +34,8 @@ export type SetupStatus = z.infer<typeof SetupStatusSchema>;
 
 /**
  * `GET /groups/{id}/features`: what the group can switch on, and whether it
- * has. One catalog (disc/db/group_features.py) behind the wizard's "Turn
- * things on" step, the admin Overview and the Discord /group-setup panel.
+ * has. One catalog (disc/db/group_features.py) behind the
+ * admin Overview and the Discord /group-setup panel.
  */
 export const FEATURE_KINDS = ["toggle", "channel", "link"] as const;
 export const FEATURE_STATUSES = ["on", "off", "locked"] as const;
@@ -67,3 +67,12 @@ export const EnableFeatureResultSchema = z.object({
   feature: GroupFeatureSchema.nullish(),
 });
 export type EnableFeatureResult = z.infer<typeof EnableFeatureResultSchema>;
+
+/**
+ * `POST /groups/{id}/test-post` queues one message through the bot;
+ * `GET /groups/{id}/test-post/{postId}` says whether Discord took it.
+ */
+export const TestPostQueuedSchema = z.object({ ok: z.boolean(), id: z.number().int() });
+export const TestPostStatusSchema = z.enum(["pending", "sent", "failed"]);
+export type TestPostStatus = z.infer<typeof TestPostStatusSchema>;
+export const TestPostSchema = z.object({ id: z.number().int(), status: TestPostStatusSchema });

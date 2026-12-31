@@ -20,13 +20,13 @@ import type {
   ClaimResult,
   CreateGroupInput,
   CreateGroupResult,
-  EnableFeatureResult,
-  GroupFeatures,
   GuildStatus,
   ManageableGuild,
   MyGuilds,
+  TestPostStatus,
   WomGroupPreview,
 } from "@droptracker/api-types";
+import type { ConfigPatch, SetupStep } from "@/lib/group-setup-presets";
 // Type-only import from the server-only module — erased at build time (the
 // discord-channel-picker does exactly this).
 import type { DiscordChannel } from "@/lib/api";
@@ -37,8 +37,6 @@ export type {
   ClaimResult,
   CreateGroupInput,
   CreateGroupResult,
-  EnableFeatureResult,
-  GroupFeatures,
   GuildStatus,
   ManageableGuild,
   MyGuilds,
@@ -59,7 +57,7 @@ export type SetupEnv = {
   /** Optional step persistence across remounts. Site stamps ?group&step via
    * history.replaceState (the events-wizard trick). Activity: undefined — the
    * iframe URL belongs to Discord's proxy. */
-  persistStep?: (pos: { groupId: number | null; step: number }) => void;
+  persistStep?: (pos: { groupId: number | null; step: SetupStep }) => void;
   /** Re-fetch the caller's Discord server list. Site: sign in again (the list
    * is captured at sign-in). Activity: undefined (its launch guild is known). */
   refreshGuilds?: () => void;
@@ -73,10 +71,11 @@ export interface GroupSetupClient {
   lookupWom(womId: number): Promise<WomGroupPreview>;
   createGroup(input: CreateGroupInput): Promise<CreateGroupResult>;
   listChannels(groupId: number): Promise<{ channels: DiscordChannel[]; cached: boolean }>;
-  saveConfig(groupId: number, patch: Record<string, string | null>): Promise<void>;
-  /** "Turn things on" step: the shared feature catalog with this group's status. */
-  listFeatures(groupId: number): Promise<GroupFeatures>;
-  enableFeature(groupId: number, key: string, channelId?: string | null): Promise<EnableFeatureResult>;
+  saveConfig(groupId: number, patch: ConfigPatch): Promise<void>;
+  /** Queue a test post in a channel; resolves to its id. */
+  sendTestPost(groupId: number, channelId: string): Promise<number>;
+  /** Whether that test post has reached Discord yet. */
+  testPostStatus(groupId: number, postId: number): Promise<TestPostStatus>;
   /** Finish step: queue the members' getting-started guide for a channel. */
   postMemberGuide(groupId: number, channelId: string): Promise<void>;
 }

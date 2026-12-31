@@ -2,6 +2,7 @@
 
 import { CreateGroupInputSchema, type CreateGroupInput } from "@droptracker/api-types";
 import { ApiError, api } from "@/lib/api";
+import type { ConfigPatch } from "@/lib/group-setup-presets";
 import { canAdminGroup, getUser } from "@/lib/auth";
 import { getT } from "@/lib/i18n/server";
 
@@ -96,7 +97,7 @@ export async function createGroup(input: CreateGroupInput) {
   }
 }
 
-/** Channels step: the bot's cached channel list for the new group. */
+/** Where step: the bot's cached channel list for the new group. */
 export async function fetchWizardChannels(groupId: number) {
   try {
     await assertGroupAdmin(groupId);
@@ -106,8 +107,8 @@ export async function fetchWizardChannels(groupId: number) {
   }
 }
 
-/** Channels step: save wizard config keys (channel ids). */
-export async function saveWizardConfig(groupId: number, patch: Record<string, string | null>) {
+/** Where step: save wizard config keys (what to post, and where). */
+export async function saveWizardConfig(groupId: number, patch: ConfigPatch) {
   try {
     await assertGroupAdmin(groupId);
     await api.updateGroupConfig(groupId, patch);
@@ -117,17 +118,26 @@ export async function saveWizardConfig(groupId: number, patch: Record<string, st
   }
 }
 
-/** Features step: what the group can switch on, with its status. */
-export async function fetchWizardFeatures(groupId: number) {
+/** Where step: queue a test post, then ask whether it arrived. */
+export async function sendWizardTestPost(groupId: number, channelId: string) {
   try {
     await assertGroupAdmin(groupId);
-    return { ok: true as const, data: await api.groupFeatures(groupId) };
+    return { ok: true as const, data: await api.sendTestPost(groupId, channelId) };
   } catch (err) {
     return failure(err);
   }
 }
 
-/** Features step (and admin Overview): switch one feature on. */
+export async function fetchWizardTestPost(groupId: number, postId: number) {
+  try {
+    await assertGroupAdmin(groupId);
+    return { ok: true as const, data: await api.testPostStatus(groupId, postId) };
+  } catch (err) {
+    return failure(err);
+  }
+}
+
+/** Admin Overview: switch one feature on. */
 export async function enableWizardFeature(groupId: number, key: string, channelId?: string | null) {
   try {
     await assertGroupAdmin(groupId);
