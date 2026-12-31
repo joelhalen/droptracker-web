@@ -5,7 +5,7 @@
 <meta name="robots" content="noindex,nofollow">
 <title>Replay lab</title>
 <style>
-  :root { color-scheme: dark; }
+  :root { color-scheme: dark; --tall: 86vh; }
   body { margin: 0; background: #12100d; color: #d8d0c0; font: 15px/1.45 system-ui, sans-serif; }
   main { max-width: 1062px; margin: 0 auto; padding: 16px; }
   h1 { font-size: 20px; margin: 0 0 12px; color: #ffb83f; }
@@ -13,7 +13,7 @@
   button, select { font: inherit; color: inherit; background: #2a251d; border: 1px solid #4a4233; border-radius: 6px; padding: 7px 12px; min-height: 40px; }
   button:hover, select:hover { border-color: #ffb83f; }
   :focus-visible { outline: 2px solid #ffb83f; outline-offset: 2px; }
-  #stage { position: relative; background: #000; aspect-ratio: 708 / 408; max-height: 86vh; margin: 0 auto; border-radius: 6px; overflow: hidden; }
+  #stage { position: relative; background: #000; aspect-ratio: 708 / 408; max-height: var(--tall); margin: 0 auto; border-radius: 6px; overflow: hidden; }
   canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }
   #c { touch-action: none; cursor: grab; }
   #c:active { cursor: grabbing; }
@@ -25,9 +25,12 @@
   #info { font-variant-numeric: tabular-nums; color: #a39a88; }
   a { color: #ffb83f; }
   p, details { color: #a39a88; } pre { white-space: pre-wrap; font-size: 12px; }
+  /* Inside the site's own clip page, which has the title and the links. */
+  .inside main { max-width: none; padding: 10px; }
+  .inside #title, .inside #back { display: none; }
 </style>
 <main>
-  <p id="back" hidden><a href="/dashboard">← All clips</a></p>
+  <p id="back" hidden><a href="/clips">← My clips</a></p>
   <h1 id="title">Replay lab</h1>
   <div class="bar">
     <label id="pick">Clip <select id="clip">
@@ -112,7 +115,16 @@ SOFTWARE.
 <script type="module">
 const $ = id => document.getElementById(id);
 // A player's own clip, at /clips/{id}. Otherwise this is the test page, with every clip the tester may see.
-const single = /^\/clips\/(\d{14}-[0-9a-f]{8})\/?$/.exec(location.pathname)?.[1];
+const single = /^\/clips\/(\d{14}-[0-9a-f]{8})(?:\/viewer)?\/?$/.exec(location.pathname)?.[1];
+// The site shows it in a frame of its page. The frame is as tall as this page, so
+// heights here are measured against the window around it, never against the frame.
+const inside = single && parent !== window;
+if (inside) {
+  document.documentElement.classList.add('inside');
+  const fit = () => document.documentElement.style.setProperty('--tall', Math.max(240, Math.round(parent.innerHeight * .74)) + 'px');
+  fit(); parent.addEventListener('resize', fit);
+  new ResizeObserver(() => parent.postMessage({ clipViewer: single, height: Math.ceil(document.body.getBoundingClientRect().height) }, location.origin)).observe(document.body);
+}
 const EXPORT = single ? 'Download video' : 'Export video';
 const base = single ? '/clips/app/' : '/replay-lab/', canvas = $('c'), g = canvas.getContext('2d');
 let image, px;
@@ -551,7 +563,7 @@ function overlay(exact) {
   if (next !== shape) {
     shape = next;
     $('stage').style.aspectRatio = w + ' / ' + h;
-    $('stage').style.maxWidth = 'calc(86vh * ' + w / h + ')';
+    $('stage').style.maxWidth = 'calc(var(--tall) * ' + w / h + ')';
     Object.assign(canvas.style, { left: port[0] / w * 100 + '%', top: port[1] / h * 100 + '%', width: port[2] / w * 100 + '%', height: port[3] / h * 100 + '%' });
   }
   // A video gets one picture point per game pixel, whatever size the page shows it at.
@@ -901,8 +913,27 @@ $('export').onclick = async () => {
   else if (single && !(await firstSupported(globalThis.VideoEncoder, ['avc1.640028', 'avc1.42001f'].map(codec => ({ codec, width: 1280, height: 720, bitrate: 4e6, framerate: FPS }))))) serverVideo();
   else exportVideo();
 };
-// For tests and for measuring how long a video takes.
-window.lab = { exportVideo, get api() { return api; }, overlay };
+/** One moment of the open clip as the player saw it, as a JPEG no wider or taller than asked: its preview picture. */
+async function still(at, wide = 640, tall = 360, quality = .8) {
+  if (!ready || exporting) return null;
+  setPlaying(false);
+  if (hasView && !own) setOwn(true);
+  const was = time;
+  time = Math.min(duration, Math.max(start, at));
+  // Sprites and labels are drawn from what the frames before have loaded.
+  let size; for (let i = 0; i < 2; i++) size = draw(true);
+  const [w, h, port] = size, fit = Math.min(1, wide / w, tall / h);
+  const sheet = new OffscreenCanvas(Math.max(1, Math.round(w * fit)), Math.max(1, Math.round(h * fit))), s = sheet.getContext('2d', { alpha: false });
+  s.scale(sheet.width / w, sheet.height / h);
+  s.imageSmoothingQuality = 'high';
+  s.fillStyle = '#000'; s.fillRect(0, 0, w, h);
+  s.drawImage(canvas, port[0], port[1], port[2], port[3]);
+  s.drawImage(over, 0, 0, w, h);
+  time = was; shape = ''; dirty = true;
+  return sheet.convertToBlob({ type: 'image/jpeg', quality });
+}
+// For the render machines, for tests and for measuring how long a video takes.
+window.lab = { exportVideo, still, get api() { return api; }, overlay };
 
 function loop(now) {
   if (ready && !exporting) {
@@ -911,7 +942,7 @@ function loop(now) {
     if (playing || dirty) {
       dirty = false;
       try { draw(); } catch (e) { ready = false; say('The renderer stopped. ' + e.message); console.error(e); }
-      $('info').textContent = ((time - start) / 1000).toFixed(1) + ' / ' + ((duration - start) / 1000).toFixed(1) + ' s, ' + ms.toFixed(0) + ' ms per frame, ' + engine;
+      $('info').textContent = ((time - start) / 1000).toFixed(1) + ' / ' + ((duration - start) / 1000).toFixed(1) + ' s' + (single ? '' : ', ' + ms.toFixed(0) + ' ms per frame, ' + engine);
     }
   }
   last = now;
@@ -956,13 +987,12 @@ async function openMine() {
     let r, clip;
     try { r = await fetch('/clips/' + single + '/open', { method: 'POST' }); clip = await r.json(); }
     catch (e) { if (++failures > 5) throw new Error('The DropTracker could not be reached.'); continue; }
-    if (r.status === 401) return location.replace('/api/auth/login?redirect=' + encodeURIComponent(location.pathname));
+    if (r.status === 401) return (inside ? parent : window).location.replace('/api/auth/login?redirect=' + encodeURIComponent('/clips/' + single));
     if (r.status === 404) return say('This clip does not exist, or it is not yours.');
     if (r.status === 429) { say(clip.error); continue; }
     if (!r.ok) { if (++failures > 5) throw new Error(clip.error); continue; }
     failures = 0;
     $('title').textContent = [...new Set(clip.moments.map(m => m.name))].join(' + ') || 'Recorded clip';
-    $('back').firstChild.href = '/dashboard/clips/' + clip.player_id;
     if (clip.state === 'failed') return say('This clip could not be opened: ' + clip.error + '.');
     if (clip.state !== 'ready') { say('Preparing your clip. This takes about ten seconds the first time…'); continue; }
     clips.set(single, { id: single, from: clip.start, moments: clip.moments.map(m => [m.type, m.name]) });

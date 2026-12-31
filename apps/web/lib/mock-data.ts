@@ -117,7 +117,7 @@ import type {
   WomSyncResult,
   MemberMessageType,
   MyDeathMessages,
-  PlayerClips,
+  ClipLibrary,
   GroupMemberDeathMessages,
   AdminTesterBuilds,
   TesterBuild,
@@ -1331,28 +1331,35 @@ const MOCK_MEMBER_MESSAGES: Record<Exclude<MemberMessageType, "death">, {
   },
 };
 
-export function mockPlayerClips(playerId: number): PlayerClips {
+export function mockClipLibrary(): ClipLibrary {
+  const { players } = mockMe();
+  const [main, alt] = [players[0]!, players[1]!];
   return {
-    player_id: playerId,
-    player_name: "Zezima",
+    signed_in: true,
+    game_account: null,
     custom_max: 25,
     automatic_max: 200,
+    accounts: [main, alt].map((p) => ({ player_id: p.id, player_name: p.name })),
     clips: [
       {
         id: "20261228120000-0a1b2c3d",
-        player_id: playerId,
+        player_id: main.id,
         created_at: "2026-12-28T12:00:00Z",
         custom: false,
         moments: [{ type: "DROP", name: "Drop: Eternal crystal" }],
         seconds: 20,
+        poster: "waiting",
+        can_delete: true,
       },
       {
         id: "20261227200000-4e5f6a7b",
-        player_id: playerId,
+        player_id: alt.id,
         created_at: "2026-12-27T20:00:00Z",
         custom: true,
         moments: [],
         seconds: 95,
+        poster: "none",
+        can_delete: true,
       },
     ],
   };
@@ -2204,7 +2211,8 @@ export function mockBackupOffsite(): BackupOffsite {
 }
 
 export function mockAdminClips(): AdminClips {
-  const { clips, player_name } = mockPlayerClips(1);
+  const { clips, accounts } = mockClipLibrary();
+  const player_name = accounts[0]!.player_name;
   return {
     page: 1,
     limit: 50,

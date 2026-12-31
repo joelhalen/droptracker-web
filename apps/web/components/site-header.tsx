@@ -3,7 +3,8 @@
 /**
  * Site header (UI refresh). Replaces the old inline layout header + UserNav:
  *
- *  - Desktop: brand, top-level nav, a compact search button, one display-settings
+ *  - Desktop: brand, top-level nav, a compact search button, the signed-in
+ *    player's clips (also on mobile), one display-settings
  *    cog (theme, animations, language), and a real user menu — the
  *    signed-in user's avatar/name opens a dropdown (hover or click) with
  *    Dashboard, Settings, their group admin panels, Admin CP (superadmins),
@@ -25,6 +26,7 @@ import { useMe } from "@/lib/use-me";
 import { HeaderNav, type NavTab } from "@/components/tab-nav";
 import { HeaderSearch } from "@/components/header-search";
 import { SiteSettingsMenu } from "@/components/site-settings-menu";
+import { ClipGlyph } from "@/components/clips/clip-glyph";
 import { useT } from "@/lib/i18n/areas/common";
 import { DeveloperBadge, NameTile, SuperadminBadge } from "@/components/ui";
 
@@ -66,6 +68,9 @@ function AccountLinks({ me, onNavigate }: { me: Me; onNavigate?: () => void }) {
     <>
       <Link href="/dashboard" className={MENU_ITEM_CLASS} onClick={onNavigate}>
         <span aria-hidden>👤</span> {t("My dashboard")}
+      </Link>
+      <Link href="/clips" className={MENU_ITEM_CLASS} onClick={onNavigate}>
+        <span aria-hidden>🎬</span> {t("My clips")}
       </Link>
       <Link href="/settings" className={MENU_ITEM_CLASS} onClick={onNavigate}>
         <span aria-hidden>⚙</span> {t("Settings")}
@@ -109,6 +114,31 @@ function AccountLinks({ me, onNavigate }: { me: Me; onNavigate?: () => void }) {
       <div className="border-osrs-bronze/25 mx-2 my-1.5 border-t" />
       <SignOutItem />
     </>
+  );
+}
+
+/** The player's own video clips, next to the cog. Nothing while signed out:
+ *  there would be no clips to show. */
+function ClipsButton({ me }: { me: Me | null | undefined }) {
+  const t = useT();
+  const pathname = usePathname();
+  // Holds its place until we know, so the row does not jump for signed-in players.
+  // The narrowest phones have no room for it; the menu has the same link.
+  if (me === undefined) return <span className="size-8 max-[359px]:hidden" aria-hidden />;
+  if (!me) return null;
+  const here = pathname === "/clips" || pathname.startsWith("/clips/");
+  return (
+    <Link
+      href="/clips"
+      aria-label={t("My clips")}
+      title={t("My clips")}
+      aria-current={pathname === "/clips" ? "page" : undefined}
+      className={`hover:bg-osrs-bronze/30 hover:text-osrs-gold-bright flex size-8 shrink-0 max-[359px]:hidden items-center justify-center rounded-lg transition-colors ${
+        here ? "bg-osrs-bronze/25 text-osrs-gold-bright" : "text-osrs-parchment-dark/80"
+      }`}
+    >
+      <ClipGlyph className="size-5" />
+    </Link>
   );
 }
 
@@ -301,6 +331,7 @@ export function SiteHeader({ tabs: allTabs }: { tabs: NavTab[] }) {
         </nav>
         <div className="hidden items-center gap-2 lg:flex">
           <HeaderSearch variant="desktop" />
+          <ClipsButton me={me} />
           <SiteSettingsMenu />
           {me === undefined ? (
             <span className="bg-osrs-bronze/20 h-8 w-24 animate-pulse rounded-lg" aria-hidden />
@@ -314,6 +345,7 @@ export function SiteHeader({ tabs: allTabs }: { tabs: NavTab[] }) {
         {/* Mobile controls */}
         <div className="flex items-center gap-1 lg:hidden">
           <HeaderSearch variant="mobile" onOpen={() => setMobileOpen(false)} />
+          <ClipsButton me={me} />
           <SiteSettingsMenu />
           <button
             type="button"

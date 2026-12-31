@@ -70,3 +70,6 @@ export const env = {
 } as const;
 
 export const SESSION_COOKIE = "dt_session";
+/** Opens one game account's clips without signing in (app/clips/link). Its path
+ *  is /clips, so no other page ever receives it. */
+export const CLIPS_COOKIE = "dt_clips";

@@ -24,14 +24,42 @@ export const PlayerClipSchema = z.object({
 });
 export type PlayerClip = z.infer<typeof PlayerClipSchema>;
 
-export const PlayerClipsSchema = z.object({
-  player_id: z.number().int(),
-  player_name: z.string(),
+export const LibraryClipSchema = PlayerClipSchema.extend({
+  /** The preview picture: there, still to be drawn, or not coming. */
+  poster: z.enum(["ready", "waiting", "none"]),
+  /** A claimed account's clips are only deleted by its owner, signed in. */
+  can_delete: z.boolean(),
+});
+export type LibraryClip = z.infer<typeof LibraryClipSchema>;
+
+/** The clips of all of the player's linked accounts, newest first, and those of
+ *  the account a link from the plugin was opened for. */
+export const ClipLibrarySchema = z.object({
+  signed_in: z.boolean(),
+  /** That account; null for someone who only signed in. */
+  game_account: z
+    .object({
+      player_id: z.number().int(),
+      player_name: z.string(),
+      /** Its clips are saved: it is claimed, or in a clan's group. */
+      can_save: z.boolean(),
+    })
+    .nullable(),
+  /** How many are kept for each account. */
   custom_max: z.number().int(),
   automatic_max: z.number().int(),
-  clips: z.array(PlayerClipSchema),
+  /** Every linked account, with or without clips. */
+  accounts: z.array(z.object({ player_id: z.number().int(), player_name: z.string() })),
+  clips: z.array(LibraryClipSchema),
 });
-export type PlayerClips = z.infer<typeof PlayerClipsSchema>;
+export type ClipLibrary = z.infer<typeof ClipLibrarySchema>;
+
+/** What the code in a plugin link is traded for. */
+export const ClipsLinkSessionSchema = z.object({
+  token: z.string().min(20),
+  max_age: z.number().int().positive(),
+});
+export type ClipsLinkSession = z.infer<typeof ClipsLinkSessionSchema>;
 
 export const PlayerClipDetailSchema = PlayerClipSchema.extend({
   state: z.enum(["stored", "waiting", "ready", "failed"]),

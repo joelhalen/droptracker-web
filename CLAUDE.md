@@ -51,6 +51,11 @@ scripts/deploy.sh     Blue-green production deploy
   `requireUser("/dashboard")` runs before a nested page's guard and would bounce
   a signed-out visitor to the dashboard instead of back to the link they were
   given. Staff side: `/admin/file-transfers`.
+- `/clips`, `/clips/[clipId]` — the visitor's recorder clips from all their accounts, directly under
+  `(site)` (not `(dashboard)`, same reason as `/file-transfer`). The 3D viewer is
+  `scripts/replay-lab/page/index.html` in a frame (`app/clips/[clipId]/[action]`); it is served
+  from `/var/www/droptracker-replay-lab`, so copy it there when it changes, before deploying.
+  `/clips/link/[code]` is the plugin's no-login way in: a `dt_clips` cookie limited to `/clips`.
 - `(admin)` — group admin under `/groups/[id]/…` (`settings`, `members`,
   `admin`, `authorized`, `announcements`, `events[/eventId[/discord]]`,
   `event-managers`, `embeds`, `points[/manage]`, `submissions`, `subscription`,

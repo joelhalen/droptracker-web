@@ -9,7 +9,7 @@
  */
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
-import { env, SESSION_COOKIE } from "./env";
+import { CLIPS_COOKIE, env, SESSION_COOKIE } from "./env";
 
 const OAUTH_STATE_COOKIE = "dt_oauth_state";
 const STATE_TTL_MS = 10 * 60 * 1000;
@@ -82,7 +82,10 @@ export async function setSession(token: string, maxAgeSeconds = 60 * 60 * 24 * 7
 }
 
 export async function clearSession(): Promise<void> {
-  (await cookies()).delete(SESSION_COOKIE);
+  const jar = await cookies();
+  jar.delete(SESSION_COOKIE);
+  // Whoever signs out here should not leave a plugin link's clips open either.
+  jar.delete({ name: CLIPS_COOKIE, path: "/clips" });
 }
 
 export async function hasSession(): Promise<boolean> {

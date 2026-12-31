@@ -21,8 +21,10 @@ import {
   type Me,
   MyClipCountsSchema,
   type MyClipCounts,
-  PlayerClipsSchema,
-  type PlayerClips,
+  ClipLibrarySchema,
+  ClipsLinkSessionSchema,
+  type ClipsLinkSession,
+  type ClipLibrary,
   PlayerClipDetailSchema,
   type PlayerClipDetail,
   PlayerClipVideoSchema,
@@ -31,7 +33,7 @@ import {
 import {
   mockAccountSettings,
   mockMyDeathMessages,
-  mockPlayerClips,
+  mockClipLibrary,
   mockMe,
   mockClaimPreview,
   mockClaimResult,
@@ -234,12 +236,31 @@ export const accountApi = {
   },
 
 
-  /** One linked account's clips, newest first. */
-  async myPlayerClips(playerId: number): Promise<PlayerClips> {
+  /** The clips of all of the caller's linked accounts, newest first. */
+  async myClipLibrary(): Promise<ClipLibrary> {
+    return withFallback(
+      async () => ClipLibrarySchema.parse(await apiGet(`/me/clips/library`, { authed: true })),
+      () => mockClipLibrary(),
+    );
+  },
+
+
+  /** Trade the code of a plugin link for a session that opens one account's clips. */
+  async openClipsLink(code: string): Promise<ClipsLinkSession> {
+    return ClipsLinkSessionSchema.parse(await apiSend("POST", `/clips/link`, { code }));
+  },
+
+
+  /** One clip. Site staff may also read a clip that is not theirs. */
+  async myClip(clipId: string): Promise<PlayerClipDetail> {
     return withFallback(
       async () =>
-        PlayerClipsSchema.parse(await apiGet(`/me/players/${playerId}/clips`, { authed: true })),
-      () => mockPlayerClips(playerId),
+        PlayerClipDetailSchema.parse(await apiGet(`/me/clips/${clipId}`, { authed: true })),
+      () => {
+        const clip = mockClipLibrary().clips.find((c) => c.id === clipId);
+        if (!clip) throw new ApiError(404, "No such clip.");
+        return { ...clip, state: "stored", start: 0, error: null };
+      },
     );
   },
 

@@ -51,7 +51,7 @@ export default async function DashboardPage() {
                   </span>
                   {clips.has(p.id) && (
                     <Link
-                      href={`/dashboard/clips/${p.id}` as Route}
+                      href={`/clips?account=${p.id}` as Route}
                       className="border-osrs-bronze/50 hover:bg-osrs-bronze/30 rounded border px-2 py-1 text-xs"
                     >
                       {t("Clips ({count})", { count: clips.get(p.id)! })}

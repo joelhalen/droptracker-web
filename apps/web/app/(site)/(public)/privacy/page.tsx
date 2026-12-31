@@ -125,11 +125,17 @@ off. That video does show the names of nearby players. We delete our
 copy once it is posted; the one in Discord stays under that server's control.
 
 A clip belongs to your DropTracker account. Only you can watch it, on your
-account page, and names of other players are left out there. Our site
-administrators can open a clip, also without those names, to fix problems or
-handle abuse; each time is logged. We keep your 200 newest automatic clips and
+My clips page, and names of other players are left out there and in the small
+preview picture we keep with it. Our site administrators can open a clip, also
+without those names, to fix problems or handle abuse; each time is logged. We keep your 200 newest automatic clips and
 up to 25 you made yourself. You can delete a clip at any time, which erases it
-from our servers at once, and removing your account erases them all.`),
+from our servers at once, and removing your account erases them all.
+
+Without a DropTracker account, clips are saved only while your character is in a
+clan's group here. The plugin's *My clips* button opens them: it sends your
+character's name and account hash, and gets a link that works once. The page then
+stays open in that browser for 12 hours. If somebody claims the account later,
+earlier clips are not handed to them.`),
   msg(`### Data about other players
 
 Some of what we collect is about players who may not use DropTracker:
@@ -242,8 +248,9 @@ privacy policy:
   down.
 - **Backblaze B2**: storage for screenshots, character models, generated
   images, stat history archives and our nightly backups.
-- **Fly.io**: makes videos of recorder clips. A clip is sent there only while
-  its video is made and is not kept.
+- **Fly.io**: prepares recorder clips for watching, and makes their preview
+  pictures and videos. A clip is sent there only while that is done and is not
+  kept.
 - **Stripe, PayPal and Patreon**: payments.
 - **Anthropic**: our support assistant (see above).
 - **Sentry**: error reports.

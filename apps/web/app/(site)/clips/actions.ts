@@ -13,5 +13,6 @@ export async function deleteClip(clipId: string) {
     // Already gone (another tab, or made room for a newer one).
     if (!(err instanceof ApiError && err.status === 404)) throw err;
   }
+  revalidatePath("/clips");
   revalidatePath("/dashboard");
 }

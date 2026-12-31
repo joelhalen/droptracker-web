@@ -5,7 +5,7 @@
  * non-OK responses into `ApiError`.
  */
 import { cookies } from "next/headers";
-import { env, SESSION_COOKIE } from "../env";
+import { env, CLIPS_COOKIE, SESSION_COOKIE } from "../env";
 
 type FetchOpts = {
   /** Forward the caller's session cookie to the Web API (authed routes). */
@@ -63,14 +63,22 @@ async function apiError(res: Response, context: string): Promise<ApiError> {
   return new ApiError(res.status, message, problem);
 }
 
+/** Who is asking: the session, and on /clips pages the game account a plugin
+ *  link was opened for (the browser sends that cookie nowhere else). */
+export async function credentials(): Promise<{ cookie?: string }> {
+  const jar = await cookies();
+  const held = [SESSION_COOKIE, CLIPS_COOKIE].flatMap((name) => {
+    const value = jar.get(name)?.value;
+    return value ? [`${name}=${value}`] : [];
+  });
+  return held.length ? { cookie: held.join("; ") } : {};
+}
+
 export async function apiGet(path: string, opts: FetchOpts = {}): Promise<unknown> {
   const url = `${env.webApiInternalUrl}/api/v1${path}`;
   const headers: Record<string, string> = { accept: "application/json" };
 
-  if (opts.authed) {
-    const token = (await cookies()).get(SESSION_COOKIE)?.value;
-    if (token) headers.cookie = `${SESSION_COOKIE}=${token}`;
-  }
+  if (opts.authed) Object.assign(headers, await credentials());
   if (opts.internalToken) headers["x-board-image-token"] = opts.internalToken;
 
   const res = await fetch(url, {
@@ -91,13 +99,12 @@ export async function apiSend(
   body: unknown,
 ): Promise<unknown> {
   const url = `${env.webApiInternalUrl}/api/v1${path}`;
-  const token = (await cookies()).get(SESSION_COOKIE)?.value;
   const res = await fetch(url, {
     method,
     headers: {
       "content-type": "application/json",
       accept: "application/json",
-      ...(token ? { cookie: `${SESSION_COOKIE}=${token}` } : {}),
+      ...(await credentials()),
     },
     body: JSON.stringify(body),
   });
@@ -108,12 +115,11 @@ export async function apiSend(
 /** Multipart variant of apiSend — lets fetch set the multipart boundary header. */
 export async function apiSendForm(method: "POST" | "PUT", path: string, form: FormData): Promise<unknown> {
   const url = `${env.webApiInternalUrl}/api/v1${path}`;
-  const token = (await cookies()).get(SESSION_COOKIE)?.value;
   const res = await fetch(url, {
     method,
     headers: {
       accept: "application/json",
-      ...(token ? { cookie: `${SESSION_COOKIE}=${token}` } : {}),
+      ...(await credentials()),
     },
     body: form,
   });

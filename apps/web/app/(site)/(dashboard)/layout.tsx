@@ -10,6 +10,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   const tabs = [
     { href: "/dashboard", label: t("My accounts") },
+    { href: "/clips", label: t("My clips") },
     { href: "/settings", label: t("Settings") },
     { href: "/submit", label: t("Submit a drop") },
     { href: "/tickets", label: t("My tickets") },
