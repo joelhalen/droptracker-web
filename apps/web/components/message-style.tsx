@@ -34,7 +34,7 @@ function MiniFrame({ children }: { children: React.ReactNode }) {
     <div className="rounded-lg bg-[#313338] p-3 font-sans">
       <div className="flex items-start gap-2">
         <div className="bg-osrs-gold/90 flex h-8 w-8 shrink-0 items-center justify-center rounded-full">
-          <img src="/images/logo.png" alt="" className="h-5 w-5" />
+          <img src="/logo.png" alt="" className="h-5 w-5" />
         </div>
         <div className="min-w-0 grow">
           <div className="flex items-baseline gap-1.5">

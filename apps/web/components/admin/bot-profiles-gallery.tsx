@@ -47,7 +47,7 @@ function ProfileCard({ profile, canReset }: { profile: AdminBotProfile; canReset
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const state = stateLabel(profile);
-  const avatar = profile.avatar_url ?? "/images/logo.png";
+  const avatar = profile.avatar_url ?? "/logo.png";
 
   function reset() {
     if (!window.confirm(`Reset ${profile.group_name ?? "this group"}'s bot to its default look?`)) return;

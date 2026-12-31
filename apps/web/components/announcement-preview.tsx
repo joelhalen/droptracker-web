@@ -43,7 +43,7 @@ export function AnnouncementDiscordPreview({ draft }: { draft: AnnouncementEmbed
     <div className="rounded-lg bg-[#313338] p-4 font-sans">
       <div className="flex items-start gap-3">
         <div className="bg-osrs-gold/90 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-lg">
-          <img src="/images/logo.png" alt="DropTracker" className="h-6 w-6" />
+          <img src="/logo.png" alt="DropTracker" className="h-6 w-6" />
         </div>
         <div className="min-w-0">
           <div className="flex items-baseline gap-2">

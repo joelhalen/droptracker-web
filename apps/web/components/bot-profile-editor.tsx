@@ -93,7 +93,7 @@ function StatusLine({ profile }: { profile: BotProfile }) {
 
 function Preview({ name, bio, avatar, banner }: { name: string; bio: string | null; avatar: string | null; banner: string | null }) {
   const t = useT();
-  const pic = avatar ?? "/images/logo.png";
+  const pic = avatar ?? "/logo.png";
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
       <div className="min-w-0 rounded-lg bg-[#313338] p-4 font-sans">
