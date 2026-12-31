@@ -29,6 +29,7 @@ import { CompetitionSetup } from "@/components/competition-setup";
 import {
   EVENT_MODE_LABELS,
   SUBMISSION_POLICY_LABELS,
+  TASK_DIFFICULTY_LABELS,
   TASK_TYPE_LABELS,
   TEAM_COLORS,
   repeatBadge,
@@ -1646,6 +1647,11 @@ export function EventManager({
                           {t("{points} pts", { points: task.points })}
                         </span>
                       )}
+                      {task.difficulty && (
+                        <span className="border-osrs-gold/30 text-osrs-gold/80 ml-2 rounded border px-1 text-[10px]">
+                          {t(TASK_DIFFICULTY_LABELS[task.difficulty])}
+                        </span>
+                      )}
                       {(() => {
                         const repeat = taskRepeat(task, event.kind);
                         return repeat ? (
@@ -2046,6 +2052,7 @@ export function EventManager({
             onShopEnabledChange={setShopEnabled}
             onLayoutChange={setBoardLayout}
             pinRequest={pinRequest}
+            onTasksAdded={(added) => setTasks((prev) => [...prev, ...added])}
           />
           <div data-setting="board-team-mover" className="mt-6">
             <EventBoardTeamMover

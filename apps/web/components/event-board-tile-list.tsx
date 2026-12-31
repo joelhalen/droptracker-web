@@ -55,6 +55,7 @@ export function BoardTileList({
     () => boardTileTags(tasks, tiles.map((tile, idx) => ({ idx, task_id: tile.taskId }))),
     [tasks, tiles],
   );
+  const tierOf = useMemo(() => new Map(tasks.map((task) => [task.id, task.difficulty])), [tasks]);
   const assigned = tiles.filter((tile) => tile.taskId != null || tile.difficulty).length;
   const unplaced = tasks.filter((task) => !tags.has(task.id)).length;
   const rows = tiles
@@ -129,7 +130,13 @@ export function BoardTileList({
               aria-label={t("Tile {idx} difficulty", { idx })}
               className={field}
             >
-              <option value="">{tile.taskId != null ? t("Pinned") : t("Rest tile")}</option>
+              <option value="">
+                {tile.taskId == null
+                  ? t("Rest tile")
+                  : tierOf.get(tile.taskId)
+                    ? t("Pinned ({tier})", { tier: t(TASK_DIFFICULTY_LABELS[tierOf.get(tile.taskId)!]) })
+                    : t("Pinned")}
+              </option>
               {EVENT_TASK_DIFFICULTIES.map((d) => (
                 <option key={d} value={d}>
                   {t(TASK_DIFFICULTY_LABELS[d])}

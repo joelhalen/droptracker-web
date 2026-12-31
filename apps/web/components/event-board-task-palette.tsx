@@ -234,6 +234,7 @@ export function BoardTaskPalette({
                     <span
                       className={`px-1 pb-0.5 text-[9px] ${tag ? "text-osrs-gold" : "text-osrs-parchment-dark/40"}`}
                     >
+                      {task.difficulty ? `${t(TASK_DIFFICULTY_LABELS[task.difficulty])} · ` : ""}
                       {tag ?? t("unplaced")}
                     </span>
                   </PaletteChip>

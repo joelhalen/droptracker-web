@@ -8,7 +8,7 @@
  * designers — so finding one task among fifty meant Ctrl+F or scrolling a
  * dropdown. This module holds the three pieces those screens share:
  *
- *  - `filterTasks` / `TaskSearchBar` — live text + type filter and sorting
+ *  - `filterTasks` / `TaskSearchBar` — live text, type and difficulty filters and sorting
  *    over an already-loaded task array (no fetching, so it is safe in the
  *    manager's always-mounted tab bodies).
  *  - `EventTaskCombobox` — the searchable replacement for the tile-binding
@@ -23,7 +23,14 @@
  */
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { EventTask } from "@droptracker/api-types";
-import { TASK_TYPE_LABELS, taskGoal } from "@/lib/events";
+import {
+  TASK_DIFFICULTY_BUCKETS,
+  TASK_DIFFICULTY_BUCKET_LABELS,
+  TASK_TYPE_LABELS,
+  taskDifficultyBucket,
+  taskGoal,
+  type TaskDifficultyBucket,
+} from "@/lib/events";
 import { getErrorMessage } from "@/lib/errors";
 import { useT } from "@/lib/i18n/areas/events";
 import { EventTaskFormWithAi } from "@/components/event-task-form-ai";
@@ -33,24 +40,34 @@ import { updateEventTask } from "@/app/(site)/(admin)/groups/[id]/events/actions
 const field =
   "border-osrs-bronze/40 bg-osrs-brown-dark/40 focus:border-osrs-gold rounded border px-3 py-2 text-sm outline-none";
 
-export type TaskSort = "order" | "label" | "points" | "type";
+export type TaskSort = "order" | "label" | "points" | "type" | "difficulty";
 
 export type TaskFilter = {
   query: string;
   /** "" = every type. */
   type: string;
+  /** "" = every difficulty; "none" = tasks without one. */
+  difficulty: TaskDifficultyBucket | "";
   sort: TaskSort;
 };
 
-export const EMPTY_TASK_FILTER: TaskFilter = { query: "", type: "", sort: "order" };
+export const EMPTY_TASK_FILTER: TaskFilter = {
+  query: "",
+  type: "",
+  difficulty: "",
+  sort: "order",
+};
 
 export const taskFilterActive = (f: TaskFilter): boolean =>
-  f.query.trim() !== "" || f.type !== "" || f.sort !== "order";
+  f.query.trim() !== "" || f.type !== "" || f.difficulty !== "" || f.sort !== "order";
 
 /** What a search term is matched against: the label, the type's display name
- * and the rendered goal (so "sub 3:00" or "vorkath" find their tasks). */
+ * the difficulty and the rendered goal (so "sub 3:00" or "vorkath" find their
+ * tasks, and "elite" the elite ones). */
 const haystack = (t: EventTask): string =>
-  `${t.label} ${TASK_TYPE_LABELS[t.type]} ${taskGoal(t)} ${t.target ?? ""}`.toLowerCase();
+  `${t.label} ${TASK_TYPE_LABELS[t.type]} ${
+    t.difficulty ? TASK_DIFFICULTY_BUCKET_LABELS[t.difficulty] : ""
+  } ${taskGoal(t)} ${t.target ?? ""}`.toLowerCase();
 
 /** Filter + sort an in-memory task list. Every term must match (AND), so
  * "barrows 50" narrows rather than widens. Returns the input array untouched
@@ -63,6 +80,7 @@ export function filterTasks(
   const terms = f.query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   let out = tasks;
   if (f.type) out = out.filter((t) => t.type === f.type);
+  if (f.difficulty) out = out.filter((t) => taskDifficultyBucket(t) === f.difficulty);
   if (terms.length) {
     out = out.filter((t) => {
       const tag = tags?.get(t.id);
@@ -80,11 +98,16 @@ export function filterTasks(
         TASK_TYPE_LABELS[a.type].localeCompare(TASK_TYPE_LABELS[b.type]) ||
         a.label.localeCompare(b.label),
     );
+  } else if (f.sort === "difficulty") {
+    // Easiest first, untiered last; added order within a tier (sort is stable).
+    const rank = (t: EventTask) => TASK_DIFFICULTY_BUCKETS.indexOf(taskDifficultyBucket(t));
+    out = [...out].sort((a, b) => rank(a) - rank(b));
   }
   return out;
 }
 
-/** Search + type filter + sort for a task list. Hides itself on short lists
+/** Search + type and difficulty filters + sort for a task list. The difficulty
+ * chips only show when some task has a tier. Hides itself on short lists
  * (nothing to hunt through) unless a filter is already applied. */
 export function TaskSearchBar({
   tasks,
@@ -111,6 +134,16 @@ export function TaskSearchBar({
       TASK_TYPE_LABELS[a[0]].localeCompare(TASK_TYPE_LABELS[b[0]]),
     );
   }, [tasks]);
+
+  const tiers = useMemo(() => {
+    const counts = new Map<TaskDifficultyBucket, number>();
+    for (const task of tasks) {
+      const bucket = taskDifficultyBucket(task);
+      counts.set(bucket, (counts.get(bucket) ?? 0) + 1);
+    }
+    return counts;
+  }, [tasks]);
+  const tiered = tasks.some((task) => task.difficulty) || value.difficulty !== "";
 
   if (tasks.length < minTasks && !taskFilterActive(value)) return null;
 
@@ -146,6 +179,7 @@ export function TaskSearchBar({
         <option value="label">{t("Name A–Z")}</option>
         <option value="points">{t("Most points")}</option>
         <option value="type">{t("Type")}</option>
+        {tiered && <option value="difficulty">{t("Easiest first")}</option>}
       </select>
       {taskFilterActive(value) && (
         <>
@@ -160,6 +194,34 @@ export function TaskSearchBar({
             {t("Clear")}
           </button>
         </>
+      )}
+      {tiered && (
+        <div
+          role="group"
+          aria-label={t("Filter by difficulty")}
+          className="flex w-full flex-wrap gap-1.5"
+        >
+          {(["", ...TASK_DIFFICULTY_BUCKETS] as const).map((d) => {
+            const count = d === "" ? tasks.length : (tiers.get(d) ?? 0);
+            const on = value.difficulty === d;
+            if (d === "none" && count === 0 && !on) return null;
+            return (
+              <button
+                key={d || "all"}
+                type="button"
+                aria-pressed={on}
+                onClick={() => onChange({ ...value, difficulty: on ? "" : d })}
+                className={`rounded-full border px-2.5 py-1 text-xs tabular-nums ${
+                  on
+                    ? "border-osrs-gold bg-osrs-gold/10 text-osrs-gold"
+                    : "border-osrs-bronze/40 text-osrs-parchment-dark/70 hover:border-osrs-gold"
+                }`}
+              >
+                {d === "" ? t("All") : t(TASK_DIFFICULTY_BUCKET_LABELS[d])} {count}
+              </button>
+            );
+          })}
+        </div>
       )}
     </div>
   );
@@ -205,7 +267,7 @@ export function EventTaskCombobox({
 
   const selected = value != null ? (tasks.find((task) => task.id === value) ?? null) : null;
   const matches = useMemo(
-    () => filterTasks(tasks, { query, type: "", sort: "order" }, tags),
+    () => filterTasks(tasks, { ...EMPTY_TASK_FILTER, query }, tags),
     [tasks, query, tags],
   );
   const rows = matches.slice(0, MAX_ROWS);
@@ -327,6 +389,7 @@ export function EventTaskCombobox({
                       {task.label}
                     </span>
                     <span className="text-osrs-parchment-dark/50 block truncate text-[11px]">
+                      {task.difficulty ? `${t(TASK_DIFFICULTY_BUCKET_LABELS[task.difficulty])} · ` : ""}
                       {t(TASK_TYPE_LABELS[task.type])}
                       {taskGoal(task, t) ? ` · ${taskGoal(task, t)}` : ""}
                     </span>

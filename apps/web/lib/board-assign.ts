@@ -167,22 +167,9 @@ const TIER_ORDER: readonly EventTaskDifficulty[] = ["air", "water", "earth", "fi
 export const risingTier = (idx: number, count: number): EventTaskDifficulty =>
   TIER_ORDER[Math.min(TIER_ORDER.length - 1, Math.floor((Math.max(0, idx) * TIER_ORDER.length) / Math.max(1, count)))]!;
 
-/**
- * Re-tier the board so difficulty climbs from easy at the start to elite at
- * the finish (suggestion #284). Only tiles that roll a tier change: pinned
- * tasks and rest tiles (no tier) keep what they have. null = already so.
- */
-export function rampTiers<T extends TileBinding>(tiles: readonly T[]): T[] | null {
-  let changed = false;
-  const next = tiles.map((t, i) => {
-    if (t.taskId != null || t.difficulty == null) return t;
-    const tier = risingTier(i, tiles.length);
-    if (tier === t.difficulty) return t;
-    changed = true;
-    return { ...t, difficulty: tier };
-  });
-  return changed ? next : null;
-}
+/** The tier of track position `idx` when tiers alternate easy, medium, hard,
+ * elite. Matches the backend generator's "mixed" order. */
+export const cycleTier = (idx: number): EventTaskDifficulty => TIER_ORDER[idx % TIER_ORDER.length]!;
 
 /** Tasks the palette offers: real tasks only. Per-team board instances are
  * engine clones of a tile's task, and managed (SOTW/BOTW race) tasks are

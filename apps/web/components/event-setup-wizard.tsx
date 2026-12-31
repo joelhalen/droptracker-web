@@ -94,6 +94,7 @@ import {
   soloAllowed,
   SUBMISSION_POLICY_HELP,
   SUBMISSION_POLICY_LABELS,
+  TASK_DIFFICULTY_LABELS,
   TASK_TYPE_LABELS,
   taskGoal,
   teamColorMap,
@@ -2382,6 +2383,7 @@ function WizardTasksStep({
         <EventTaskLibraryPicker
           groupId={groupId}
           eventId={detail.id}
+          isBoardGame={detail.kind === "board_game"}
           onAdded={onTaskSaved}
           onClose={() => setShowLibrary(false)}
         />
@@ -2418,6 +2420,7 @@ function WizardTasksStep({
                 <div className="min-w-0">
                   <p className="text-osrs-parchment/90 truncate font-medium">{task.label}</p>
                   <p className="text-osrs-parchment-dark/50 truncate text-xs">
+                    {task.difficulty ? `${t(TASK_DIFFICULTY_LABELS[task.difficulty])} · ` : ""}
                     {t(TASK_TYPE_LABELS[task.type])}
                     {taskGoal(task, t) ? ` · ${taskGoal(task, t)}` : ""}
                     {task.points ? ` · ${t("{points} pts", { points: task.points })}` : ""}
@@ -2490,6 +2493,7 @@ function WizardTasksStep({
             event={detail}
             tasks={tasks}
             onTaskUpdated={onTaskSaved}
+            onTasksAdded={(added) => added.forEach(onTaskSaved)}
           />
         </div>
       )}

@@ -14,7 +14,6 @@ import {
   paletteTasks,
   payloadId,
   placements,
-  rampTiers,
   risingTier,
   unpinTask,
   unpinTile,
@@ -244,18 +243,6 @@ test("bingo: clearing resets to a free cell; free cells are left alone", () => {
     null,
     "a labelled free cell clears",
   );
-});
-
-test("rampTiers climbs easy to elite along the track, leaving pins and rest tiles", () => {
-  const tiles = Array.from({ length: 8 }, (_, i) =>
-    i === 2 ? tile({ taskId: 5, difficulty: null }) : i === 5 ? tile({ difficulty: null }) : tile({ difficulty: "fire" }),
-  );
-  const next = rampTiers(tiles)!;
-  assert.deepEqual(
-    next.map((t) => (t.taskId != null ? `#${t.taskId}` : t.difficulty)),
-    ["air", "air", "#5", "water", "earth", null, "fire", "fire"],
-  );
-  assert.equal(rampTiers(next), null);
 });
 
 test("risingTier splits the track into four even bands", () => {

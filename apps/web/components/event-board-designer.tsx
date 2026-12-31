@@ -41,6 +41,7 @@ import type {
 } from "@droptracker/api-types";
 import { BOARD_STYLES, EVENT_TASK_DIFFICULTIES } from "@droptracker/api-types";
 import {
+  addEventTasksFromLibrary,
   fetchEventBoard,
   generateEventBoard,
   saveEventBoard,
@@ -58,6 +59,7 @@ import { BoundTaskPanel, EventTaskCombobox } from "@/components/event-task-searc
 import { ItemDbIcon } from "@/components/item-db-icon";
 import { QuantityInput } from "@/components/quantity-input";
 import { BoardLinksOverlay } from "@/components/board-links-overlay";
+import { BoardFillPanel } from "@/components/event-board-fill-panel";
 import { BoardTileList } from "@/components/event-board-tile-list";
 import { BingoTile } from "@/components/bingo-tile";
 import {
@@ -68,16 +70,24 @@ import {
 } from "@/components/event-board-task-palette";
 import {
   applyDrop,
+  cycleTier as cycleDifficulty,
   holdAction,
   nearestTile,
   paletteTasks,
   payloadId,
   placements as tilePlacements,
-  rampTiers,
   unpinTask,
   unpinTile,
   type AssignPayload,
 } from "@/lib/board-assign";
+import {
+  batchPicks,
+  fillBoard,
+  fillNeeds,
+  libraryPicks,
+  type DealtPins,
+  type FillOptions,
+} from "@/lib/board-fill";
 import type { BoardLayoutSummary, BoardPinRequest } from "@/lib/board-tasks";
 import { relinkAfterDelete, suggestLinks, validateBoardLinks } from "@/lib/board-links";
 import type { LinkTile } from "@/lib/board-links";
@@ -130,8 +140,8 @@ function linkTiles(list: DesignerTile[]): LinkTile[] {
   }));
 }
 
-const cycleDifficulty = (i: number): EventTaskDifficulty =>
-  EVENT_TASK_DIFFICULTIES[i % EVENT_TASK_DIFFICULTIES.length] ?? "air";
+/** The most tasks one library request adds (backend _MAX_BULK_LIBRARY_TASKS). */
+const MAX_LIBRARY_BATCH = 100;
 
 /** Serpentine default layout: N tiles zig-zagging down the image. */
 function zigzagTiles(count: number): DesignerTile[] {
@@ -178,6 +188,7 @@ export function EventBoardDesigner({
   onShopEnabledChange,
   onLayoutChange,
   pinRequest,
+  onTasksAdded,
 }: {
   groupId: number | null;
   event: EventDetail;
@@ -193,6 +204,8 @@ export function EventBoardDesigner({
   /** A task edited from inside the tile editor. The layout is untouched —
    * only the parent's task list needs the update. */
   onTaskUpdated?: (task: EventTask) => void;
+  /** Library tasks added while filling the board. */
+  onTasksAdded: (tasks: EventTask[]) => void;
 }) {
   // Deliberately stricter than the bingo board's live-edit unlock (web68a):
   // piece positions reference tiles, so replacing the layout mid-game would
@@ -221,6 +234,13 @@ export function EventBoardDesigner({
   const [saveState, setSaveState] = useState<"idle" | "dirty" | "saving" | "saved" | "error">(
     "idle",
   );
+
+  // --- Fill board ----------------------------------------------------------
+  const [fillOpen, setFillOpen] = useState(false);
+  const [filling, setFilling] = useState(false);
+  // What the last fill pinned, so filling again redraws those tiles while
+  // tasks placed by hand stay protected.
+  const [dealt, setDealt] = useState<DealtPins>(new Map());
 
   // --- Procedural generator (web46a) ---------------------------------------
   const [genOpen, setGenOpen] = useState(false);
@@ -714,27 +734,35 @@ export function EventBoardDesigner({
     flushRef.current();
   };
 
-  // "Auto-set tile type": easy→medium→hard→elite cycling across all tiles.
-  const autoSetTileTypes = () => {
-    const mismatched = tiles.filter(
-      (t, i) => t.taskId != null || (t.difficulty && t.difficulty !== cycleDifficulty(i)),
-    ).length;
-    if (
-      mismatched > 0 &&
-      !window.confirm(
-        t(
-          "Auto-set will overwrite the difficulty on {count} tile(s) (easy → medium → hard → elite, repeating). Pinned tasks are unpinned. Continue?",
-          { count: mismatched },
-        ),
-      )
-    ) {
-      return;
+  // --- Fill board (tier presets + bulk task placement, lib/board-fill) -------
+  const fillTiles = async (opts: FillOptions, topUp: boolean) => {
+    setFilling(true);
+    setError(null);
+    let pool = tasks;
+    try {
+      if (topUp) {
+        const picks = libraryPicks(fillNeeds(tilesRef.current, tasks, opts, dealt));
+        for (const batch of batchPicks(picks, MAX_LIBRARY_BATCH)) {
+          const res = await addEventTasksFromLibrary(groupId, event.id, { picks: batch });
+          // Don't half-fill the board: what was added is in the task list, and
+          // pressing Fill again asks only for what is still missing.
+          if (!res.ok) {
+            setError(res.error);
+            return;
+          }
+          pool = [...pool, ...res.created];
+          onTasksAdded(res.created);
+        }
+      }
+      const filled = fillBoard(tilesRef.current, pool, opts, dealt);
+      setSelected(null);
+      commitTiles(filled.tiles);
+      setDealt(filled.dealt);
+    } catch (err) {
+      setError(getErrorMessage(err, t("Couldn't add the tasks. Please try again.")));
+    } finally {
+      setFilling(false);
     }
-    pushHistory();
-    setTiles((prev) =>
-      prev.map((t, i) => ({ ...t, difficulty: cycleDifficulty(i), taskId: null })),
-    );
-    markDirty();
   };
 
   const seedZigzag = () => {
@@ -969,6 +997,16 @@ export function EventBoardDesigner({
         >
           {t("✨ Generate board")}
         </button>
+        <button
+          type="button"
+          onClick={() => setFillOpen((v) => !v)}
+          disabled={!editable || tiles.length === 0}
+          className="border-osrs-gold/60 text-osrs-gold hover:bg-osrs-gold/10 rounded border px-3 py-1.5 text-sm font-medium disabled:opacity-50"
+          aria-expanded={fillOpen}
+          title={t("Set the difficulty and task of every tile from a preset")}
+        >
+          {t("Fill board")}
+        </button>
         {isChutes && (
           <>
             <button
@@ -979,15 +1017,6 @@ export function EventBoardDesigner({
               title={t("Generate the classic 10×10 numbered grid — art and 100 tiles")}
             >
               {t("🪜 10×10 grid")}
-            </button>
-            <button
-              type="button"
-              onClick={() => commitTiles(rampTiers(tilesRef.current))}
-              disabled={!editable || tiles.length < 4}
-              className="border-osrs-bronze/40 hover:border-osrs-gold rounded border px-3 py-1.5 text-sm disabled:opacity-50"
-              title={t("Re-tier the board from easy at the start (bottom rows) to elite at the finish (top). Pinned tasks stay put. Undo puts it back.")}
-            >
-              {t("Easy → hard")}
             </button>
             <button
               type="button"
@@ -1016,15 +1045,6 @@ export function EventBoardDesigner({
           className="border-osrs-bronze/40 hover:border-osrs-gold rounded border px-3 py-1.5 text-sm disabled:opacity-50"
         >
           {t("Zig-zag 100 tiles")}
-        </button>
-        <button
-          type="button"
-          onClick={autoSetTileTypes}
-          disabled={!editable || tiles.length === 0}
-          className="border-osrs-bronze/40 hover:border-osrs-gold rounded border px-3 py-1.5 text-sm disabled:opacity-50"
-          title={t("Cycle easy → medium → hard → elite across every tile in order")}
-        >
-          {t("Auto-set tile type")}
         </button>
         <button
           type="button"
@@ -1210,7 +1230,7 @@ export function EventBoardDesigner({
                 className="border-osrs-bronze/40 bg-osrs-brown-dark/40 focus:border-osrs-gold w-full rounded border px-2 py-1.5 text-sm outline-none"
                 title={t("On a numbered grid, easy to hard puts the easy tiles on the bottom rows and elite on the top")}
               >
-                <option value="mixed">{t("Mixed along the track")}</option>
+                <option value="mixed">{t("Alternating")}</option>
                 <option value="rising">{t("Easy to hard (start to finish)")}</option>
               </select>
             </label>
@@ -1251,6 +1271,18 @@ export function EventBoardDesigner({
             )}
           </div>
         </div>
+      )}
+
+      {fillOpen && editable && tiles.length > 0 && (
+        <BoardFillPanel
+          tiles={tiles}
+          tasks={tasks}
+          dealt={dealt}
+          busy={filling}
+          tierIconIds={RUNE_ITEM_IDS}
+          onApply={fillTiles}
+          onClose={() => setFillOpen(false)}
+        />
       )}
 
       {linksOpen && editable && isChutes && (
