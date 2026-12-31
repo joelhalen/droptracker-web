@@ -59,20 +59,36 @@ def ffmpeg(*args):
         raise RuntimeError("ffmpeg failed: " + done.stderr[-200:].replace("\n", " "))
 
 
-def fit(source, out, limit):
-    """Encodes the video again, smaller, until it is under the limit. Raises if it cannot be."""
+def encode(source, out, limit, folder):
+    """Makes the finished video from what the page wrote. Raises if it cannot fit the limit.
+
+    The page's encoder (Chromium's) is quick and rough: at a size Discord takes,
+    it smears textures and anything that moves. So export.js asks it for far
+    more bits than the video may keep, and x264 makes the real one from that,
+    which at the same size is about 5 dB closer to what the game drew. Sound
+    becomes AAC (Chromium on Linux writes Opus, which iPhones will not play),
+    and the index moves to the front so playing starts before it has all arrived.
+    """
     seconds = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", source],
                                    capture_output=True, text=True, timeout=60).stdout.strip() or 0)
     if seconds <= 0:
         raise RuntimeError("the video has no length")
-    sound = 96_000
-    for share in (0.92, 0.78, 0.62):
-        picture = int(limit * 8 * share / seconds) - sound
-        if picture < 150_000:
+    picture = ["-i", source, "-c:v", "libx264", "-preset", "medium", "-threads", "2", "-pix_fmt", "yuv420p"]
+    finish = ["-c:a", "aac", "-movflags", "+faststart", out]
+    # As good as the eye can tell, whatever size that comes to. Not worth trying
+    # when the limit leaves under 1.2 Mbit/s: it would only be thrown away.
+    if not limit or limit * 8 / seconds > 1_200_000:
+        ffmpeg(*picture, "-crf", "18", "-b:a", "128k", *finish)
+        if not limit or os.path.getsize(out) <= limit:
+            return
+    # Else the best that fits: two passes spend the bits where the picture needs them.
+    sound, log = 96_000, os.path.join(folder, "passes")
+    for share in (0.95, 0.85, 0.7):
+        rate = int(limit * 8 * share / seconds) - sound
+        if rate < 150_000:
             break
-        ffmpeg("-i", source, "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-b:v", str(picture),
-               "-maxrate", str(picture), "-bufsize", str(picture * 2), "-c:a", "aac", "-b:a", str(sound),
-               "-movflags", "+faststart", out)
+        ffmpeg(*picture, "-b:v", str(rate), "-pass", "1", "-passlogfile", log, "-an", "-f", "null", "-")
+        ffmpeg(*picture, "-b:v", str(rate), "-pass", "2", "-passlogfile", log, "-b:a", str(sound), *finish)
         if os.path.getsize(out) <= limit:
             return
     raise RuntimeError(f"a {seconds:.0f} second video does not fit in {limit / 1e6:.1f} MB")
@@ -93,15 +109,7 @@ def render(job, folder, port):
                           capture_output=True, text=True, timeout=1500).stdout
     if not os.path.isfile(raw) or os.path.getsize(raw) < 1000:
         raise RuntimeError("the page made no video")
-    # Chromium on Linux can only write Opus sound, which iPhones will not play, so
-    # the sound is redone as AAC. The picture is copied as it is, and the index
-    # moves to the front so the video starts playing before it has all arrived.
-    ffmpeg("-i", raw, "-c:v", "copy", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", out)
-    limit = int(job.get("max_bytes") or 0)
-    if limit and os.path.getsize(out) > limit:
-        small = os.path.join(folder, "small.mp4")
-        fit(out, small, limit)
-        out = small
+    encode(raw, out, int(job.get("max_bytes") or 0), folder)
     timing = [line for line in said.splitlines() if line.startswith("wall ")]
     with open(out, "rb") as f:
         return f.read(), timing[-1] if timing else ""
