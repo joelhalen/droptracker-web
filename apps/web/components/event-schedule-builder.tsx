@@ -42,6 +42,7 @@ import {
   matchPreset,
   totalWindowSeconds,
 } from "@/lib/event-schedule";
+import { DateRangeCalendar } from "@/components/date-range-calendar";
 import { LocalTime, UtcClockNote } from "@/components/local-time";
 import { msg, rich, type RichTags, type Translator } from "@/lib/i18n";
 import { useT } from "@/lib/i18n/areas/events";
@@ -469,6 +470,8 @@ function CustomEditor({
   onRule: (next: EventScheduleRule) => void;
 }) {
   const t = useT();
+  // One calendar at a time: a run of windows is a long list already.
+  const [calendarFor, setCalendarFor] = useState<number | null>(null);
   const patch = (idx: number, next: Partial<{ start: number; end: number }>) =>
     onRule({
       ...rule,
@@ -504,12 +507,43 @@ function CustomEditor({
           </label>
           <button
             type="button"
-            onClick={() => onRule({ ...rule, windows: rule.windows.filter((_, i) => i !== idx) })}
+            onClick={() => setCalendarFor(calendarFor === idx ? null : idx)}
+            className={smallBtn}
+            aria-expanded={calendarFor === idx}
+          >
+            {t("Calendar")}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setCalendarFor(null);
+              onRule({ ...rule, windows: rule.windows.filter((_, i) => i !== idx) });
+            }}
             className={smallBtn}
             aria-label={t("Remove this window")}
           >
             {t("Remove")}
           </button>
+          {calendarFor === idx && (
+            <div className="w-full">
+              <DateRangeCalendar
+                compact
+                startsAt={toLocalInput(w.start)}
+                endsAt={toLocalInput(w.end)}
+                onChange={(next) =>
+                  // Only a side that moved is rewritten: the input drops seconds.
+                  patch(idx, {
+                    start:
+                      next.startsAt === toLocalInput(w.start)
+                        ? w.start
+                        : (toUnix(next.startsAt) ?? w.start),
+                    end:
+                      next.endsAt === toLocalInput(w.end) ? w.end : (toUnix(next.endsAt) ?? w.end),
+                  })
+                }
+              />
+            </div>
+          )}
         </div>
       ))}
       <button

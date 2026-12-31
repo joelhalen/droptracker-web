@@ -28,6 +28,7 @@ import { getErrorMessage } from "@/lib/errors";
 import { useT } from "@/lib/i18n/areas/events";
 import { TASK_TYPE_LABELS } from "@/lib/events";
 import { Alert, Button, buttonVariants } from "@/components/ui";
+import { DateRangeCalendar } from "@/components/date-range-calendar";
 import { TimezoneNote } from "@/components/local-time";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -311,6 +312,14 @@ export function EventTemplatePicker({ groupId }: { groupId: number | null }) {
               />
             </label>
           </div>
+          <DateRangeCalendar
+            startsAt={startsAt}
+            endsAt={endsAt}
+            onChange={(next) => {
+              setStartsAt(next.startsAt);
+              setEndsAt(next.endsAt);
+            }}
+          />
           <TimezoneNote className="text-osrs-parchment-dark/60 block text-xs" />
           {selected.team_count > 0 && (
             <label className="flex cursor-pointer items-start gap-2 text-sm">

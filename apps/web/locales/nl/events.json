@@ -3593,5 +3593,17 @@
   "Works once per team.": "Werkt één keer per team.",
   "Already used by: {teams}": "Al gebruikt door: {teams}",
   "Your team already used this ladder, so the piece stays on tile {tile}.": "Je team heeft deze ladder al gebruikt, dus de pion blijft op vakje {tile}.",
-  "Your team already used this chute, so the piece stays on tile {tile}.": "Je team heeft deze glijbaan al gebruikt, dus de pion blijft op vakje {tile}."
+  "Your team already used this chute, so the piece stays on tile {tile}.": "Je team heeft deze glijbaan al gebruikt, dus de pion blijft op vakje {tile}.",
+  "Choose dates": "Kies datums",
+  "Previous month": "Vorige maand",
+  "Next month": "Volgende maand",
+  "Calendar": "Kalender",
+  "{start} to {end}": "{start} tot en met {end}",
+  "Starts {start}. Now pick the last day.": "Begint {start}. Kies nu de laatste dag.",
+  "Starts {start}. No end date yet.": "Begint {start}. Nog geen einddatum.",
+  "Ends {end}. No start date yet.": "Eindigt {end}. Nog geen startdatum.",
+  "No dates picked yet.": "Nog geen datums gekozen.",
+  "The end is not after the start. Check the dates and times.": "Het einde ligt niet na de start. Controleer de datums en tijden.",
+  "This event has already started, so the calendar only moves the end.": "Dit event is al begonnen, dus de kalender past alleen het einde aan.",
+  "Drag across the days, or pick the first day and then the last. The times stay as you set them.": "Sleep over de dagen, of kies eerst de eerste dag en dan de laatste. De tijden blijven zoals je ze hebt ingesteld."
 }

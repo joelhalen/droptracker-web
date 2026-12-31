@@ -22,6 +22,7 @@ import {
   soloAllowed,
 } from "@/lib/events";
 import { AddWeekButton } from "@/components/add-week-button";
+import { DateRangeCalendar } from "@/components/date-range-calendar";
 import { isCompetitionKind, isTeamRace, raceBanner, raceTakesSignups } from "@/lib/competition";
 import { getErrorMessage, unwrapActionResult } from "@/lib/errors";
 import { materializeSchedule } from "@/lib/event-schedule";
@@ -322,6 +323,23 @@ export function EventGeneralSetup({
             />
           </label>
         </div>
+        <DateRangeCalendar
+          startsAt={draft.startsAt}
+          endsAt={draft.endsAt}
+          startLocked={event.status !== "draft"}
+          disabled={event.competition?.source_mode === "linked"}
+          onChange={(next) => {
+            set("startsAt", next.startsAt);
+            set("endsAt", next.endsAt);
+          }}
+        />
+        {event.competition?.source_mode === "linked" && (
+          <p className="text-osrs-parchment-dark/60 text-xs">
+            {t(
+              "This event mirrors a WiseOldMan competition — its dates follow the competition and sync automatically.",
+            )}
+          </p>
+        )}
         <TimezoneNote className="text-osrs-parchment-dark/60 block text-xs" />
         {/* Recurring windows (web82a): the same builder the setup wizard
             uses; elapsed windows on a live event are frozen server-side. */}

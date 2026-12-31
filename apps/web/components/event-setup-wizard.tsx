@@ -140,6 +140,7 @@ import { transferBankToEvent } from "@/app/(site)/(admin)/groups/[id]/bank/actio
 import { GpInput } from "@/components/gp-input";
 import { addWeek } from "@/lib/local-datetime";
 import { AddWeekButton } from "@/components/add-week-button";
+import { DateRangeCalendar } from "@/components/date-range-calendar";
 import { DEFAULT_DISCORD_LEAD, DiscordEventLead } from "@/components/discord-event-lead";
 import { QuantityInput } from "@/components/quantity-input";
 
@@ -1329,6 +1330,21 @@ export function EventSetupWizard({
               <AddWeekButton startsAt={startsAt} endsAt={endsAt} onChange={setEndsAt} />
             </label>
           </div>
+          <DateRangeCalendar
+            startsAt={startsAt}
+            endsAt={endsAt}
+            startLocked={detail != null && detail.status !== "draft"}
+            disabled={detail?.competition?.source_mode === "linked"}
+            onChange={(next) => {
+              setStartsAt(next.startsAt);
+              // Same week-long default as typing a race's start.
+              setEndsAt(
+                isCompetitionKind(kind) && next.startsAt && !next.endsAt
+                  ? addWeek(next.startsAt)
+                  : next.endsAt,
+              );
+            }}
+          />
           <TimezoneNote className="text-osrs-parchment-dark/60 block text-xs" />
 
           {/* Recurring windows (web82a) — sits under the dates because it
