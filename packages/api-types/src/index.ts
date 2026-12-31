@@ -1586,6 +1586,10 @@ export const AnnouncementInputSchema = z.object({
   in_game_channel: z.enum(["game", "clan"]).optional(),
   /** Also draw the pop-up card. Absent = yes for a clan, no for the global group. */
   in_game_popup: z.boolean().optional(),
+  /** The pop-up card's colour. Absent = the plugin's blue. */
+  in_game_color: z.string().regex(/^#[0-9a-fA-F]{6}$/).nullable().optional(),
+  /** The item whose sprite the card shows. Absent = the standard emblem. */
+  in_game_icon_item_id: z.number().int().positive().nullable().optional(),
   in_game_audience: AnnouncementAudienceSchema.optional(),
   /** Discord embed options (the embed builder's set). Applied when posted. */
   embed_color: z.string().regex(/^#[0-9a-fA-F]{6}$/).nullable().optional(),
