@@ -1,10 +1,12 @@
 /**
  * Loads a character (and pet) into a lit three.js scene.
  *
- * Shared by the on-page viewer, the Discord still and the saved PNG, so all
- * three show the same character. Three.js is imported dynamically: it is a
+ * Shared by the on-page viewer, the 3D pop-up, the Discord still and the saved
+ * PNG, so all of them show the same character. Three.js is imported dynamically: it is a
  * large dependency and must stay out of pages that draw no model.
  */
+
+import { frameAnyAngle, type Angle } from "@/lib/character-angle";
 
 /** Space between the player and their pet, as a fraction of the player's height. */
 const PET_GAP = 0.1;
@@ -79,4 +81,51 @@ export async function loadCharacterScene(src: string, petSrc?: string | null) {
   };
 
   return { THREE, scene, root, dispose };
+}
+
+export type CharacterScene = NonNullable<Awaited<ReturnType<typeof loadCharacterScene>>>;
+
+/**
+ * Sets a character up to be looked at from any angle. The character turns, not
+ * the camera, so the light stays on whichever side is facing the viewer.
+ * Shared by the 3D pop-up and the saved PNG: what is saved is what was shown.
+ */
+export function poseCharacter({ THREE, scene, root }: CharacterScene) {
+  // Turned about the spot they stand on, and tipped about their middle.
+  const box = new THREE.Box3().setFromObject(root);
+  const middle = (box.min.y + box.max.y) / 2;
+  const pivot = new THREE.Group();
+  scene.add(pivot);
+  pivot.add(root);
+  root.position.y = -middle;
+  pivot.updateMatrixWorld(true);
+
+  let reach = 0;
+  const point = new THREE.Vector3();
+  root.traverse((obj) => {
+    const position = (obj as InstanceType<typeof THREE.Mesh>).geometry?.getAttribute("position");
+    if (!position) return;
+    for (let i = 0; i < position.count; i++) {
+      point.fromBufferAttribute(position, i).applyMatrix4(obj.matrixWorld);
+      reach = Math.max(reach, point.length());
+    }
+  });
+
+  const camera = new THREE.PerspectiveCamera();
+  return {
+    camera,
+    setAspect(aspect: number) {
+      const { distance, fov } = frameAnyAngle(reach, aspect);
+      camera.aspect = aspect;
+      camera.fov = fov;
+      camera.near = 0.1;
+      camera.far = distance * 4;
+      camera.position.set(0, 0, distance);
+      camera.updateProjectionMatrix();
+    },
+    setAngle({ yaw, pitch }: Angle) {
+      root.rotation.y = yaw;
+      pivot.rotation.x = pitch;
+    },
+  };
 }

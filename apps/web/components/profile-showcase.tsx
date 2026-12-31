@@ -19,9 +19,9 @@ import type {
   Submission,
 } from "@droptracker/api-types";
 
-import { CharacterExportButton } from "@/components/character-export-button";
 import { CharacterResetButton } from "@/components/character-reset-button";
 import { CharacterViewer } from "@/components/character-viewer";
+import { ProfileCharacter } from "@/components/profile-character";
 import { LootTracker, type LootTrackerEmbed } from "@/components/loot-tracker";
 import { SubmissionList } from "@/components/submission-list";
 import { CollectionLogBrowser } from "@/components/collection-log-browser";
@@ -274,22 +274,21 @@ export function ProfileShowcase({
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start lg:flex-col">
                 <div className="w-full sm:w-44 sm:shrink-0 lg:w-full">
                   {modelFingerprint ? (
-                    <>
+                    // The Activity's iframe cannot download files.
+                    embed ? (
                       <CharacterViewer
                         playerId={playerId}
                         fingerprint={modelFingerprint}
                         hasPet={modelHasPet ?? false}
                       />
-                      {/* The Activity's iframe cannot download files. */}
-                      {!embed && (
-                        <CharacterExportButton
-                          playerId={playerId}
-                          playerName={playerName}
-                          fingerprint={modelFingerprint}
-                          hasPet={modelHasPet ?? false}
-                        />
-                      )}
-                    </>
+                    ) : (
+                      <ProfileCharacter
+                        playerId={playerId}
+                        playerName={playerName}
+                        fingerprint={modelFingerprint}
+                        hasPet={modelHasPet ?? false}
+                      />
+                    )
                   ) : (
                     <EmptyState
                       {...stateSyncEmpty(

@@ -1,10 +1,11 @@
 /**
- * Saves a player's character as a PNG: front on, transparent, trimmed to the
- * character (suggestion #300). Drawn in the visitor's browser from the same
+ * Saves a player's character as a PNG: transparent, trimmed to the character,
+ * front on (suggestion #300) or from the angle they were turned to in the 3D
+ * pop-up (suggestion #318). Drawn in the visitor's browser from the same
  * model the viewer shows, so nothing is rendered or stored on the server.
  */
-import { frameCharacter } from "@/lib/character-framing";
-import { loadCharacterScene } from "@/lib/character-scene";
+import { FRONT, type Angle } from "@/lib/character-angle";
+import { loadCharacterScene, poseCharacter } from "@/lib/character-scene";
 
 /** Longest side of the saved image, in px. */
 export const EXPORT_LONG_SIDE = 2048;
@@ -12,8 +13,8 @@ export const EXPORT_LONG_SIDE = 2048;
 /** Empty space kept around the character, as a fraction of its longest side. */
 const EXPORT_MARGIN = 0.04;
 
-/** Base frame of the measuring pass, in px. */
-const PROBE = { w: 400, h: 600 };
+/** Side of the square frame of the measuring pass, in px. */
+const PROBE = 600;
 
 export type Rect = { x: number; y: number; w: number; h: number };
 
@@ -62,10 +63,14 @@ export function characterFileName(playerName: string | null | undefined): string
 }
 
 /** Rejects when the model cannot be loaded or drawn. */
-export async function renderCharacterPng(src: string, petSrc?: string | null): Promise<Blob> {
+export async function renderCharacterPng(
+  src: string,
+  petSrc?: string | null,
+  angle: Angle = FRONT,
+): Promise<Blob> {
   const character = await loadCharacterScene(src, petSrc);
   if (!character) throw new Error("The character model could not be loaded");
-  const { THREE, scene, root, dispose } = character;
+  const { THREE, scene, dispose } = character;
 
   let renderer: InstanceType<typeof THREE.WebGLRenderer> | null = null;
   try {
@@ -73,31 +78,26 @@ export async function renderCharacterPng(src: string, petSrc?: string | null): P
     renderer.setPixelRatio(1);
     renderer.setClearColor(0x000000, 0);
 
-    const box = new THREE.Box3().setFromObject(root);
-    const framing = frameCharacter(box, PROBE.w / PROBE.h, 0, false);
-    const w = Math.round(PROBE.w * framing.growX);
-    const h = Math.round(PROBE.h * framing.growY);
-    root.position.y = -framing.lookAtY;
-    const camera = new THREE.PerspectiveCamera(framing.fov, w / h, 0.1, 5000);
-    camera.position.set(0, 0, framing.distance);
-    camera.lookAt(0, 0, 0);
+    const { camera, setAspect, setAngle } = poseCharacter(character);
+    setAspect(1);
+    setAngle(angle);
 
     // Once small, to find where the character actually is in the frame.
-    renderer.setSize(w, h, false);
+    renderer.setSize(PROBE, PROBE, false);
     renderer.render(scene, camera);
     const probe = document.createElement("canvas");
-    probe.width = w;
-    probe.height = h;
+    probe.width = PROBE;
+    probe.height = PROBE;
     const ctx = probe.getContext("2d");
     if (!ctx) throw new Error("No 2D canvas");
     ctx.drawImage(renderer.domElement, 0, 0);
-    const figure = opaqueBounds(ctx.getImageData(0, 0, w, h).data, w, h);
+    const figure = opaqueBounds(ctx.getImageData(0, 0, PROBE, PROBE).data, PROBE, PROBE);
     if (!figure) throw new Error("The character model drew nothing");
 
     // Then only that part, at full size: every pixel is drawn, not enlarged.
     const longSide = Math.min(EXPORT_LONG_SIDE, renderer.capabilities.maxTextureSize);
     const { scale, crop } = exportCrop(figure, longSide);
-    camera.setViewOffset(w * scale, h * scale, crop.x, crop.y, crop.w, crop.h);
+    camera.setViewOffset(PROBE * scale, PROBE * scale, crop.x, crop.y, crop.w, crop.h);
     renderer.setSize(crop.w, crop.h, false);
     renderer.render(scene, camera);
 
