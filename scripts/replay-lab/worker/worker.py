@@ -107,7 +107,9 @@ def render(job, folder, port):
         raise RuntimeError("the clip was empty")
     # The page gets a made-up clip id (cdp.py's), so a job's id can be anything.
     env = dict(os.environ, PORT=str(port), WAIT="4", MP4=raw, FLAGS="--disable-dev-shm-usage",
-               META=json.dumps({k: job.get(k) for k in ("from", "name", "moments")}))
+               META=json.dumps({k: job.get(k) for k in ("from", "name", "moments")}),
+               # The page picks the size and frame rate that look best within the limit.
+               VIDEO=json.dumps({"best": True, "bytes": int(job.get("max_bytes") or 0)}))
     env.pop("RENDER_KEY")
     said = subprocess.run([sys.executable, "cdp.py", "site", "export.js", bundle], cwd=HERE, env=env,
                           capture_output=True, text=True, timeout=1500).stdout

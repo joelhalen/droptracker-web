@@ -70,6 +70,7 @@ try:
       except OSError: pass
     return total*4096/1e6
   t0=time.time(); c0=cpu()
+  ev("window.VIDEO="+(os.environ.get("VIDEO") or "null"))
   res=ev(open(js).read()); print(res)
   print('wall %.1fs cpu %.1fs private-mem %.0fMB'%(time.time()-t0,cpu()-c0,rss()))
   save=os.environ.get('MP4')
