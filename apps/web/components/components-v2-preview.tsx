@@ -21,6 +21,7 @@
  * Python renderer's tests cover; this module is the markup around them.
  */
 import { useEffect, useState } from "react";
+import { discordTimestamp } from "@/lib/components-v2";
 import { useT } from "@/lib/i18n/areas/common";
 
 export {
@@ -36,7 +37,7 @@ export function formatInline(text: string, keyPrefix: string): React.ReactNode[]
   // arrive in server-rendered previews (the Hall of Fame one draws real
   // standings) and would otherwise show as raw ids.
   const pattern =
-    /(<a?:[A-Za-z0-9_]+:\d+>|<@!?\d+>|\*\*[^*]+\*\*|__[^_]+__|\*[^*]+\*|~~[^~]+~~|`[^`]+`|\[[^\]]+\]\([^)]+\)|\{[a-z0-9_:]+\})/g;
+    /(<a?:[A-Za-z0-9_]+:\d+>|<t:\d+(?::[tTdDfFR])?>|<@!?\d+>|\*\*[^*]+\*\*|__[^_]+__|\*[^*]+\*|~~[^~]+~~|`[^`]+`|\[[^\]]+\]\([^)]+\)|\{[a-z0-9_:]+\})/g;
   const parts = text.split(pattern);
   return parts.filter(Boolean).map((part, i) => {
     const key = `${keyPrefix}-${i}`;
@@ -50,6 +51,13 @@ export function formatInline(text: string, keyPrefix: string): React.ReactNode[]
           title={`:${emoji[2]}:`}
           className="inline-block h-[1.375em] w-[1.375em] object-contain align-[-0.3em]"
         />
+      );
+    const time = /^<t:(\d+)(?::([tTdDfFR]))?>$/.exec(part);
+    if (time)
+      return (
+        <span key={key} className="rounded bg-white/10 px-0.5">
+          {discordTimestamp(Number(time[1]), time[2])}
+        </span>
       );
     if (/^<@!?\d+>$/.test(part))
       return (

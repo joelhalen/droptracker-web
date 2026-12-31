@@ -103,6 +103,43 @@ export function resolveValue(
   return out;
 }
 
+const RELATIVE_UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
+  ["year", 31536000],
+  ["month", 2592000],
+  ["day", 86400],
+  ["hour", 3600],
+  ["minute", 60],
+];
+
+/** A Discord timestamp (`<t:unix:style>`) the way Discord shows it: in the
+ * reader's own time zone, or as "in 3 days" for the `R` style. */
+export function discordTimestamp(
+  unix: number,
+  style = "f",
+  nowMs = Date.now(),
+  locale?: string,
+): string {
+  if (style === "R") {
+    const diff = unix - Math.floor(nowMs / 1000);
+    const fmt = new Intl.RelativeTimeFormat(locale, { numeric: "always" });
+    for (const [unit, seconds] of RELATIVE_UNITS) {
+      if (Math.abs(diff) >= seconds) return fmt.format(Math.round(diff / seconds), unit);
+    }
+    return fmt.format(diff, "second");
+  }
+  const styles: Record<string, Intl.DateTimeFormatOptions> = {
+    t: { timeStyle: "short" },
+    T: { timeStyle: "medium" },
+    d: { dateStyle: "short" },
+    D: { dateStyle: "long" },
+    F: { dateStyle: "full", timeStyle: "short" },
+  };
+  return new Intl.DateTimeFormat(
+    locale,
+    styles[style] ?? { dateStyle: "long", timeStyle: "short" },
+  ).format(new Date(unix * 1000));
+}
+
 /**
  * True when a URL would survive `_is_resolved_url` on the backend: non-empty,
  * no leftover token, and a scheme Discord accepts. Sending an unresolved

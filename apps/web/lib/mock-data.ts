@@ -40,6 +40,7 @@ import type {
   EmbedDefaultsResponse,
   EventLayoutMeta,
   EventLayoutsResponse,
+  EventMessagePreview,
   EventLayoutDefaultsResponse,
   EventMessageLayout,
   GroupEventLayoutsResponse,
@@ -1801,6 +1802,26 @@ export function mockEventLayouts(): EventLayoutsResponse {
       override: null,
       effective: mockLayoutBlocks(message_type),
     })),
+  };
+}
+
+export function mockEventMessagePreview(): EventMessagePreview {
+  const values = {
+    event_name: "Boss of the Week: Sarachnis",
+    event_url: "https://www.droptracker.io/events/1",
+    description: null,
+  };
+  return {
+    types: {
+      event_started: { values, example: [], standings: null },
+      event_ended: {
+        values,
+        example: [],
+        standings: { text: "🥇 **Zezima** — `412 pts`", example: true, limit: null },
+      },
+    },
+    footer: "-# Boss of the Week: Sarachnis - Starts: <t:1799013600:R>",
+    banner_url: null,
   };
 }
 

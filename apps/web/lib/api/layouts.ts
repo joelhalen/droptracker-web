@@ -16,6 +16,8 @@ import {
   EventLayoutMetaSchema,
   EventLayoutsResponseSchema,
   EventMessageLayoutSchema,
+  EventMessagePreviewSchema,
+  type EventMessagePreview,
   GroupEventLayoutsResponseSchema,
   type EmbedDefaultsResponse,
   type EventLayoutDefaultsResponse,
@@ -50,6 +52,7 @@ import {
   mockNotificationFooters,
   mockEventLayoutMeta,
   mockEventLayouts,
+  mockEventMessagePreview,
   mockGroupEventLayouts,
   mockNotificationLayoutDefaults,
   mockNotificationLayoutMeta,
@@ -219,6 +222,18 @@ export const layoutsApi = {
       async () =>
         EventLayoutsResponseSchema.parse(await apiGet(`/events/${eventId}/layouts`, { authed: true })),
       () => mockEventLayouts(),
+    );
+  },
+
+
+  /** What this event's messages would say right now (the editor's preview). */
+  async eventMessagePreview(eventId: number): Promise<EventMessagePreview> {
+    return withFallback(
+      async () =>
+        EventMessagePreviewSchema.parse(
+          await apiGet(`/events/${eventId}/layouts/preview`, { authed: true }),
+        ),
+      () => mockEventMessagePreview(),
     );
   },
 

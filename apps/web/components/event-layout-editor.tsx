@@ -17,7 +17,9 @@
  *
  * The preview mirrors the renderer's per-line token-drop rule: with sample
  * data on, a line whose token has no sample vanishes exactly like a line
- * with a None context value does in production.
+ * with a None context value does in production. In the event scope the values
+ * come from the event itself (GET /events/{id}/layouts/preview), and only what
+ * isn't known yet is made up, marked "example".
  */
 import { useEffect, useMemo, useState, useTransition } from "react";
 import type {
@@ -27,10 +29,12 @@ import type {
   EventLayoutTypeMeta,
   EventMessageLayout,
   EventMessageLayoutInput,
+  EventMessagePreview,
 } from "@droptracker/api-types";
 import {
   getEventLayoutMetaAction,
   getEventLayoutsAction,
+  getEventMessagePreviewAction,
   resetEventLayoutAction,
   resetGroupEventLayoutAction,
   saveEventLayoutAction,
@@ -41,6 +45,7 @@ import {
   saveEventLayoutDefaultAction,
 } from "@/app/(site)/(admin)/admin/embeds/actions";
 import { getErrorMessage } from "@/lib/errors";
+import { previewLines, standingsRows, tokenValues } from "@/lib/event-message-preview";
 import { defaultReach, type DefaultUsage } from "@/lib/notification-defaults";
 import {
   DiscordMessageFrame,
@@ -139,7 +144,10 @@ function emptyBlock(type: EventLayoutBlock["type"]): BlockDraft {
     thumbnail: "",
     title: type === "standings" ? "**Standings**" : "",
     limit: 5,
-    buttons: type === "buttons" ? [{ label: "View event", url: "{event_url}", launch: false, view: "" }] : [],
+    buttons:
+      type === "buttons"
+        ? [{ label: "View event", url: "{event_url}", launch: false, view: "" }]
+        : [],
   };
 }
 
@@ -196,36 +204,59 @@ function ComponentsPreview({
   typeMeta,
   meta,
   useSamples,
+  own,
 }: {
   draft: Draft;
   typeMeta: EventLayoutTypeMeta | undefined;
   meta: EventLayoutMeta;
   useSamples: boolean;
+  /** The event's own details; absent in the clan-wide editor. */
+  own?: EventMessagePreview;
 }) {
   const t = useT();
-  const samples = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const tok of typeMeta?.tokens ?? []) map.set(`{${tok.token}}`, tok.sample);
-    return map;
-  }, [typeMeta]);
+  const ownType = own && typeMeta ? own.types[typeMeta.key] : undefined;
+  const values = useMemo(() => tokenValues(typeMeta?.tokens ?? [], ownType), [typeMeta, ownType]);
+  const { samples } = values;
+  const exampleTag = (
+    <span className="ml-1.5 inline-block rounded border border-[#4e5058] px-1 align-middle text-[10px] leading-4 text-[#949ba4]">
+      {t("example")}
+    </span>
+  );
 
   const accent = /^#[0-9a-fA-F]{6}$/.test(draft.accent) ? draft.accent : "#1e1f22";
 
   const rendered: React.ReactNode[] = [];
+  // Dividers left at the end, or doubled up, once empty lines have dropped are
+  // taken out when the message is sent.
+  let dividerPending: React.ReactNode = null;
+  const add = (node: React.ReactNode) => {
+    if (dividerPending && rendered.length) rendered.push(dividerPending);
+    dividerPending = null;
+    rendered.push(node);
+  };
   draft.blocks.forEach((block, i) => {
     if (block.type === "separator") {
-      rendered.push(<hr key={i} className="my-2 border-[#3f4147]" />);
+      const divider = <hr key={i} className="my-2 border-[#3f4147]" />;
+      if (useSamples) dividerPending = divider;
+      else rendered.push(divider);
       return;
     }
     if (block.type === "text" || block.type === "section") {
-      const lines = resolveLines(block.content, samples, useSamples, EVENT_TOKEN_RE);
-      if (useSamples && lines.join("").trim() === "") return;
-      const body = <PreviewLines text={lines.join("\n")} keyPrefix={`b${i}`} />;
+      const lines = useSamples
+        ? previewLines(block.content, values)
+        : block.content.split("\n").map((text) => ({ text, example: false }));
+      if (useSamples && lines.every((l) => !l.text.trim())) return;
+      const body = lines.map((l, j) => (
+        <div key={j} className={l.example ? "[&>div:last-of-type]:inline-block" : undefined}>
+          <PreviewLines text={l.text.replace(/^$/gm, "\u00a0")} keyPrefix={`b${i}-${j}`} />
+          {l.example && exampleTag}
+        </div>
+      ));
       if (block.type === "section" && block.thumbnail.trim()) {
         const thumb = useSamples
           ? resolveLines(block.thumbnail, samples, true, EVENT_TOKEN_RE).join("")
           : "";
-        rendered.push(
+        add(
           <div key={i} className="flex items-start gap-3">
             <div className="min-w-0 grow space-y-0.5">{body}</div>
             {thumb ? (
@@ -238,7 +269,7 @@ function ComponentsPreview({
           </div>,
         );
       } else {
-        rendered.push(
+        add(
           <div key={i} className="space-y-0.5">
             {body}
           </div>,
@@ -247,19 +278,37 @@ function ComponentsPreview({
       return;
     }
     if (block.type === "standings") {
+      const real = useSamples ? ownType?.standings : null;
       const rows = meta.sample_standings.slice(0, block.limit);
-      rendered.push(
+      const worded = real ? standingsRows(real.text, real.limit ?? block.limit) : null;
+      add(
         <div key={i} className="space-y-0.5">
-          {block.title.trim() && <PreviewLine line={block.title} keyPrefix={`b${i}t`} />}
-          {rows.map((r, j) => (
-            <div key={j} className="text-sm text-[#dbdee1]">
-              {MEDALS[j] ?? `#${j + 1}`} <strong>{r.name}</strong> —{" "}
-              <code className="rounded bg-black/40 px-1 text-[0.9em]">{r.score} pts</code>
+          {block.title.trim() && (
+            <div className={real?.example ? "[&>div]:inline-block" : undefined}>
+              <PreviewLine line={block.title} keyPrefix={`b${i}t`} />
+              {real?.example && exampleTag}
             </div>
-          ))}
+          )}
+          {worded?.table ? (
+            <pre className="overflow-x-auto rounded bg-black/30 p-2 font-mono text-xs text-[#dbdee1]">
+              {worded.lines.join("\n")}
+            </pre>
+          ) : worded ? (
+            <PreviewLines text={worded.lines.join("\n")} keyPrefix={`b${i}s`} />
+          ) : (
+            rows.map((r, j) => (
+              <div key={j} className="text-sm text-[#dbdee1]">
+                {MEDALS[j] ?? `#${j + 1}`} <strong>{r.name}</strong> —{" "}
+                <code className="rounded bg-black/40 px-1 text-[0.9em]">{r.score} pts</code>
+              </div>
+            ))
+          )}
+          {real?.example && !block.title.trim() && exampleTag}
           {!typeMeta?.supports_standings && (
             <div className="text-xs italic text-[#949ba4]">
-              {t("This message type doesn't receive standings — this block will show \"No teams yet.\"")}
+              {t(
+                'This message type doesn\'t receive standings — this block will show "No teams yet."',
+              )}
             </div>
           )}
         </div>,
@@ -269,7 +318,7 @@ function ComponentsPreview({
     if (block.type === "buttons") {
       const buttons = block.buttons.filter((b) => b.label.trim());
       if (!buttons.length) return;
-      rendered.push(
+      add(
         <div key={i} className="flex flex-wrap gap-2 pt-1">
           {buttons.map((b, j) => (
             <span
@@ -289,15 +338,25 @@ function ComponentsPreview({
 
   return (
     <DiscordMessageFrame accent={accent}>
+      {useSamples && typeMeta?.key === "event_started" && own?.banner_url && (
+        <HiddenOnError src={own.banner_url} className="max-h-60 w-full rounded object-cover" />
+      )}
       {rendered.length ? (
         rendered
       ) : (
-        <div className="text-sm italic text-[#949ba4]">{t("Add blocks to build this message.")}</div>
+        <div className="text-sm italic text-[#949ba4]">
+          {t("Add blocks to build this message.")}
+        </div>
       )}
       <hr className="my-2 border-[#3f4147]" />
-      <div className="text-xs text-[#949ba4]">
-        📅 {useSamples ? "Summer Loot Sweep" : "{event_name}"} • {t("the universal event footer is always appended")}
-      </div>
+      {useSamples && own?.footer ? (
+        <PreviewLine line={own.footer} keyPrefix="footer" />
+      ) : (
+        <div className="text-xs text-[#949ba4]">
+          📅 {useSamples ? "Summer Loot Sweep" : "{event_name}"} •{" "}
+          {t("the universal event footer is always appended")}
+        </div>
+      )}
     </DiscordMessageFrame>
   );
 }
@@ -377,7 +436,9 @@ function BlockForm({
             rows={block.type === "section" ? 4 : 2}
             onChange={(e) => onChange({ content: e.target.value })}
             className={`${fieldInputClass} w-full`}
-            placeholder={t("## Heading, **markdown**, {tokens}…\nLines with an unfilled {token} are dropped.")}
+            placeholder={t(
+              "## Heading, **markdown**, {tokens}…\nLines with an unfilled {token} are dropped.",
+            )}
           />
           {block.type === "section" && (
             <input
@@ -488,12 +549,15 @@ export function EventLayoutEditor({
   scope,
   entries: initialEntries,
   meta,
+  own,
   edits,
   onEditsChange,
 }: {
   scope: LayoutScope;
   entries: LayoutEntry[];
   meta: EventLayoutMeta;
+  /** One event's own details for the preview (event scope only). */
+  own?: EventMessagePreview;
   /** With `onEditsChange`: the host keeps the unsaved layouts and saves them. */
   edits?: LayoutEdits;
   onEditsChange?: (next: LayoutEdits) => void;
@@ -735,14 +799,15 @@ export function EventLayoutEditor({
       </div>
 
       <p className="text-osrs-parchment-dark/60 text-xs">
-        {typeMeta?.description}{" "}
-        {hasSaved ? t(usesSaved) : t(followsBase)}
+        {typeMeta?.description} {hasSaved ? t(usesSaved) : t(followsBase)}
         {scope.kind === "defaults" &&
           ` ${defaultReach(`${typeLabel} layout`, scope.usage[selected])}`}
       </p>
       {scope.kind === "defaults" && (
         <p className="text-osrs-parchment-dark/50 text-xs">
-          {t("A gold • marks a type whose default was edited here; the others are sent the built-in layout.")}
+          {t(
+            "A gold • marks a type whose default was edited here; the others are sent the built-in layout.",
+          )}
         </p>
       )}
 
@@ -805,7 +870,9 @@ export function EventLayoutEditor({
                   maxTextLen={maxTextLen}
                   onChange={(patch) => updateBlock(i, patch)}
                   onMove={(dir) => moveBlock(i, dir)}
-                  onRemove={() => update((d) => ({ ...d, blocks: d.blocks.filter((_, j) => j !== i) }))}
+                  onRemove={() =>
+                    update((d) => ({ ...d, blocks: d.blocks.filter((_, j) => j !== i) }))
+                  }
                 />
               ))}
               {draft.blocks.length === 0 && (
@@ -871,12 +938,27 @@ export function EventLayoutEditor({
                   onChange={(e) => setUseSamples(e.target.checked)}
                   className="accent-osrs-gold"
                 />
-                {t("Fill tokens with sample data")}
+                {own ? t("Fill in this event's details") : t("Fill tokens with sample data")}
               </label>
             </div>
-            <ComponentsPreview draft={draft} typeMeta={typeMeta} meta={meta} useSamples={useSamples} />
+            <ComponentsPreview
+              draft={draft}
+              typeMeta={typeMeta}
+              meta={meta}
+              useSamples={useSamples}
+              own={own}
+            />
+            {own && useSamples && (
+              <p className="text-osrs-parchment-dark/70 mt-2 text-xs">
+                {t(
+                  'Filled in from this event as it is saved now, with times in your own time zone. Anything marked "example" isn\'t known until it happens.',
+                )}
+              </p>
+            )}
             <p className="text-osrs-parchment-dark/50 mt-2 text-xs">
-              {t("Lines containing a token with no value are dropped when the real message is sent — use one token per line for clean fallbacks.")}
+              {t(
+                "Lines containing a token with no value are dropped when the real message is sent — use one token per line for clean fallbacks.",
+              )}
             </p>
           </Card>
 
@@ -885,7 +967,9 @@ export function EventLayoutEditor({
               {t("Tokens for {type}", { type: typeMeta?.label.toLowerCase() ?? selected })}
             </h3>
             <p className="text-osrs-parchment-dark/60 mb-3 text-xs">
-              {t("Click a token to copy it, then paste it into any text, thumbnail, or button URL. It is replaced with live data when the message is sent.")}
+              {t(
+                "Click a token to copy it, then paste it into any text, thumbnail, or button URL. It is replaced with live data when the message is sent.",
+              )}
             </p>
             <div className="space-y-1.5">
               {(typeMeta?.tokens ?? []).map((d) => (
@@ -930,16 +1014,17 @@ export function EventLayoutOverrides({
   const [state, setState] = useState<
     | { phase: "loading" }
     | { phase: "error"; error: string }
-    | { phase: "ready"; entries: LayoutEntry[]; meta: EventLayoutMeta }
+    | { phase: "ready"; entries: LayoutEntry[]; meta: EventLayoutMeta; own?: EventMessagePreview }
   >({ phase: "loading" });
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
-        const [layoutsRes, metaRes] = await Promise.all([
+        const [layoutsRes, metaRes, previewRes] = await Promise.all([
           getEventLayoutsAction(groupId, eventId),
           getEventLayoutMetaAction(),
+          getEventMessagePreviewAction(groupId, eventId),
         ]);
         if (cancelled) return;
         if (!layoutsRes.ok) return setState({ phase: "error", error: layoutsRes.error });
@@ -952,6 +1037,8 @@ export function EventLayoutOverrides({
             base: l.effective,
           })),
           meta: metaRes.data,
+          // The editor works without it: the preview shows generic examples.
+          own: previewRes.ok ? previewRes.data : undefined,
         });
       } catch (err) {
         if (!cancelled) setState({ phase: "error", error: getErrorMessage(err) });
@@ -975,6 +1062,7 @@ export function EventLayoutOverrides({
       scope={{ kind: "event", groupId, eventId }}
       entries={entries}
       meta={state.meta}
+      own={state.own}
       edits={edits}
       onEditsChange={onEditsChange}
     />

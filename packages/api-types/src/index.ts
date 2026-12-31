@@ -9087,6 +9087,31 @@ export const EventLayoutsResponseSchema = z.object({
 });
 export type EventLayoutsResponse = z.infer<typeof EventLayoutsResponseSchema>;
 
+/** What one event's messages would say as saved now, for the editor's preview. */
+export const EventMessagePreviewSchema = z.object({
+  types: z.record(
+    z.string(),
+    z.object({
+      /** Token -> its text, or null when the message leaves that line out.
+       * A token missing here falls back to the generic sample. */
+      values: z.record(z.string(), z.string().nullable()),
+      /** Tokens in `values` whose text is made up (not known yet). */
+      example: z.array(z.string()),
+      standings: z
+        .object({
+          text: z.string(),
+          example: z.boolean(),
+          /** Set where the sender overrides the block's own row count. */
+          limit: z.number().int().nullable(),
+        })
+        .nullable(),
+    }),
+  ),
+  footer: z.string().nullable(),
+  banner_url: z.string().nullable(),
+});
+export type EventMessagePreview = z.infer<typeof EventMessagePreviewSchema>;
+
 export const EventLayoutTokenDocSchema = z.object({
   token: z.string(),
   help: z.string(),

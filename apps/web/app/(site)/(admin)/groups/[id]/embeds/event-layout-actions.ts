@@ -8,6 +8,7 @@ import {
   type EventLayoutsResponse,
   type EventMessageLayout,
   type EventMessageLayoutInput,
+  type EventMessagePreview,
 } from "@droptracker/api-types";
 import { api, ApiError } from "@/lib/api";
 import { getUser, canManageEvents, hasGroupPermission } from "@/lib/auth";
@@ -101,6 +102,23 @@ export async function getEventLayoutsAction(
       return { ok: false, error: t("Forbidden: you do not manage this event.") };
     }
     return { ok: true, data: await api.eventLayouts(eventId) };
+  } catch (err) {
+    return { ok: false, error: errorText(err, t) };
+  }
+}
+
+/** What the event's messages would say as it is saved now. */
+export async function getEventMessagePreviewAction(
+  groupId: number | null,
+  eventId: number,
+): Promise<LayoutActionResult<EventMessagePreview>> {
+  const t = await getT();
+  try {
+    const user = await getUser();
+    if (!canTouchEvent(user, groupId)) {
+      return { ok: false, error: t("Forbidden: you do not manage this event.") };
+    }
+    return { ok: true, data: await api.eventMessagePreview(eventId) };
   } catch (err) {
     return { ok: false, error: errorText(err, t) };
   }
