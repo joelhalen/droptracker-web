@@ -89,7 +89,7 @@ import {
   type FillOptions,
 } from "@/lib/board-fill";
 import type { BoardLayoutSummary, BoardPinRequest } from "@/lib/board-tasks";
-import { relinkAfterDelete, suggestLinks, validateBoardLinks } from "@/lib/board-links";
+import { linkWorksOnce, relinkAfterDelete, suggestLinks, validateBoardLinks } from "@/lib/board-links";
 import type { LinkTile } from "@/lib/board-links";
 
 /** Elemental rune item ids — the tile icons in "rune" render mode. */
@@ -122,6 +122,8 @@ type DesignerTile = {
   jumpTo: number | null;
   /** Ladders only: climb on landing, or once the tile's task is completed. */
   jumpWhen: "land" | "complete";
+  /** Once per team? null = the board's setting for its kind. */
+  jumpOnce: boolean | null;
 };
 
 const STYLE_LABELS: Record<BoardStyle, string> = {
@@ -161,6 +163,7 @@ function zigzagTiles(count: number): DesignerTile[] {
       tileKind: i === 0 ? "start" : i === count - 1 ? "finish" : "normal",
       jumpTo: null,
       jumpWhen: "land",
+      jumpOnce: null,
     });
   }
   return tiles;
@@ -176,6 +179,7 @@ function tilesFromBoard(board: BoardDetail): DesignerTile[] {
     tileKind: t.tile_kind,
     jumpTo: t.jump_to ?? null,
     jumpWhen: t.jump_when === "complete" ? "complete" : "land",
+    jumpOnce: t.jump_once ?? null,
   }));
 }
 
@@ -397,6 +401,7 @@ export function EventBoardDesigner({
             ...(t.jumpWhen === "complete" && t.jumpTo > idx
               ? { jump_when: "complete" as const }
               : {}),
+            ...(t.jumpOnce != null ? { jump_once: t.jumpOnce } : {}),
           }
         : {}),
     })),
@@ -514,6 +519,7 @@ export function EventBoardDesigner({
           tileKind: prev.length === 0 ? ("start" as const) : ("normal" as const),
           jumpTo: null,
           jumpWhen: "land" as const,
+          jumpOnce: null,
         },
       ];
       return next;
@@ -712,7 +718,7 @@ export function EventBoardDesigner({
     pushHistory();
     setTiles((prev) =>
       prev.map((t, i) =>
-        placed.has(i) ? { ...t, jumpTo: placed.get(i)!, jumpWhen: "land" as const } : t,
+        placed.has(i) ? { ...t, jumpTo: placed.get(i)!, jumpWhen: "land" as const, jumpOnce: null } : t,
       ),
     );
     markDirty();
@@ -723,7 +729,7 @@ export function EventBoardDesigner({
     if (!window.confirm(t("Remove all {count} chute(s) and ladder(s) from this board?", { count: linkCount }))) return;
     pushHistory();
     setTiles((prev) =>
-      prev.map((t) => (t.jumpTo != null ? { ...t, jumpTo: null, jumpWhen: "land" as const } : t)),
+      prev.map((t) => (t.jumpTo != null ? { ...t, jumpTo: null, jumpWhen: "land" as const, jumpOnce: null } : t)),
     );
     setLinkPickFor(null);
     markDirty();
@@ -1491,6 +1497,7 @@ export function EventBoardDesigner({
                 tile={tiles[selected]}
                 idx={selected}
                 count={tiles.length}
+                linkRules={board.settings.links}
                 tasks={tasks}
                 taskById={taskById}
                 editable={editable}
@@ -1532,6 +1539,7 @@ export function EventBoardDesigner({
               groupId={groupId}
               event={event}
               settings={board.settings}
+              hasLinks={linkCount > 0}
               onSaved={(settings) => setBoard((prev) => (prev ? { ...prev, settings } : prev))}
             />
 
@@ -1725,6 +1733,7 @@ function TileEditor({
   tile,
   idx,
   count,
+  linkRules,
   tasks,
   taskById,
   editable,
@@ -1742,6 +1751,8 @@ function TileEditor({
   tile: DesignerTile;
   idx: number;
   count: number;
+  /** The board's once-per-team rules, which a link follows by default. */
+  linkRules: BoardSettings["links"];
   tasks: EventTask[];
   taskById: Map<number, EventTask>;
   editable: boolean;
@@ -1886,7 +1897,7 @@ function TileEditor({
               onChange={(e) => {
                 const raw = e.target.value.trim();
                 if (raw === "") {
-                  onChange({ jumpTo: null, jumpWhen: "land" });
+                  onChange({ jumpTo: null, jumpWhen: "land", jumpOnce: null });
                   return;
                 }
                 const n = Number(raw);
@@ -1910,7 +1921,7 @@ function TileEditor({
             </button>
             <button
               type="button"
-              onClick={() => onChange({ jumpTo: null, jumpWhen: "land" })}
+              onClick={() => onChange({ jumpTo: null, jumpWhen: "land", jumpOnce: null })}
               disabled={!editable || tile.jumpTo == null}
               className="border-osrs-bronze/40 hover:border-osrs-gold rounded border px-2 py-1 text-xs disabled:opacity-50"
             >
@@ -1943,15 +1954,46 @@ function TileEditor({
               )}
             </label>
           )}
+          {tile.jumpTo != null && (
+            <label className="block text-sm">
+              <span className="text-osrs-parchment-dark/70 mb-1 block text-xs">
+                {t("How often it works")}
+              </span>
+              <select
+                value={tile.jumpOnce == null ? "" : tile.jumpOnce ? "once" : "always"}
+                disabled={!editable}
+                onChange={(e) =>
+                  onChange({ jumpOnce: e.target.value === "" ? null : e.target.value === "once" })
+                }
+                className={field}
+              >
+                <option value="">
+                  {linkWorksOnce({ idx, jumpTo: tile.jumpTo }, linkRules)
+                    ? t("Board setting (once per team)")
+                    : t("Board setting (every time)")}
+                </option>
+                <option value="once">{t("Once per team")}</option>
+                <option value="always">{t("Every time")}</option>
+              </select>
+            </label>
+          )}
           {tile.jumpTo != null &&
             tile.jumpWhen === "land" &&
-            (tile.taskId != null || tile.difficulty) && (
+            (linkWorksOnce({ idx, jumpTo: tile.jumpTo, jumpOnce: tile.jumpOnce }, linkRules) ? (
               <span className="text-osrs-parchment-dark/50 block text-xs">
-                {t(
-                  "A landing-triggered link moves the piece straight on, so this tile's own task is never drawn — the destination's is.",
-                )}
+                {tile.taskId != null || tile.difficulty
+                  ? t("A team that lands here again stays and gets this tile's own task.")
+                  : t("A team that lands here again stays put. This tile has no task, so they just roll again.")}
               </span>
-            )}
+            ) : (
+              (tile.taskId != null || tile.difficulty) && (
+                <span className="text-osrs-parchment-dark/50 block text-xs">
+                  {t(
+                    "A landing-triggered link moves the piece straight on, so this tile's own task is never drawn — the destination's is.",
+                  )}
+                </span>
+              )
+            ))}
         </div>
       )}
 
@@ -2050,11 +2092,14 @@ function BoardSettingsSection({
   groupId,
   event,
   settings,
+  hasLinks,
   onSaved,
 }: {
   groupId: number | null;
   event: EventDetail;
   settings: BoardSettings;
+  /** The board has a chute or ladder, whatever its style. */
+  hasLinks: boolean;
   onSaved: (s: BoardSettings) => void;
 }) {
   const t = useT();
@@ -2294,6 +2339,31 @@ function BoardSettingsSection({
               ))}
             </span>
           </div>
+        )}
+        {(settings.style === "chutes_ladders" || hasLinks) && (
+          <>
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={settings.links.chutes_once}
+                onChange={(e) => patch({ links: { chutes_once: e.target.checked } })}
+              />
+              {t("Each chute works once per team")}
+            </label>
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={settings.links.ladders_once}
+                onChange={(e) => patch({ links: { ladders_once: e.target.checked } })}
+              />
+              {t("Each ladder works once per team")}
+            </label>
+            <span className="text-osrs-parchment-dark/50 w-full text-xs">
+              {t(
+                "After that, a team landing there stays and gets that tile's own task. Open a chute or ladder on the board to give it its own rule.",
+              )}
+            </span>
+          </>
         )}
         <label className="flex items-center gap-2 text-sm">
           <input

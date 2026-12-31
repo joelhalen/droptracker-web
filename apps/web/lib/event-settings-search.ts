@@ -210,7 +210,7 @@ export const EVENT_SETTINGS: readonly EventSettingDef[] = [
   { id: "participants-panel", title: msg("Participants"), tab: "teams", kind: "section", words: "players add remove roster entrants" },
 
   // ---- Board --------------------------------------------------------------
-  { id: "board-designer", title: msg("Board designer"), tab: "board", kind: "section", words: "bingo board layout tiles grid size designer drag", when: (c) => BOARD_KINDS.has(c.kind) },
+  { id: "board-designer", title: msg("Board designer"), tab: "board", kind: "section", words: "bingo board layout tiles grid size designer drag chute ladder once per team", when: (c) => BOARD_KINDS.has(c.kind) },
   { id: "board-team-mover", title: msg("Move a team on the board"), tab: "board", kind: "action", words: "position move team tile correct fix", when: (c) => c.kind === "board_game" },
   { id: "board-shop", title: msg("Shop configuration"), tab: "board", kind: "setting", words: "shop items store prices stock restock coins", when: (c) => c.kind === "board_game" },
 

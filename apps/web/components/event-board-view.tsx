@@ -165,6 +165,7 @@ import { getErrorMessage } from "@/lib/errors";
 import { msg, type Translator } from "@/lib/i18n";
 import { useT } from "@/lib/i18n/areas/events";
 import { teamColorMap } from "@/lib/events";
+import { linkWorksOnce } from "@/lib/board-links";
 import { useEventStream } from "@/lib/use-event-stream";
 import { LiveStatusBadge } from "@/components/live-status-badge";
 import { Alert, Button } from "@/components/ui";
@@ -308,6 +309,18 @@ export function EventBoardView({
     return m;
   }, [board.effects]);
 
+  /** Who a tile's chute or ladder no longer moves, when it works once per
+   * team. Finished events predating the rule would be described wrongly. */
+  const linkUse = (tile: BoardTile): string[] | null =>
+    tile.jump_to != null &&
+    event.status !== "past" &&
+    linkWorksOnce(
+      { idx: tile.idx, jumpTo: tile.jump_to, jumpOnce: tile.jump_once },
+      board.settings.links,
+    )
+      ? board.positions.filter((p) => p.used_links.includes(tile.idx)).map((p) => p.team_name)
+      : null;
+
   const [rollNote, setRollNote] = useState<string | null>(null);
   const doRoll = (teamId: number) => {
     setError(null);
@@ -333,6 +346,12 @@ export function EventBoardView({
             res.jump.kind === "ladder"
               ? `🪜 ${t("Ladder!")} ${res.jump.from} → ${res.jump.to}`
               : `🕳️ ${t("Chute!")} ${res.jump.from} → ${res.jump.to}`,
+          );
+        if (res.spent_link)
+          notes.push(
+            res.spent_link.kind === "ladder"
+              ? `🪜 ${t("Your team already used this ladder, so the piece stays on tile {tile}.", { tile: res.spent_link.from })}`
+              : `🕳️ ${t("Your team already used this chute, so the piece stays on tile {tile}.", { tile: res.spent_link.from })}`,
           );
         if (res.overshoot)
           notes.push(
@@ -468,6 +487,7 @@ export function EventBoardView({
               effectsHere={effectsByTile.get(bt.idx) ?? []}
               finishIdx={board.finish_idx ?? null}
               colors={colors}
+              linkUse={linkUse(bt)}
             />
           );
           // Touch: tap opens a bottom sheet. Pointer: in-place hover card.
@@ -848,6 +868,7 @@ export function EventBoardView({
                   effectsHere={effectsByTile.get(sheetTile.idx) ?? []}
                   finishIdx={board.finish_idx ?? null}
                   colors={colors}
+                  linkUse={linkUse(sheetTile)}
                 />
               );
             })()}
@@ -866,12 +887,15 @@ function TileCard({
   effectsHere,
   finishIdx,
   colors,
+  linkUse,
 }: {
   tile: BoardTile;
   teamsHere: BoardPosition[];
   effectsHere: NonNullable<BoardDetail["effects"]>;
   finishIdx: number | null;
   colors: Map<number, string>;
+  /** Teams a once-per-team link here no longer moves; null = no such rule. */
+  linkUse: string[] | null;
 }) {
   const t = useT();
   const title =
@@ -911,6 +935,10 @@ function TileCard({
               : ladder
                 ? t("Lifts a team the moment it lands here.")
                 : t("Drops a team the moment it lands here.")}
+            {linkUse && ` ${t("Works once per team.")}`}
+            {linkUse && linkUse.length > 0 && (
+              <span className="block">{t("Already used by: {teams}", { teams: linkUse.join(", ") })}</span>
+            )}
           </span>
         </p>
       )}

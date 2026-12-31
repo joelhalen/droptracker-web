@@ -4880,6 +4880,14 @@ export const BoardSettingsSchema = z.object({
       exact_finish: z.enum(BOARD_EXACT_FINISH_MODES).default("off"),
     })
     .passthrough(),
+  /** Whether a chute / ladder moves each team only the first time it lands
+   * there. A tile's `jump_once` overrides this. */
+  links: z
+    .object({
+      chutes_once: z.boolean().default(true),
+      ladders_once: z.boolean().default(false),
+    })
+    .default({}),
 });
 export type BoardSettings = z.infer<typeof BoardSettingsSchema>;
 
@@ -4901,6 +4909,8 @@ export const BoardTileSchema = z.object({
   /** "land" (the moment a piece lands) or "complete" (ladders only: after the
    * tile's task is done). */
   jump_when: z.enum(BOARD_JUMP_TRIGGERS).nullable().optional(),
+  /** This link's own once-per-team rule; null = the board's (settings.links). */
+  jump_once: z.boolean().nullable().optional(),
 });
 export type BoardTile = z.infer<typeof BoardTileSchema>;
 
@@ -4915,6 +4925,8 @@ export const BoardPositionSchema = z.object({
   tile_idx: z.number().int(),
   status: z.enum(["active", "awaiting_roll", "blocked", "finished"]),
   turns_completed: z.number().int().default(0),
+  /** Tiles whose chute or ladder this team has already taken. */
+  used_links: z.array(z.number().int()).default([]),
   current_task: z
     .object({
       id: z.number().int(),
@@ -5620,6 +5632,7 @@ export const BoardTileInputSchema = z.object({
   tile_kind: BoardTileKindSchema.optional(),
   jump_to: z.number().int().nonnegative().nullable().optional(),
   jump_when: z.enum(BOARD_JUMP_TRIGGERS).nullable().optional(),
+  jump_once: z.boolean().nullable().optional(),
 });
 export const BoardInputSchema = z.object({
   background_url: z.string().max(255).nullable().optional(),
@@ -5778,6 +5791,15 @@ export const BoardRollResultSchema = z.object({
   task_difficulty: z.string().nullable().optional(),
   /** A chute or ladder the landing triggered (2026-09). */
   jump: z
+    .object({
+      kind: z.enum(["ladder", "chute"]),
+      from: z.number().int(),
+      to: z.number().int(),
+    })
+    .nullable()
+    .optional(),
+  /** Landed on a once-per-team link the team had already used: it stayed. */
+  spent_link: z
     .object({
       kind: z.enum(["ladder", "chute"]),
       from: z.number().int(),

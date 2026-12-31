@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { linkKind, relinkAfterDelete, suggestLinks, validateBoardLinks } from "../lib/board-links";
+import { linkKind, linkWorksOnce, relinkAfterDelete, suggestLinks, validateBoardLinks } from "../lib/board-links";
 import type { LinkTile } from "../lib/board-links";
 
 function track(n = 20, overrides: Record<number, Partial<LinkTile>> = {}): LinkTile[] {
@@ -13,6 +13,14 @@ function track(n = 20, overrides: Record<number, Partial<LinkTile>> = {}): LinkT
     ...overrides[i],
   }));
 }
+
+test("a link follows the board's rule for its kind unless the tile says otherwise", () => {
+  const rules = { chutes_once: true, ladders_once: false };
+  assert.equal(linkWorksOnce({ idx: 9, jumpTo: 3 }, rules), true);
+  assert.equal(linkWorksOnce({ idx: 3, jumpTo: 9, jumpOnce: null }, rules), false);
+  assert.equal(linkWorksOnce({ idx: 9, jumpTo: 3, jumpOnce: false }, rules), false);
+  assert.equal(linkWorksOnce({ idx: 3, jumpTo: 9, jumpOnce: true }, rules), true);
+});
 
 test("linkKind: higher target is a ladder, lower is a chute", () => {
   assert.equal(linkKind(3, 9), "ladder");

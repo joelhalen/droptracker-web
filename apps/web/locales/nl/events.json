@@ -3571,5 +3571,19 @@
   "Not happy with it? Fill again for a new draw.": "Niet tevreden? Vul opnieuw voor een nieuwe trekking.",
   "Pinned ({tier})": "Vastgezet ({tier})",
   "Easiest first": "Makkelijkste eerst",
-  "Filter by difficulty": "Filteren op moeilijkheid"
+  "Filter by difficulty": "Filteren op moeilijkheid",
+  "How often it works": "Hoe vaak het werkt",
+  "Board setting (once per team)": "Bordinstelling (één keer per team)",
+  "Board setting (every time)": "Bordinstelling (elke keer)",
+  "Once per team": "Eén keer per team",
+  "Every time": "Elke keer",
+  "A team that lands here again stays and gets this tile's own task.": "Een team dat hier opnieuw landt, blijft staan en krijgt de eigen taak van dit vakje.",
+  "A team that lands here again stays put. This tile has no task, so they just roll again.": "Een team dat hier opnieuw landt, blijft staan. Dit vakje heeft geen taak, dus ze gooien gewoon opnieuw.",
+  "Each chute works once per team": "Elke glijbaan werkt één keer per team",
+  "Each ladder works once per team": "Elke ladder werkt één keer per team",
+  "After that, a team landing there stays and gets that tile's own task. Open a chute or ladder on the board to give it its own rule.": "Daarna blijft een team dat daar landt staan en krijgt het de eigen taak van dat vakje. Open een glijbaan of ladder op het bord om die een eigen regel te geven.",
+  "Works once per team.": "Werkt één keer per team.",
+  "Already used by: {teams}": "Al gebruikt door: {teams}",
+  "Your team already used this ladder, so the piece stays on tile {tile}.": "Je team heeft deze ladder al gebruikt, dus de pion blijft op vakje {tile}.",
+  "Your team already used this chute, so the piece stays on tile {tile}.": "Je team heeft deze glijbaan al gebruikt, dus de pion blijft op vakje {tile}."
 }

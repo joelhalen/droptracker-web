@@ -17,6 +17,7 @@
  * "Add ladders & chutes" tool.
  */
 
+import type { BoardSettings } from "@droptracker/api-types";
 import type { Translator } from "@/lib/i18n";
 import { makeTranslator } from "@/lib/i18n/core";
 // i18n-area: events
@@ -37,6 +38,19 @@ export type LinkTile = {
 
 export function linkKind(idx: number, target: number): LinkKind {
   return target > idx ? "ladder" : "chute";
+}
+
+/** Whether a tile's link moves each team only the first time: the tile's own
+ * setting, else the board's rule for its kind. Mirrors the engine's
+ * link_works_once (services/boardgame_engine.py). */
+export function linkWorksOnce(
+  link: { idx: number; jumpTo: number; jumpOnce?: boolean | null },
+  rules: BoardSettings["links"],
+): boolean {
+  return (
+    link.jumpOnce ??
+    (linkKind(link.idx, link.jumpTo) === "ladder" ? rules.ladders_once : rules.chutes_once)
+  );
 }
 
 /** Human-readable problems, in tile order. Empty = the layout will save. */
