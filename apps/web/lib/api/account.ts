@@ -26,6 +26,8 @@ import {
   type ClipsLinkSession,
   type ClipLibrary,
   PlayerClipDetailSchema,
+  SharedClipSchema,
+  type SharedClip,
   type PlayerClipDetail,
   PlayerClipVideoSchema,
   type PlayerClipVideo,
@@ -269,6 +271,17 @@ export const accountApi = {
    * viewer asks whether it is ready yet. */
   async openMyClip(clipId: string): Promise<PlayerClipDetail> {
     return PlayerClipDetailSchema.parse(await apiSend("POST", `/me/clips/${clipId}/open`, {}));
+  },
+
+
+  /** A clip from the link in a Discord post. Needs no session: the key is the permission. */
+  async sharedClip(clipId: string, key: string): Promise<SharedClip> {
+    return SharedClipSchema.parse(await apiGet(`/clips/shared/${clipId}/${key}`));
+  },
+
+  /** Prepare it for the viewer; repeated until it is ready. */
+  async openSharedClip(clipId: string, key: string): Promise<SharedClip> {
+    return SharedClipSchema.parse(await apiSend("POST", `/clips/shared/${clipId}/${key}/open`, {}));
   },
 
 

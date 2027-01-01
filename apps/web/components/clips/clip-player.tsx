@@ -5,7 +5,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useT } from "@/lib/i18n/areas/account";
 
-export function ClipPlayer({ clipId }: { clipId: string }) {
+/** `src`: the viewer's address, for a clip that is not opened as its owner. */
+export function ClipPlayer({ clipId, src }: { clipId: string; src?: string }) {
   const t = useT();
   const frame = useRef<HTMLIFrameElement>(null);
   const [height, setHeight] = useState<number | null>(null);
@@ -26,7 +27,7 @@ export function ClipPlayer({ clipId }: { clipId: string }) {
   return (
     <iframe
       ref={frame}
-      src={`/clips/${clipId}/viewer`}
+      src={src ?? `/clips/${clipId}/viewer`}
       title={t("Clip player")}
       allow="autoplay; fullscreen"
       className="border-osrs-bronze/30 block min-h-80 w-full rounded-xl border bg-[#12100d]"

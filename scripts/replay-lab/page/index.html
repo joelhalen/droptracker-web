@@ -114,8 +114,13 @@ SOFTWARE.
 </main>
 <script type="module">
 const $ = id => document.getElementById(id);
-// A player's own clip, at /clips/{id}. Otherwise this is the test page, with every clip the tester may see.
-const single = /^\/clips\/(\d{14}-[0-9a-f]{8})(?:\/viewer)?\/?$/.exec(location.pathname)?.[1];
+// A player's own clip, at /clips/{id}, or one opened from a Discord post's link, at
+// /clips/shared/{id}/{key}: no sign-in, other players' names hidden, watching only.
+// Otherwise this is the test page, with every clip the tester may see.
+const shared = /^\/clips\/shared\/(\d{14}-[0-9a-f]{8})\/([A-Za-z0-9_-]{22})(?:\/viewer)?\/?$/.exec(location.pathname);
+const single = shared?.[1] ?? /^\/clips\/(\d{14}-[0-9a-f]{8})(?:\/viewer)?\/?$/.exec(location.pathname)?.[1];
+// Where this clip's own addresses start.
+const home = shared ? '/clips/shared/' + shared[1] + '/' + shared[2] + '/' : '/clips/' + single + '/';
 // The site shows it in a frame of its page. The frame is as tall as this page, so
 // heights here are measured against the window around it, never against the frame.
 const inside = single && parent !== window;
@@ -126,7 +131,7 @@ if (inside) {
   new ResizeObserver(() => parent.postMessage({ clipViewer: single, height: Math.ceil(document.body.getBoundingClientRect().height) }, location.origin)).observe(document.body);
 }
 const EXPORT = single ? 'Download video' : 'Export video';
-const base = single ? '/clips/app/' : '/replay-lab/', canvas = $('c'), g = canvas.getContext('2d');
+const base = shared ? home + 'app/' : single ? '/clips/app/' : '/replay-lab/', canvas = $('c'), g = canvas.getContext('2d');
 let image, px;
 const ORBIT = 111, ZOOM = 122, PAN = 109, RESET = 114;
 let api, engine, duration = 0, start = 0, time = 0, playing = true, last = 0, dirty = true, ready = false, turn = 0, ms = 0;
@@ -706,7 +711,7 @@ async function open(name) {
   ready = false;
   say('Loading…');
   try {
-    const r = await fetch(single ? '/clips/' + single + '/bundle' : base + name);
+    const r = await fetch(single ? home + 'bundle' : base + name);
     if (!r.ok) throw new Error('The clip did not download (' + r.status + ').');
     const data = new Int8Array(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
     if (mine !== turn) return;
@@ -925,7 +930,7 @@ async function serverVideo() {
 }
 $('export').onclick = async () => {
   if (exporting) exporting.stop = true;
-  else if (single && !(await firstSupported(globalThis.VideoEncoder, ['avc1.640028', 'avc1.42001f'].map(codec => ({ codec, width: 1280, height: 720, bitrate: 4e6, framerate: RATE }))))) serverVideo();
+  else if (single && !shared && !(await firstSupported(globalThis.VideoEncoder, ['avc1.640028', 'avc1.42001f'].map(codec => ({ codec, width: 1280, height: 720, bitrate: 4e6, framerate: RATE }))))) serverVideo();
   else exportVideo();
 };
 /** One moment of the open clip as the player saw it, as a JPEG no wider or taller than asked: its preview picture. */
@@ -997,21 +1002,21 @@ addEventListener('keydown', e => { if (e.code === 'Space' && !exporting && !/SEL
 
 /** Has the server prepare the clip, which takes a few seconds the first time, and opens it. */
 async function openMine() {
-  say('Preparing your clip…');
+  say(shared ? 'Preparing the clip…' : 'Preparing your clip…');
   for (let failures = 0; ; await new Promise(done => setTimeout(done, 2000))) {
     let r, clip;
-    try { r = await fetch('/clips/' + single + '/open', { method: 'POST' }); clip = await r.json(); }
+    try { r = await fetch(home + 'open', { method: 'POST' }); clip = await r.json(); }
     catch (e) { if (++failures > 5) throw new Error('The DropTracker could not be reached.'); continue; }
     if (r.status === 401) return (inside ? parent : window).location.replace('/api/auth/login?redirect=' + encodeURIComponent('/clips/' + single));
-    if (r.status === 404) return say('This clip does not exist, or it is not yours.');
+    if (r.status === 404) return say(shared ? 'This clip no longer exists.' : 'This clip does not exist, or it is not yours.');
     if (r.status === 429) { say(clip.error); continue; }
     if (!r.ok) { if (++failures > 5) throw new Error(clip.error); continue; }
     failures = 0;
     $('title').textContent = [...new Set(clip.moments.map(m => m.name))].join(' + ') || 'Recorded clip';
     if (clip.state === 'failed') return say('This clip could not be opened: ' + clip.error + '.');
-    if (clip.state !== 'ready') { say('Preparing your clip. This takes about ten seconds the first time…'); continue; }
+    if (clip.state !== 'ready') { say((shared ? 'Preparing the clip' : 'Preparing your clip') + '. This takes about ten seconds the first time…'); continue; }
     clips.set(single, { id: single, from: clip.start, moments: clip.moments.map(m => [m.type, m.name]) });
-    const option = new Option('Your clip', 'clip/' + single);
+    const option = new Option(shared ? 'Clip' : 'Your clip', 'clip/' + single);
     $('mine').replaceChildren(option); option.selected = true;
     return open(option.value);
   }
@@ -1019,10 +1024,10 @@ async function openMine() {
 
 if (single) {
   for (const id of ['pick', 'news', 'lab']) $(id).hidden = true;
-  $('back').hidden = false; $('title').textContent = 'Your clip'; $('what').textContent = $('export').textContent = EXPORT;
-  document.title = 'Your clip · DropTracker';
+  $('back').hidden = !!shared; $('title').textContent = shared ? 'Recorded clip' : 'Your clip'; $('what').textContent = $('export').textContent = EXPORT;
+  document.title = (shared ? 'Recorded clip' : 'Your clip') + ' · DropTracker';
   // Ask for the clip while the viewer loads, so neither waits for the other.
-  fetch('/clips/' + single + '/open', { method: 'POST' }).catch(() => {});
+  fetch(home + 'open', { method: 'POST' }).catch(() => {});
   try { await boot(); requestAnimationFrame(loop); await openMine(); }
   catch (e) { say('This clip could not be opened. ' + e.message); console.error(e); }
 } else {

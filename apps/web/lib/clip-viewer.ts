@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import type { ClipLibrary } from "@droptracker/api-types";
+import { CLIP_SHARE_KEY, PLAYER_CLIP_ID, type ClipLibrary } from "@droptracker/api-types";
 import { api, ApiError } from "@/lib/api";
 import { hasSessionCookie } from "@/lib/api/_client";
 import { CLIPS_COOKIE } from "@/lib/env";
@@ -19,6 +19,10 @@ export async function clipLibrary(): Promise<ClipLibrary | null> {
     throw err;
   });
 }
+
+/** Whether an address has the shape of a link from a Discord post. The Web API decides if it works. */
+export const sharedLink = (clipId: string, key: string) =>
+  PLAYER_CLIP_ID.test(clipId) && CLIP_SHARE_KEY.test(key);
 
 export function signInFor(path: string): never {
   redirect(`/api/auth/login?redirect=${encodeURIComponent(path)}`);

@@ -69,6 +69,12 @@ export const PlayerClipDetailSchema = PlayerClipSchema.extend({
 });
 export type PlayerClipDetail = z.infer<typeof PlayerClipDetailSchema>;
 
+/** A clip opened from the link in a Discord post: no sign-in, and not whose it is. */
+export const SharedClipSchema = PlayerClipDetailSchema.omit({ player_id: true });
+export type SharedClip = z.infer<typeof SharedClipSchema>;
+/** The second half of such a link. */
+export const CLIP_SHARE_KEY = /^[A-Za-z0-9_-]{22}$/;
+
 /** The MP4 our server makes for a browser that cannot. */
 export const PlayerClipVideoSchema = z.object({
   state: z.enum(["none", "waiting", "ready", "failed"]),
