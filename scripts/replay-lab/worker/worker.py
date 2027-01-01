@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Makes videos of replay-lab clips. Runs on a rented machine, not on our servers.
 
-Asks the render queue for the next job. A video: plays its clip in headless
-Chromium with the viewer page (cdp.py, export.js) and sends the MP4 back. A
-clip to prepare: turns the plugin's recording into the file the viewer plays
-(baker/, Java) and sends that back. A preview picture: prepares the recording,
-opens it the same way, and sends one frame back as a JPEG (still.js).
+Asks the render queue for the next job. A video: draws its clip with the
+viewer's own engine, straight into ffmpeg (java/ClipVideo.java), and sends the
+MP4 back. A clip to prepare: turns the plugin's recording into the file the
+viewer plays (baker/, Java) and sends that back. A preview picture: prepares
+the recording, draws one frame and sends it back as a JPEG.
 
 The queue, all under RENDER_URL and with the key as a Bearer token:
   GET  /next?prepare=1&poster=1
@@ -32,7 +32,6 @@ import json
 import os
 import re
 import subprocess
-import sys
 import tempfile
 import threading
 import time
@@ -57,84 +56,60 @@ def ask(path, data=None, timeout=120, kind="video/mp4"):
         return r.status, r.read()
 
 
-def ffmpeg(*args):
-    done = subprocess.run(["ffmpeg", "-v", "error", "-y", *args], capture_output=True, text=True, timeout=900)
-    if done.returncode:
-        raise RuntimeError("ffmpeg failed: " + done.stderr[-200:].replace("\n", " "))
+# Four clips at 1.2 GB fit this machine beside their encoders, and one may have more.
+HEAP, LARGE_HEAP, LARGE = "-Xmx1200m", "-Xmx3g", threading.Lock()
 
 
-def encode(source, out, limit, folder):
-    """Makes the finished video from what the page wrote. Raises if it cannot fit the limit.
-
-    The page's encoder (Chromium's) is quick and rough: at a size Discord takes,
-    it smears textures and anything that moves. So export.js asks it for far
-    more bits than the video may keep, and x264 makes the real one from that,
-    which at the same size is about 5 dB closer to what the game drew. Sound
-    becomes AAC (Chromium on Linux writes Opus, which iPhones will not play),
-    and the index moves to the front so playing starts before it has all arrived.
-    """
-    seconds = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", source],
-                                   capture_output=True, text=True, timeout=60).stdout.strip() or 0)
-    if seconds <= 0:
-        raise RuntimeError("the video has no length")
-    picture = ["-i", source, "-c:v", "libx264", "-preset", "medium", "-threads", "2", "-pix_fmt", "yuv420p"]
-    finish = ["-c:a", "aac", "-movflags", "+faststart", out]
-    # As good as the eye can tell, whatever size that comes to. Not worth trying
-    # when the limit leaves under 1.2 Mbit/s: it would only be thrown away.
-    if not limit or limit * 8 / seconds > 1_200_000:
-        ffmpeg(*picture, "-crf", "18", "-b:a", "128k", *finish)
-        if not limit or os.path.getsize(out) <= limit:
-            return
-    # Else the best that fits: two passes spend the bits where the picture needs them.
-    sound, log = 96_000, os.path.join(folder, "passes")
-    for share in (0.95, 0.85, 0.7):
-        rate = int(limit * 8 * share / seconds) - sound
-        if rate < 150_000:
-            break
-        ffmpeg(*picture, "-b:v", str(rate), "-pass", "1", "-passlogfile", log, "-an", "-f", "null", "-")
-        ffmpeg(*picture, "-b:v", str(rate), "-pass", "2", "-passlogfile", log, "-b:a", str(sound), *finish)
-        if os.path.getsize(out) <= limit:
-            return
-    raise RuntimeError(f"a {seconds:.0f} second video does not fit in {limit / 1e6:.1f} MB")
+def draw(kind, clip, out, at, limit, timeout, *options, heap=HEAP):
+    """Runs ClipVideo. Returns its line of numbers, or raises."""
+    env = {k: v for k, v in os.environ.items() if k != "RENDER_KEY"}
+    done = subprocess.run(["java", heap, "-XX:+UseSerialGC", *options, "-cp", "../video:classes:lib/*", "se.sandr.killcam.ClipVideo",
+                           kind, clip, out, str(int(at or 0)), str(int(limit or 0))],
+                          cwd=os.path.join(HERE, "baker"), env=env, capture_output=True, text=True, timeout=timeout)
+    if "OutOfMemoryError" in done.stderr and heap == HEAP:
+        with LARGE:
+            return draw(kind, clip, out, at, limit, timeout, heap=LARGE_HEAP)
+    if done.returncode or not os.path.isfile(out) or os.path.getsize(out) < 1000:
+        # The name of the error only: its message could quote the clip. Ours say nothing of it.
+        error = re.findall(r'^Exception in thread "[^"]*" ([\w.$]+)(: (?:ffmpeg failed|drawing failed: \w+|too long for the size limit)$)?', done.stderr, re.M)
+        raise RuntimeError(f"no {kind} was made" + (f" ({''.join(error[-1])})" if error else ""))
+    return done.stdout.strip().splitlines()[-1]
 
 
-def render(job, folder, port):
+DRAWING, drawing = threading.Lock(), 0
+
+
+def render(job, folder):
     """The clip as an MP4 that phones can play, or raises."""
-    bundle, raw, out = (os.path.join(folder, n) for n in ("clip.bundle.gz", "raw.mp4", "out.mp4"))
+    global drawing
+    bundle, out = (os.path.join(folder, n) for n in ("clip.bundle.gz", "out.mp4"))
     with open(bundle, "wb") as f:
         f.write(ask("/" + job["id"])[1])
     if not os.path.getsize(bundle):
         raise RuntimeError("the clip was empty")
-    # The page gets a made-up clip id (cdp.py's), so a job's id can be anything.
-    env = dict(os.environ, PORT=str(port), WAIT="4", MP4=raw, FLAGS="--disable-dev-shm-usage",
-               META=json.dumps({k: job.get(k) for k in ("from", "name", "moments")}),
-               # The page picks the size and frame rate that look best within the limit.
-               VIDEO=json.dumps({"best": True, "bytes": int(job.get("max_bytes") or 0)}))
-    env.pop("RENDER_KEY")
-    said = subprocess.run([sys.executable, "cdp.py", "site", "export.js", bundle], cwd=HERE, env=env,
-                          capture_output=True, text=True, timeout=1500).stdout
-    if not os.path.isfile(raw) or os.path.getsize(raw) < 1000:
-        raise RuntimeError("the page made no video")
-    encode(raw, out, int(job.get("max_bytes") or 0), folder)
-    timing = [line for line in said.splitlines() if line.startswith("wall ")]
+    limit = int(job.get("max_bytes") or 0)
+    with DRAWING:
+        drawing += 1
+        alone = drawing == 1
+    try:
+        # A clip that has the machine to itself is drawn two frames at a time.
+        note = draw("video", bundle, out, job.get("from"), limit, 1500, f"-Dlanes={2 if alone else 1}", f"-Dthreads={4 if alone else 2}")
+    finally:
+        with DRAWING:
+            drawing -= 1
+    if limit and os.path.getsize(out) > limit:
+        raise RuntimeError(f"{os.path.getsize(out) / 1e6:.1f} MB does not fit in {limit / 1e6:.1f} MB")
     with open(out, "rb") as f:
-        return f.read(), timing[-1] if timing else ""
+        return f.read(), note
 
 
-def poster(job, folder, port):
+def poster(job, folder):
     """One frame of the recording as a JPEG, without other players' names, or raises."""
     bundle, start = prepare({"id": job["id"]}, folder, "/poster/")
-    clip, script, out = (os.path.join(folder, n) for n in ("clip.bundle.gz", "still.js", "out.jpg"))
+    clip, out = (os.path.join(folder, n) for n in ("clip.bundle.gz", "out.jpg"))
     with open(clip, "wb") as f:
         f.write(bundle)
-    with open(os.path.join(HERE, "still.js")) as f, open(script, "w") as to:
-        to.write(f"window.AT={int(job.get('at') or 0)};window.MOST={int(job.get('max_bytes') or 300_000)};\n{f.read()}")
-    env = dict(os.environ, PORT=str(port), WAIT="2", MP4=out, FLAGS="--disable-dev-shm-usage",
-               META=json.dumps({"from": start, "moments": []}))
-    env.pop("RENDER_KEY")
-    subprocess.run([sys.executable, "cdp.py", "site", script, clip], cwd=HERE, env=env, capture_output=True, timeout=180)
-    if not os.path.isfile(out) or os.path.getsize(out) < 1000:
-        raise RuntimeError("the page made no picture")
+    draw("still", clip, out, max(start, int(job.get("at") or 0)), job.get("max_bytes") or 300_000, 180)
     with open(out, "rb") as f:
         return f.read()
 
@@ -176,7 +151,7 @@ def prepare(job, folder, queue="/prepare/"):
 
 
 def work(n):
-    quiet_since, turn = time.time(), 0
+    quiet_since = time.time()
     while time.time() - quiet_since < IDLE:
         try:
             status, body = ask("/next?prepare=1&poster=1", timeout=30)
@@ -199,16 +174,16 @@ def work(n):
             print(f"worker {n}: the queue's answer was not a job", flush=True)
             time.sleep(5)
             continue
-        started, turn = time.time(), turn + 1
+        started = time.time()
         try:
             with tempfile.TemporaryDirectory() as folder:
                 if preparing:
                     made, start = prepare(job, folder)
                     note = "prepared"
                 elif kind == "poster":
-                    made, note = poster(job, folder, 9000 + n * 2000 + turn % 900), "picture"
+                    made, note = poster(job, folder), "picture"
                 else:
-                    made, note = render(job, folder, 9000 + n * 2000 + turn % 900)
+                    made, note = render(job, folder)
             if preparing:
                 ask(f"{path}?from={start}", data=made, timeout=300, kind="application/gzip")
             else:
