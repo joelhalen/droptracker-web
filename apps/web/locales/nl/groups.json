@@ -3199,5 +3199,10 @@
   "Custom colours need an up-to-date plugin. Members on an older version see the closest standard colour: {color}.": "Voor eigen kleuren is een bijgewerkte plugin nodig. Leden met een oudere versie zien de standaardkleur die er het dichtst bij ligt: {color}.",
   "Card icon": "Icoon van de kaart",
   "Standard emblem for this colour": "Standaardembleem bij deze kleur",
-  "Search any item…": "Zoek een item…"
+  "Search any item…": "Zoek een item…",
+  "Not in Discord": "Niet in Discord",
+  "Not in server": "Niet in server",
+  "Linked, but that Discord account wasn't in your server at the last full rank role check": "Gekoppeld, maar dat Discord-account zat niet in je server bij de laatste volledige controle van de rankrollen",
+  "Not in your server: {names}. They get their role at the next full sync after they join. <link>See them in Members</link>": "Niet in je server: {names}. Ze krijgen hun rol bij de eerstvolgende volledige sync nadat ze zijn toegetreden. <link>Bekijk ze bij Leden</link>",
+  "{names} and {count} more": "{names} en nog {count}"
 }

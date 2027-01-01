@@ -640,6 +640,7 @@ export function mockGroupMembers(_groupId: number, page = 1, limit = 25): GroupM
       total_loot: money(Math.round(500_000_000 / (n + 1))),
       hidden: n % 11 === 0,
       discord_linked: n % 3 !== 0,
+      not_in_discord: n % 10 === 1,
       plugin: (n % 4 === 0 ? "never" : n % 5 === 0 ? "inactive" : "active") as
         | "active"
         | "inactive"
@@ -650,7 +651,7 @@ export function mockGroupMembers(_groupId: number, page = 1, limit = 25): GroupM
   });
   return {
     members,
-    summary: { total: 128, discord_linked: 85, plugin: 96, plugin_active: 80, linked_and_plugin: 70 },
+    summary: { total: 128, discord_linked: 85, not_in_discord: 13, plugin: 96, plugin_active: 80, linked_and_plugin: 70 },
     meta: { page, limit, total: 128 },
   };
 }

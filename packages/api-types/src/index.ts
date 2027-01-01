@@ -1665,6 +1665,8 @@ export const GroupMemberSchema = z.object({
   hidden: z.boolean().default(false),
   /** The account is claimed by a DropTracker user (everyone signs in with Discord). */
   discord_linked: z.boolean().default(false),
+  /** Linked, but the rank role sync didn't find that account in the clan's server. */
+  not_in_discord: z.boolean().default(false),
   /**
    * "active": the plugin submitted in the last 30 days; "inactive": it has
    * submitted before; "never": no plugin data at all. Ticket 521.
@@ -1680,6 +1682,7 @@ export type GroupMember = z.infer<typeof GroupMemberSchema>;
 export const GROUP_MEMBER_STATUS_FILTERS = [
   "linked",
   "not_linked",
+  "not_in_discord",
   "plugin",
   "plugin_active",
   "no_plugin",
@@ -1690,6 +1693,8 @@ export type GroupMemberStatusFilter = (typeof GROUP_MEMBER_STATUS_FILTERS)[numbe
 export const GroupMembersSummarySchema = z.object({
   total: z.number().int(),
   discord_linked: z.number().int(),
+  /** Null when unknown: only the rank role sync looks members up in Discord. */
+  not_in_discord: z.number().int().nullable().default(null),
   plugin: z.number().int(),
   plugin_active: z.number().int(),
   linked_and_plugin: z.number().int(),

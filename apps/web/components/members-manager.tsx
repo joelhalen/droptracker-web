@@ -184,6 +184,16 @@ function StatusFilters({
       value: "not_linked",
       title: t("Nobody has claimed this account yet"),
     },
+    ...(summary.not_in_discord === null
+      ? []
+      : [
+          {
+            label: t("Not in Discord"),
+            count: summary.not_in_discord,
+            value: "not_in_discord" as const,
+            title: t("Linked, but that Discord account wasn't in your server at the last full rank role check"),
+          },
+        ]),
     {
       label: t("Uses the plugin"),
       count: summary.plugin,
@@ -426,7 +436,9 @@ export function MembersManager({
                     {m.total_loot?.value_formatted ?? "—"}
                   </td>
                   <td className="px-3 py-2">
-                    {m.discord_linked ? (
+                    {m.not_in_discord ? (
+                      <Badge variant="bronze">{t("Not in server")}</Badge>
+                    ) : m.discord_linked ? (
                       <Badge variant="sky">{t("Linked")}</Badge>
                     ) : (
                       <span className="text-osrs-parchment-dark/50 text-xs">{t("Not linked")}</span>

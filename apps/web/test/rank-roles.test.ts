@@ -1,3 +1,4 @@
+import type { Translator } from "@/lib/i18n";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { RankRolesSchema, type RankRoles, type RankRoleStatus } from "@droptracker/api-types";
@@ -7,6 +8,7 @@ import {
   buildRows,
   fallbackLabel,
   moveRow,
+  nameList,
   roleChoice,
   statusSummary,
   toConfig,
@@ -143,4 +145,11 @@ test("status summary wording", () => {
   assert.match(ok.text, /Created: Captain/);
   assert.equal(statusSummary({ ...base, state: "held_back", message: "held" }).text, "held");
   assert.equal(statusSummary({ ...base, state: "error", message: null }).tone, "error");
+});
+
+test("long name lists are cut with a count", () => {
+  const t = ((s: string, v: Record<string, unknown> = {}) =>
+    s.replace(/\{(\w+)\}/g, (_, k) => String(v[k]))) as unknown as Translator;
+  assert.equal(nameList(["A", "B"], t), "A, B");
+  assert.equal(nameList(["A", "B", "C", "D"], t, 2), "A, B and 2 more");
 });

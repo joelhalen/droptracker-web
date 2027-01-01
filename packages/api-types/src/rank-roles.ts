@@ -106,6 +106,8 @@ export const RankRolesSchema = z.object({
     with_role: z.number(),
   }),
   status: RankRoleStatusSchema.nullable(),
+  /** RSNs whose linked Discord account isn't in the server (ticket #626). */
+  not_in_server: z.array(z.string()).default([]),
   limits: z.object({
     max_ranks: z.number(),
     max_role_name: z.number(),

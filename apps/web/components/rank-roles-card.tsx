@@ -12,6 +12,8 @@
  * in lib/rank-roles.ts. Backend: web_api/routes/rank_roles.py.
  */
 
+import type { Route } from "next";
+import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
 import type { RankRoleMode, RankRoles } from "@droptracker/api-types";
 import { Alert, Button, Checkbox, Input, Select } from "@/components/ui";
@@ -25,6 +27,7 @@ import {
   buildRows,
   fallbackLabel,
   moveRow,
+  nameList,
   roleChoice,
   statusSummary,
   toConfig,
@@ -213,6 +216,20 @@ export function RankRolesPanel({
               >
                 {status.text}
               </span>
+              {data.not_in_server.length > 0 && (
+                <span className="text-osrs-parchment-dark/70 mt-0.5 block text-xs">
+                  {rich(t, "Not in your server: {names}. They get their role at the next full sync after they join. <link>See them in Members</link>", {
+                    link: (c) => (
+                      <Link
+                        href={`/groups/${groupId}/members?status=not_in_discord` as Route}
+                        className="text-osrs-gold hover:text-osrs-gold-bright underline underline-offset-2"
+                      >
+                        {c}
+                      </Link>
+                    ),
+                  }, { names: nameList(data.not_in_server, t) })}
+                </span>
+              )}
               {data.status?.problems.map((p, i) => (
                 <span key={i} className="text-osrs-gold mt-0.5 block text-xs">
                   {p.rank ? `${rows.find((r) => r.rank === p.rank)?.label ?? p.rank}: ` : ""}

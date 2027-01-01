@@ -196,3 +196,10 @@ function syncCounts(s: RankRoleStatus): string {
   if (s.deleted.length) text += ` Deleted (empty): ${s.deleted.join(", ")}.`;
   return text;
 }
+
+/** "A, B, C and 4 more": long lists stay one line; the Members tab has them all. */
+export function nameList(names: string[], t: Translator, max = 10): string {
+  const shown = names.slice(0, max).join(", ");
+  const rest = names.length - max;
+  return rest > 0 ? t("{names} and {count} more", { names: shown, count: rest }) : shown;
+}
