@@ -22,7 +22,7 @@ export async function generateMetadata(): Promise<Metadata> {
 const POLICY_SECTIONS = [
   msg(`# Privacy Policy
 
-**Effective date: 31 December 2026**`),
+**Effective date: 1 January 2027**`),
   msg(`## Who we are
 
 DropTracker is a loot- and achievement-tracking service for Old School
@@ -124,8 +124,13 @@ it is made and added to that post, unless your clan's admins turned video clips
 off. That video does show the names of nearby players. We delete our
 copy once it is posted; the one in Discord stays under that server's control.
 
-A clip belongs to your DropTracker account. Only you can watch it, on your
-My clips page, and names of other players are left out there and in the small
+The post also gets a button that opens the clip in our 3D viewer, unless your
+clan's admins turned that button off. Anyone with that link can watch that one
+clip without signing in. Names of other players and chat are left out there. The
+link stops working when the clip is deleted.
+
+A clip belongs to your DropTracker account. Apart from that link, only you can
+watch it, on your My clips page, and names of other players are left out there and in the small
 preview picture we keep with it. Our site administrators can open a clip, also
 without those names, to fix problems or handle abuse; each time is logged. We keep your 200 newest automatic clips and
 up to 25 you made yourself. You can delete a clip at any time, which erases it

@@ -64,6 +64,10 @@ const CATEGORY_META: Record<ConfigCategory, { nav: SettingsNav; blurb: string }>
     blurb:
       msg("How every notification looks: with or without the embed, and whether members get pinged."),
   },
+  clips: {
+    nav: msg("Notifications"),
+    blurb: msg("Videos of members' clips on your posts: whether they are added, where they go, and the button that opens the 3D viewer."),
+  },
   drops: {
     nav: msg("Notifications"),
     blurb: msg("What has to be true for a drop to be announced, and how manual submissions count."),
@@ -151,6 +155,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   category("bank"),
   category("channels"),
   category("style"),
+  category("clips"),
   category("drops"),
   {
     id: "blacklist",

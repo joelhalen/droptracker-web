@@ -340,3 +340,10 @@ test("an absent value is not a change, whatever the start value", () => {
   assert.equal(differsFromStart(f, "seasonal_minimum_value_to_notify", null, null), false);
   assert.equal(differsFromStart(f, f.key, undefined, { minimum_value_to_notify: 1000 }), false);
 });
+
+test("every clip setting is in the Video clips section, and nothing else is", () => {
+  const section = fieldsForCategory("clips").map((f) => f.key);
+  assert.deepEqual(section, ["post_clip_videos", "clip_video_layout", "clip_viewer_button"]);
+  assert.deepEqual(GROUP_CONFIG_FIELDS.filter((f) => /clip/.test(f.key)).map((f) => f.key), section);
+  assert.equal(GROUP_CONFIG_FIELDS.find((f) => f.key === "clip_viewer_button")?.default, true);
+});

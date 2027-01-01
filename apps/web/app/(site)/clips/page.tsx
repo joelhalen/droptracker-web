@@ -41,11 +41,11 @@ export default async function ClipsPage({
         <p className="text-osrs-parchment-dark/70 mt-1 text-sm">
           {guest
             ? t(
-                "Clips of {player}. Only you can see them, and other players' names are left out.",
+                "Clips of {player}. Only you can see this list, and other players' names are left out.",
                 { player: guest.player_name },
               )
             : t(
-                "Clips from all of your accounts. Only you can see them, and other players' names are left out.",
+                "Clips from all of your accounts. Only you can see this list, and other players' names are left out.",
               )}
         </p>
       </div>
