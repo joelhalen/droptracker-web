@@ -183,7 +183,7 @@ public final class ClipVideo {
     for (Thread t : threads) t.join();
     boolean bad = ff.waitFor() != 0;
     wav.delete();
-    if (failed[0] instanceof OutOfMemoryError) throw (OutOfMemoryError) failed[0];
+    for (Throwable e = failed[0]; e != null; e = e.getCause()) if (e instanceof OutOfMemoryError) throw (OutOfMemoryError) e;
     if (bad || failed[0] != null) throw new IllegalStateException(failed[0] == null || failed[0] instanceof IOException ? "ffmpeg failed" : "drawing failed: " + failed[0].getClass().getSimpleName());
     System.out.printf(Locale.ROOT, "video %dx%d, %d fps, %d frames, %.1f s, %s, %d bytes; %d at once, ready after %.1f s, all %.1f s%n", W, H, fps, frames, seconds,
         sound ? "sound" : "no sound", out.length(), lanes, (ready - began) / 1e9, (System.nanoTime() - began) / 1e9);
