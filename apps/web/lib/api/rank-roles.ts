@@ -1,6 +1,11 @@
-import { z } from "zod";
 import { apiGet, apiSend } from "./_client";
-import { RankRolesSchema, type RankRoleConfig, type RankRoles } from "@droptracker/api-types";
+import {
+  RankRoleSyncResultSchema,
+  RankRolesSchema,
+  type RankRoleConfig,
+  type RankRoleSyncResult,
+  type RankRoles,
+} from "@droptracker/api-types";
 
 /**
  * Clan rank roles: in-game ranks mapped to Discord roles, applied by the core
@@ -24,10 +29,11 @@ export const rankRolesApi = {
     );
   },
 
-  /** "Sync now": a full pass that also applies removals the bot held back. */
-  async syncGroupRankRoles(groupId: number): Promise<{ ok: boolean }> {
-    return z
-      .object({ ok: z.boolean() })
-      .parse(await apiSend("POST", `/groups/${groupId}/rank-roles/sync`, {}));
+  /** "Sync now": re-read the ranks from WiseOldMan, then a full pass. Role
+   * changes the bot held back are applied unless the ranks just changed. */
+  async syncGroupRankRoles(groupId: number): Promise<RankRoleSyncResult> {
+    return RankRoleSyncResultSchema.parse(
+      await apiSend("POST", `/groups/${groupId}/rank-roles/sync`, {}),
+    );
   },
 };

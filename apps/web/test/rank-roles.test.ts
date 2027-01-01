@@ -7,10 +7,12 @@ import {
   applyRoleChoice,
   buildRows,
   fallbackLabel,
+  mergeRows,
   moveRow,
   nameList,
   roleChoice,
   statusSummary,
+  syncResultMessage,
   toConfig,
 } from "../lib/rank-roles";
 
@@ -152,4 +154,34 @@ test("long name lists are cut with a count", () => {
     s.replace(/\{(\w+)\}/g, (_, k) => String(v[k]))) as unknown as Translator;
   assert.equal(nameList(["A", "B"], t), "A, B");
   assert.equal(nameList(["A", "B", "C", "D"], t, 2), "A, B and 2 more");
+});
+
+test("fresh ranks update counts without dropping unsaved edits (bug #330)", () => {
+  const rows = moveRow(buildRows(payload), 0, 1); // unsaved: owner above general
+  rows[2] = { ...rows[2]!, role_id: "100000000000000009" };
+  const next = buildRows({
+    ...payload,
+    ranks: [
+      { rank: "owner", label: "Owner", icon_url: null, members: 2, linked_members: 1 },
+      { rank: "raider", label: "Raider", icon_url: null, members: 19, linked_members: 8 },
+      { rank: "recruit", label: "Recruit", icon_url: null, members: 21, linked_members: 4 },
+      { rank: "member", label: "Clan Member", icon_url: null, members: 5, linked_members: 0 },
+    ],
+  });
+  const merged = mergeRows(rows, next);
+  assert.deepEqual(
+    merged.map((r) => [r.rank, r.members]),
+    [["owner", 2], ["general", 0], ["recruit", 21], ["raider", 19], ["member", 5]],
+  );
+  assert.equal(merged[2]!.role_id, "100000000000000009");
+});
+
+test("Sync now says whether WiseOldMan answered and what changed", () => {
+  const t = Object.assign((s: string) => s, {
+    plural: (n: number, one: string, other: string) =>
+      (n === 1 ? one : other).replace("{count}", String(n)),
+  }) as unknown as Translator;
+  assert.match(syncResultMessage({ refreshed: false, ranks_changed: 0 }, t), /didn't answer/);
+  assert.match(syncResultMessage({ refreshed: true, ranks_changed: 0 }, t), /up to date/);
+  assert.match(syncResultMessage({ refreshed: true, ranks_changed: 77 }, t), /^77 members' ranks/);
 });

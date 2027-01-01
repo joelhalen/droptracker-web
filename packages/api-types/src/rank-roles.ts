@@ -94,6 +94,10 @@ export const RankRolesSchema = z.object({
   guild_linked: z.boolean(),
   wom_linked: z.boolean(),
   has_rank_data: z.boolean(),
+  /** When the ranks were last read from WiseOldMan, and when the group last
+   * changed there (epoch seconds). Null or absent when unknown. */
+  ranks_fetched_at: z.number().nullable().optional(),
+  wom_updated_at: z.number().nullable().optional(),
   conflict: z.object({ group_id: z.number(), group_name: z.string().nullable() }).nullable(),
   config: RankRoleConfigSchema,
   ranks: z.array(RankRoleRankSchema),
@@ -115,3 +119,14 @@ export const RankRolesSchema = z.object({
   }),
 });
 export type RankRoles = z.infer<typeof RankRolesSchema>;
+
+/** "Sync now": ranks are re-read from WiseOldMan, then the bot runs a pass. */
+export const RankRoleSyncResultSchema = z.object({
+  ok: z.boolean(),
+  /** False when WiseOldMan didn't answer, so the saved ranks were used. */
+  refreshed: z.boolean().default(false),
+  ranks_changed: z.number().int().default(0),
+  /** The panel with the fresh ranks; absent from an older backend. */
+  panel: RankRolesSchema.optional(),
+});
+export type RankRoleSyncResult = z.infer<typeof RankRoleSyncResultSchema>;

@@ -8,6 +8,7 @@ import type {
   RankRoleRank,
   RankRoles,
   RankRoleStatus,
+  RankRoleSyncResult,
 } from "@droptracker/api-types";
 import type { Translator } from "@/lib/i18n";
 
@@ -40,6 +41,23 @@ export function buildRows(data: Pick<RankRoles, "ranks" | "config">): RankRow[] 
       linked_members: r.linked_members,
     };
   });
+}
+
+/** New ranks and counts from the backend, with unsaved edits and order kept.
+ * Ranks the editor hasn't seen go above the no-rank "member" row. */
+export function mergeRows(prev: readonly RankRow[], next: readonly RankRow[]): RankRow[] {
+  const fresh = new Map(next.map((r) => [r.rank, r]));
+  const kept = prev.map((r) => {
+    const f = fresh.get(r.rank);
+    return f
+      ? { ...r, members: f.members, linked_members: f.linked_members }
+      : { ...r, members: 0, linked_members: 0 };
+  });
+  const known = new Set(prev.map((r) => r.rank));
+  const added = next.filter((r) => !known.has(r.rank));
+  const memberAt = kept.findIndex((r) => r.rank === "member");
+  const at = memberAt < 0 ? kept.length : memberAt;
+  return [...kept.slice(0, at), ...added, ...kept.slice(at)];
 }
 
 /** Rows back to the config the API stores; row order is rank priority. */
@@ -195,6 +213,24 @@ function syncCounts(s: RankRoleStatus): string {
   if (s.created.length) text += ` Created: ${s.created.join(", ")}.`;
   if (s.deleted.length) text += ` Deleted (empty): ${s.deleted.join(", ")}.`;
   return text;
+}
+
+/** What "Sync now" did, in the leader's terms. */
+export function syncResultMessage(
+  result: Pick<RankRoleSyncResult, "refreshed" | "ranks_changed">,
+  t: Translator,
+): string {
+  if (!result.refreshed) {
+    return t("WiseOldMan didn't answer, so the bot will use the ranks we already have. Try again in a few minutes.");
+  }
+  if (result.ranks_changed > 0) {
+    return t.plural(
+      result.ranks_changed,
+      "{count} member's rank changed on WiseOldMan. The list below is up to date, and the bot will update roles within a minute or two.",
+      "{count} members' ranks changed on WiseOldMan. The list below is up to date, and the bot will update roles within a minute or two.",
+    );
+  }
+  return t("Ranks are up to date with WiseOldMan. The bot will run a full sync within a minute.");
 }
 
 /** "A, B, C and 4 more": long lists stay one line; the Members tab has them all. */

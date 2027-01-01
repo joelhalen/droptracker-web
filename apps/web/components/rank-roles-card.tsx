@@ -26,10 +26,12 @@ import {
   applyRoleChoice,
   buildRows,
   fallbackLabel,
+  mergeRows,
   moveRow,
   nameList,
   roleChoice,
   statusSummary,
+  syncResultMessage,
   toConfig,
   type RankRow,
 } from "@/lib/rank-roles";
@@ -99,6 +101,12 @@ export function RankRolesPanel({
     setRows(buildRows(next));
   }
 
+  /** Fresh ranks and counts, keeping whatever the leader hasn't saved yet. */
+  function showRanks(next: RankRoles) {
+    setData(next);
+    setRows((prev) => mergeRows(prev, buildRows(next)));
+  }
+
   function edit(fn: () => void) {
     fn();
     setPreview(null);
@@ -154,8 +162,9 @@ export function RankRolesPanel({
 
   function onSyncNow() {
     run(async () => {
-      await syncRankRoles(groupId);
-      setMessage(t("The bot will run a full sync within a minute."));
+      const result = await syncRankRoles(groupId);
+      if (result.panel) showRanks(result.panel);
+      setMessage(syncResultMessage(result, t));
     }, t("Couldn't start a sync."));
   }
 
@@ -312,6 +321,19 @@ export function RankRolesPanel({
           { linked: data.roster.linked, members: data.roster.members },
         )}
       </p>
+
+      {data.ranks_fetched_at && (
+        <p className="text-osrs-parchment-dark/60 text-xs">
+          {t("Ranks checked {time}.", { time: formatRelativeTime(data.ranks_fetched_at, t) })}{" "}
+          {data.wom_updated_at &&
+            t("Your WiseOldMan group last changed {time}.", {
+              time: formatRelativeTime(data.wom_updated_at, t),
+            })}{" "}
+          {t(
+            "Changed ranks in game since then? Sync your group from the WiseOldMan plugin first, then press Sync now here.",
+          )}
+        </p>
+      )}
 
       {!data.has_rank_data && data.wom_linked && (
         <Alert variant="info">

@@ -118,7 +118,7 @@ export async function loadRankRoles(groupId: number) {
   }
 }
 
-/** Server Action: "Sync now", which also applies removals the bot held back. */
+/** Server Action: "Sync now": fresh ranks from WiseOldMan, then a full pass. */
 export async function syncRankRoles(groupId: number) {
   await assertAdmin(groupId);
   try {
