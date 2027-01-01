@@ -7,13 +7,16 @@ import {
   applyRoleChoice,
   buildRows,
   fallbackLabel,
+  isRowShown,
   mergeRows,
-  moveRow,
+  moveShownRow,
   nameList,
   roleChoice,
+  rowsToSave,
   statusSummary,
   syncResultMessage,
   toConfig,
+  type RankRow,
 } from "../lib/rank-roles";
 
 const payload: RankRoles = RankRolesSchema.parse({
@@ -111,10 +114,10 @@ test("role choice round-trips and only keeps 'created' for our own role", () => 
 test("moving rows and the fallback hint", () => {
   const rows = buildRows(payload);
   assert.deepEqual(
-    moveRow(rows, 0, 1).map((r) => r.rank),
+    moveShownRow(rows, rows.map(() => true), 0, 1).map((r) => r.rank),
     ["owner", "general", "recruit", "member"],
   );
-  assert.deepEqual(moveRow(rows, 0, -1), rows);
+  assert.deepEqual(moveShownRow(rows, rows.map(() => true), 0, -1), rows);
   assert.equal(fallbackLabel(rows, 0), "Owner");
   assert.equal(fallbackLabel(rows, 2), null);
 });
@@ -157,7 +160,7 @@ test("long name lists are cut with a count", () => {
 });
 
 test("fresh ranks update counts without dropping unsaved edits (bug #330)", () => {
-  const rows = moveRow(buildRows(payload), 0, 1); // unsaved: owner above general
+  const rows = moveShownRow(buildRows(payload), [true, true, true, true], 0, 1); // unsaved: owner above general
   rows[2] = { ...rows[2]!, role_id: "100000000000000009" };
   const next = buildRows({
     ...payload,
@@ -184,4 +187,32 @@ test("Sync now says whether WiseOldMan answered and what changed", () => {
   assert.match(syncResultMessage({ refreshed: false, ranks_changed: 0 }, t), /didn't answer/);
   assert.match(syncResultMessage({ refreshed: true, ranks_changed: 0 }, t), /up to date/);
   assert.match(syncResultMessage({ refreshed: true, ranks_changed: 77 }, t), /^77 members' ranks/);
+});
+
+test("ranks nobody holds are left out unless their role is still given", () => {
+  const row = (rank: string, members: number, role_id: string | null) =>
+    ({ rank, members, role_id, create: false }) as RankRow;
+  const rows = [row("raider", 19, null), row("diamond", 0, "1"), row("ruby", 0, "2"), row("law", 0, null), row("sapphire", 4, "3")];
+  const shown = (mode: "single" | "cumulative" | "exact") =>
+    rows.filter((_, i) => isRowShown(rows, i, mode)).map((r) => r.rank);
+  assert.deepEqual(shown("exact"), ["raider", "sapphire"]);
+  // Raider has no role, so its members get Diamond's.
+  assert.deepEqual(shown("single"), ["raider", "diamond", "sapphire"]);
+  assert.deepEqual(shown("cumulative"), ["raider", "diamond", "ruby", "sapphire"]);
+});
+
+test("hidden ranks keep their role until something else needs it", () => {
+  const row = (rank: string, role_id: string | null) => ({ rank, role_id, create: false }) as RankRow;
+  const rows = [row("raider", "1"), row("diamond", "1"), row("ruby", "2"), row("opal", "3"), row("onyx", "4"), row("jade", "5")];
+  const shown = [true, false, false, false, false, false];
+  const roles = ["1", "2", "3", "5"].map((id) => ({ id, name: id, position: 1, blocked: id === "5" ? "admin" : null }));
+  const saved = rowsToSave(rows, shown, "3", roles).map((r) => r.role_id);
+  assert.deepEqual(saved, ["1", null, "2", null, null, null]);
+  // Role list not loaded yet: don't read it as "every role is gone".
+  assert.equal(rowsToSave(rows, shown, null, [])[4]!.role_id, "4");
+});
+
+test("moving a rank skips hidden ones", () => {
+  assert.deepEqual(moveShownRow(["a", "x", "b"], [true, false, true], 0, 1), ["x", "b", "a"]);
+  assert.deepEqual(moveShownRow(["x", "a", "b"], [false, true, true], 1, -1), ["x", "a", "b"]);
 });

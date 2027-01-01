@@ -26,10 +26,12 @@ import {
   applyRoleChoice,
   buildRows,
   fallbackLabel,
+  isRowShown,
   mergeRows,
-  moveRow,
+  moveShownRow,
   nameList,
   roleChoice,
+  rowsToSave,
   statusSummary,
   syncResultMessage,
   toConfig,
@@ -75,13 +77,23 @@ export function RankRolesPanel({
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
+  // Without rank data every rank reads as empty, so nothing can be left out.
+  const hasRanks = data?.has_rank_data ?? false;
+  const shown = useMemo(
+    () => rows.map((_, i) => !hasRanks || isRowShown(rows, i, mode)),
+    [rows, mode, hasRanks],
+  );
+  const firstShown = shown.indexOf(true);
+  const lastShown = shown.lastIndexOf(true);
+  const serverRoles = data?.roles;
+
   const config = useMemo(
     () =>
       toConfig(
         { enabled, mode, create_roles: createRoles, exempt_role_id: exemptRoleId || null },
-        rows,
+        rowsToSave(rows, shown, exemptRoleId || null, serverRoles ?? []),
       ),
-    [enabled, mode, createRoles, exemptRoleId, rows],
+    [enabled, mode, createRoles, exemptRoleId, rows, shown, serverRoles],
   );
 
   if (!data) {
@@ -367,23 +379,23 @@ export function RankRolesPanel({
               : t("Highest rank first. Use the arrows to match your clan's order")}
           </span>
         </div>
-        {rows.length === 0 ? (
+        {firstShown < 0 ? (
           <p className="text-osrs-parchment-dark/60 text-sm">{t("No ranks yet.")}</p>
         ) : (
           <ol className="space-y-2">
-            {rows.map((row, i) => (
+            {rows.map((row, i) => shown[i] && (
               <RankRowEditor
                 key={row.rank}
                 row={row}
-                index={i}
-                count={rows.length}
+                isFirst={i === firstShown}
+                isLast={i === lastShown}
                 roles={roles}
                 createRoles={createRoles}
                 fallback={mode === "exact" ? null : fallbackLabel(rows, i)}
                 previewCount={preview ? (preview.by_rank[row.rank] ?? null) : null}
                 graceDays={data.limits.delete_grace_days}
                 maxName={data.limits.max_role_name}
-                onMove={(delta) => edit(() => setRows((prev) => moveRow(prev, i, delta)))}
+                onMove={(delta) => edit(() => setRows((prev) => moveShownRow(prev, shown, i, delta)))}
                 onChange={(patch) => updateRow(i, patch)}
               />
             ))}
@@ -456,8 +468,8 @@ function SwitchRow({
 
 function RankRowEditor({
   row,
-  index,
-  count,
+  isFirst,
+  isLast,
   roles,
   createRoles,
   fallback,
@@ -468,8 +480,8 @@ function RankRowEditor({
   onChange,
 }: {
   row: RankRow;
-  index: number;
-  count: number;
+  isFirst: boolean;
+  isLast: boolean;
   roles: RankRoles["roles"];
   createRoles: boolean;
   fallback: string | null;
@@ -490,7 +502,7 @@ function RankRowEditor({
           <button
             type="button"
             aria-label={t("Move {rank} up", { rank: row.label })}
-            disabled={index === 0}
+            disabled={isFirst}
             onClick={() => onMove(-1)}
             className="text-osrs-parchment-dark/60 hover:text-osrs-gold px-1 text-xs leading-none disabled:opacity-30"
           >
@@ -499,7 +511,7 @@ function RankRowEditor({
           <button
             type="button"
             aria-label={t("Move {rank} down", { rank: row.label })}
-            disabled={index === count - 1}
+            disabled={isLast}
             onClick={() => onMove(1)}
             className="text-osrs-parchment-dark/60 hover:text-osrs-gold px-1 text-xs leading-none disabled:opacity-30"
           >
@@ -515,10 +527,12 @@ function RankRowEditor({
           <span className="min-w-0">
             <span className="block truncate text-sm font-medium">{row.label}</span>
             <span className="text-osrs-parchment-dark/50 block text-xs">
-              {t("{members} in clan, {linked} linked", {
-                members: row.members,
-                linked: row.linked_members,
-              })}
+              {row.members > 0
+                ? t("{members} in clan, {linked} linked", {
+                    members: row.members,
+                    linked: row.linked_members,
+                  })
+                : t("Nobody has this rank, but its role goes to ranks above it")}
               {previewCount !== null && (
                 <span className="text-osrs-gold">
                   ,{" "}

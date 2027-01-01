@@ -5,6 +5,7 @@
 import type {
   RankRoleConfig,
   RankRoleEntry,
+  RankRoleMode,
   RankRoleRank,
   RankRoles,
   RankRoleStatus,
@@ -105,9 +106,60 @@ export function applyRoleChoice<T extends RankRow>(row: T, choice: string): T {
   };
 }
 
-/** Move a row one place up (-1) or down (+1). */
-export function moveRow<T>(rows: readonly T[], index: number, delta: -1 | 1): T[] {
-  const to = index + delta;
+const hasRole = (r: Pick<RankRow, "role_id" | "create">) => Boolean(r.role_id || r.create);
+
+/** Whether the list shows a row. A rank nobody holds is left out: clans retire
+ * ranks, and WiseOldMan never says so. The exception is an empty rank whose
+ * role still goes to members of a rank above it, which the leader has to be
+ * able to change. Hidden rows stay in the saved map, so the bot can still take
+ * a retired rank's role off whoever has it, and the setting is back if the
+ * rank is. */
+export function isRowShown(rows: readonly RankRow[], index: number, mode: RankRoleMode): boolean {
+  const row = rows[index]!;
+  if (row.members > 0) return true;
+  if (mode === "exact" || !hasRole(row)) return false;
+  for (let i = index - 1; i >= 0; i--) {
+    const above = rows[i]!;
+    if (mode === "cumulative") {
+      if (above.members > 0) return true;
+      continue;
+    }
+    if (hasRole(above)) return false;
+    if (above.members > 0) return true;
+  }
+  return false;
+}
+
+/** The rows to save. A hidden row gives up its role when a shown rank or the
+ * exempt setting now uses it, or when the role can't be synced any more: the
+ * save would be refused over a rank the leader can't see. */
+export function rowsToSave(
+  rows: readonly RankRow[],
+  shown: readonly boolean[],
+  exemptRoleId: string | null,
+  roles: RankRoles["roles"],
+): RankRow[] {
+  const taken = new Set(rows.filter((_, i) => shown[i]).map((r) => r.role_id));
+  const usable = new Set(roles.filter((r) => !r.blocked).map((r) => r.id));
+  return rows.map((row, i) => {
+    if (shown[i] || !row.role_id) return row;
+    const keep =
+      !taken.has(row.role_id) &&
+      row.role_id !== exemptRoleId &&
+      (roles.length === 0 || usable.has(row.role_id));
+    return keep ? row : applyRoleChoice(row, "");
+  });
+}
+
+/** Move a shown row past the next shown one, skipping hidden rows. */
+export function moveShownRow<T>(
+  rows: readonly T[],
+  shown: readonly boolean[],
+  index: number,
+  delta: -1 | 1,
+): T[] {
+  let to = index + delta;
+  while (to >= 0 && to < rows.length && !shown[to]) to += delta;
   if (to < 0 || to >= rows.length) return [...rows];
   const next = [...rows];
   const [row] = next.splice(index, 1);
