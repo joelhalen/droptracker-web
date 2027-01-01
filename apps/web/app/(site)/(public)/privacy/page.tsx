@@ -22,7 +22,7 @@ export async function generateMetadata(): Promise<Metadata> {
 const POLICY_SECTIONS = [
   msg(`# Privacy Policy
 
-**Effective date: 30 December 2026**`),
+**Effective date: 31 December 2026**`),
   msg(`## Who we are
 
 DropTracker is a loot- and achievement-tracking service for Old School
@@ -174,9 +174,9 @@ The DropTracker bot uses Discord's **message content** permission only for:
   in our public community channels and forums, and ticket transcripts, are
   indexed into a private search that our staff use to answer support
   questions. When staff ask it a question, relevant passages and account
-  details from our database are sent to our AI provider, Anthropic, to draft an
-  answer. This index is never shown publicly. Anthropic processes this data to
-  give us the answer and does not use it to train its models.
+  details from our database are sent to an outside AI provider to draft an
+  answer. This index is never shown publicly. The provider processes this data
+  to give us the answer and does not use it to train its models.
 
 We do not read or store the content of Discord messages for anything else. We
 never use message content for advertising or profiling, and we never sell it.`),
@@ -252,7 +252,7 @@ privacy policy:
   pictures and videos. A clip is sent there only while that is done and is not
   kept.
 - **Stripe, PayPal and Patreon**: payments.
-- **Anthropic**: our support assistant (see above).
+- **An AI provider**: our support assistant (see above).
 - **Sentry**: error reports.
 - **Wise Old Man** ([wiseoldman.net](https://wiseoldman.net)): we send RSNs
   to fetch clan rosters, experience and boss data.
