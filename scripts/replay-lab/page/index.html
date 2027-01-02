@@ -205,7 +205,7 @@ function readPlayer() {
 const ITEM = 1 << 24, DOT = 1 << 25, MARK = 1 << 26, WORD = { lt: '<', gt: '>', nbsp: ' ', br: '\n' };
 const HIGHLIGHTS = { red: 'ef1020', ora: 'ef6b15', pur: 'a53fff', mag: 'e040c0', gre: '20c040', blu: '4080ff', yel: 'f0d020' };
 let holds = [], parts = [], texts = [], screens = [], says = [], dots = [], maps = [], icons = [], loops = [], sprites = new Map(), fonts = new Map();
-let listed = [], shown = -1, layers = [];
+let listed = [], shown = -1, layers = [], spans = new Map();
 
 function tables(kind) { const all = []; for (let n = 0, t; (t = api.table(kind, n)).length; n++) all.push(Array.from(t)); return all; }
 const image32 = (w, h) => { const d = new ImageData(w, h); return { d, px: new Uint32Array(d.data.buffer), w, h }; };
@@ -251,6 +251,7 @@ function readScreen() {
   }
   for (const v of sprites.values()) v.c = null;
   listed = []; shown = -1; layers = [];
+  follow();
 }
 
 const pictures = v => {
@@ -378,6 +379,65 @@ function paint(to, v, words) {
   } else if (type === 21 && words && fonts.has(496)) write(to, lay(words, fonts.get(496), 0, 0xffffff, 0)[0], fonts.get(496), v[1] + 4, v[2] + 15, clip, 255);
 }
 
+/** The same words or picture in the same column. */
+const alike = (p, q) => parts[p].every((n, i) => i === 2 || n === parts[q][i]) && texts[p] === texts[q];
+/**
+ * Finds the parts that move steadily, like an XP drop. The recorder looks at the interface about eight times a second,
+ * the game moves it fifty times: a part's place in between comes from where it was seen. Only what was seen moving the
+ * same way three times glides: a chat line that jumps up still jumps. The video worker does the same (ClipScreen.java).
+ */
+function follow() {
+  spans = new Map(); // Of a part: from and up to which change it glides, and along what.
+  let list = [], there = new Map();
+  const all = [], last = g => g.seen[g.seen.length - 1];
+  const speed = g => g.seen.length < 2 ? 0 : (last(g).y - g.seen[0].y) / (last(g).at - g.seen[0].at);
+  screens.forEach((s, c) => {
+    const next = [...list.slice(0, s.head), ...s.ids, ...list.slice(list.length - s.tail)];
+    const gone = new Set(list.slice(Math.min(s.head, list.length), Math.max(0, list.length - s.tail))), come = new Set(), was = new Map();
+    for (const id of s.ids) if (!gone.delete(id)) come.add(id);
+    for (const id of gone) if (there.has(id)) { was.set(id, there.get(id)); there.delete(id); }
+    for (const q of come) {
+      const v = parts[q];
+      if (!v || v[0] !== 4 && v[0] !== 5 || v[4] > 60) continue;
+      let from = -1, best = Infinity;
+      for (const [p, g] of was) {
+        const time = s.at - last(g).at, way = v[2] - last(g).y, off = Math.abs(way - speed(g) * time);
+        if (time <= 0 || time > 400 || !way || Math.abs(way) > 40 || !alike(p, q)) continue;
+        if (g.seen.length > 1 && (speed(g) * way < 0 || off > Math.max(4, Math.abs(speed(g) * time) / 2))) continue;
+        if (off < best) { best = off; from = p; }
+      }
+      let g = was.get(from);
+      if (g) was.delete(from); else all.push(g = { seen: [], gone: Infinity, stays: false });
+      g.seen.push({ at: s.at, y: v[2], id: q, change: c });
+      there.set(q, g);
+    }
+    for (const g of was.values()) { g.gone = c; g.stays = s.at - last(g).at > 400; }
+    list = next;
+  });
+  for (const g of there.values()) g.stays = true;
+  for (const g of all) {
+    const n = g.seen.length, from = g.seen[0].at;
+    if (n < 3) continue;
+    // One line through all of it where that fits: places are whole pixels, which would make the speed tremble.
+    let t = 0, y = 0, tt = 0, ty = 0;
+    for (const p of g.seen) { const x = p.at - from; t += x; y += p.y; tt += x * x; ty += x * p.y; }
+    g.b = (n * ty - t * y) / (n * tt - t * t); g.a = (y - g.b * t) / n - g.b * from;
+    g.line = g.seen.every(p => Math.abs(g.a + g.b * p.at - p.y) <= 2);
+    g.seen.forEach((p, i) => { if (!spans.has(p.id)) spans.set(p.id, []); spans.get(p.id).push({ from: p.change, to: g.seen[i + 1]?.change ?? g.gone, glide: g }); });
+  }
+}
+/** Where something that glides is at a moment. */
+function glideY(g, now) {
+  const n = g.seen.length;
+  if (g.stays && now >= g.seen[n - 1].at) return g.seen[n - 1].y;
+  if (g.line) return g.a + g.b * now;
+  let i = 1;
+  while (i < n - 1 && g.seen[i].at < now) i++;
+  const p = g.seen[i - 1], q = g.seen[i];
+  return p.y + (q.y - p.y) * (now - p.at) / (q.at - p.at);
+}
+const ROOM = 10; // Letters may hang out of their box.
+
 /** The list of parts on screen at a moment. */
 function listAt(now) {
   if (shown >= 0 && screens[shown].at > now) { shown = -1; listed = []; }
@@ -396,15 +456,28 @@ function interface_(now, w, h, port) {
   const next = [];
   let run = [];
   const close = () => { if (run.length) next.push({ ids: run, key: run.join() }); run = []; };
+  const old = layers.w === w && layers.h === h ? layers : [];
   for (const id of listed) {
     const v = parts[id];
     if (!v) continue;
-    if (v[21] === 1338 || v[21] === 1339 || v[0] === 20) { close(); next.push({ live: v, words: texts[id] }); } else run.push(id);
+    if (v[21] === 1338 || v[21] === 1339 || v[0] === 20) { close(); next.push({ live: v, words: texts[id] }); continue; }
+    const glide = spans.get(id)?.find(s => s.from <= shown && shown < s.to)?.glide;
+    if (!glide) { run.push(id); continue; }
+    close();
+    let moving = old.find(l => l.glide === glide);
+    if (!moving) {
+      const l = Math.max(0, v[5]), r = Math.min(w, v[7]), mine = v.slice();
+      if (r <= l) continue;
+      const to = image32(r - l, v[4] + 2 * ROOM);
+      mine[1] -= l; mine[2] = ROOM; mine[5] = mine[6] = 0; mine[7] = to.w; mine[8] = to.h;
+      paint(to, mine, texts[id]);
+      moving = { glide, c: canvasOf(to), x: l, top: Math.max(0, v[6]), bottom: Math.min(h, v[8]) };
+    }
+    next.push(moving);
   }
   close();
-  const old = layers.w === w && layers.h === h ? layers : [];
   for (const layer of next) {
-    if (layer.live) continue;
+    if (layer.live || layer.glide) continue;
     const same = old.find(l => l.key === layer.key);
     if (same) { layer.c = same.c; continue; }
     // Only as large as what it holds.
@@ -595,7 +668,14 @@ function overlay(exact) {
   if (screens.length) {
     interface_(time, w, h, port);
     for (const layer of layers) {
-      if (layer.c) o.drawImage(layer.c, layer.x, layer.y);
+      if (layer.glide) {
+        // To the screen's own pixel, which may be finer than the game's.
+        const edge = y => Math.round(y * k) / k;
+        o.save();
+        o.beginPath(); o.rect(layer.x, edge(layer.top), layer.c.width, edge(layer.bottom) - edge(layer.top)); o.clip();
+        o.drawImage(layer.c, layer.x, edge(glideY(layer.glide, time) - ROOM));
+        o.restore();
+      } else if (layer.c) o.drawImage(layer.c, layer.x, layer.y);
       else if (layer.live?.[21] === 1338) minimap(layer.live, zoom / 100, yaw);
       else if (layer.live?.[21] === 1339) compass(layer.live, yaw);
       else if (layer.live) menuBox(layer.live, layer.words, mx, my);
