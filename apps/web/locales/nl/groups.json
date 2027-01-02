@@ -3229,5 +3229,5 @@
   "This is my account": "Dit is mijn account",
   "Ticket #{id} is open. <a>See what to do next</a>": "Ticket #{id} is geopend. <a>Bekijk wat je nu moet doen</a>",
   "Couldn't open a ticket. Please try again.": "Ticket openen is niet gelukt. Probeer het opnieuw.",
-  "A free {domain} address that sends visitors to your group page or any link you choose. 3 to 30 characters: lowercase letters, numbers and hyphens. Your clan needs at least 5 members with a tracked drop in the last 30 days.": "Een gratis {domain}-adres dat bezoekers naar je groepspagina stuurt, of naar een link naar keuze. 3 tot 30 tekens: kleine letters, cijfers en koppeltekens. Je clan heeft minstens 5 leden nodig met een getrackte drop in de afgelopen 30 dagen."
+  "A free {domain} address that sends visitors to your group page or any link you choose. 3 to 30 characters: lowercase letters, numbers and hyphens. Your clan needs at least 3 members with a tracked drop in the last 30 days.": "Een gratis {domain}-adres dat bezoekers naar je groepspagina stuurt, of naar een link naar keuze. 3 tot 30 tekens: kleine letters, cijfers en koppeltekens. Je clan heeft minstens 3 leden nodig met een getrackte drop in de afgelopen 30 dagen."
 }
