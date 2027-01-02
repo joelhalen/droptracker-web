@@ -64,7 +64,7 @@ export function SupporterManager({ tiers }: { tiers: SubscriptionTier[] }) {
   // Perks without a live subscription = a complimentary grant (e.g. the Bug
   // Tester badge). Subscribing still works — it stacks as direct support.
   const complimentary =
-    sub != null && !isActive && Boolean(sub.entitlements?.dm_submissions);
+    sub != null && !isActive && Boolean(sub.entitlements?.supporter_flair);
 
   const redirectOrNotice = (url: string | null) => {
     if (url) {
@@ -114,7 +114,7 @@ export function SupporterManager({ tiers }: { tiers: SubscriptionTier[] }) {
         <h2 className="text-osrs-gold text-2xl font-bold">{t("Unlock Perks for You & Support the Project")}</h2>
         <p className="text-osrs-parchment-dark/80 mx-auto mt-1 max-w-xl text-sm">
           {t(
-            "A personal subscription that supports the project and unlocks perks for you — the bot DMs you your own submissions, filtered how you like, and your public profile carries supporter flair. Pay any amount you like, separate from (or in addition to) your group's plan.",
+            "A personal subscription that supports the project and puts supporter flair on your public profile. Pay any amount you like, separate from (or in addition to) your group's plan.",
           )}
         </p>
       </header>
@@ -205,17 +205,7 @@ export function SupporterManager({ tiers }: { tiers: SubscriptionTier[] }) {
                     )}
                   </div>
                   <p className="text-osrs-parchment-dark/60 text-xs">
-                    {rich(
-                      t,
-                      "Configure your submission DMs in <a>Settings</a>. To change your monthly amount, cancel and re-subscribe once the current period ends.",
-                      {
-                        a: (c) => (
-                          <a href="/settings" className="text-osrs-gold-bright hover:underline">
-                            {c}
-                          </a>
-                        ),
-                      },
-                    )}
+                    {t("To change your monthly amount, cancel and re-subscribe once the current period ends.")}
                   </p>
                 </div>
               ) : (

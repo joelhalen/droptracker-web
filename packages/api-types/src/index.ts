@@ -1276,9 +1276,8 @@ export const AccountSettingsSchema = z.object({
    */
   recap_accounts: z.string().default(""),
   /**
-   * Supporter submission-DM opt-ins (per type) + minimum drop value in GP.
-   * Saved for everyone; only take effect with the `dm_submissions` supporter
-   * entitlement (see `supporter_entitlements`).
+   * Submission-DM opt-ins (per type) + minimum drop value in GP. Free for
+   * everyone, off until turned on.
    */
   dm_drops: z.boolean().default(false),
   dm_pbs: z.boolean().default(false),
@@ -1289,11 +1288,11 @@ export const AccountSettingsSchema = z.object({
   dm_deaths: z.boolean().default(false),
   dm_diaries: z.boolean().default(false),
   dm_levels: z.boolean().default(false),
-  dm_min_value: z.number().int().nonnegative().default(0),
+  dm_min_value: z.number().int().nonnegative().default(2_500_000),
   /** Set by the bot when a DM bounced off the user's Discord privacy
    * settings; PATCH `false` to dismiss (bot re-sets it if it happens again). */
   dm_delivery_issue: z.boolean().default(false),
-  /** Resolved user-level entitlements (read-only; drives the DM section gate). */
+  /** Resolved user-level entitlements (read-only). */
   supporter_entitlements: UserEntitlementsSchema.optional(),
   /**
    * The account picked as "main" (used for the Discord nickname and voice

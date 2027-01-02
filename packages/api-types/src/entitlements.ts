@@ -166,13 +166,6 @@ export const ENTITLEMENT_KEYS = ENTITLEMENT_FIELDS.map((f) => f.key) as Entitlem
  */
 export const USER_ENTITLEMENT_FIELDS: EntitlementField[] = [
   {
-    key: "dm_submissions",
-    label: "Submission DMs",
-    category: "supporter",
-    help: "Receive Discord DMs for your own drops, personal bests, collection log slots and other achievements, filtered by your own settings.",
-    default: false,
-  },
-  {
     key: "supporter_flair",
     label: "Supporter flair",
     category: "supporter",

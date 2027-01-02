@@ -503,10 +503,9 @@ export function mockAccountSettings(): AccountSettings {
     dm_deaths: false,
     dm_diaries: false,
     dm_levels: false,
-    dm_min_value: 1_000_000,
+    dm_min_value: 2_500_000,
     dm_delivery_issue: false,
     supporter_entitlements: {
-      dm_submissions: true,
       supporter_flair: true,
       custom_profile: true,
       video_submissions: true,
@@ -1689,7 +1688,7 @@ export function mockUserSubscription(): UserSubscription {
     amount_cents: 750,
     current_period_end: Math.floor(Date.now() / 1000) + 18 * 86400,
     cancel_at_period_end: false,
-    entitlements: { dm_submissions: true, supporter_flair: true, custom_profile: true, video_submissions: true },
+    entitlements: { supporter_flair: true, custom_profile: true, video_submissions: true },
   };
 }
 

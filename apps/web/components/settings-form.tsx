@@ -63,7 +63,7 @@ const NOTIFICATION_TOGGLES: { key: ToggleKey; label: string; help: string }[] = 
   },
 ];
 
-/** Supporter perk: per-type DMs for the user's own submissions. */
+/** Per-type DMs for the user's own submissions. */
 const SUBMISSION_DM_TOGGLES: { key: ToggleKey; label: string }[] = [
   { key: "dm_drops", label: msg("Drops") },
   { key: "dm_pbs", label: msg("Personal bests") },
@@ -110,7 +110,7 @@ export function SettingsForm({ initial }: { initial: AccountSettings }) {
   } = initial;
   const {
     players,
-    supporter_entitlements: supporterEnts,
+    supporter_entitlements: _ents,
     dm_delivery_issue: _dmIssue,
     // Saved on detection, not by this form — leaving it in the patch would
     // light up the Save button the moment the page seeded a zone.
@@ -118,7 +118,6 @@ export function SettingsForm({ initial }: { initial: AccountSettings }) {
     ...toggles
   } = settings;
   const dirty = JSON.stringify(toggles) !== JSON.stringify(initialToggles);
-  const canDm = Boolean(supporterEnts?.dm_submissions);
 
   const onSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -152,11 +151,10 @@ export function SettingsForm({ initial }: { initial: AccountSettings }) {
   const renderDmToggle = (item: { key: ToggleKey; label: string }) => (
     <label
       key={item.key}
-      className={`flex items-center gap-2 ${canDm ? "cursor-pointer" : "cursor-not-allowed opacity-50"}`}
+      className="flex cursor-pointer items-center gap-2"
     >
       <input
         type="checkbox"
-        disabled={!canDm}
         checked={settings[item.key]}
         onChange={(e) => setSettings((s) => ({ ...s, [item.key]: e.target.checked }))}
         className="size-4"
@@ -195,10 +193,7 @@ export function SettingsForm({ initial }: { initial: AccountSettings }) {
 
         <fieldset className="space-y-3">
           <legend className="heading-rule text-osrs-gold mb-3 w-full pb-1 text-lg font-semibold">
-            {t("Submission DMs")}{" "}
-            <span className="text-osrs-gold-bright align-middle text-xs font-normal">
-              {t("(supporter perk)")}
-            </span>
+            {t("Submission DMs")}
           </legend>
           {settings.dm_delivery_issue && (
             <Alert variant="error">
@@ -228,30 +223,18 @@ export function SettingsForm({ initial }: { initial: AccountSettings }) {
               </button>
             </Alert>
           )}
-          {canDm ? (
-            <p className="text-osrs-parchment-dark/60 text-xs">
-              {t(
-                "DM me on Discord when one of my own submissions is processed. Pick the types you care about — these are personal messages, independent of any group's channels.",
-              )}
-            </p>
-          ) : (
-            <p className="text-osrs-parchment-dark/60 text-xs">
-              {t("Get a personal Discord DM for your own drops, personal bests and other achievements.")}{" "}
-              <a href="/premium" className="text-osrs-gold-bright hover:underline">
-                {t("Become a supporter →")}
-              </a>
-            </p>
-          )}
+          <p className="text-osrs-parchment-dark/60 text-xs">
+            {t(
+              "Get a Discord DM for your own drops, personal bests and other achievements, whether or not you're in a clan. Pick the types you care about. Things that happen close together arrive in one message.",
+            )}
+          </p>
           <div className="grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-3">
             {SUBMISSION_DM_TOGGLES.map(renderDmToggle)}
           </div>
-          <label
-            className={`flex flex-wrap items-center gap-2 ${canDm ? "" : "cursor-not-allowed opacity-50"}`}
-          >
+          <label className="flex flex-wrap items-center gap-2">
             <span className="text-sm font-medium">{t("Minimum drop value")}</span>
             <GpInput
               min={0}
-              disabled={!canDm}
               value={settings.dm_min_value}
               emptyAs={0}
               placeholder="0"
