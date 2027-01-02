@@ -55,6 +55,7 @@ import { testerBuildsApi } from "./tester-builds";
 import { dataRemovalApi } from "./data-removal";
 import { apiAccessApi } from "./api-access";
 import { botProfileApi } from "./bot-profile";
+import { siteReviewApi } from "./site-review";
 import { rankRolesApi } from "./rank-roles";
 import { wrappedApi } from "./wrapped";
 import { platformInfraApi } from "./platform-infra";
@@ -113,6 +114,7 @@ export const api = {
   ...eventConquestApi,
   ...testerBuildsApi,
   ...botProfileApi,
+  ...siteReviewApi,
   ...rankRolesApi,
   ...wrappedApi,
   ...platformInfraApi,

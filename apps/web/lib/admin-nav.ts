@@ -42,6 +42,12 @@ export const ADMIN_SECTIONS: AdminNavSection[] = [
         label: "Bot profiles",
         desc: "Every group's custom bot name, avatar, banner and bio, with recent changes.",
       },
+      {
+        href: "/admin/sites",
+        minRole: "developer",
+        label: "Clan sites",
+        desc: "Clan and event addresses: waiting reviews, abuse reports, suspensions.",
+      },
     ],
   },
   {
