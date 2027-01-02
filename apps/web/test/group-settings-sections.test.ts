@@ -140,9 +140,20 @@ test("a block leads with its toggles only when a toggle is declared first", () =
   assert.equal(main.leadWithToggles, true, "Notify deaths is the first thing in Deaths");
   assert.deepEqual(
     main.toggles.map((f) => f.key),
-    ["notify_deaths", "notify_deaths_safe", "notify_deaths_lms", "notify_deaths_pk_tutor"],
+    ["notify_deaths", "notify_deaths_hardcore"],
   );
   assert.deepEqual(main.compact.map((f) => f.key), ["channel_id_to_post_deaths", "death_minimum_value"]);
+
+  const safe = deaths.find((b) => b.group === "Safe deaths")!;
+  assert.deepEqual(safe.fields.map((f) => f.key), [
+    "notify_deaths_raids",
+    "notify_deaths_raids_entry",
+    "notify_deaths_gauntlet",
+    "notify_deaths_minigames",
+    "notify_deaths_lms",
+    "notify_deaths_pk_tutor",
+    "notify_deaths_safe",
+  ]);
 
   const messages = deaths.find((b) => b.group === "Death messages")!;
   const layout = blockLayout(messages.fields);
