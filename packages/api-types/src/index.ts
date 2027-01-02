@@ -9831,6 +9831,7 @@ export * from "./group-setup";
 
 // Custom bot profile (web139a)
 export * from "./bot-profile";
+export * from "./site-review";
 
 // Clan rank → Discord role sync
 export * from "./rank-roles";

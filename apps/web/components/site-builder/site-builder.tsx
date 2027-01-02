@@ -246,7 +246,6 @@ export function SiteBuilder({
             </h2>
             <p className="text-osrs-parchment-dark/70 text-sm">
               {site.published ? t("Address is live.") : t("Address is switched off.")}
-              {site.needs_review && ` ${t("Search-engine indexing is pending review.")}`}
               {site.suspended && ` ${t("SUSPENDED: {reason}", { reason: site.suspend_reason ?? "" })}`}
             </p>
           </div>
