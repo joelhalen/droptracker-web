@@ -118,8 +118,8 @@ export const ENTITLEMENT_FIELDS: EntitlementField[] = [
     key: "custom_site",
     label: "Custom group page",
     category: "features",
-    help: "Design the group's public page (and the default profile layout for its members) in the page builder: choose the blocks, their order, size and style, colours and a banner.",
-    default: false,
+    help: "Design the group's public page (and the default profile layout for its members) in the page builder, and give it an osrs.site address. Free for every group since 2027-01.",
+    default: true,
   },
   {
     key: "event_site",

@@ -35,6 +35,20 @@ export async function claimRsn(input: { rsn: string }) {
   }
 }
 
+/** "Someone else claimed my account": opens a ticket. Returns the reason
+ * instead of throwing it, because production hides thrown messages. */
+export async function disputeClaim(
+  rsn: string,
+): Promise<{ ok: true; ticketId: number } | { ok: false; error: string }> {
+  await assertSignedIn();
+  try {
+    return { ok: true, ticketId: (await api.disputeClaim(rsn)).ticket_id };
+  } catch (err) {
+    if (err instanceof ApiError) return { ok: false, error: err.message };
+    throw err;
+  }
+}
+
 /** Unlink an owned player (mirrors Discord /unclaim-rsn). */
 export async function unclaimRsn(playerId: number) {
   await assertSignedIn();

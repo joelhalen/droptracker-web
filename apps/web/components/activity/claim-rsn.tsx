@@ -12,7 +12,7 @@
  * belong in the shared flow, not here.
  */
 import { useMemo, useState } from "react";
-import { claimPreview, claimRsn } from "@/lib/activity/api";
+import { claimPreview, claimRsn, disputeClaim } from "@/lib/activity/api";
 import { useActivityAuth } from "@/lib/activity/auth-context";
 import { useActivityData } from "@/lib/activity/data-context";
 import { openExternal } from "@/lib/activity/discord-sdk";
@@ -33,6 +33,7 @@ export function ActivityClaimRsn({ onClaimed }: { onClaimed?: (res: ClaimResult)
         ? {
             preview: (rsn, gid) => claimPreview(rsn, sessionToken, gid),
             claim: (input) => claimRsn(input, sessionToken),
+            dispute: async (rsn) => (await disputeClaim(rsn, sessionToken)).ticket_id,
           }
         : null,
     [sessionToken],

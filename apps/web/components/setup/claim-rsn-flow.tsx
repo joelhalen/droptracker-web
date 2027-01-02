@@ -6,8 +6,7 @@
  * Transport and navigation are injected via ports.ts; see the rules there.
  *
  * Mirrors the Discord /claim-rsn constraints: a player must already exist
- * (created by plugin submissions), claimed accounts are refused with ticket
- * guidance, and a successful claim can attach the player to the launch
+ * (created by plugin submissions), a claimed account offers a ticket instead, and a successful claim can attach the player to the launch
  * guild's group (Activity) exactly like running the command in that server.
  */
 import { useEffect, useRef, useState } from "react";
@@ -21,7 +20,6 @@ const field =
   "border-osrs-bronze/40 bg-osrs-brown-dark/40 focus:border-osrs-gold w-full rounded border px-3 py-2 text-sm outline-none";
 
 const PLUGIN_URL = "https://www.droptracker.io/runelite";
-const DISCORD_URL = "https://discord.gg/droptracker";
 const WOM_GROUPS_URL = "https://wiseoldman.net/groups";
 
 export function ClaimRsnFlow({
@@ -47,6 +45,8 @@ export function ClaimRsnFlow({
   const [claiming, setClaiming] = useState(false);
   const [result, setResult] = useState<ClaimResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [disputing, setDisputing] = useState(false);
+  const [ticketId, setTicketId] = useState<number | null>(null);
   // Drop stale debounced responses (the player-add-input sequence trick).
   const seq = useRef(0);
 
@@ -54,6 +54,7 @@ export function ClaimRsnFlow({
     const name = rsn.trim();
     setResult(null);
     setError(null);
+    setTicketId(null);
     if (name.length < 1) {
       setPreview(null);
       setChecking(false);
@@ -92,6 +93,18 @@ export function ClaimRsnFlow({
       setError(getErrorMessage(err, t("Couldn't claim that account. Please try again.")));
     } finally {
       setClaiming(false);
+    }
+  };
+
+  const onDispute = async () => {
+    setDisputing(true);
+    setError(null);
+    try {
+      setTicketId(await client.dispute(rsn.trim()));
+    } catch (err) {
+      setError(getErrorMessage(err, t("Couldn't open a ticket. Please try again.")));
+    } finally {
+      setDisputing(false);
     }
   };
 
@@ -159,24 +172,48 @@ export function ClaimRsnFlow({
         </Alert>
       )}
 
-      {!checking && status === "claimed_by_other" && (
+      {!checking && status === "claimed_by_other" && ticketId === null && (
         <Alert variant="error">
+          <span className="block">
+            {rich(t, "<b>{name}</b> is already claimed by another Discord account.", {
+              b: () => <strong>{shownName}</strong>,
+            })}
+          </span>
+          <span className="mt-1 block text-xs">
+            {t(
+              "If it's yours, open a ticket. You'll type a short phrase in game and post a screenshot, and our staff will sort it out.",
+            )}
+          </span>
+          <Button
+            variant="secondary"
+            size="sm"
+            className="mt-2"
+            disabled={disputing}
+            onClick={onDispute}
+          >
+            {disputing ? t("Opening a ticket…") : t("This is my account")}
+          </Button>
+        </Alert>
+      )}
+
+      {ticketId !== null && (
+        <Alert variant="success">
           <span>
             {rich(
               t,
-              "<b>{name}</b> is already claimed by another Discord account. If this is your account, <a>open a support ticket in our Discord</a> and we'll sort it out.",
+              "Ticket #{id} is open. <a>See what to do next</a>",
               {
-                b: () => <strong>{shownName}</strong>,
                 a: (c) => (
                   <button
                     type="button"
                     className="text-osrs-gold-bright underline"
-                    onClick={() => env.openLink(DISCORD_URL)}
+                    onClick={() => env.openLink(`https://www.droptracker.io/tickets/${ticketId}`)}
                   >
                     {c}
                   </button>
                 ),
               },
+              { id: ticketId },
             )}
           </span>
         </Alert>

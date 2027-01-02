@@ -9,7 +9,7 @@
  */
 import { useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { claimPreview, claimRsn } from "@/app/(site)/(dashboard)/register/actions";
+import { claimPreview, claimRsn, disputeClaim } from "@/app/(site)/(dashboard)/register/actions";
 import { ClaimRsnFlow } from "./claim-rsn-flow";
 import type { ClaimRsnClient, SetupEnv } from "./ports";
 
@@ -20,6 +20,11 @@ export function SiteClaimRsn({ compact = false }: { compact?: boolean }) {
     () => ({
       preview: (rsn) => claimPreview(rsn),
       claim: (input) => claimRsn(input),
+      dispute: async (rsn) => {
+        const res = await disputeClaim(rsn);
+        if (!res.ok) throw new Error(res.error);
+        return res.ticketId;
+      },
     }),
     [],
   );

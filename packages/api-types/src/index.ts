@@ -2144,6 +2144,10 @@ export const ClaimResultSchema = z.object({
 });
 export type ClaimResult = z.infer<typeof ClaimResultSchema>;
 
+/** POST /me/players/claim-dispute: the ticket about an account someone else claimed. */
+export const ClaimDisputeSchema = z.object({ ticket_id: z.number().int(), created: z.boolean() });
+export type ClaimDispute = z.infer<typeof ClaimDisputeSchema>;
+
 /**
  * Group recurring subscriptions / upgrades (FRONTEND_PLAN.md §14.1 `/Upgrades/`,
  * §9 "group upgrade status"). Replaces the points-based feature store: a group

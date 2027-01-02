@@ -7,12 +7,14 @@ import {
   type MyGroupMemberships,
   NotificationPrefsSchema,
   ClaimPreviewSchema,
+  ClaimDisputeSchema,
   ClaimResultSchema,
   MeSchema,
   MyDeathMessagesSchema,
   type MemberMessageType,
   type MyDeathMessages,
   type ClaimPreview,
+  type ClaimDispute,
   type ClaimResult,
   type AccountSettings,
   type AccountSettingsPatch,
@@ -320,6 +322,15 @@ export const accountApi = {
     return withFallback(
       async () => ClaimResultSchema.parse(await apiSend("POST", `/me/players/claim`, input)),
       () => mockClaimResult(input.rsn),
+    );
+  },
+
+
+  async disputeClaim(rsn: string): Promise<ClaimDispute> {
+    return withFallback(
+      async () =>
+        ClaimDisputeSchema.parse(await apiSend("POST", `/me/players/claim-dispute`, { rsn })),
+      () => ({ ticket_id: 1, created: true }),
     );
   },
 

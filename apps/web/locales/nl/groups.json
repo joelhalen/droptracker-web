@@ -234,7 +234,6 @@
   "<b>{count}</b> drops · {day} {hour}": "<b>{count}</b> drops · {day} {hour}",
   "<b>{labels}</b> are all set to <code>{channel}</code>. A channel can only have one name, and the {shows} is written last — so that channel will show the {shows} and your <b>{others} will never appear</b>.": "<b>{labels}</b> staan allemaal op <code>{channel}</code>. Een kanaal kan maar één naam hebben, en de {shows} wordt als laatste geschreven. Dat kanaal toont dus de {shows}, en je <b>{others} verschijnen nooit</b>.",
   "<b>{labels}</b> are both set to <code>{channel}</code>. A channel can only have one name, and the {shows} is written last — so that channel will show the {shows} and your <b>{others} will never appear</b>.": "<b>{labels}</b> staan allebei op <code>{channel}</code>. Een kanaal kan maar één naam hebben, en de {shows} wordt als laatste geschreven. Dat kanaal toont dus de {shows}, en je <b>{others} verschijnt nooit</b>.",
-  "<b>{name}</b> is already claimed by another Discord account. If this is your account, <a>open a support ticket in our Discord</a> and we'll sort it out.": "<b>{name}</b> is al geclaimd door een ander Discord-account. Is dit jouw account? <a>Open een supportticket in onze Discord</a>, dan lossen we het op.",
   "<b>{name}</b> is already linked to your account, so claiming it again won't change anything. If your drops are tracked here but never post in your clan's Discord, that isn't what claiming controls. Clan channels post for the members of the clan's <a>Wise Old Man group</a>. Ask a clan leader to add <b>{name}</b> there. We re-sync every hour, so posting starts within an hour of them adding you.": "<b>{name}</b> is al gekoppeld aan je account, dus opnieuw claimen verandert niets. Worden je drops hier wel getrackt maar nooit gepost in de Discord van je clan? Dat regel je niet met claimen. Clankanalen posten voor de leden van de <a>Wise Old Man-groep</a> van de clan. Vraag een clanleider om <b>{name}</b> daar toe te voegen. We synchroniseren elk uur, dus binnen een uur nadat je bent toegevoegd begint het posten.",
   "<b>{name}</b> is now linked to your account.": "<b>{name}</b> is nu gekoppeld aan je account.",
   "<b>{value}</b> on {date}": "<b>{value}</b> op {date}",
@@ -256,7 +255,6 @@
   "A custom address needs a higher subscription tier.": "Voor een eigen adres heb je een hogere abonnementstier nodig.",
   "A direct https:// link to a .png, .jpg or .gif.": "Een directe https://-link naar een .png, .jpg of .gif.",
   "A distinct supporter display style on your public profile and site listings.": "Een aparte Supporter-weergave op je openbare profiel en in lijsten op de site.",
-  "A free {domain} address that sends visitors to your group page or any link you choose. 3 to 30 characters: lowercase letters, numbers and hyphens.": "Een gratis {domain}-adres dat bezoekers naar je groepspagina of een link naar keuze stuurt. 3 tot 30 tekens: kleine letters, cijfers en koppeltekens.",
   "A ladder lets you lock channels to a rank and everyone above it.": "Met een ladder kun je kanalen beperken tot een rang en iedereen daarboven.",
   "a member": "een lid",
   "A page can hold at most {max} blocks.": "Een pagina kan maximaal {max} blokken bevatten.",
@@ -3225,5 +3223,12 @@
   "Notify other safe deaths": "Overige veilige deaths melden",
   "Announce the remaining deaths that cost nothing, such as in a player-owned house or the clan hall. The Inferno and Fight Caves always count as real deaths; mute those by blacklisting the region instead.": "Kondig de overige deaths aan die niets kosten, zoals in een player-owned house of de clan hall. De Inferno en Fight Caves tellen altijd als echte deaths; demp die door de regio te blacklisten.",
   "Only post deaths that cost at least this much GP, so deaths with nothing to lose (dying on purpose at the Chaos altar, say) stay out of the channel. 0 posts them all. Safe deaths follow their own switches instead, and hardcore losses always post unless you turn that off.": "Plaats alleen deaths die minstens zoveel GP kosten, zodat deaths waarbij niets te verliezen valt (expres sterven bij het Chaos-altaar, bijvoorbeeld) uit het kanaal blijven. 0 plaatst ze allemaal. Veilige deaths volgen hun eigen schakelaars, en hardcore-verliezen worden altijd geplaatst tenzij je dat uitzet.",
-  "Safe deaths": "Veilige deaths"
+  "Safe deaths": "Veilige deaths",
+  "<b>{name}</b> is already claimed by another Discord account.": "<b>{name}</b> is al geclaimd door een ander Discord-account.",
+  "If it's yours, open a ticket. You'll type a short phrase in game and post a screenshot, and our staff will sort it out.": "Is het jouw account? Open dan een ticket. Je typt een korte zin in het spel en plaatst een screenshot, en onze medewerkers zoeken het uit.",
+  "Opening a ticket…": "Ticket openen…",
+  "This is my account": "Dit is mijn account",
+  "Ticket #{id} is open. <a>See what to do next</a>": "Ticket #{id} is geopend. <a>Bekijk wat je nu moet doen</a>",
+  "Couldn't open a ticket. Please try again.": "Ticket openen is niet gelukt. Probeer het opnieuw.",
+  "A free {domain} address that sends visitors to your group page or any link you choose. 3 to 30 characters: lowercase letters, numbers and hyphens. Your clan needs at least 5 members with a tracked drop in the last 30 days.": "Een gratis {domain}-adres dat bezoekers naar je groepspagina stuurt, of naar een link naar keuze. 3 tot 30 tekens: kleine letters, cijfers en koppeltekens. Je clan heeft minstens 5 leden nodig met een getrackte drop in de afgelopen 30 dagen."
 }

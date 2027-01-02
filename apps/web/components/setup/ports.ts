@@ -84,4 +84,6 @@ export interface GroupSetupClient {
 export interface ClaimRsnClient {
   preview(rsn: string, guildId?: string): Promise<ClaimPreview>;
   claim(input: { rsn: string; guild_id?: string }): Promise<ClaimResult>;
+  /** Open a ticket about an account someone else claimed; resolves to its id. */
+  dispute(rsn: string): Promise<number>;
 }

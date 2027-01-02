@@ -15,6 +15,7 @@ import {
   BoardShopStateSchema,
   BotInviteSchema,
   ClaimPreviewSchema,
+  ClaimDisputeSchema,
   ClaimResultSchema,
   CreateGroupResultSchema,
   TestPostQueuedSchema,
@@ -102,6 +103,7 @@ import {
   type SearchResults,
   type BotInvite,
   type ClaimPreview,
+  type ClaimDispute,
   type ClaimResult,
   type CreateGroupInput,
   type CreateGroupResult,
@@ -850,6 +852,11 @@ export async function claimRsn(
   sessionToken: string,
 ): Promise<ClaimResult> {
   return ClaimResultSchema.parse(await send(`/api/activity/claim`, sessionToken, input));
+}
+
+/** Open a ticket about an account someone else claimed. */
+export async function disputeClaim(rsn: string, sessionToken: string): Promise<ClaimDispute> {
+  return ClaimDisputeSchema.parse(await send(`/api/activity/claim/dispute`, sessionToken, { rsn }));
 }
 
 /** Discord servers the caller can manage (group-setup entry + server step). */

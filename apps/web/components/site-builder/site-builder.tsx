@@ -167,7 +167,7 @@ export function SiteBuilder({
         <h2 className="text-osrs-gold mb-2 text-lg font-semibold">{t("Claim a short address")}</h2>
         <p className="text-osrs-parchment-dark/80 mb-4 max-w-2xl text-sm">
           {t(
-            "A free {domain} address that sends visitors to your group page or any link you choose. 3 to 30 characters: lowercase letters, numbers and hyphens.",
+            "A free {domain} address that sends visitors to your group page or any link you choose. 3 to 30 characters: lowercase letters, numbers and hyphens. Your clan needs at least 5 members with a tracked drop in the last 30 days.",
             { domain: meta.sites_domain },
           )}
         </p>
