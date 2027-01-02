@@ -13,7 +13,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: t("Item values"),
     description: t(
-      "How DropTracker values items that are dropped with a 0gp in-game value because they are a component of a tradeable item.",
+      "The DropTracker values some items that have an in-game value of 0gp, because they are a component of a tradeable item.",
     ),
   };
 }
@@ -29,7 +29,7 @@ export default async function ItemValuesPage() {
         <p className="text-osrs-parchment-dark/80 mt-2 max-w-2xl">
           {rich(
             t,
-            "Some items are dropped with a <b>0\u00a0gp</b> in-game value even though they are worth something, because they are a <em>component</em> of a tradeable item. After a drop is submitted, DropTracker re-values these using live Grand Exchange prices so they count fairly toward loot totals, leaderboards, and notification thresholds. The current rules and their live values are below.",
+            "Some items are dropped with a <b>0\u00a0gp</b> in-game value even though they are worth something, because they are a <em>component</em> of a tradeable item. After a drop is submitted, DropTracker re-values these using live Grand Exchange prices so they count fairly toward loot totals, leaderboards, and Discord notifications. This is the current list of them.",
             { b: (c) => <strong>{c}</strong>, em: (c) => <em>{c}</em> },
           )}
         </p>

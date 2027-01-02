@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { apiGet, apiSend, withFallback } from "./_client";
 import {
   type ItemValueOverride,
@@ -8,6 +9,14 @@ import {
   type PublicItemValue,
   PublicItemValueSchema,
 } from "@droptracker/api-types";
+
+/** Active override ids for this render. The first call fetches and parses the
+ *  public list; later calls in the same render reuse the Set. Name-only rules
+ *  (item_id null) are omitted — that list does not resolve them to catalog ids. */
+const overriddenItemIds = cache(async (): Promise<Set<number>> => {
+  const values = await itemValuesApi.itemValues();
+  return new Set(values.flatMap((row) => (row.item_id == null ? [] : [row.item_id])));
+});
 
 export const itemValuesApi = {
 
@@ -20,6 +29,12 @@ export const itemValuesApi = {
     );
   },
 
+  overriddenItemIds,
+
+  async isItemValueOverridden(itemId: number): Promise<boolean> {
+    const ids = await overriddenItemIds();
+    return ids.has(itemId);
+  },
 
   async adminItemValues(): Promise<ItemValueOverride[]> {
     return withFallback(
