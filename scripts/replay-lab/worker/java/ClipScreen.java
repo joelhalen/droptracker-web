@@ -42,7 +42,7 @@ final class ClipScreen {
   private static final class Font_ { int ascent, up, down; Glyph[] glyphs; }
   private static final class Run { Glyph g; int w, ink, shade; Sprite mark; }
   private static final class Line { final ArrayList<Run> runs = new ArrayList<>(); int width; }
-  private static final class Layer { int[] live; String words; int[] ids; BufferedImage c; int x, y; BufferedImage ready; int readyX, readyY; double readyK; }
+  private static final class Layer { int[] live; String words; int[] ids; BufferedImage c; int x, y; BufferedImage ready; int readyX, readyY; double readyK; Glide glide; int top, bottom; }
   private record Cross(BufferedImage c, int x, int y) {}
   private record Shape_(int kind, int color, int fill, double wide, String text, int part, int[] at) {}
 
@@ -60,6 +60,8 @@ final class ClipScreen {
   private int shown = -1;
   private List<Layer> layers = new ArrayList<>();
   private int layersW = -1, layersH;
+  private final Map<Integer, List<int[]>> spans = new HashMap<>(); // Of a part: from and up to which change it glides, and as which.
+  private final List<Glide> glides = new ArrayList<>();
   private final Map<String, BufferedImage> words = new HashMap<>(), speech = new HashMap<>();
   private List<Shape_> shapes = List.of();
   private double time;
@@ -85,6 +87,7 @@ final class ClipScreen {
     texts = all;
     screens = BrowserViewer.table(22, 0);
     for (int i = 0; i < screens.length; i += 4 + screens[i + 3]) changes.add(Arrays.copyOfRange(screens, i, i + 4 + screens[i + 3]));
+    follow();
     dots = BrowserViewer.table(18, 0);
     says = BrowserViewer.table(23, 0);
     holds = BrowserViewer.table(34, 0);
@@ -284,6 +287,89 @@ final class ClipScreen {
       write(to, lay(said, fonts.get(496), 0, 0xffffff, 0).get(0), fonts.get(496), v[1] + 4, v[2] + 15, clip, 255);
   }
 
+  /**
+   * A part that moves steadily, like an XP drop. The recorder looks at the interface about eight times a second, the
+   * game moves it fifty times: its place in between comes from where it was seen.
+   */
+  private static final class Glide {
+    final List<int[]> seen = new ArrayList<>(); // time, y, part, change
+    int gone = Integer.MAX_VALUE; // The change that took the last one away.
+    boolean stays; double a, b; boolean line;
+    int[] last() { return seen.get(seen.size() - 1); }
+    double speed() { int n = seen.size(); return n < 2 ? 0 : (last()[1] - seen.get(0)[1]) / (double) (last()[0] - seen.get(0)[0]); }
+    /** One line through all of it where that fits: places are whole pixels, which would make the speed tremble. */
+    void fit() {
+      double n = seen.size(), t = 0, y = 0, tt = 0, ty = 0;
+      int from = seen.get(0)[0];
+      for (int[] p : seen) { double x = p[0] - from; t += x; y += p[1]; tt += x * x; ty += x * p[1]; }
+      b = (n * ty - t * y) / (n * tt - t * t); a = (y - b * t) / n - b * from;
+      line = true;
+      for (int[] p : seen) line &= Math.abs(a + b * p[0] - p[1]) <= 2;
+    }
+    double at(double time) {
+      if (stays && time >= last()[0]) return last()[1];
+      if (line) return a + b * time;
+      int i = 1;
+      while (i < seen.size() - 1 && seen.get(i)[0] < time) i++;
+      int[] p = seen.get(i - 1), q = seen.get(i);
+      return p[1] + (q[1] - p[1]) * (time - p[0]) / (q[0] - p[0]);
+    }
+  }
+  /** The same words or picture in the same column. */
+  private boolean alike(int p, int q) {
+    for (int i = 0; i < 24; i++) if (i != 2 && parts[p * 24 + i] != parts[q * 24 + i]) return false;
+    return Objects.equals(p < texts.length ? texts[p] : null, q < texts.length ? texts[q] : null);
+  }
+  /** Finds what glides. Only what was seen moving the same way three times does: a chat line that jumps up still jumps. */
+  private void follow() {
+    int[] list = {};
+    Map<Integer, Glide> there = new HashMap<>();
+    List<Glide> all = new ArrayList<>();
+    for (int c = 0; c < changes.size(); c++) {
+      int[] s = changes.get(c);
+      int head = Math.min(s[1], list.length), tail = Math.min(s[2], list.length), n = s[3];
+      int[] next = new int[head + n + tail];
+      System.arraycopy(list, 0, next, 0, head); System.arraycopy(s, 4, next, head, n); System.arraycopy(list, list.length - tail, next, head + n, tail);
+      Set<Integer> gone = new LinkedHashSet<>(), come = new LinkedHashSet<>();
+      for (int i = head; i < list.length - tail; i++) gone.add(list[i]);
+      for (int i = head; i < head + n; i++) if (!gone.remove(next[i])) come.add(next[i]);
+      Map<Integer, Glide> was = new HashMap<>();
+      for (int p : gone) { Glide g = there.remove(p); if (g != null) was.put(p, g); }
+      for (int q : come) {
+        if (q < 0 || (q + 1) * 24 > parts.length || parts[q * 24] != 4 && parts[q * 24] != 5 || parts[q * 24 + 4] > 60) continue;
+        int y = parts[q * 24 + 2], from = -1;
+        double best = Double.MAX_VALUE;
+        for (var e : was.entrySet()) {
+          Glide g = e.getValue();
+          int[] l = g.last();
+          int time = s[0] - l[0], way = y - l[1];
+          if (time <= 0 || time > 400 || way == 0 || Math.abs(way) > 40 || !alike(e.getKey(), q)) continue;
+          double off = Math.abs(way - g.speed() * time);
+          if (g.seen.size() > 1 && (g.speed() * way < 0 || off > Math.max(4, Math.abs(g.speed() * time) / 2))) continue;
+          if (off < best) { best = off; from = e.getKey(); }
+        }
+        Glide g = from < 0 ? new Glide() : was.remove(from);
+        if (from < 0) all.add(g);
+        g.seen.add(new int[] {s[0], y, q, c});
+        there.put(q, g);
+      }
+      for (Glide g : was.values()) { g.gone = c; g.stays = s[0] - g.last()[0] > 400; }
+      list = next;
+    }
+    for (Glide g : there.values()) g.stays = true;
+    for (Glide g : all) {
+      if (g.seen.size() < 3) continue;
+      g.fit();
+      for (int i = 0; i < g.seen.size(); i++) spans.computeIfAbsent(g.seen.get(i)[2], k -> new ArrayList<>()).add(new int[] {g.seen.get(i)[3], i + 1 < g.seen.size() ? g.seen.get(i + 1)[3] : g.gone, glides.size()});
+      glides.add(g);
+    }
+  }
+  private Glide gliding(int id) {
+    for (int[] s : spans.getOrDefault(id, List.of())) if (s[0] <= shown && shown < s[1]) return glides.get(s[2]);
+    return null;
+  }
+  private static final int ROOM = 10; // Letters may hang out of their box.
+
   /** Brings the list of parts on screen to a moment. Returns whether it changed. */
   private boolean listAt(double now) {
     if (shown >= 0 && changes.get(shown)[0] > now) { shown = -1; listed = new int[0]; }
@@ -325,12 +411,31 @@ final class ClipScreen {
         live.live = Arrays.copyOfRange(parts, at, at + 24);
         live.words = id < texts.length ? texts[id] : null;
         next.add(live);
-      } else run[n++] = id;
+        continue;
+      }
+      Glide glide = gliding(id);
+      if (glide == null) { run[n++] = id; continue; }
+      close(next, run, n);
+      n = 0;
+      Layer moving = null;
+      if (same) for (Layer old : layers) if (old.glide == glide) moving = old;
+      if (moving == null) {
+        int[] v = Arrays.copyOfRange(parts, at, at + 24);
+        int l = Math.max(0, v[5]), r = Math.min(w, v[7]);
+        if (r <= l) continue;
+        moving = new Layer();
+        moving.glide = glide; moving.x = l; moving.top = Math.max(0, v[6]); moving.bottom = Math.min(h, v[8]);
+        Sheet to = new Sheet(r - l, v[4] + 2 * ROOM);
+        v[1] -= l; v[2] = ROOM; v[5] = v[6] = 0; v[7] = to.w; v[8] = to.h;
+        paint(to, v, id < texts.length ? texts[id] : null);
+        moving.c = to.image();
+      }
+      next.add(moving);
     }
     close(next, run, n);
     for (int i = 0; i < next.size(); i++) {
       Layer layer = next.get(i);
-      if (layer.live != null) continue;
+      if (layer.live != null || layer.glide != null) continue;
       boolean kept = false;
       if (same) for (Layer old : layers) if (old.ids != null && Arrays.equals(old.ids, layer.ids)) { next.set(i, old); kept = true; break; }
       if (kept) continue;
@@ -565,6 +670,16 @@ final class ClipScreen {
       g.drawImage(layer.c, new AffineTransform(kx, 0, 0, ky, layer.x * kx - l, layer.y * ky - t), null);
       g.dispose();
       layer.readyX = l; layer.readyY = t; layer.readyK = kx;
+    }
+    if (layer.glide != null) {
+      // To the video's own pixel, which may be finer than the game's.
+      int y = layer.readyY + (int) Math.round((layer.glide.at(time) - ROOM) * ky), top = (int) Math.round(layer.top * ky), bottom = (int) Math.round(layer.bottom * ky);
+      Graphics2D g = (Graphics2D) o.create();
+      g.setTransform(new AffineTransform());
+      g.clipRect(0, top, Integer.MAX_VALUE / 2, bottom - top);
+      g.drawImage(layer.ready, layer.readyX, y, null);
+      g.dispose();
+      return;
     }
     AffineTransform was = o.getTransform();
     o.setTransform(new AffineTransform());
