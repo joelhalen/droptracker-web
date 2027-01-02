@@ -2,10 +2,17 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import type { BoardDetail, EventCompletion, EventTask, EventTeam } from "@droptracker/api-types";
+import type {
+  BoardDetail,
+  EventCompletion,
+  EventPetCategory,
+  EventTask,
+  EventTeam,
+} from "@droptracker/api-types";
 import { getErrorMessage, unwrapActionResult } from "@/lib/errors";
 import {
   completionMatchesFilter,
+  petAwardNames,
   restoreOptimisticRow,
   sweepAwardGroups,
   sweepAwardPart,
@@ -25,6 +32,7 @@ import {
   confirmEventCompletion,
   confirmEventCompletionsBulk,
   fetchEventBoard,
+  fetchEventPetCategories,
   listEventCompletions,
   rejectEventCompletion,
   restoreEventCompletion,
@@ -373,6 +381,19 @@ export function EventReview({
     ? roster.find((m) => m.player_name.toLowerCase() === typedPlayer)
     : undefined;
   const playerInvalid = typedPlayer !== "" && !awardPlayer;
+  // "Any pet" and category tasks don't list their pets, so those need the catalog.
+  const [petCatalog, setPetCatalog] = useState<EventPetCategory[] | null>(null);
+  const needsPetCatalog = !!awardTask && petAwardNames(awardTask, petCatalog) === null;
+  useEffect(() => {
+    if (!needsPetCatalog) return;
+    let cancelled = false;
+    fetchEventPetCategories(groupId)
+      .then((rows) => !cancelled && setPetCatalog(rows))
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [needsPetCatalog, groupId]);
   const partOptions = useMemo(() => {
     const task = tasks.find((candidate) => candidate.id === award.taskId);
     if (!task) return [];
@@ -387,6 +408,12 @@ export function EventReview({
         opts.push({ value: `item:${npc}`, label });
       }
       return opts;
+    }
+    if (task.type === "pet_collection") {
+      return (petAwardNames(task, petCatalog) ?? []).map((name) => ({
+        value: `item:${name}`,
+        label: name,
+      }));
     }
     if (task.type === "loot_sweep") {
       // Per group, so an item listed under two bosses (Dragon 2h under Chaos
@@ -427,7 +454,7 @@ export function EventReview({
       });
     }
     return opts;
-  }, [tasks, award.taskId, t]);
+  }, [tasks, award.taskId, petCatalog, t]);
   const onAward = (e: React.FormEvent) => {
     e.preventDefault();
     if (!award.taskId || !award.teamId || playerInvalid) return;
@@ -855,6 +882,15 @@ export function EventReview({
             ))}
           </select>
         )}
+        {awardTask &&
+          taskConfig(awardTask).once_each === true &&
+          partOptions.length > 0 &&
+          award.mode === "progress" &&
+          !award.part && (
+            <p className="text-osrs-gold/90 text-xs">
+              {t("Each one counts once per team. Pick which one this was, or another copy of it can count again.")}
+            </p>
+          )}
         {!isRace && partOptions.length > 0 && award.mode === "complete" && (
           <p className="text-osrs-parchment-dark/50 text-xs">
             {t("To credit a specific item or path of this task, switch to “Add progress”.")}

@@ -6,6 +6,7 @@ import type {
   EventEffortSkill,
   EventMember,
   EventMemberLastContribution,
+  EventPetCategory,
   EventSummary,
   EventTask,
   EventTaskTabs,
@@ -914,6 +915,30 @@ export function taskConfigItems(
       },
     ];
   });
+}
+
+/** The pets a manual award on a pet task can name, or `null` while the pet
+ * catalog it needs hasn't loaded. Empty for a task about one pet (nothing to
+ * choose) and for other task types. Mirrors the backend's `pet_task_accepts`. */
+export function petAwardNames(
+  task: Pick<EventTask, "type" | "target" | "config">,
+  catalog: EventPetCategory[] | null,
+): string[] | null {
+  if (task.type !== "pet_collection" || task.target) return [];
+  const cfg = taskConfig(task);
+  const strings = (v: unknown) =>
+    Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && x !== "") : [];
+  let names = strings(cfg.pets);
+  if (!names.length) {
+    if (!catalog) return null;
+    const keys = strings(cfg.categories);
+    names = catalog
+      .filter((c) => (keys.length ? keys.includes(c.key) : c.key !== "misc"))
+      .flatMap((c) => c.pets.map((p) => p.name));
+  }
+  // The raids pets sit under bosses too.
+  const byKey = new Map(names.map((n) => [n.toLowerCase(), n]));
+  return [...byKey.values()].sort((a, b) => a.localeCompare(b));
 }
 
 /** A Loot Sweep task's groups for the manual-award picker: label, bosses and
