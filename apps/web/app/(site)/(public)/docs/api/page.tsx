@@ -211,8 +211,8 @@ curl -H "Authorization: Bearer $DT_API_KEY" \\
       <p className="ink-muted mt-3 text-sm">
         {rich(
           t,
-          "<strong>A global key is not a visibility override.</strong> Players who have hidden themselves, and players whose account owner is hidden, are invisible through this API to every scope — exactly as they are to a signed-out visitor on the website. “Everything” means everything the site itself would show.",
-          { strong },
+          "<strong>A global key is not a visibility override.</strong> Players who have hidden themselves, and players whose account owner is hidden, are invisible to it — exactly as they are to a signed-out visitor on the website. A <strong>group key</strong> does read its own hidden members, because hiding is about public listings: each player has a <code>hidden</code> field, so please don't show those players publicly.",
+          { strong, code },
         )}
       </p>
       <p className="ink-muted mt-3 text-sm">
