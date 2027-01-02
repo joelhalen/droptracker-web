@@ -128,7 +128,7 @@ def prepare(job, folder, queue="/prepare/"):
         try:
             said = subprocess.run(
                 ["java", *(["-Dgroup=1"] if job.get("group") else []), "-Xmx1g", "-XX:ActiveProcessorCount=2",
-                 "-Dorg.slf4j.simpleLogger.defaultLogLevel=warn", "-cp", "classes:lib/*", "se.sandr.killcam.LabBake",
+                 "-Dorg.slf4j.simpleLogger.defaultLogLevel=warn", "-cp", "../video:classes:lib/*", "se.sandr.killcam.ClipPopup",
                  "cache/cache", "243", source, out],
                 cwd=os.path.join(HERE, "baker"), env=env, capture_output=True, text=True, timeout=BAKE_SECONDS)
         except FileNotFoundError:
